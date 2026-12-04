@@ -1,0 +1,29 @@
+MCPFM {{VERSION}} - binarios para Windows x64
+=============================================
+
+Estes zips trazem o servidor MCP e a API ja compilados (self-contained: nao precisa instalar o .NET).
+O plugin do jogo (FootballManager.Plugin.dll) NAO vem nestes zips: ele e compilado contra os arquivos do
+BepInEx gerados pela sua propria instalacao do Football Manager 27 (README, passos 1 a 4). Se a release
+tiver um FootballManager.Plugin.dll anexado, ele foi compilado localmente pelo mantenedor para a versao do
+jogo indicada nas notas da release; copie-o para
+  <pasta do jogo>\BepInEx\plugins\MCPFM\FootballManager.Plugin.dll
+com o jogo fechado.
+
+1. API (MCPFM-Api-win-x64.zip)
+   - Extraia numa pasta, por exemplo C:\MCPFM\Api.
+   - Rode Iniciar-API.cmd e deixe a janela aberta enquanto usa as ferramentas.
+     Ele sobe a API em http://localhost:5120, a porta que o servidor MCP espera.
+     (Rodar FootballManager.Api.exe direto sobe na porta 5000 e o MCP nao a encontra.)
+   - Teste: curl.exe http://localhost:5120/health responde Healthy.
+   - Configuracao: appsettings.json ao lado do exe, ou variaveis de ambiente (README, secao Configuration).
+
+2. Servidor MCP (MCPFM-McpServer-win-x64.zip)
+   - Extraia numa pasta, por exemplo C:\MCPFM\McpServer. E um unico arquivo: McpServer.exe.
+   - Claude Code:
+       claude mcp add --scope user football-manager -- C:\MCPFM\McpServer\McpServer.exe
+   - Outros clientes: registre um servidor stdio com o comando C:\MCPFM\McpServer\McpServer.exe, sem argumentos.
+
+Conferir os downloads: SHA256SUMS.txt traz o SHA-256 de cada arquivo da release.
+  PowerShell: Get-FileHash .\MCPFM-Api-win-x64.zip -Algorithm SHA256
+
+O Windows SmartScreen pode avisar na primeira execucao, porque os executaveis nao sao assinados.

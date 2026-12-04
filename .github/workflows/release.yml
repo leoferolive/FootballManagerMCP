@@ -1,0 +1,129 @@
+name: Release
+
+# Pushing a tag v* (e.g. v0.13.1-br.1) runs every CI check, builds the win-x64 binaries and opens a DRAFT GitHub
+# release with them. The draft lets the maintainer attach the plugin, which can't be built here (see the notes
+# below), and review the notes before publishing.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release (e.g. v0.13.1-br.1)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+    with:
+      ref: ${{ needs.version.outputs.tag }}
+      version: ${{ needs.version.outputs.version }}
+    needs: version
+
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Version from the tag
+        id: version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag '$TAG' isn't vMAJOR.MINOR.PATCH[-suffix], e.g. v0.13.1-br.1."
+            exit 1
+          fi
+          version="${TAG#v}"
+          plugin=$(grep -oP 'public const string Version = "\K[^"]+' src/Plugin/FootballManager.Plugin/Plugin.cs)
+          if [ "${version%%-*}" != "$plugin" ]; then
+            echo "::warning::Tag $TAG doesn't match the plugin's version $plugin (src/Plugin/FootballManager.Plugin/Plugin.cs)."
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: GitHub release
+    needs: [version, ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Creating the release is the only write.
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ needs.version.outputs.tag }}
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: MCPFM-*-win-x64
+          path: artifacts
+
+      - name: Zip and checksum
+        run: |
+          mkdir dist
+          for name in MCPFM-McpServer-win-x64 MCPFM-Api-win-x64; do
+            (cd "artifacts/$name" && zip -r -9 "../../dist/$name.zip" .)
+          done
+          (cd dist && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Release notes
+        run: |
+          cat > notes.md <<'EOF'
+          ## Downloads
+
+          | Arquivo | Conteudo |
+          |---|---|
+          | `MCPFM-Api-win-x64.zip` | API (self-contained, nao precisa de .NET instalado). Rode `Iniciar-API.cmd`: sobe em http://localhost:5120. |
+          | `MCPFM-McpServer-win-x64.zip` | Servidor MCP: um unico `McpServer.exe`, registrado como servidor stdio no cliente MCP. |
+          | `SHA256SUMS.txt` | SHA-256 de cada arquivo. |
+
+          Cada zip traz um `LEIA-ME.txt` com a instalacao passo a passo.
+
+          ## Plugin do jogo
+
+          O plugin (`FootballManager.Plugin.dll`) **nao e compilado no CI**: ele e compilado contra os assemblies que o
+          BepInEx gera a partir da instalacao local do Football Manager 27, que sao proprietarios e nao estao no
+          repositorio. Compile-o localmente (README, passo 4) ou, se esta release tiver o DLL anexado, copie-o para
+          `BepInEx\plugins\MCPFM\` com o jogo fechado.
+
+          EOF
+
+      - name: Create the draft release
+        run: |
+          # Only alpha/beta/rc/preview suffixes are pre-releases: the fork's own suffix (-br.N) is a regular release.
+          prerelease=()
+          if [[ "$VERSION" =~ -(alpha|beta|rc|preview) ]]; then prerelease=(--prerelease); fi
+          gh release create "$TAG" dist/*.zip dist/SHA256SUMS.txt \
+            --verify-tag --draft "${prerelease[@]}" \
+            --title "MCPFM $VERSION" \
+            --notes-file notes.md --generate-notes
+          {
+            echo "Draft release: $(gh release view "$TAG" --json url --jq .url)"
+            echo
+            echo "To finish it, from a machine with the game and BepInEx (game closed or not, nothing is deployed):"
+            echo
+            echo '```powershell'
+            echo "git fetch --tags; git checkout $TAG"
+            echo "dotnet build src\Plugin\FootballManager.Plugin -c Release -p:SkipDeploy=true"
+            echo "gh release upload $TAG src\Plugin\FootballManager.Plugin\bin\Release\net6.0\FootballManager.Plugin.dll"
+            echo "gh release edit $TAG --draft=false"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
