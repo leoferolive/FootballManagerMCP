@@ -4,31 +4,162 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+  # The release workflow runs the same checks and reuses the win-x64 binaries built here.
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to build. Empty builds the event's own ref.
+        type: string
+        default: ''
+      version:
+        description: Version stamped on the binaries (e.g. 0.13.1-br.1). Empty derives one from the plugin's version.
+        type: string
+        default: ''
 
 # Building and testing only reads the code.
 permissions:
   contents: read
 
+# One run per branch or PR: a new push cancels the PR's previous run. Runs on main and tags all finish.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
 jobs:
   build-and-test:
     # Everything but the plugin, which builds only against an installed Football Manager 27 with BepInEx. The test
     # project references the API, its layers and the MCP server, so building it builds them all.
+    name: Build and test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
       - name: Restore
         run: dotnet restore tests/FootballManager.Tests
 
+      # Code style from .editorconfig. The plugin's references don't exist here, so it gets the whitespace check only.
+      - name: Check formatting
+        run: |
+          for project in src/McpServer/McpServer.csproj src/FootballManager/*/*.csproj tests/FootballManager.Tests/FootballManager.Tests.csproj; do
+            echo "::group::dotnet format $project"
+            dotnet format "$project" --verify-no-changes --no-restore
+            echo "::endgroup::"
+          done
+          dotnet format whitespace src/Plugin/FootballManager.Plugin --folder --verify-no-changes
+
       - name: Build
         run: dotnet build tests/FootballManager.Tests --no-restore --configuration Release
 
       - name: Test
-        run: dotnet test tests/FootballManager.Tests --no-build --configuration Release
+        run: >
+          dotnet test tests/FootballManager.Tests --no-build --configuration Release
+          --results-directory TestResults
+          --logger "trx;LogFileName=results.trx"
+          --collect "Code Coverage;Format=cobertura"
 
+      - name: Test summary
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test-summary.py TestResults >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results and coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults
+          retention-days: 14
+          if-no-files-found: warn
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      # Built only, never pushed.
       - name: Build the API's Docker image
-        run: docker build --file src/FootballManager/FootballManager.Api/Dockerfile src
+        run: docker build --file src/FootballManager/FootballManager.Api/Dockerfile --tag mcpfm-api:ci src
+
+  publish:
+    # On main, on manual runs and for releases: the binaries Windows users run, as workflow artifacts.
+    # Self-contained, so users need no .NET install. The MCP server is a single compressed exe; the API stays a folder,
+    # because Serilog's configuration reader can't find its sinks in a single-file app.
+    name: Publish win-x64
+    needs: build-and-test
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            version="$INPUT_VERSION"
+          else
+            plugin=$(grep -oP 'public const string Version = "\K[^"]+' src/Plugin/FootballManager.Plugin/Plugin.cs)
+            version="$plugin-ci.$GITHUB_RUN_NUMBER"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: \`$version\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the MCP server
+        run: >
+          dotnet publish src/McpServer/McpServer.csproj
+          --configuration Release --runtime win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=none -p:Version=${{ steps.version.outputs.version }}
+          --output publish/McpServer
+
+      - name: Publish the API
+        run: >
+          dotnet publish src/FootballManager/FootballManager.Api/FootballManager.Api.csproj
+          --configuration Release --runtime win-x64 --self-contained true
+          -p:DebugType=none -p:Version=${{ steps.version.outputs.version }}
+          --output publish/Api
+
+      - name: Add the start script and readme
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cp .github/release/Iniciar-API.cmd publish/Api/
+          for dir in publish/Api publish/McpServer; do
+            sed "s/{{VERSION}}/$VERSION/" .github/release/LEIA-ME.txt > "$dir/LEIA-ME.txt"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MCPFM-McpServer-win-x64
+          path: publish/McpServer
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MCPFM-Api-win-x64
+          path: publish/Api
+          if-no-files-found: error
