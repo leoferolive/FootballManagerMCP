@@ -380,3 +380,6 @@ teams.json
 .mcp.json
 # Private planning notes, kept out of the public repo
 aiplays.md
+
+# Release assets (start script, readme) shipped in the release zips, not build output.
+!.github/release/
