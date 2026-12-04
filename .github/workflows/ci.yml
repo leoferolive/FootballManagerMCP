@@ -125,22 +125,31 @@ jobs:
             plugin=$(grep -oP 'public const string Version = "\K[^"]+' src/Plugin/FootballManager.Plugin/Plugin.cs)
             version="$plugin-ci.$GITHUB_RUN_NUMBER"
           fi
+          # Tags and dispatch inputs are free text: only what a NuGet/semver version can hold goes further.
+          if [[ ! "$version" =~ ^[0-9A-Za-z.+-]+$ ]]; then
+            echo "::error::Invalid version '$version': only letters, digits, '.', '+' and '-' are allowed."
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Version: \`$version\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the MCP server
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: >
           dotnet publish src/McpServer/McpServer.csproj
           --configuration Release --runtime win-x64 --self-contained true
           -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:DebugType=none -p:Version=${{ steps.version.outputs.version }}
+          -p:DebugType=none "-p:Version=$VERSION"
           --output publish/McpServer
 
       - name: Publish the API
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: >
           dotnet publish src/FootballManager/FootballManager.Api/FootballManager.Api.csproj
           --configuration Release --runtime win-x64 --self-contained true
-          -p:DebugType=none -p:Version=${{ steps.version.outputs.version }}
+          -p:DebugType=none "-p:Version=$VERSION"
           --output publish/Api
 
       - name: Add the start script and readme
@@ -148,8 +157,11 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           cp .github/release/Iniciar-API.cmd publish/Api/
+          readme=$(<.github/release/LEIA-ME.txt)
+          readme="${readme//"{{VERSION}}"/"$VERSION"}"
+          # Substituted as plain text, not through sed. The file is checked out with CRLF; the last line gets one too.
           for dir in publish/Api publish/McpServer; do
-            sed "s/{{VERSION}}/$VERSION/" .github/release/LEIA-ME.txt > "$dir/LEIA-ME.txt"
+            printf '%s\r\n' "$readme" > "$dir/LEIA-ME.txt"
           done
 
       - uses: actions/upload-artifact@v7
