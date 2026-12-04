@@ -1,231 +1,266 @@
 # MCPFM
 
-MCPFM lets an AI assistant work inside your **Football Manager 27** save. It reads the game's own data live (squad,
-tactics, matches, opponents, scouting, inbox, the whole player database) and can act in the game the way you would:
-set up a tactic, send a scout, shortlist a player, run a player search. It works with any AI client that supports the
-[Model Context Protocol](https://modelcontextprotocol.io) (Claude Code, Claude Desktop, Codex and others).
+O MCPFM permite que um assistente de IA trabalhe dentro do seu save do **Football Manager 27**. Ele lê os dados do
+próprio jogo em tempo real (elenco, táticas, partidas, adversários, observação, caixa de entrada, todo o banco de dados
+de jogadores) e pode agir no jogo como você agiria: montar uma tática, enviar um olheiro, colocar um jogador na lista
+de observação, fazer uma busca de jogadores. Funciona com qualquer cliente de IA compatível com o
+[Model Context Protocol](https://modelcontextprotocol.io) (Claude Code, Claude Desktop, Codex e outros).
 
-Things you can ask once it's set up:
+> **Este é um fork.** Este repositório ([leoferolive/FootballManagerMCP](https://github.com/leoferolive/FootballManagerMCP))
+> é um fork do [FootballManagerMCP/FootballManagerMCP](https://github.com/FootballManagerMCP/FootballManagerMCP), o
+> projeto original. Todo o crédito pelo MCPFM é dos seus autores. O fork traz uma correção para compilar o plugin com
+> o BepInEx 6.0.0-be.785, este README em português do Brasil e as notas de teste no FM27 27.1.1 (veja
+> [O que muda neste fork](#o-que-muda-neste-fork)). A licença continua sendo a [MIT](LICENSE) do projeto original.
 
-- "How is my tactic working with this squad? Who's playing out of position?"
-- "Scout Dundee United before Saturday and build a tactic for the match in slot 2."
-- "Why did we lose to Hibs? Compare the numbers and tell me what my substitutions changed."
-- "Find left-backs under 23 my scouts rate B or better, and shortlist the best two."
-- "What's in my inbox? Anything urgent?"
+Coisas que você pode pedir depois de configurar:
 
-The AI reads what the game shows you. Your scouts' knowledge (the fog of war) applies, and hidden attributes stay
-hidden unless you ask for them.
+- "Como a minha tática está funcionando com este elenco? Quem está jogando fora de posição?"
+- "Observe o Dundee United antes de sábado e monte uma tática para o jogo no slot 2."
+- "Por que perdemos para o Hibs? Compare os números e me diga o que as minhas substituições mudaram."
+- "Encontre laterais-esquerdos com menos de 23 anos que os meus olheiros avaliam com nota B ou melhor, e coloque os
+  dois melhores na lista de observação."
+- "O que tem na minha caixa de entrada? Alguma coisa urgente?"
 
-> MCPFM is a fan project. It isn't affiliated with or endorsed by Sports Interactive or SEGA. It's a mod: it can break
-> with a game update, so back up your saves.
+A IA lê o que o jogo mostra para você. O conhecimento dos seus olheiros (a "névoa de guerra") vale, e os atributos
+ocultos continuam ocultos, a menos que você peça por eles.
 
-## Contents
+> O MCPFM é um projeto de fã. Não é afiliado nem endossado pela Sports Interactive ou pela SEGA. É um mod: pode quebrar
+> com uma atualização do jogo, então faça backup dos seus saves.
 
-- [How it works](#how-it-works)
-- [Tools](#tools)
-- [Safety](#safety)
-- [Requirements](#requirements)
-- [Setup](#setup)
-- [Updating](#updating)
-- [Configuration](#configuration)
-- [Troubleshooting](#troubleshooting)
-- [Known limits](#known-limits)
-- [Development](#development)
-- [Roadmap](#roadmap)
-- [Licence](#licence)
+## Sumário
 
-## How it works
+- [O que muda neste fork](#o-que-muda-neste-fork)
+- [Como funciona](#como-funciona)
+- [Ferramentas](#ferramentas)
+- [Segurança](#segurança)
+- [Requisitos](#requisitos)
+- [Instalação](#instalação)
+- [Atualização](#atualização)
+- [Configuração](#configuração)
+- [Solução de problemas](#solução-de-problemas)
+- [Limitações conhecidas](#limitações-conhecidas)
+- [Desenvolvimento](#desenvolvimento)
+- [Roteiro](#roteiro)
+- [Como contribuir](#como-contribuir)
+- [Licença](#licença)
+
+## O que muda neste fork
+
+- **Compila com o BepInEx 6.0.0-be.785.** Algumas instalações do FM27 precisam dessa build corrigida do BepInEx,
+  porque a build oficial faz o jogo fechar ao abrir. Com a be.785, o plugin não compilava: davam cerca de 650 erros
+  CS0656 (membro `NullableAttribute..ctor` ausente), porque o `UnityEngine.CoreModule.dll` de interop gerado pela
+  be.785 expõe um `System.Runtime.CompilerServices.NullableAttribute` público. O fork resolve isso com
+  `src/Plugin/FootballManager.Plugin/NullableAttributes.cs`, que declara os atributos no próprio plugin. Se você já
+  tem um BepInEx 6 IL2CPP funcionando no jogo, não precisa trocá-lo pela be.791.
+- **Testado no FM27 27.1.1.2511875** (Steam, Unity 6000.3.18f1), com o jogo em Português (Portugal): o plugin carrega
+  e as leituras funcionam (elenco, táticas, partidas, detalhe de partida com a análise pós-jogo, caixa de entrada,
+  observação). As alterações (`set_tactic`, `scout_player` etc.) ainda não foram testadas na 27.1.1.
+- **Notas de instalação e solução de problemas** que surgiram nesses testes: configuração do Claude Desktop (inclusive
+  a versão da Microsoft Store), fonte do NuGet, conflito com plugins de tradução e acentos no terminal.
+
+## Como funciona
 
 ```
 AI client  --stdio-->  MCP server  --HTTP :5120-->  API  --HTTP :5121, localhost only-->  plugin inside FM27
 (Claude, ...)          src/McpServer               src/FootballManager                    src/Plugin
 ```
 
-1. **The plugin** (`src/Plugin`) is a [BepInEx](https://github.com/BepInEx/BepInEx) plugin that runs inside the game.
-   It reads the game's data the way the game's own screens bind it, and sends the game's own events to change things.
-   It only listens on `localhost`.
-2. **The API** (`src/FootballManager`) turns that raw game data into football terms: players, ratings, tactics, match
-   numbers, scouting reports. It checks every change against what the game allows before sending it.
-3. **The MCP server** (`src/McpServer`) exposes the API as tools your AI client can call.
+1. **O plugin** (`src/Plugin`) é um plugin do [BepInEx](https://github.com/BepInEx/BepInEx) que roda dentro do jogo.
+   Ele lê os dados do jogo da mesma forma que as telas do próprio jogo os vinculam, e envia os eventos do próprio jogo
+   para alterar as coisas. Ele só escuta em `localhost`.
+2. **A API** (`src/FootballManager`) transforma esses dados brutos do jogo em termos de futebol: jogadores, avaliações,
+   táticas, números das partidas, relatórios de observação. Ela confere cada alteração com o que o jogo permite antes
+   de enviá-la.
+3. **O servidor MCP** (`src/McpServer`) expõe a API como ferramentas que o seu cliente de IA pode chamar.
 
-Everything runs on your PC. Nothing is sent anywhere, except what your AI client itself sends to its model.
+Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio cliente de IA envia para o modelo dele.
 
-## Tools
+## Ferramentas
 
-| Area | Tool | What it does |
+| Área | Ferramenta | O que faz |
 |---|---|---|
-| Squad | `get_squad` | Your first team: positions, condition, morale, season numbers; attributes on request |
-| Tactics | `get_tactics` | Your three tactic slots with the game's effectiveness ratings, and the active one in full |
-| | `get_role_fit` | Every role at a position, and how each of your players rates in it |
-| | `get_tactic_options` | Every style, mentality, formation and instruction a tactic can take |
-| | `set_tactic` | Builds or changes a tactic in a slot: shape, roles, lineup, instructions |
-| Matches | `get_matches` | Your season so far, match by match, with the shape you played |
-| | `get_match` | One match in depth: both teams' numbers, goals, red cards, shoot-outs, substitutions, every player's position, role and stats, and the game's post-match analysis |
-| Opponents | `get_team` | A scouting report on any team: record, style home and away, usual shapes and starters, squad |
-| Scouting | `get_scouting` | Your recruitment set-up: scouts, focuses, budget |
-| | `get_scouted_players` | Players from a scouting list (recommendations, shortlist, a focus, the player search) |
-| | `run_player_search` | Runs the game's player search with filters (age, positions, grade, quick filters, interest) |
-| | `create_recruitment_focus` / `remove_recruitment_focus` | Adds or removes a recruitment focus |
-| | `scout_player` / `shortlist_player` | Sends a scout to watch a player; adds a player to one of your shortlists (by name) or takes him off |
-| | `create_shortlist` | Makes a new named shortlist, e.g. for players found with `get_competition_stats` |
-| | `scout_team` | Sends scouts to watch every player of a team, one assignment each |
-| Recruitment | `get_competitions` | The leagues whose stats screens can be read: yours, and those the game plays out on your continent, with their reputation |
-| | `get_competition_stats` | A league's players ranked by any stat of its stats screen (xG, tackles won, passes completed, headers won, saves...), filtered by position, age and minutes, each cross-checked with your scouting and his contract |
-| Trials | `offer_trials` | Offers trials of 1 to 4 weeks to up to 50 players at once (free agents found with the player search, say) |
-| | `end_trials` | Ends trials, or withdraws offers not yet answered, for up to 50 players at once |
-| Training | `get_training` | This week's and next week's sessions, and each player's training position, role, additional focus, intensity and rating |
-| | `set_training` | Changes players' additional focus and intensity (or rests them), and sessions of the schedule |
-| Database | `search_database` | The game's search box: any player, staff member, club, competition or nation in the world |
-| Inbox | `get_inbox` | Your messages, newest first, with forwarded press articles on request |
+| Elenco | `get_squad` | O seu time principal: posições, condição física, moral, números da temporada; atributos se pedir |
+| Táticas | `get_tactics` | Os seus três slots de tática com as avaliações de eficácia do jogo, e a tática ativa completa |
+| | `get_role_fit` | Todas as funções de uma posição, e como cada um dos seus jogadores se sai em cada uma |
+| | `get_tactic_options` | Todos os estilos, mentalidades, formações e instruções que uma tática pode ter |
+| | `set_tactic` | Cria ou altera uma tática num slot: formação, funções, escalação, instruções |
+| Partidas | `get_matches` | A sua temporada até agora, jogo a jogo, com a formação usada |
+| | `get_match` | Uma partida em detalhe: os números dos dois times, gols, cartões vermelhos, disputas de pênaltis, substituições, a posição, função e estatísticas de cada jogador, e a análise pós-jogo do jogo |
+| Adversários | `get_team` | Um relatório de observação de qualquer time: campanha, estilo em casa e fora, formações e titulares habituais, elenco |
+| Observação | `get_scouting` | A sua estrutura de recrutamento: olheiros, focos, orçamento |
+| | `get_scouted_players` | Jogadores de uma lista de observação (recomendações, lista de observação/shortlist, um foco, a busca de jogadores) |
+| | `run_player_search` | Faz a busca de jogadores do jogo com filtros (idade, posições, nota, filtros rápidos, interesse) |
+| | `create_recruitment_focus` / `remove_recruitment_focus` | Adiciona ou remove um foco de recrutamento |
+| | `scout_player` / `shortlist_player` | Envia um olheiro para observar um jogador; adiciona um jogador a uma das suas listas de observação (pelo nome) ou o retira dela |
+| | `create_shortlist` | Cria uma nova lista de observação com nome, por exemplo para jogadores encontrados com `get_competition_stats` |
+| | `scout_team` | Envia olheiros para observar todos os jogadores de um time, uma tarefa para cada |
+| Recrutamento | `get_competitions` | As ligas cujas telas de estatísticas podem ser lidas: a sua, e as que o jogo simula por completo no seu continente, com a reputação de cada uma |
+| | `get_competition_stats` | Os jogadores de uma liga ordenados por qualquer estatística da tela de estatísticas (xG, desarmes certos, passes certos, cabeceios ganhos, defesas...), filtrados por posição, idade e minutos, cada um cruzado com a sua observação e com o contrato dele |
+| Testes | `offer_trials` | Oferece períodos de teste de 1 a 4 semanas a até 50 jogadores de uma vez (por exemplo, jogadores livres encontrados com a busca de jogadores) |
+| | `end_trials` | Encerra períodos de teste, ou retira ofertas ainda não respondidas, de até 50 jogadores de uma vez |
+| Treino | `get_training` | As sessões desta semana e da próxima, e a posição de treino, função, foco adicional, intensidade e avaliação de cada jogador |
+| | `set_training` | Altera o foco adicional e a intensidade dos jogadores (ou os coloca em descanso), e as sessões do cronograma |
+| Banco de dados | `search_database` | A caixa de busca do jogo: qualquer jogador, membro da comissão técnica, clube, competição ou país do mundo |
+| Caixa de entrada | `get_inbox` | As suas mensagens, das mais novas para as mais antigas, com as matérias de imprensa encaminhadas se pedir |
 
-Names and labels come in the game's display language. Settings and roles also come as the game's English keys
-(`CentreForward`, `MuchHigherTempo`), which is what `set_tactic` takes.
+Nomes e rótulos vêm no idioma de exibição do jogo (confirmado com o jogo em Português de Portugal). Configurações e
+funções também vêm com as chaves em inglês do jogo (`CentreForward`, `MuchHigherTempo`), que é o que o `set_tactic`
+recebe.
 
-The repo also has a **skill** for Claude, `skills/fm-tactical-analysis`, which walks the model through a full tactical
-review and a match plan with these tools (see [step 8](#8-optional-install-the-tactical-analysis-skill)).
+O repositório também traz uma **skill** para o Claude, `skills/fm-tactical-analysis`, que conduz o modelo por uma
+análise tática completa e um plano de jogo com essas ferramentas (veja o
+[passo 8](#8-opcional-instalar-a-skill-de-análise-tática)).
 
-## Safety
+## Segurança
 
-- **Reads don't change your game.** Two small exceptions: `search_database` types its text into the game's search box,
-  and `get_team` briefly makes the team it reads the game's current team, then puts yours back. The API handles one
-  request at a time, so nothing else reads or writes while another team is the current one.
-- **Every change is a dry run first.** The tools that change something (`set_tactic`, `run_player_search`,
+- **Leituras não alteram o seu jogo.** Duas pequenas exceções: o `search_database` digita o texto na caixa de busca do
+  jogo, e o `get_team` torna por um instante o time que ele lê o time atual do jogo, e depois volta para o seu. A API
+  atende uma requisição por vez, então nada mais lê ou escreve enquanto outro time é o atual.
+- **Toda alteração é primeiro uma simulação.** As ferramentas que alteram algo (`set_tactic`, `run_player_search`,
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
-  `create_shortlist`, `offer_trials`, `end_trials`, `set_training`) only check and describe the change unless they're called with
-  `apply: true`. Their descriptions tell the AI to ask you before applying.
-- **Scouting shows its cost first.** Scouting has no price up front: it costs travel and expenses as the scout works.
-  The dry runs of `scout_player` and `scout_team` show the season's scouting budget (spent and left) and the game's own
-  confirmation message, and the game's warnings block the change. `scout_team`, `offer_trials` and `end_trials` only
-  apply with the number of players you agreed to: if the plan has changed since the dry run, nothing is sent.
-- **No changes during a match.** The plugin refuses every change while a match is being played, and when it can't
-  tell whether one is.
-- **Web pages can't change your game.** The plugin only takes a change as a POST with its own header, which a page
-  open in your browser can't send to it. The API and Seq listen on this machine only.
-- **Your saves are left alone.** No tool saves the game, continues to the next day, or opens or closes a save. The
-  plugin has endpoints that can: `/continue` presses the Continue button, and `/load` and `/quit` open and quit one
-  save of your choice, a copy for an AI to experiment on alone (see [Configuration](#configuration)). None of them is
-  exposed as a tool, and each needs `confirm=true`. `/load` also needs `supervised=true`: only run it with someone
-  watching the game. On 27.0.1 it has opened the most recent save instead of the copy; `/session` then warns, and
-  whoever watches quits or plays that save.
-- **Hidden data only on request.** Hidden attributes and current/potential ability are only read when asked for
-  (`includeHidden`), and the game masks them unless you have the In-Game Editor.
+  `create_shortlist`, `offer_trials`, `end_trials`, `set_training`) apenas verificam e descrevem a alteração, a menos
+  que sejam chamadas com `apply: true`. As descrições delas instruem a IA a pedir a sua confirmação antes de aplicar.
+- **A observação mostra o custo antes.** A observação não tem preço antecipado: ela custa viagens e despesas conforme o
+  olheiro trabalha. As simulações de `scout_player` e `scout_team` mostram o orçamento de observação da temporada
+  (gasto e restante) e a mensagem de confirmação do próprio jogo, e os avisos do jogo bloqueiam a alteração.
+  `scout_team`, `offer_trials` e `end_trials` só aplicam com o número de jogadores que você aprovou: se o plano mudou
+  desde a simulação, nada é enviado.
+- **Nenhuma alteração durante uma partida.** O plugin recusa qualquer alteração enquanto uma partida está sendo jogada,
+  e também quando não consegue saber se há uma.
+- **Páginas da web não conseguem alterar o seu jogo.** O plugin só aceita uma alteração como POST com um cabeçalho
+  próprio, que uma página aberta no seu navegador não consegue enviar a ele. A API e o Seq só escutam nesta máquina.
+- **Os seus saves ficam intocados.** Nenhuma ferramenta salva o jogo, avança para o dia seguinte, ou abre ou fecha um
+  save. O plugin tem endpoints que fazem isso: `/continue` aperta o botão Continuar, e `/load` e `/quit` abrem e fecham
+  um save escolhido por você, uma cópia para uma IA fazer experimentos sozinha (veja [Configuração](#configuração)).
+  Nenhum deles é exposto como ferramenta, e cada um exige `confirm=true`. O `/load` também exige `supervised=true`: só
+  use com alguém acompanhando o jogo. Na 27.0.1 ele já abriu o save mais recente em vez da cópia; o `/session` então
+  avisa, e quem estiver acompanhando fecha ou joga esse save.
+- **Dados ocultos só se pedir.** Os atributos ocultos e a habilidade atual/potencial só são lidos quando solicitados
+  (`includeHidden`), e o jogo os mascara, a menos que você tenha o In-Game Editor.
 
-## Requirements
+## Requisitos
 
-- **Windows 10 or 11**, with **Football Manager 27 on Steam**. Built and tested on game version 27.0.0.2493426; on
-  27.0.1.2494769 the plugin loads and the tools read the game, while changes haven't been tried yet.
-- **[BepInEx 6](https://builds.bepinex.dev/projects/bepinex_be), IL2CPP build.** Tested with 6.0.0-be.791; the setup
-  below links that build.
-- **[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).** It builds the plugin and runs the API and the
-  MCP server.
-- **[Git](https://git-scm.com/downloads)**, to get the code.
-- **An MCP client:** [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), Claude Desktop, Codex or
-  another.
-- Optional: **[Docker Desktop](https://www.docker.com/products/docker-desktop/)**, to run the API in a container
-  instead.
+- **Windows 10 ou 11**, com o **Football Manager 27 na Steam**. Desenvolvido e testado originalmente na versão
+  27.0.0.2493426; na 27.0.1.2494769 o plugin carrega e as ferramentas leem o jogo, mas as alterações ainda não foram
+  testadas. Neste fork, testado na **27.1.1.2511875** (Unity 6000.3.18f1): leituras funcionando, alterações ainda não
+  testadas.
+- **[BepInEx 6](https://builds.bepinex.dev/projects/bepinex_be), build IL2CPP.** Testado com a 6.0.0-be.791 (a
+  instalação abaixo aponta para essa build) e, neste fork, com a 6.0.0-be.785. Se você já tem um BepInEx 6 IL2CPP
+  funcionando no jogo, não precisa trocá-lo pela be.791.
+- **[SDK do .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0).** Ele compila o plugin e roda a API e o
+  servidor MCP.
+- **[Git](https://git-scm.com/downloads)**, para baixar o código.
+- **Um cliente MCP:** [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), Claude Desktop, Codex ou
+  outro.
+- Opcional: **[Docker Desktop](https://www.docker.com/products/docker-desktop/)**, para rodar a API num contêiner.
 
-## Setup
+## Instalação
 
-About 20 minutes, most of it the game's first start with BepInEx. Each step ends with a check: if it fails, see
-[Troubleshooting](#troubleshooting) before going on.
+Cerca de 20 minutos, a maior parte na primeira abertura do jogo com o BepInEx. Cada passo termina com uma verificação:
+se ela falhar, veja [Solução de problemas](#solução-de-problemas) antes de continuar.
 
-> **Setting up with an AI?** Point your assistant at this README. Every step is a command or a file change it can do
-> for you, and every check is something it can run.
+> **Vai instalar com a ajuda de uma IA?** Aponte o seu assistente para este README. Cada passo é um comando ou uma
+> alteração de arquivo que ele pode fazer por você, e cada verificação é algo que ele pode executar.
 
-The commands are for PowerShell. The examples assume the default Steam folder,
-`C:\Program Files (x86)\Steam\steamapps\common\Football Manager 27`. To find yours: in Steam, right-click
-Football Manager 27 > **Manage** > **Browse local files**.
+Os comandos são para o PowerShell. Os exemplos assumem a pasta padrão da Steam,
+`C:\Program Files (x86)\Steam\steamapps\common\Football Manager 27`. Para achar a sua: na Steam, clique com o botão
+direito em Football Manager 27 > **Gerenciar** > **Ver arquivos locais**.
 
-### 1. Install BepInEx into the game
+### 1. Instalar o BepInEx no jogo
 
-1. Close Football Manager.
-2. Download BepInEx 6.0.0-be.791 for IL2CPP, 64-bit Windows:
+Se você já tem um BepInEx 6 IL2CPP funcionando no jogo (por exemplo, a be.785), pule para o passo 2 ou 3.
+
+1. Feche o Football Manager.
+2. Baixe o BepInEx 6.0.0-be.791 para IL2CPP, Windows 64 bits:
    [BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.791+b782da4.zip](https://builds.bepinex.dev/projects/bepinex_be/791/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.791%2Bb782da4.zip)
-3. Extract the zip **into the game folder**, next to `fm.exe`. Don't extract it into a subfolder.
+3. Extraia o zip **na pasta do jogo**, ao lado do `fm.exe`. Não extraia numa subpasta.
 
-**Check:** the game folder now has a `BepInEx` folder, a `dotnet` folder, `doorstop_config.ini` and `winhttp.dll`
-next to `fm.exe`.
+**Verificação:** a pasta do jogo agora tem uma pasta `BepInEx`, uma pasta `dotnet`, o `doorstop_config.ini` e o
+`winhttp.dll` ao lado do `fm.exe`.
 
-### 2. Start the game once
+### 2. Abrir o jogo uma vez
 
-1. Start Football Manager 27 from Steam as usual.
-2. Wait. The first start with BepInEx takes several minutes: BepInEx downloads Unity's base libraries and generates
-   the "interop" assemblies the plugin is built against. The game window can look stuck while it works.
-3. When the game's start screen appears, quit the game.
+1. Abra o Football Manager 27 pela Steam, como de costume.
+2. Aguarde. A primeira abertura com o BepInEx leva vários minutos: o BepInEx baixa as bibliotecas base da Unity e gera
+   os assemblies de "interop" contra os quais o plugin é compilado. A janela do jogo pode parecer travada enquanto isso.
+3. Quando a tela inicial do jogo aparecer, feche o jogo.
 
-**Check:** `BepInEx\interop` in the game folder holds about 180 `.dll` files, among them `FM.UI.dll` and `SI.UI.dll`.
-`BepInEx\LogOutput.log` starts with a line like `BepInEx 6.0.0-be.791 - fm`.
+**Verificação:** a pasta `BepInEx\interop` dentro da pasta do jogo tem cerca de 180 arquivos `.dll`, entre eles
+`FM.UI.dll` e `SI.UI.dll`. O `BepInEx\LogOutput.log` começa com uma linha como `BepInEx 6.0.0-be.791 - fm` (ou a sua
+versão, por exemplo `6.0.0-be.785`).
 
-### 3. Get the code
+### 3. Baixar o código
 
 ```powershell
-git clone https://github.com/FootballManagerMCP/FootballManagerMCP.git C:\Code\MCPFM
+git clone https://github.com/leoferolive/FootballManagerMCP.git C:\Code\MCPFM
 cd C:\Code\MCPFM
 ```
 
-Any folder works; the rest of this guide uses `C:\Code\MCPFM`.
+Qualquer pasta serve; o resto deste guia usa `C:\Code\MCPFM`.
 
-**Check:** `dotnet --list-sdks` lists a `10.0` SDK.
+**Verificação:** `dotnet --list-sdks` lista um SDK `10.0`.
 
-### 4. Build and install the plugin
+### 4. Compilar e instalar o plugin
 
-With the game **closed**:
+Com o jogo **fechado**:
 
 ```powershell
 dotnet build src\Plugin\FootballManager.Plugin
 ```
 
-The build copies the plugin to `BepInEx\plugins\MCPFM\FootballManager.Plugin.dll` in the game folder.
+A compilação copia o plugin para `BepInEx\plugins\MCPFM\FootballManager.Plugin.dll` na pasta do jogo.
 
-- If the game is somewhere else, give its folder:
+- Se o jogo estiver em outro lugar, informe a pasta dele:
   `dotnet build src\Plugin\FootballManager.Plugin -p:FM27Dir="D:\SteamLibrary\steamapps\common\Football Manager 27"`
-- If the build warns that it couldn't copy the file, the game is still running: close it and build again.
-- If it says access is denied, open PowerShell as administrator and build again.
+- Se a compilação avisar que não conseguiu copiar o arquivo, o jogo ainda está aberto: feche-o e compile de novo.
+- Se aparecer acesso negado, abra o PowerShell como administrador e compile de novo.
+- Se der o erro NuGet NU1100 ("Não foi possível resolver Microsoft.NETCore.App.Ref (= 6.0.36)"), veja
+  [Solução de problemas](#solução-de-problemas).
 
-**Check:** `BepInEx\plugins\MCPFM\FootballManager.Plugin.dll` exists in the game folder.
+**Verificação:** `BepInEx\plugins\MCPFM\FootballManager.Plugin.dll` existe na pasta do jogo.
 
-### 5. Start the game and check the plugin
+### 5. Abrir o jogo e verificar o plugin
 
-1. Start Football Manager 27 and load your career save.
-2. Open <http://localhost:5121/status> in a browser, or run `curl.exe http://localhost:5121/status`.
+1. Abra o Football Manager 27 e carregue o save da sua carreira.
+2. Abra <http://localhost:5121/status> num navegador, ou rode `curl.exe http://localhost:5121/status`.
 
-**Check:** the page starts with `bridge: MCPFM Bridge 0.13.0`. `BepInEx\LogOutput.log` has a line
+**Verificação:** a página começa com `bridge: MCPFM Bridge 0.13.0`. O `BepInEx\LogOutput.log` tem uma linha
 `Listening on http://localhost:5121/`.
 
-### 6. Start the API
+### 6. Iniciar a API
 
-The API has to run whenever you use the tools. Pick one way.
+A API precisa estar rodando sempre que você usar as ferramentas. Escolha uma forma.
 
-**Option A, with .NET (simplest).** In a terminal you leave open:
+**Opção A, com .NET (a mais simples).** Num terminal que você deixa aberto:
 
 ```powershell
 cd C:\Code\MCPFM
 dotnet run --project src\FootballManager\FootballManager.Api
 ```
 
-**Option B, with Docker.** It runs in the background and starts again with Docker:
+**Opção B, com Docker.** Roda em segundo plano e inicia de novo junto com o Docker:
 
 ```powershell
 cd C:\Code\MCPFM
 docker compose up -d --build footballmanager-api
 ```
 
-`docker compose up -d seq` adds [Seq](https://datalust.co/seq), a log viewer at <http://localhost:5342>. It's
-optional.
+`docker compose up -d seq` adiciona o [Seq](https://datalust.co/seq), um visualizador de logs em
+<http://localhost:5342>. É opcional.
 
-**Check:** `curl.exe http://localhost:5120/health` answers `Healthy`. With your save loaded,
-`curl.exe http://localhost:5120/api/v1/squad` returns your squad as JSON.
+**Verificação:** `curl.exe http://localhost:5120/health` responde `Healthy`. Com o seu save carregado,
+`curl.exe http://localhost:5120/api/v1/squad` retorna o seu elenco em JSON.
 
-### 7. Connect your AI client
+### 7. Conectar o seu cliente de IA
 
-Build the MCP server once first, so the client doesn't time out waiting for the first build:
+Compile o servidor MCP uma vez antes, para que o cliente não estoure o tempo limite esperando a primeira compilação:
 
 ```powershell
 cd C:\Code\MCPFM
 dotnet build src\McpServer
 ```
 
-Then add it to your client. It starts the server itself.
+Depois adicione-o ao seu cliente. O próprio cliente inicia o servidor.
 
 **Claude Code:**
 
@@ -233,20 +268,29 @@ Then add it to your client. It starts the server itself.
 claude mcp add --scope user football-manager -- dotnet run --project C:\Code\MCPFM\src\McpServer
 ```
 
-**Claude Desktop:** add this to `%APPDATA%\Claude\claude_desktop_config.json`, then restart Claude Desktop:
+**Claude Desktop:** adicione isto ao `%APPDATA%\Claude\claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
     "football-manager": {
-      "command": "dotnet",
-      "args": ["run", "--project", "C:\\Code\\MCPFM\\src\\McpServer"]
+      "command": "C:\\Program Files\\dotnet\\dotnet.exe",
+      "args": ["run", "--project", "C:\\Code\\MCPFM\\src\\McpServer", "--no-build"]
     }
   }
 }
 ```
 
-**Codex:** add this to `%USERPROFILE%\.codex\config.toml`:
+- Use o caminho completo do `dotnet.exe`: o Claude Desktop nem sempre encontra o `dotnet` pelo PATH. O `--no-build`
+  usa a compilação que você acabou de fazer e evita o tempo limite na inicialização; compile de novo
+  (`dotnet build src\McpServer`) depois de atualizar o código.
+- O Claude Desktop instalado pela Microsoft Store (MSIX) pode ler a configuração de
+  `%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude\claude_desktop_config.json` em vez do caminho acima.
+  Se o servidor não aparecer, edite esse arquivo.
+- Depois de editar, feche o Claude Desktop por completo pelo ícone na bandeja do sistema (fechar a janela não basta) e
+  abra de novo.
+
+**Codex:** adicione isto ao `%USERPROFILE%\.codex\config.toml`:
 
 ```toml
 [mcp_servers.football-manager]
@@ -254,119 +298,153 @@ command = "dotnet"
 args = ["run", "--project", "C:\\Code\\MCPFM\\src\\McpServer"]
 ```
 
-**Other clients:** register a stdio server with the command `dotnet` and the arguments
+**Outros clientes:** registre um servidor stdio com o comando `dotnet` e os argumentos
 `run --project C:\Code\MCPFM\src\McpServer`.
 
-Some changes take a while: writing a whole tactic can take a minute or two. If your client limits how long a tool
-call may run, allow at least three minutes.
+Algumas alterações demoram: gravar uma tática inteira pode levar um ou dois minutos. Se o seu cliente limita quanto
+tempo uma chamada de ferramenta pode durar, permita pelo menos três minutos.
 
-**Check:** your client lists the `football-manager` server with its tools (in Claude Code, run `/mcp`).
+**Verificação:** o seu cliente lista o servidor `football-manager` com as ferramentas dele (no Claude Code, rode
+`/mcp`).
 
-### 8. Optional: install the tactical analysis skill
+### 8. Opcional: instalar a skill de análise tática
 
-For Claude Code, copy the skill into your personal skills folder:
+No Claude Code, copie a skill para a sua pasta pessoal de skills:
 
 ```powershell
 Copy-Item -Recurse C:\Code\MCPFM\skills\fm-tactical-analysis $HOME\.claude\skills\
 ```
 
-**Check:** in a new Claude Code session, asking "review my tactics" makes Claude use the `fm-tactical-analysis` skill.
+**Verificação:** numa nova sessão do Claude Code, pedir "analise as minhas táticas" faz o Claude usar a skill
+`fm-tactical-analysis`.
 
-### 9. First conversation
+### 9. Primeira conversa
 
-With the game running, your save loaded and the API started, ask your assistant:
+Com o jogo aberto, o seu save carregado e a API iniciada, peça ao seu assistente:
 
-- "Show me my squad."
-- "Which of my tactic slots suits this squad best?"
-- "Scout my next opponent."
+- "Mostre o meu elenco."
+- "Qual dos meus slots de tática combina melhor com este elenco?"
+- "Observe o meu próximo adversário."
 
-## Updating
+## Atualização
 
-**After pulling new code:**
+**Depois de baixar código novo (`git pull`):**
 
-1. Close the game and rebuild the plugin (step 4).
-2. Restart the API: stop and rerun `dotnet run`, or rerun `docker compose up -d --build footballmanager-api`.
-3. Reconnect the MCP server in your client (in Claude Code: `/mcp`, then reconnect `football-manager`).
+1. Feche o jogo e compile o plugin de novo (passo 4).
+2. Reinicie a API: pare e rode o `dotnet run` de novo, ou rode de novo `docker compose up -d --build footballmanager-api`.
+3. Reconecte o servidor MCP no seu cliente (no Claude Code: `/mcp`, depois reconecte o `football-manager`). Se você usa
+   `--no-build` no Claude Desktop, rode `dotnet build src\McpServer` antes.
 
-**After a game update:** BepInEx regenerates its interop assemblies on the next start, which takes a few minutes again.
-Then close the game and rebuild the plugin (step 4). A game update can change what the game exposes, so some tools may
-stop working until MCPFM is updated.
+**Depois de uma atualização do jogo:** o BepInEx gera de novo os assemblies de interop na próxima abertura, o que leva
+alguns minutos outra vez. Depois feche o jogo e compile o plugin de novo (passo 4). Uma atualização do jogo pode mudar
+o que o jogo expõe, então algumas ferramentas podem parar de funcionar até o MCPFM ser atualizado.
 
-## Configuration
+## Configuração
 
-**The plugin** writes its settings to `BepInEx\config\mcpfm.bridge.cfg` in the game folder on its first start:
+**O plugin** grava as configurações dele em `BepInEx\config\mcpfm.bridge.cfg`, na pasta do jogo, na primeira
+abertura:
 
-| Setting | Default | What it is |
+| Configuração | Padrão | O que é |
 |---|---|---|
-| `[Bridge] Port` | `5121` | The localhost port the API talks to the game on |
-| `[Session] InvestigationSave` | `MCPFM investigation` | The only save the plugin's `/load` endpoint opens and `/quit` closes: a copy of a career in your games folder, named without `.fm`, for an AI to experiment on alone. Your other saves are never opened or closed |
+| `[Bridge] Port` | `5121` | A porta em localhost pela qual a API conversa com o jogo |
+| `[Session] InvestigationSave` | `MCPFM investigation` | O único save que o endpoint `/load` do plugin abre e o `/quit` fecha: uma cópia de uma carreira na sua pasta de jogos salvos, com o nome sem `.fm`, para uma IA fazer experimentos sozinha. Os seus outros saves nunca são abertos nem fechados |
 
-**The API** reads `src\FootballManager\FootballManager.Api\appsettings.json`, or environment variables:
+**A API** lê `src\FootballManager\FootballManager.Api\appsettings.json`, ou variáveis de ambiente:
 
-| Setting | Default | What it is |
+| Configuração | Padrão | O que é |
 |---|---|---|
-| `InfrastructureSettings__GameBridgeBaseUrl` | `http://localhost:5121` | Where the plugin answers. Change the port here if you changed the plugin's |
-| `InfrastructureSettings__TimeoutSeconds` | `60` | How long the API waits for one answer from the game |
-| `Seq__ServerUrl` | `http://localhost:5341` | Where to send logs, if a Seq server runs. Without one, logs only go to the console. The compose file's Seq answers on `http://localhost:5342` (the API container already points to it) |
+| `InfrastructureSettings__GameBridgeBaseUrl` | `http://localhost:5121` | Onde o plugin responde. Mude a porta aqui se você mudou a do plugin |
+| `InfrastructureSettings__TimeoutSeconds` | `60` | Quanto tempo a API espera por uma resposta do jogo |
+| `Seq__ServerUrl` | `http://localhost:5341` | Para onde enviar os logs, se houver um servidor Seq rodando. Sem ele, os logs só vão para o console. O Seq do arquivo compose responde em `http://localhost:5342` (o contêiner da API já aponta para ele) |
 
-The API listens on port 5120. The MCP server expects it there.
+A API escuta na porta 5120. O servidor MCP espera encontrá-la lá.
 
-**The game folder** for the plugin build is the `FM27Dir` build property (step 4).
+**A pasta do jogo** usada na compilação do plugin é a propriedade de build `FM27Dir` (passo 4).
 
-## Troubleshooting
+## Solução de problemas
 
-**A tool fails with "The Football Manager API isn't answering on http://localhost:5120"**
-The MCP server can't reach the API. Start it (step 6): `docker compose up -d` from the repo folder, or
-`dotnet run --project src\FootballManager\FootballManager.Api`. Check that <http://localhost:5120/health> answers.
+**Uma ferramenta falha com "The Football Manager API isn't answering on http://localhost:5120"**
+O servidor MCP não consegue falar com a API. Inicie-a (passo 6): `docker compose up -d` na pasta do repositório, ou
+`dotnet run --project src\FootballManager\FootballManager.Api`. Confira se <http://localhost:5120/health> responde.
 
-**A tool fails with "Football Manager isn't answering on ..."**
-The API can't reach the plugin. Check that the game is running, that <http://localhost:5121/status> answers, and that
-a save is loaded: the plugin only reads a loaded career.
+**Uma ferramenta falha com "Football Manager isn't answering on ..."**
+A API não consegue falar com o plugin. Confira se o jogo está aberto, se <http://localhost:5121/status> responde e se
+há um save carregado: o plugin só lê uma carreira carregada.
 
-**`/status` doesn't answer**
-- Look in `BepInEx\LogOutput.log` in the game folder for `MCPFM Bridge` and any error near it.
-- No BepInEx lines at all: BepInEx isn't installed in the right folder. `winhttp.dll` must be next to `fm.exe`.
-- BepInEx runs but no `MCPFM Bridge`: the plugin isn't in `BepInEx\plugins\MCPFM\`. Rebuild it with the game closed.
+**O `/status` não responde**
+- Procure no `BepInEx\LogOutput.log`, na pasta do jogo, por `MCPFM Bridge` e por algum erro perto dessa linha.
+- Nenhuma linha do BepInEx: o BepInEx não está instalado na pasta certa. O `winhttp.dll` precisa estar ao lado do
+  `fm.exe`.
+- O BepInEx roda, mas não aparece `MCPFM Bridge`: o plugin não está em `BepInEx\plugins\MCPFM\`. Compile-o de novo com
+  o jogo fechado.
 
-**The plugin build can't find `BepInEx.Core.dll` or a `.dll` under `interop`**
-BepInEx isn't installed, or the game hasn't been started once with it (steps 1 and 2), or the game is in another
-folder: pass `-p:FM27Dir=...` (step 4).
+**A compilação do plugin não encontra o `BepInEx.Core.dll` ou um `.dll` dentro de `interop`**
+O BepInEx não está instalado, ou o jogo ainda não foi aberto uma vez com ele (passos 1 e 2), ou o jogo está em outra
+pasta: passe `-p:FM27Dir=...` (passo 4).
 
-**The build warns that it couldn't copy `FootballManager.Plugin.dll`**
-The game is running and has the plugin loaded. Close the game and build again.
+**A compilação do plugin dá centenas de erros CS0656 (`NullableAttribute..ctor` ausente)**
+Acontece com o BepInEx 6.0.0-be.785, cujo `UnityEngine.CoreModule.dll` de interop expõe um
+`System.Runtime.CompilerServices.NullableAttribute` público. Este fork já corrige isso com
+`src/Plugin/FootballManager.Plugin/NullableAttributes.cs`; se você vir esses erros, confira se está compilando o
+código deste fork.
 
-**A tool fails with a 503 and "no save loaded" or similar**
-Load your career first. Tools that read a match or a team need the save fully loaded, past the loading screen.
+**Erro NuGet NU1100: "Não foi possível resolver Microsoft.NETCore.App.Ref (= 6.0.36)"**
+Não há nenhuma fonte do NuGet configurada na sua máquina. Adicione a fonte oficial e compile de novo:
 
-**A change is refused: "A match is being played"**
-Wait until the match is over. Changes are blocked during matches on purpose.
+```powershell
+dotnet nuget add source https://api.nuget.org/v3/index.json -n nuget.org
+```
 
-**The API in Docker can't reach the game**
-The container reaches the game through `host.docker.internal`, and the plugin only answers requests addressed to
-`localhost`. `docker-compose.yml` sets both; keep those two lines if you edit it.
+**A compilação avisa que não conseguiu copiar o `FootballManager.Plugin.dll`**
+O jogo está aberto e com o plugin carregado. Feche o jogo e compile de novo.
 
-**Your client doesn't list the tools, or times out starting the server**
-Build the MCP server first (`dotnet build src\McpServer`), check the path in your client's configuration, then
-reconnect or restart the client.
+**O jogo fecha sozinho com "Stack overflow." no `BepInEx\ErrorLog.log`**
+Se o log também tem muitas linhas com `SI.Bindable.SIText::set_text`, outro plugin que intercepta o `SIText.set_text`
+(por exemplo, plugins de tradução como o TraducaoLog) entrou em loop. Não é causado pelo MCPFM. Desative esse plugin
+renomeando o `.dll` dele para `.dll.off` em `BepInEx\plugins\`.
 
-**Port already in use**
-Change the plugin's port in `mcpfm.bridge.cfg` and `InfrastructureSettings__GameBridgeBaseUrl` to match.
+**Os acentos aparecem quebrados (`�`) no terminal**
+A API retorna UTF-8 correto. O problema é a codificação do console (por exemplo, ao usar `curl.exe` no PowerShell), não
+os dados.
 
-## Known limits
+**Uma ferramenta falha com um 503 e "no save loaded" ou algo parecido**
+Carregue a sua carreira primeiro. As ferramentas que leem uma partida ou um time precisam do save totalmente carregado,
+depois da tela de carregamento.
 
-- **Windows and Steam only**, tested on 27.0.0.2493426 (reads also on 27.0.1.2494769) with the game in French. The
-  tools use the game's ids rather than its text, so other languages should work, but they haven't been tested.
-- **Game updates can break it** (see [Updating](#updating)).
-- **Some data is the game's, as it keeps it.** Teams far from your competitions have few match numbers. A substitute's
-  position is the one of the slot he took: a reshuffle after a change isn't recorded. A competition's stats screen
-  keeps each stat's top 100 players for the current season only, and only for leagues the game plays out in full.
-- **First teams only, as tested.** After reading another team, `get_team` puts back your club's first team. If you
-  manage a B team, a youth team or a national team, check your team after using it.
-- **Not yet covered:** training positions and roles, replying to messages, making transfer or contract offers,
-  continuing the game and match days.
-- **Tests stop at the plugin.** Everything that talks to the game itself is checked by hand, in the game.
+**Uma alteração é recusada: "A match is being played"**
+Espere a partida terminar. As alterações são bloqueadas durante as partidas de propósito.
 
-## Development
+**A API no Docker não consegue falar com o jogo**
+O contêiner chega ao jogo por `host.docker.internal`, e o plugin só responde a requisições endereçadas a `localhost`.
+O `docker-compose.yml` configura as duas coisas; mantenha essas duas linhas se for editá-lo.
+
+**O seu cliente não lista as ferramentas, ou estoura o tempo limite ao iniciar o servidor**
+Compile o servidor MCP antes (`dotnet build src\McpServer`), confira o caminho na configuração do seu cliente e depois
+reconecte ou reinicie o cliente. No Claude Desktop, use o caminho completo do `dotnet.exe`, confira se está editando o
+arquivo de configuração certo (a versão da Microsoft Store usa outro caminho) e feche o app pela bandeja do sistema
+antes de abrir de novo (veja o [passo 7](#7-conectar-o-seu-cliente-de-ia)).
+
+**Porta já em uso**
+Mude a porta do plugin no `mcpfm.bridge.cfg` e o `InfrastructureSettings__GameBridgeBaseUrl` para combinar.
+
+## Limitações conhecidas
+
+- **Só Windows e Steam.** O projeto original foi testado na 27.0.0.2493426 (leituras também na 27.0.1.2494769) com o
+  jogo em francês. Neste fork, as leituras foram testadas na 27.1.1.2511875 com o jogo em Português (Portugal); as
+  alterações ainda não. As ferramentas usam os ids do jogo, e não o texto dele, então outros idiomas devem funcionar,
+  mas não foram testados.
+- **Atualizações do jogo podem quebrá-lo** (veja [Atualização](#atualização)).
+- **Alguns dados são os do jogo, do jeito que ele os guarda.** Times distantes das suas competições têm poucos números
+  de partida. A posição de um reserva que entrou é a do lugar que ele assumiu: uma reorganização depois de uma
+  substituição não é registrada. A tela de estatísticas de uma competição guarda os 100 melhores jogadores de cada
+  estatística apenas da temporada atual, e só para as ligas que o jogo simula por completo.
+- **Só times principais, pelo que foi testado.** Depois de ler outro time, o `get_team` volta para o time principal do
+  seu clube. Se você treina um time B, um time de base ou uma seleção, confira o seu time depois de usá-lo.
+- **Ainda não coberto:** posições e funções de treino, responder mensagens, fazer propostas de transferência ou de
+  contrato, avançar o jogo e os dias de jogo.
+- **Os testes param no plugin.** Tudo o que conversa com o próprio jogo é verificado à mão, dentro do jogo.
+
+## Desenvolvimento
 
 ```
 src/
@@ -381,38 +459,48 @@ tests/FootballManager.Tests/         Tests of everything that runs without the g
 skills/                              Claude skills that use the tools
 ```
 
-- **The plugin is a generic pipe.** It reads any property path the game's screens bind (`/get`), writes values
-  (`/set`), sends the game's own events (`/native`), and records what the game's screens send while you click
-  (`/events`), which is how features are found. Any unknown path, such as <http://localhost:5121/help>, lists every
-  endpoint. Recordings redact secrets and account ids the game passes around.
-- **Which paths make up a feature lives in the API**, in the Infrastructure clients and their constants. Mappings use
-  Mapster.
-- **Swagger:** the API in Development mode (as `dotnet run` starts it) serves it at <http://localhost:5120/swagger>.
-- **Build everything:** `dotnet build MCPFM.slnx`. The plugin needs the game with BepInEx and says so if they're
-  missing; its copy to the game folder warns if the game is running (`-p:SkipDeploy=true` only builds it).
-- **Tests:** `dotnet test tests/FootballManager.Tests` covers the mappings, the football logic (lineup pairing,
-  substitutions, positions, team lookup) and the services against fake game clients: count guards, skips, partial
-  runs, bench checks, and that writes reach the plugin as it requires. Nothing needs the game. CI
-  (`.github/workflows/ci.yml`) builds and tests everything but the plugin, and builds the API's Docker image, on
-  every push to main and every pull request.
+Em resumo: o plugin do BepInEx (ponte HTTP para dentro do jogo, em .NET 6, o runtime que vem com o BepInEx); o modelo
+de futebol (Domain); os serviços com validação e lógica de futebol (Application); os clientes do plugin, que definem
+quais caminhos e eventos do jogo formam cada funcionalidade (Infrastructure); a API ASP.NET Core (.NET 10); as
+ferramentas MCP sobre a API (.NET 10); os testes de tudo o que roda sem o jogo (xUnit); e as skills do Claude que usam
+as ferramentas.
 
-## Roadmap
+- **O plugin é um cano genérico.** Ele lê qualquer caminho de propriedade que as telas do jogo vinculam (`/get`),
+  grava valores (`/set`), envia os eventos do próprio jogo (`/native`) e registra o que as telas do jogo enviam enquanto
+  você clica (`/events`), que é como as funcionalidades são descobertas. Qualquer caminho desconhecido, como
+  <http://localhost:5121/help>, lista todos os endpoints. As gravações ocultam segredos e ids de conta que o jogo passa
+  adiante.
+- **Quais caminhos formam uma funcionalidade fica na API**, nos clientes da Infrastructure e nas constantes deles. Os
+  mapeamentos usam o Mapster.
+- **Swagger:** a API em modo Development (como o `dotnet run` a inicia) o serve em <http://localhost:5120/swagger>.
+- **Compilar tudo:** `dotnet build MCPFM.slnx`. O plugin precisa do jogo com o BepInEx e avisa se eles estiverem
+  faltando; a cópia dele para a pasta do jogo avisa se o jogo estiver aberto (`-p:SkipDeploy=true` só compila).
+- **Testes:** `dotnet test tests/FootballManager.Tests` cobre os mapeamentos, a lógica de futebol (pareamento da
+  escalação, substituições, posições, busca de times) e os serviços contra clientes de jogo falsos: travas de
+  contagem, itens pulados, execuções parciais, verificações do banco de reservas, e se as gravações chegam ao plugin do
+  jeito que ele exige. Nada precisa do jogo. O CI (`.github/workflows/ci.yml`) compila e testa tudo menos o plugin, e
+  gera a imagem Docker da API, a cada push na main e a cada pull request.
 
-MCPFM started as a copilot: an assistant that reads your save and helps you decide. The goal is an AI that can
-manage a club on its own while you watch. Next up: training, replying to messages, and the match-day flow
-(continuing the game, team talks, in-match changes).
+## Roteiro
 
-## Contributing
+O MCPFM começou como um copiloto: um assistente que lê o seu save e ajuda você a decidir. O objetivo é uma IA capaz
+de dirigir um clube sozinha enquanto você assiste. Próximos passos: treino, responder mensagens e o fluxo do dia de
+jogo (avançar o jogo, preleções, alterações durante a partida).
 
-Issues and pull requests are welcome. Every change to `main` goes through a pull request: CI (the build and the
-tests) has to pass, and a maintainer reviews it.
+## Como contribuir
 
-- Run `dotnet test tests/FootballManager.Tests` before opening one, and add tests for logic that runs without the game.
-- A change to the plugin, or to how a tool reaches the game, can only be checked in the game: say in the pull request
-  what you tried, on which game version.
-- Follow the code around you: Mapster for every mapping, one type per file, braces on every `if`, and comments that
-  say what the game does and why.
+Issues e pull requests são bem-vindos. Para mudanças no MCPFM em si, prefira contribuir no
+[projeto original](https://github.com/FootballManagerMCP/FootballManagerMCP). Lá, toda mudança na `main` passa por um
+pull request: o CI (a compilação e os testes) precisa passar, e um mantenedor revisa.
 
-## Licence
+- Rode `dotnet test tests/FootballManager.Tests` antes de abrir um, e adicione testes para a lógica que roda sem o
+  jogo.
+- Uma mudança no plugin, ou em como uma ferramenta chega ao jogo, só pode ser verificada dentro do jogo: diga no pull
+  request o que você testou, e em qual versão do jogo.
+- Siga o código ao redor: Mapster para todo mapeamento, um tipo por arquivo, chaves em todo `if`, e comentários que
+  digam o que o jogo faz e por quê.
 
-[MIT](LICENSE)
+## Licença
+
+[MIT](LICENSE), a mesma do projeto original
+([FootballManagerMCP/FootballManagerMCP](https://github.com/FootballManagerMCP/FootballManagerMCP)).
