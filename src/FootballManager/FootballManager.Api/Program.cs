@@ -82,7 +82,9 @@ builder.Services.AddProblemDetails();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline
-if (app.Environment.IsDevelopment())
+// The Swagger page documents the whole API (and its calls change the game), so it is off unless asked for:
+// Swagger:Enabled=true, or the "Swagger" launch profile.
+if (app.Configuration.GetValue<bool>("Swagger:Enabled"))
 {
     app.UseSwagger();
     app.UseSwaggerUI();
@@ -92,6 +94,9 @@ app.UseSerilogRequestLogging();
 
 app.UseExceptionHandler();
 
+// Writes come only from the MCP server (see the middleware); the Host filter (AllowedHosts) comes before this one.
+app.UseMiddleware<RequireMcpClientForWrites>();
+
 // Reading another team switches the game's current team for a moment: requests to the game go one at a time.
 app.UseMiddleware<OneGameRequestAtATime>();
 
@@ -100,3 +105,6 @@ app.MapControllers();
 app.MapHealthChecks("/health");
 
 app.Run();
+
+// Lets the integration tests start the API in memory.
+public partial class Program;
