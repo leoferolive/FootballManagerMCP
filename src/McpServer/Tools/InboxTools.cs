@@ -14,7 +14,7 @@ public static class InboxTools
                  "flags the game sets: isImportant, isPriority, canReply (the game offers answers to pick in the " +
                  "message), hasReplied, isForwarded (a press article; source is where it was published). Also the " +
                  "inbox's total and how many are unread. Text is in the game's display language. This only reads: " +
-                 "it doesn't mark anything as read. Fails with a 503 when the game isn't running or no save is loaded.")]
+                 "it doesn't mark anything as read. Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetInbox(
         IHttpClientFactory httpFactory,
         [Description("Only the unread messages.")]

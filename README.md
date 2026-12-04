@@ -407,9 +407,16 @@ renomeando o `.dll` dele para `.dll.off` em `BepInEx\plugins\`.
 A API retorna UTF-8 correto. O problema é a codificação do console (por exemplo, ao usar `curl.exe` no PowerShell), não
 os dados.
 
-**Uma ferramenta falha com um 503 e "no save loaded" ou algo parecido**
+**Uma ferramenta falha com um erro e "no save loaded" ou algo parecido**
 Carregue a sua carreira primeiro. As ferramentas que leem uma partida ou um time precisam do save totalmente carregado,
 depois da tela de carregamento.
+
+**Como o cliente MCP mostra os erros**
+Toda falha da API (parâmetro inválido, partida inexistente, jogo fechado, API parada, erro interno) chega ao cliente como
+resultado com `isError: true` e uma mensagem curta, por exemplo `Invalid parameters - position: Unknown position 'XX'...`
+ou `No match was played on 1900-01-01. Use a date listed by get_matches.`. Se uma chamada passar de 3 minutos, a
+mensagem avisa que uma escrita pode ter sido aplicada em parte: confira o estado com `get_tactics` ou `get_training`
+antes de repetir.
 
 **Uma alteração é recusada: "A match is being played"**
 Espere a partida terminar. As alterações são bloqueadas durante as partidas de propósito.

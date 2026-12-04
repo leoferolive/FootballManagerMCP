@@ -17,7 +17,7 @@ public static class SquadTools
                  "too, with trialUntil, the day their trial ends (end_trials lets them go). Optionally each " +
                  "player's visible attributes (1-20), grouped as technical, mental, physical and goalkeeping; a range " +
                  "like '11-14' means scouting is incomplete. Text values (positions, roles, morale, personality) are in " +
-                 "the game's display language. Fails with a 503 when the game isn't running or no save is loaded.")]
+                 "the game's display language. Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetSquad(
         IHttpClientFactory httpFactory,
         [Description("Include every player's visible attributes. A much larger answer (around 20 KB for a full squad), " +
