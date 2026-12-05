@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using FootballManager.Api.Resources;
+using FootballManager.Application.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,6 +11,23 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        if (exception is GameIncompatibleException incompatible)
+        {
+            logger.LogWarning("Change refused, the game's ids don't match MCPFM's: {Message}", incompatible.Message);
+            httpContext.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+
+            await httpContext.Response.WriteAsJsonAsync(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status422UnprocessableEntity,
+                    Title = "The game is not compatible with this change.",
+                    Detail = incompatible.Message
+                },
+                (JsonSerializerOptions?)null, "application/problem+json", cancellationToken);
+
+            return true;
+        }
+
         logger.LogError(exception, "Unhandled exception for {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
         var problemDetails = new ProblemDetails
         {

@@ -14,6 +14,11 @@ public class OwnTeamTests
     private readonly FakeGame _game = new();
     private readonly GameBridge _bridge;
 
+    static OwnTeamTests()
+    {
+        FootballManager.Api.Mappings.MapsterSetup.Ensure();
+    }
+
     public OwnTeamTests()
     {
         var factory = Substitute.For<IHttpClientFactory>();
@@ -64,9 +69,11 @@ public class OwnTeamTests
 
         await _bridge.WriteAsync<object>("/set?path=X&value=1&confirm=true", CancellationToken.None);
 
-        Assert.Equal(2, _game.Requests.Count);
+        // The team is put back first, then the write's date is read (/write-check), then the write itself.
+        Assert.Equal(3, _game.Requests.Count);
         Assert.True(IsRestore(_game.Requests[0]));
-        Assert.Equal(HttpMethod.Post, _game.Methods[1]);
+        Assert.StartsWith("/write-check", _game.Requests[1]);
+        Assert.Equal(HttpMethod.Post, _game.Methods[2]);
     }
 
     [Fact]
@@ -155,7 +162,7 @@ public class OwnTeamTests
         var teams = new TeamsBridgeClient(
             _bridge, new GameVocabulary(_bridge), new DatabaseSearchBridgeClient(_bridge, new SearchedRecords()));
 
-        await teams.GetSeasonAsync(5);
+        await teams.GetSeasonAsync(5, []);
 
         // Only the one restore of the finally; nothing was lost before.
         Assert.Single(_game.Requests, IsRestore);
@@ -172,7 +179,7 @@ public class OwnTeamTests
             _bridge, new GameVocabulary(_bridge), new DatabaseSearchBridgeClient(_bridge, new SearchedRecords()));
         _game.FailRestoreOnly = true;
 
-        await Assert.ThrowsAsync<GameUnavailableException>(() => teams.GetSeasonAsync(5));
+        await Assert.ThrowsAsync<GameUnavailableException>(() => teams.GetSeasonAsync(5, []));
         Assert.True(_bridge.OwnTeamState.IsLost);
 
         _game.FailRestoreOnly = false;
@@ -249,7 +256,9 @@ public class OwnTeamTests
             }
 
             // Lists of teams hold one team (id 5); every other list is empty and every other record has no values.
-            var body = path.StartsWith("/enums", StringComparison.Ordinal)
+            var body = path.StartsWith("/write-check", StringComparison.Ordinal)
+                ? "{\"allowed\":true,\"date\":\"2028-07-11\"}"
+                : path.StartsWith("/enums", StringComparison.Ordinal)
                 ? "{" + string.Join(",", FootballManager.Infrastructure.Constants.TacticConstants.Enums.Select(name => $"\"{name}\":{{}}")) + "}"
                 : path.Contains("list=", StringComparison.Ordinal)
                 ? Uri.UnescapeDataString(path).Contains("TeamList", StringComparison.Ordinal)

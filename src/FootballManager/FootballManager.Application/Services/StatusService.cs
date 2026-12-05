@@ -14,13 +14,17 @@ public interface IStatusService
     /// status doesn't wait its turn, as it could wait on a request stuck on a game that doesn't answer.
     /// </summary>
     GameStatus BusyStatus();
+
+    /// <summary>
+    /// The full compatibility report: the game's version against the tested ones, and each id MCPFM sends checked against
+    /// the game's own names, asking the game again instead of using what was resolved before. Never fails because of the
+    /// game.
+    /// </summary>
+    Task<CompatibilityReport> GetCompatibilityAsync(CancellationToken cancellationToken = default);
 }
 
-public class StatusService(IStatusGameClient gameClient, KnownGameVersions knownVersions) : IStatusService
+public class StatusService(IStatusGameClient gameClient, IGameIdsClient idsClient, KnownGameVersions knownVersions) : IStatusService
 {
-    // The Continue button's state while the game works through the days.
-    private const string ProcessingState = "Processing";
-
     public GameStatus BusyStatus()
     {
         return new GameStatus
@@ -49,6 +53,11 @@ public class StatusService(IStatusGameClient gameClient, KnownGameVersions known
 
         var compatibility = CompatibilityOf(readings, warnings);
 
+        if (compatibility is not null)
+        {
+            ApplyIds(compatibility, await CheckIdsAsync(refresh: false, warnings, cancellationToken), warnings);
+        }
+
         // A settings typo leaves the user's build unknown; saying so lets the model explain why.
         if (knownVersions.Problems.Count > 0)
         {
@@ -72,6 +81,83 @@ public class StatusService(IStatusGameClient gameClient, KnownGameVersions known
             Compatibility = compatibility,
             Warnings = warnings
         };
+    }
+
+    public async Task<CompatibilityReport> GetCompatibilityAsync(CancellationToken cancellationToken = default)
+    {
+        var readings = await gameClient.ReadAsync(cancellationToken);
+        var warnings = new List<string>();
+
+        if (readings.Plugin.Reachable is not true)
+        {
+            warnings.Add("The plugin isn't answering: is Football Manager running with the MCPFM plugin installed?");
+        }
+
+        var compatibility = CompatibilityOf(readings, warnings);
+        var ids = readings.Plugin.Reachable is true ? await CheckIdsAsync(refresh: true, warnings, cancellationToken) : null;
+
+        if (compatibility is not null)
+        {
+            ApplyIds(compatibility, ids, warnings);
+        }
+
+        return new CompatibilityReport
+        {
+            Game = readings.Game,
+            PluginVersion = readings.Plugin.Version,
+            Compatibility = compatibility,
+            TestedVersions = knownVersions.All
+                .OrderBy(known => known.Version, StringComparer.Ordinal)
+                .Select(known => new KnownVersionInfo
+                {
+                    Version = known.Version,
+                    ReadsTested = known.ReadsTested,
+                    WritesTested = known.WritesTested,
+                    Note = known.Note
+                })
+                .ToList(),
+            Ids = ids,
+            Warnings = warnings
+        };
+    }
+
+    // The status never fails because of the game: whatever goes wrong with the ids leaves them out, with a warning.
+    private async Task<IdReport?> CheckIdsAsync(bool refresh, List<string> warnings, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await idsClient.CheckAsync(refresh, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            warnings.Add($"The ids MCPFM sends couldn't be checked against the game's names ({exception.Message}).");
+            return null;
+        }
+    }
+
+    // What the game's own names say about the ids MCPFM sends: only a summary here (the report has each one).
+    private static void ApplyIds(CompatibilityStatus compatibility, IdReport? ids, List<string> warnings)
+    {
+        if (ids is null)
+        {
+            return;
+        }
+
+        compatibility.Ids = ids.Summary;
+        compatibility.IdProblems = ids.Checks
+            .Where(check => check.State is IdState.Different or IdState.NotFound or IdState.NotChecked)
+            .Select(check => $"{check.Name}: {check.State}")
+            .ToList();
+
+        if (ids.Summary == "divergent")
+        {
+            warnings.Add("The game numbers some ids differently from what MCPFM was written for (compatibility.idProblems): "
+                         + "the game's numbers are used, but tell the user before applying changes.");
+        }
+        else if (ids.Summary == "unverified")
+        {
+            warnings.Add("Some ids MCPFM sends couldn't be checked against the game's names (compatibility.idProblems).");
+        }
     }
 
     private static IEnumerable<string> SaveWarnings(GameReadings readings)
@@ -139,12 +225,10 @@ public class StatusService(IStatusGameClient gameClient, KnownGameVersions known
         };
     }
 
-    // The plugin's WriteGuard refuses a change while a match is being played, and also when the game doesn't say
-    // whether one is (it fails closed). This applies the same rule to the answers read here; the guard itself runs on
-    // the game's main thread and only when a change is made, so it can't be asked without writing.
-    //
-    // It's stricter in one case: while the game is processing (the Continue button's state), changes are refused too,
-    // though the guard doesn't look at that yet. #17 moves the rule into the plugin, where it belongs.
+    // Whether a change would go through is the plugin's own verdict (its /write-check, the rule its write guard applies:
+    // the Continue state's allow-list, no match, a save loaded), so there's one rule and this only relays it. Without
+    // the plugin's answer (a plugin built before the endpoint, or a game too busy to answer) changes are reported
+    // refused: the status fails closed, as the guard does.
     private static WriteStatus WritesOf(GameReadings readings, bool loaded)
     {
         if (readings.Plugin.Reachable is not true)
@@ -162,17 +246,8 @@ public class StatusService(IStatusGameClient gameClient, KnownGameVersions known
             });
         }
 
-        if (readings.ContinueState == ProcessingState)
-        {
-            return Refused("The game is processing; wait for it to finish.");
-        }
-
-        return readings.LiveMatch switch
-        {
-            true => Refused("A match is being played; changes are refused until it's over."),
-            null => Refused("The game didn't say whether a match is being played, so a change would be refused."),
-            false => new WriteStatus { Allowed = true }
-        };
+        return readings.WriteCheck
+               ?? Refused("The plugin didn't say in time whether changes would be accepted (the game may be busy), so they are reported refused.");
     }
 
     private static WriteStatus Refused(string reason)

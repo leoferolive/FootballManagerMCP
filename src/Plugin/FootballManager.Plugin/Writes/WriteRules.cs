@@ -1,0 +1,96 @@
+namespace FootballManager.Plugin.Writes;
+
+// What the WriteGuard decides from what it read, with nothing of the game in it: the one place that says when a change
+// is let through. The plugin's /write-check answers with this verdict, and the API's status reports that answer
+// instead of keeping a rule of its own. This file is also compiled into the test project (it has no game references).
+//
+// The Continue button's state (ContinueFlowState, FM.UI.dll, FM 27.1.1) says where the game is in its flow. Only the
+// states listed here let a change through, so a state a game patch adds is refused until someone vets it here.
+internal static class WriteRules
+{
+    // The State is the Continue flow's step, not the screen on show: live, it read "Fixtures" while the button said
+    // "Resposta necessária" (a response needed). So these say what the flow is doing, not what the user sees. The
+    // game is idle in each of them: nothing runs in the background that a change could
+    // collide with. The ones near a match stay open on purpose: before the whistle is when the user wants to change the
+    // tactic (Tactics, SubmitTeam, SquadNumbers, PenaltyTakers); the match itself is still caught by IsLiveMatch.
+    // Allowed:
+    //   CanContinue          idle, nothing pending (seen live).
+    //   NeedAction           a decision is pending; the game is idle (to be confirmed in game).
+    //   NextUnreadMessage    idle, a message waits.
+    //   Messages             the inbox (seen live).
+    //   Tactics              the tactics screen before a match: the editing the tool exists for.
+    //   TeamNews             the team news screen before a match.
+    //   SubmitTeam           the lineup is still open, not yet submitted.
+    //   SquadNumbers, PenaltyTakers, Training, Fixtures, Results, CompetitionHub, CompetitionOverview, TransferHub,
+    //   DataHub, NewsForYou, NewsAggregator, AroundTheWorld, ManagerVacancies, YouthSetup
+    //                        steps of the continue flow or hubs (Fixtures seen live).
+    // Portal is left out until seen in game: its meaning is unknown.
+    // Everything else is refused, notably: Processing, Saving, NeedHumanManagerAndSaving, Waiting, Disabled (the game
+    // works or is blocked), MatchLoading, StepOntoThePitch, WarmUp, TeamTalk (the tactic is being frozen for the
+    // match, possibly before IsLiveMatch is true), Match, AttendMatch, SecondHalf, ExtraTime, Penalties,
+    // FullTimeTeamTalk, PostMatchReaction, TunnelInterview, PressConference, LeaveMatch, LatestScores,
+    // FullTimeMatchReport (match flow), OnHoliday, AddingHumanManager, NeedHumanManager (no manager acting), Portal (not
+    // seen in game yet), and any state not named above.
+    public static readonly IReadOnlySet<string> AllowedStates = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "CanContinue", "NeedAction", "NextUnreadMessage", "Messages", "Tactics", "TeamNews", "SubmitTeam", "SquadNumbers",
+        "PenaltyTakers", "Training", "Fixtures", "Results", "CompetitionHub", "CompetitionOverview", "TransferHub", "DataHub",
+        "NewsForYou", "NewsAggregator", "AroundTheWorld", "ManagerVacancies", "YouthSetup"
+    };
+
+    /// <param name="saveLoaded">False when the user's manager is a null reference: no career open.</param>
+    /// <param name="continueState">The Continue button's State; null when the game didn't answer.</param>
+    /// <param name="liveMatch">True during the user's match, false when none, null when the game didn't say.</param>
+    public static WriteVerdict Evaluate(bool saveLoaded, string? continueState, bool? liveMatch)
+    {
+        if (!saveLoaded)
+        {
+            return WriteVerdict.Refuse("No save is loaded: open a career save first.");
+        }
+
+        if (string.IsNullOrEmpty(continueState))
+        {
+            return WriteVerdict.Refuse("The game didn't say what it is doing (the Continue button's state), so nothing was written. Try again.");
+        }
+
+        if (!AllowedStates.Contains(continueState))
+        {
+            return WriteVerdict.Refuse(
+                $"The game is in the state '{continueState}' (processing, saving or in the match flow, or a state not known to be safe); "
+                + "writes are refused. Wait for it to return to CanContinue.");
+        }
+
+        return liveMatch switch
+        {
+            true => WriteVerdict.Refuse("A match is being played; writes are refused until it's over."),
+            null => WriteVerdict.Refuse("The game didn't say whether a match is being played, so nothing was written. Try again."),
+            false => WriteVerdict.Allow()
+        };
+    }
+
+    // For a long write that carries the date it began on: a Continue pressed meanwhile advanced the game, so what is
+    // left of the work may now be meant for another day. A date the game didn't give refuses (fails closed).
+    public static string? DateChange(string? expectedDate, string? currentDate)
+    {
+        if (string.IsNullOrEmpty(expectedDate))
+        {
+            return null;
+        }
+
+        if (string.IsNullOrEmpty(currentDate))
+        {
+            return "The game didn't say today's date, so a write that began on " + expectedDate + " can't be checked. Try again.";
+        }
+
+        return string.Equals(expectedDate, currentDate, StringComparison.Ordinal)
+            ? null
+            : $"The game's date changed from {expectedDate} to {currentDate} while this was being applied (the game advanced); the rest was not written.";
+    }
+}
+
+internal readonly record struct WriteVerdict(bool Allowed, string? Reason)
+{
+    public static WriteVerdict Allow() => new(true, null);
+
+    public static WriteVerdict Refuse(string reason) => new(false, reason);
+}

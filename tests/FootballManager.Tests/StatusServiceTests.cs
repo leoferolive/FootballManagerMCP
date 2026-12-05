@@ -9,11 +9,12 @@ namespace FootballManager.Tests;
 public class StatusServiceTests
 {
     private readonly IStatusGameClient _client = Substitute.For<IStatusGameClient>();
+    private readonly IGameIdsClient _ids = Substitute.For<IGameIdsClient>();
     private readonly StatusService _service;
 
     public StatusServiceTests()
     {
-        _service = new StatusService(_client, KnownGameVersions.BuiltIn);
+        _service = new StatusService(_client, _ids, KnownGameVersions.BuiltIn);
     }
 
     private static GameReadings Running(string version = "27.1.1.2511875", bool? liveMatch = false) => new()
@@ -24,7 +25,8 @@ public class StatusServiceTests
         Date = new DateOnly(2028, 7, 11),
         Team = "Ituano",
         ContinueState = "CanContinue",
-        LiveMatch = liveMatch
+        LiveMatch = liveMatch,
+        WriteCheck = new WriteStatus { Allowed = true }
     };
 
     private async Task<GameStatus> StatusOf(GameReadings readings)
@@ -124,7 +126,7 @@ public class StatusServiceTests
     [Fact]
     public async Task A_configured_version_not_in_the_table_is_known_and_not_warned_about()
     {
-        var service = new StatusService(_client, KnownGameVersions.Create(
+        var service = new StatusService(_client, _ids, KnownGameVersions.Create(
         [
             new KnownGameVersionSettings { Version = "27.2.0.9999999", ReadsTested = true, WritesTested = true, Note = "Mine." }
         ]));
@@ -141,7 +143,7 @@ public class StatusServiceTests
     [Fact]
     public async Task A_configured_version_without_reads_tested_still_warns()
     {
-        var service = new StatusService(_client, KnownGameVersions.Create(
+        var service = new StatusService(_client, _ids, KnownGameVersions.Create(
             [new KnownGameVersionSettings { Version = "27.2.0.9999999" }]));
         _client.ReadAsync(Arg.Any<CancellationToken>()).Returns(Running("27.2.0.9999999"));
 
@@ -154,7 +156,7 @@ public class StatusServiceTests
     [Fact]
     public async Task Configuration_problems_are_reported_as_a_warning()
     {
-        var service = new StatusService(_client, KnownGameVersions.Create([new KnownGameVersionSettings()]));
+        var service = new StatusService(_client, _ids, KnownGameVersions.Create([new KnownGameVersionSettings()]));
         _client.ReadAsync(Arg.Any<CancellationToken>()).Returns(Running());
 
         var status = await service.GetStatusAsync();
@@ -162,16 +164,40 @@ public class StatusServiceTests
         Assert.Contains(status.Warnings, warning => warning.StartsWith("KnownGameVersions configuration problems:") && warning.Contains("Version is required"));
     }
 
-    // The plugin's WriteGuard refuses during a match and when the game doesn't say whether there is one.
-    [Theory]
-    [InlineData(true, "A match is being played")]
-    [InlineData(null, "didn't say")]
-    public async Task Changes_are_refused_while_a_match_is_live_or_unknown(bool? liveMatch, string reason)
+    // The status relays the plugin's own verdict (/write-check): the rule lives in the plugin, once.
+    [Fact]
+    public async Task The_plugins_refusal_and_its_reason_are_relayed()
     {
-        var status = await StatusOf(Running(liveMatch: liveMatch));
+        var readings = Running();
+        readings.WriteCheck = new WriteStatus { Allowed = false, Reason = "The game is in the state 'Processing'." };
+
+        var status = await StatusOf(readings);
 
         Assert.False(status.Writes.Allowed);
-        Assert.Contains(reason, status.Writes.Reason);
+        Assert.Equal("The game is in the state 'Processing'.", status.Writes.Reason);
+    }
+
+    [Fact]
+    public async Task The_plugins_permission_is_relayed()
+    {
+        var status = await StatusOf(Running());
+
+        Assert.True(status.Writes.Allowed);
+        Assert.Null(status.Writes.Reason);
+    }
+
+    // The status does not guess from the Continue state or the live match: without the verdict it fails closed.
+    [Fact]
+    public async Task Without_the_plugins_verdict_changes_are_reported_refused()
+    {
+        var readings = Running();
+        readings.WriteCheck = null;
+
+        var status = await StatusOf(readings);
+
+        Assert.False(status.Writes.Allowed);
+        Assert.Contains("didn't say in time whether changes would be accepted", status.Writes.Reason);
+        Assert.DoesNotContain("rebuild", status.Writes.Reason);
     }
 
     [Fact]
@@ -213,19 +239,6 @@ public class StatusServiceTests
         Assert.Contains(status.Warnings, warning => warning.Contains("version couldn't be read"));
     }
 
-    // Stricter than the plugin's WriteGuard today, which doesn't look at the Continue state yet (#17).
-    [Fact]
-    public async Task Changes_are_refused_while_the_game_is_processing()
-    {
-        var readings = Running();
-        readings.ContinueState = "Processing";
-
-        var status = await StatusOf(readings);
-
-        Assert.False(status.Writes.Allowed);
-        Assert.Equal("The game is processing; wait for it to finish.", status.Writes.Reason);
-    }
-
     [Fact]
     public async Task A_save_session_that_couldnt_be_read_is_not_reported_as_no_save()
     {
@@ -250,5 +263,107 @@ public class StatusServiceTests
         Assert.False(status.Writes.Allowed);
         Assert.Equal("Another request to the game is in progress; try again shortly.", Assert.Single(status.Warnings));
         _client.DidNotReceiveWithAnyArgs().ReadAsync(default);
+    }
+
+    private static IdReport Report(params IdCheck[] checks) =>
+        new() { Summary = IdReport.SummaryOf(checks), Checks = [.. checks] };
+
+    private static IdCheck Check(string name, IdState state) => new() { Name = name, State = state };
+
+    [Fact]
+    public async Task Ids_that_match_the_games_names_are_summed_up_as_ok_without_a_warning()
+    {
+        _ids.CheckAsync(false, Arg.Any<CancellationToken>()).Returns(Report(Check("EventFmxDoAction", IdState.Ok)));
+
+        var status = await StatusOf(Running("27.0.0.2493426"));
+
+        Assert.Equal("ok", status.Compatibility!.Ids);
+        Assert.Empty(status.Compatibility.IdProblems!);
+        Assert.Empty(status.Warnings);
+    }
+
+    [Fact]
+    public async Task A_renumbered_id_is_named_and_warned_about()
+    {
+        _ids.CheckAsync(false, Arg.Any<CancellationToken>()).Returns(Report(
+            Check("PersonTerminateTrial", IdState.Different), Check("Date", IdState.Ok), Check("Holidays", IdState.Unverifiable)));
+
+        var status = await StatusOf(Running("27.0.0.2493426"));
+
+        Assert.Equal("divergent", status.Compatibility!.Ids);
+        Assert.Equal(["PersonTerminateTrial: Different"], status.Compatibility.IdProblems);
+        Assert.Contains(status.Warnings, warning => warning.Contains("differently"));
+    }
+
+    [Fact]
+    public async Task Ids_the_plugin_couldnt_be_asked_about_are_unverified()
+    {
+        _ids.CheckAsync(false, Arg.Any<CancellationToken>()).Returns(Report(Check("Date", IdState.NotChecked)));
+
+        var status = await StatusOf(Running("27.0.0.2493426"));
+
+        Assert.Equal("unverified", status.Compatibility!.Ids);
+        Assert.Equal(["Date: NotChecked"], status.Compatibility.IdProblems);
+        Assert.Contains(status.Warnings, warning => warning.Contains("couldn't be checked"));
+    }
+
+    [Fact]
+    public async Task A_status_with_no_answer_about_ids_leaves_them_out()
+    {
+        var status = await StatusOf(Running());
+
+        Assert.Null(status.Compatibility!.Ids);
+        Assert.Null(status.Compatibility.IdProblems);
+    }
+
+    [Fact]
+    public async Task The_compatibility_report_asks_the_game_again_and_lists_the_tested_versions()
+    {
+        _client.ReadAsync(Arg.Any<CancellationToken>()).Returns(Running());
+        _ids.CheckAsync(true, Arg.Any<CancellationToken>()).Returns(Report(Check("Date", IdState.Ok)));
+
+        var report = await _service.GetCompatibilityAsync();
+
+        Assert.Equal("27.1.1.2511875", report.Game!.Version);
+        Assert.Equal("0.13.1", report.PluginVersion);
+        Assert.Equal("ok", report.Ids!.Summary);
+        Assert.Contains(report.TestedVersions, known => known.Version == "27.1.1.2511875");
+        await _ids.Received(1).CheckAsync(true, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_compatibility_report_of_a_closed_game_has_no_ids_and_doesnt_ask_for_them()
+    {
+        _client.ReadAsync(Arg.Any<CancellationToken>()).Returns(new GameReadings());
+
+        var report = await _service.GetCompatibilityAsync();
+
+        Assert.Null(report.Ids);
+        Assert.Null(report.Compatibility);
+        await _ids.DidNotReceiveWithAnyArgs().CheckAsync(default, default);
+    }
+
+    [Fact]
+    public async Task A_failure_checking_the_ids_leaves_them_out_of_the_status_with_a_warning()
+    {
+        _ids.CheckAsync(false, Arg.Any<CancellationToken>()).Returns<Task<IdReport?>>(_ => throw new InvalidOperationException("boom"));
+
+        var status = await StatusOf(Running("27.0.0.2493426"));
+
+        Assert.Null(status.Compatibility!.Ids);
+        Assert.Contains(status.Warnings, warning => warning.Contains("couldn't be checked") && warning.Contains("boom"));
+        Assert.True(status.Writes.Allowed);
+    }
+
+    [Fact]
+    public async Task A_failure_checking_the_ids_leaves_them_out_of_the_report()
+    {
+        _client.ReadAsync(Arg.Any<CancellationToken>()).Returns(Running());
+        _ids.CheckAsync(true, Arg.Any<CancellationToken>()).Returns<Task<IdReport?>>(_ => throw new InvalidOperationException("boom"));
+
+        var report = await _service.GetCompatibilityAsync();
+
+        Assert.Null(report.Ids);
+        Assert.Contains(report.Warnings, warning => warning.Contains("boom"));
     }
 }

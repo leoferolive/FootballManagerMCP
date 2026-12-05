@@ -8,7 +8,6 @@ using FootballManager.Application;
 using FootballManager.Application.Status;
 using FootballManager.Infrastructure;
 using FootballManager.Infrastructure.Settings;
-using Mapster;
 using Serilog;
 
 // Content root = the folder of the executable, not the working directory: a published API started from elsewhere (the
@@ -33,9 +32,8 @@ builder.Host.UseSerilog((context, loggerConfig) =>
         .WriteToSeqIfConfigured(context.Configuration);
 });
 
-// Configure Mapster
-var mappingConfig = new MappingConfig();
-mappingConfig.Register(TypeAdapterConfig.GlobalSettings);
+// Configure Mapster (Api and Infrastructure maps, once per process)
+MapsterSetup.Ensure();
 
 builder.Services.AddControllers(options => options.Conventions.Add(new ProblemResponsesConvention()))
     .AddJsonOptions(options =>

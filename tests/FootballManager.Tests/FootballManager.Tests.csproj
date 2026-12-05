@@ -29,6 +29,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- The plugin's pure write rules (no game references), compiled in here to be tested. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Plugin\FootballManager.Plugin\Writes\WriteRules.cs" Link="Plugin\WriteRules.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\FootballManager\FootballManager.Api\FootballManager.Api.csproj" />
     <ProjectReference Include="..\..\src\FootballManager\FootballManager.Application\FootballManager.Application.csproj" />

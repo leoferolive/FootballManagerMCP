@@ -131,7 +131,7 @@ internal static class IdentifierCatalog
         return AmbiguousNames.Value.Contains(name);
     }
 
-    private static List<(uint Id, string Name)> Entries<TInfo>(Il2CppSystem.Collections.Generic.Dictionary<uint, TInfo> map)
+    internal static List<(uint Id, string Name)> Entries<TInfo>(Il2CppSystem.Collections.Generic.Dictionary<uint, TInfo> map)
         where TInfo : IdentifierInfo
     {
         var entries = new List<(uint Id, string Name)>();
