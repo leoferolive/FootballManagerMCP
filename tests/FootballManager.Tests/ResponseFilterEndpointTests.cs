@@ -16,7 +16,6 @@ namespace FootballManager.Tests;
 /// The filter parameters of #13 at the HTTP edge (the real API in memory; the game is unreachable by design): binding and
 /// validation answer before the game is asked, so these see no live data.
 /// </summary>
-[Collection(GameGateCollection.Name)]
 public sealed class ResponseFilterEndpointTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
     [Theory]
