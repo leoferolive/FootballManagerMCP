@@ -26,12 +26,35 @@ public static class TacticsTools
                  "can't be told (e.g. a wing-back the active tactic gives no clue to), so then go by the label. " +
                  "Settings, roles and recommendedStyles come with keys (the game's English identifiers, as set_tactic " +
                  "takes them) beside the game's labels, which are in its display language. Returns an error when the game " +
-                 "isn't running or no save is loaded.")]
-    public static async Task<string> GetTactics(IHttpClientFactory httpFactory, CancellationToken cancellationToken = default)
+                 "isn't running or no save is loaded. The whole answer is about 23 KB and takes a couple of seconds: slot " +
+                 "and includeRoleOptions narrow it, the second by about 14 KB.")]
+    public static async Task<string> GetTactics(
+        IHttpClientFactory httpFactory,
+        [Description("Only this tactic slot (1-3): it alone is evaluated and listed (about 3 KB, and the game rates only " +
+                     "this one), and the active tactic comes in full only when it is this slot. Leave out for all three " +
+                     "slots and the active tactic.")]
+        int? slot = null,
+        [Description("False leaves out, for each lineup position, its rating in every other role of that position " +
+                     "(roleOptions comes back empty; about 800 bytes per player, 14 KB for the eleven). The position's " +
+                     "own role and rating stay. To compare roles use get_role_fit.")]
+        bool includeRoleOptions = true,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
-        var response = await http.GetAsync("/api/v1/tactics", cancellationToken);
+        var query = new List<string>();
+
+        if (slot is not null)
+        {
+            query.Add($"slot={slot}");
+        }
+
+        if (!includeRoleOptions)
+        {
+            query.Add("includeRoleOptions=false");
+        }
+
+        var response = await http.GetAsync($"/api/v1/tactics?{string.Join('&', query)}", cancellationToken);
         return await response.ReadContentOrError(cancellationToken);
     }
 

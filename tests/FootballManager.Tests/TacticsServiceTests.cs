@@ -105,4 +105,64 @@ public class TacticsServiceTests
 
         Assert.IsType<GameUnavailableError>((await _service.GetRoleFitAsync("GK", true)).Errors.Single());
     }
+
+    [Fact]
+    public async Task Without_role_options_each_position_keeps_its_own_role_and_drops_the_alternatives()
+    {
+        var position = new LineupPosition
+        {
+            InPossession = new PositionAssignment
+            {
+                Role = "Winger",
+                Rating = new Rating(12, 14),
+                RoleOptions = [new RoleRating { Role = "Winger", Rating = new Rating(12, 14) }, new RoleRating { Role = "Other" }]
+            }
+        };
+        _game.GetTacticsAsync(default).ReturnsForAnyArgs(new TeamTactics { TeamName = "Ituano", Active = new ActiveTactic { Lineup = [position] } });
+
+        var tactics = (await _service.GetTacticsAsync(includeRoleOptions: false)).Value;
+
+        Assert.Empty(tactics.Active!.Lineup[0].InPossession.RoleOptions);
+        Assert.Equal("Winger", tactics.Active.Lineup[0].InPossession.Role);
+        Assert.Equal(new Rating(12, 14), tactics.Active.Lineup[0].InPossession.Rating);
+    }
+
+    [Fact]
+    public async Task A_slot_is_passed_to_the_game_and_an_answer_without_the_active_tactic_is_fine()
+    {
+        _game.GetTacticsAsync(default, default).ReturnsForAnyArgs(new TeamTactics
+        {
+            TeamName = "Ituano",
+            Slots = [new TacticSlot { Slot = 2, Name = "4-4-2" }],
+            Active = null
+        });
+
+        var tactics = (await _service.GetTacticsAsync(slot: 2)).Value;
+
+        Assert.Null(tactics.Active);
+        Assert.Equal([2], tactics.Slots.Select(s => s.Slot));
+        await _game.Received(1).GetTacticsAsync(2, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(-1)]
+    public async Task A_slot_outside_one_to_three_is_refused_without_reading_the_game(int slot)
+    {
+        var result = await _service.GetTacticsAsync(slot);
+
+        Assert.Equal("slot", Assert.IsType<ValidationError>(result.Errors.Single()).PropertyName);
+        await _game.DidNotReceiveWithAnyArgs().GetTacticsAsync(default, default);
+    }
+
+    [Fact]
+    public async Task A_slot_the_game_does_not_have_is_refused()
+    {
+        _game.GetTacticsAsync(default, default).ReturnsForAnyArgs(new TeamTactics { TeamName = "Ituano", Slots = [] });
+
+        var result = await _service.GetTacticsAsync(slot: 3);
+
+        Assert.Contains("isn't set up", Assert.IsType<ValidationError>(result.Errors.Single()).ErrorMessages.Single());
+    }
 }

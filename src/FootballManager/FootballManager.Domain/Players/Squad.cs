@@ -8,4 +8,7 @@ public class Squad
 
     /// <summary>True when hidden data was asked for but the game masked all of it (no In-Game Editor).</summary>
     public bool HiddenDataMasked { get; set; }
+
+    /// <summary>Things the caller should know about the answer, e.g. player ids asked for that aren't in the squad; null when none.</summary>
+    public List<string>? Warnings { get; set; }
 }

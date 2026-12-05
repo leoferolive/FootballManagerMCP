@@ -98,4 +98,74 @@ public class SquadServiceTests
 
         Assert.IsType<GameUnavailableError>((await _service.GetSquadAsync()).Errors.Single());
     }
+
+    private static Player At(int id, params PitchPosition[] positions) => new() { Id = id, Name = $"P{id}", PositionCodes = [.. positions] };
+
+    [Fact]
+    public async Task Without_filters_every_player_comes_back_and_nothing_is_warned()
+    {
+        Returns(At(1, PitchPosition.GK), At(2, PitchPosition.DC), At(3, PitchPosition.ST));
+
+        var squad = (await _service.GetSquadAsync()).Value;
+
+        Assert.Equal([1, 2, 3], squad.Players.Select(p => p.Id));
+        Assert.Null(squad.Warnings);
+    }
+
+    [Fact]
+    public async Task Player_ids_keep_only_those_players_and_warn_of_the_unknown_ones()
+    {
+        Returns(At(1, PitchPosition.GK), At(2, PitchPosition.DC), At(3, PitchPosition.ST));
+
+        var squad = (await _service.GetSquadAsync(playerIds: [3, 1, 99, 98])).Value;
+
+        Assert.Equal([1, 3], squad.Players.Select(p => p.Id));
+        var warning = Assert.Single(squad.Warnings!);
+        Assert.Contains("99, 98", warning);
+    }
+
+    [Fact]
+    public async Task Positions_keep_players_who_can_play_any_of_them()
+    {
+        Returns(At(1, PitchPosition.GK), At(2, PitchPosition.DC, PitchPosition.DM), At(3, PitchPosition.DL, PitchPosition.WBL), At(4, PitchPosition.ST));
+
+        var squad = (await _service.GetSquadAsync(positions: ["dl", " DM "])).Value;
+
+        Assert.Equal([2, 3], squad.Players.Select(p => p.Id));
+    }
+
+    [Fact]
+    public async Task Ids_and_positions_must_both_hold()
+    {
+        Returns(At(1, PitchPosition.DC), At(2, PitchPosition.DC), At(3, PitchPosition.ST));
+
+        var squad = (await _service.GetSquadAsync(playerIds: [2, 3], positions: ["DC"])).Value;
+
+        Assert.Equal([2], squad.Players.Select(p => p.Id));
+    }
+
+    [Theory]
+    [InlineData("LB")]
+    [InlineData("3")]
+    [InlineData("DL,DR")]
+    public async Task An_unknown_position_is_refused_with_the_valid_codes(string position)
+    {
+        var result = await _service.GetSquadAsync(positions: [position]);
+
+        var error = Assert.IsType<ValidationError>(result.Errors.Single());
+        Assert.Equal("positions", error.PropertyName);
+        Assert.Contains("WBL", error.ErrorMessages.Single());
+        await _game.DidNotReceiveWithAnyArgs().GetSquadAsync(default!, default, default, default!, default);
+    }
+
+    [Fact]
+    public async Task Narrowing_the_players_does_not_make_the_game_look_masked()
+    {
+        Returns(Plain(), WithAbility());
+
+        var squad = (await _service.GetSquadAsync(includeHidden: true, playerIds: [1])).Value;
+
+        Assert.Single(squad.Players);
+        Assert.False(squad.HiddenDataMasked);
+    }
 }

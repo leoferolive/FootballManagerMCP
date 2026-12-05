@@ -149,4 +149,150 @@ public class MatchesServiceTests
 
         Assert.IsType<GameUnavailableError>((await _service.GetMatchAsync("2026-10-11")).Errors.Single());
     }
+
+    private static MatchSummary In(string competition, MatchSummary match)
+    {
+        match.Competition = competition;
+        return match;
+    }
+
+    private void Season()
+    {
+        Fixtures(
+            In("Paulistão", Match("2026-01-10", home: true, 2, 0)),
+            In("Paulistão", Match("2026-01-17", home: false, 0, 1)),
+            In("Série B", Match("2026-04-10", home: true, 1, 1)),
+            In("Copa do Brasil", Match("2026-04-20", home: false, 3, 0)),
+            In("Série B", Match("2026-05-01", home: true, 0, 2)),
+            In("Série B", Match("2026-05-08", home: false, 0, 0, played: false)),
+            In("Copa do Brasil", Match("2026-05-15", home: true, 0, 0, played: false)));
+    }
+
+    [Fact]
+    public async Task Without_filters_nothing_is_narrowed_and_there_is_no_filtered_record()
+    {
+        Season();
+
+        var matches = (await _service.GetMatchesAsync()).Value;
+
+        Assert.Equal(5, matches.Played.Count);
+        Assert.Equal(2, matches.Upcoming.Count);
+        Assert.Null(matches.FilteredRecord);
+    }
+
+    [Fact]
+    public async Task Last_keeps_the_most_recent_played_and_the_season_record_stays_whole()
+    {
+        Season();
+
+        var matches = (await _service.GetMatchesAsync(last: 2)).Value;
+
+        Assert.Equal(["2026-04-20", "2026-05-01"], matches.Played.Select(m => m.Date.ToString("yyyy-MM-dd")));
+        Assert.Equal(5, matches.Overall.Played);
+        Assert.Equal((2, 1, 0, 1), (matches.FilteredRecord!.Played, matches.FilteredRecord.Won, matches.FilteredRecord.Drawn, matches.FilteredRecord.Lost));
+        Assert.Equal(2, matches.Upcoming.Count);
+    }
+
+    [Fact]
+    public async Task A_last_larger_than_the_season_lists_every_match()
+    {
+        Season();
+
+        Assert.Equal(5, (await _service.GetMatchesAsync(last: 50)).Value.Played.Count);
+    }
+
+    [Fact]
+    public async Task A_competition_narrows_played_and_upcoming_ignoring_case_and_accents()
+    {
+        Season();
+
+        var matches = (await _service.GetMatchesAsync(competition: "serie b")).Value;
+
+        Assert.All(matches.Played, m => Assert.Equal("Série B", m.Competition));
+        Assert.Equal(2, matches.Played.Count);
+        Assert.Equal("Série B", Assert.Single(matches.Upcoming).Competition);
+        Assert.Equal(5, matches.Overall.Played);
+        Assert.Equal((2, 0, 1, 1), (matches.FilteredRecord!.Played, matches.FilteredRecord.Won, matches.FilteredRecord.Drawn, matches.FilteredRecord.Lost));
+    }
+
+    [Fact]
+    public async Task A_unique_part_of_a_competition_name_will_do()
+    {
+        Season();
+
+        var matches = (await _service.GetMatchesAsync(competition: "copa")).Value;
+
+        Assert.Equal("Copa do Brasil", Assert.Single(matches.Played).Competition);
+        Assert.Equal("Copa do Brasil", Assert.Single(matches.Upcoming).Competition);
+    }
+
+    [Fact]
+    public async Task An_unknown_competition_is_refused_with_the_ones_that_have_matches()
+    {
+        Season();
+
+        var error = Assert.IsType<ValidationError>((await _service.GetMatchesAsync(competition: "Libertadores")).Errors.Single());
+
+        Assert.Equal("competition", error.PropertyName);
+        Assert.Contains("Paulistão, Série B, Copa do Brasil", error.ErrorMessages.Single());
+    }
+
+    [Fact]
+    public async Task An_ambiguous_part_of_a_name_is_refused()
+    {
+        Fixtures(In("Série A", Match("2026-01-10", true, 1, 0)), In("Série B", Match("2026-01-17", true, 1, 0)));
+
+        var error = Assert.IsType<ValidationError>((await _service.GetMatchesAsync(competition: "serie")).Errors.Single());
+
+        Assert.Contains("several", error.ErrorMessages.Single());
+    }
+
+    [Fact]
+    public async Task From_and_to_bound_the_dates_inclusively_and_combine_with_last()
+    {
+        Season();
+
+        var window = (await _service.GetMatchesAsync(from: "2026-01-17", to: "2026-04-20")).Value;
+        Assert.Equal(["2026-01-17", "2026-04-10", "2026-04-20"], window.Played.Select(m => m.Date.ToString("yyyy-MM-dd")));
+        Assert.Empty(window.Upcoming);
+
+        var lastOfWindow = (await _service.GetMatchesAsync(from: "2026-01-17", to: "2026-04-20", last: 1)).Value;
+        Assert.Equal("2026-04-20", Assert.Single(lastOfWindow.Played).Date.ToString("yyyy-MM-dd"));
+    }
+
+    [Fact]
+    public async Task Without_upcoming_the_next_fixtures_are_left_out()
+    {
+        Season();
+
+        var matches = (await _service.GetMatchesAsync(includeUpcoming: false)).Value;
+
+        Assert.Empty(matches.Upcoming);
+        Assert.Equal(5, matches.Played.Count);
+        Assert.Null(matches.FilteredRecord);
+    }
+
+    [Fact]
+    public async Task The_filtered_record_leaves_friendlies_out_even_when_they_are_listed()
+    {
+        Fixtures(Match("2026-07-20", home: true, 5, 0, friendly: true), Match("2026-08-01", home: true, 1, 0));
+
+        var matches = (await _service.GetMatchesAsync(includeFriendlies: true, last: 2)).Value;
+
+        Assert.Equal(2, matches.Played.Count);
+        Assert.Equal(1, matches.FilteredRecord!.Played);
+    }
+
+    [Theory]
+    [InlineData(0, null, null, "last")]
+    [InlineData(null, "10/01/2026", null, "from")]
+    [InlineData(null, null, "2026-13-01", "to")]
+    [InlineData(null, "2026-05-01", "2026-04-01", "from")]
+    public async Task Bad_filters_are_refused_without_reading_the_game(int? last, string? from, string? to, string property)
+    {
+        var result = await _service.GetMatchesAsync(last: last, from: from, to: to);
+
+        Assert.Contains(result.Errors.OfType<ValidationError>(), e => e.PropertyName == property);
+        await _game.DidNotReceiveWithAnyArgs().GetFixturesAsync(default);
+    }
 }

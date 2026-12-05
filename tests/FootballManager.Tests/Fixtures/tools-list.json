@@ -136,7 +136,12 @@
       "title": "Matches"
     },
     "properties": {
-      "includeFriendlies": "boolean"
+      "competition": "string|null",
+      "from": "string|null",
+      "includeFriendlies": "boolean",
+      "includeUpcoming": "boolean",
+      "last": "integer|null",
+      "to": "string|null"
     },
     "required": []
   },
@@ -195,6 +200,8 @@
       "includeAttributes": "boolean",
       "includeHidden": "boolean",
       "includeStats": "boolean",
+      "playerIds": "array|null",
+      "positions": "array|null",
       "statGroups": "array|null"
     },
     "required": []
@@ -216,7 +223,10 @@
       "readOnlyHint": true,
       "title": "Tactics"
     },
-    "properties": {},
+    "properties": {
+      "includeRoleOptions": "boolean",
+      "slot": "integer|null"
+    },
     "required": []
   },
   {

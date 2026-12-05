@@ -479,6 +479,60 @@ public class TacticsBridgeClientTests
     }
 
     [Fact]
+    public async Task One_inactive_slot_is_the_only_one_evaluated_and_the_active_tactic_is_left_out()
+    {
+        var full = (await new Game().Client().GetTacticsAsync()).Slots[1];
+
+        var game = new Game();
+        var tactics = await game.Client().GetTacticsAsync(slot: 2);
+
+        Assert.Null(tactics.Active);
+        Assert.Equal([2], tactics.Slots.Select(slot => slot.Slot));
+        Assert.Equal("Ituano", tactics.TeamName);
+
+        // Read as with all three: the same effectiveness, the same players and the same decoded positions.
+        var slot = tactics.Slots[0];
+        Assert.Equal(full.Name, slot.Name);
+        Assert.Equal(full.Effectiveness!.Overall, slot.Effectiveness!.Overall);
+        Assert.Equal(full.Lineup.Select(p => (p.PlayerId, p.InPossession, p.Position?.Code, p.PositionInferred)),
+            slot.Lineup.Select(p => (p.PlayerId, p.InPossession, p.Position?.Code, p.PositionInferred)));
+
+        // Nothing of the other slots is evaluated: one slot's effectiveness and players, no role tables, no formations.
+        Assert.Contains(game.Routes, route => route.Contains("each=TacticIndex:1:1", StringComparison.Ordinal));
+        Assert.DoesNotContain(game.Routes, route => route.Contains("ctx=[Boolean:true,TacticIndex:0]", StringComparison.Ordinal));
+        Assert.DoesNotContain(game.Routes, route => route.Contains("ctx=[Boolean:true,TacticIndex:2]", StringComparison.Ordinal));
+        Assert.Empty(game.RoleTableRequests);
+        Assert.DoesNotContain(game.Routes, route => route.Contains("first=FormationName", StringComparison.Ordinal));
+        Assert.DoesNotContain(game.Routes, route => route.StartsWith("/instructions", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Asking_for_the_active_slot_gives_it_with_the_active_tactic()
+    {
+        var game = new Game();
+        var tactics = await game.Client().GetTacticsAsync(slot: 3);
+
+        Assert.Equal([3], tactics.Slots.Select(slot => slot.Slot));
+        Assert.True(tactics.Slots[0].IsActive);
+        Assert.Equal("433DMWide", tactics.Active!.InPossessionFormationKey);
+        Assert.Equal(11, tactics.Active.Lineup.Count);
+        Assert.Equal("GK", tactics.Slots[0].Lineup[0].Position?.Code);
+        Assert.Contains(game.Routes, route => route.Contains("each=TacticIndex:2:2", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_slot_the_game_marks_invalid_comes_back_empty_when_asked_for()
+    {
+        var game = new Game();
+        game.Edit("overview", json => json["values"]!["TacticSlot2Valid"] = false);
+
+        var tactics = await game.Client().GetTacticsAsync(slot: 2);
+
+        Assert.Empty(tactics.Slots);
+        Assert.Null(tactics.Active);
+    }
+
+    [Fact]
     public async Task A_roles_fit_lists_each_role_with_its_players_and_key_attributes()
     {
         var game = new Game();
@@ -827,8 +881,8 @@ public class TacticsBridgeClientTests
                 _ when props.StartsWith("CurrentTacticSlot", StringComparison.Ordinal) => Ok("overview"),
                 "FormationName,Formation" => Ok(inPossession ? "formation-in-possession" : "formation-out-of-possession"),
                 "SelectedTeamInstructionOption" => Ok("instruction-values"),
-                "TacticalEffectivenessIPPositionsList" => Ok("slot-positions"),
-                _ when props.StartsWith("TacticalEffectivenessForTacticSlot.", StringComparison.Ordinal) => Ok("effectiveness"),
+                "TacticalEffectivenessIPPositionsList" => Sliced("slot-positions", query),
+                _ when props.StartsWith("TacticalEffectivenessForTacticSlot.", StringComparison.Ordinal) => Sliced("effectiveness", query),
                 _ when props.StartsWith("Player.UniqueId", StringComparison.Ordinal) => Ok($"slot-{contexts["TacticIndex"]}-players"),
                 "KeyAttributesForRole" => KeyAttributes(contexts["RoleMask"]),
                 _ when query["list"] == "Team.Players" && props.Contains("PositionalAbilitiesRoleTable", StringComparison.Ordinal) =>
@@ -879,6 +933,26 @@ public class TacticsBridgeClientTests
             }
 
             return (HttpStatusCode.OK, names.ToJsonString());
+        }
+
+        // The game answers a fan-out over the tactic slots with one item per slot asked for (TacticIndex:first:last).
+        private (HttpStatusCode, string) Sliced(string fixture, NameValueCollection query)
+        {
+            var each = (query.GetValues("each") ?? []).Select(value => value.Split(':')).FirstOrDefault(parts => parts[0] == "TacticIndex");
+
+            if (each is null)
+            {
+                return Ok(fixture);
+            }
+
+            var (first, last) = (int.Parse(each[1]), int.Parse(each[2]));
+            var answer = _fixtures[fixture].DeepClone();
+            var items = answer["items"]!.AsArray();
+            var kept = Enumerable.Range(first, last - first + 1).Select(index => items[index]!.DeepClone()).ToList();
+
+            answer["items"] = new JsonArray(kept.ToArray());
+            answer["count"] = kept.Count;
+            return (HttpStatusCode.OK, answer.ToJsonString());
         }
 
         private (HttpStatusCode, string) Ok(string fixture)
