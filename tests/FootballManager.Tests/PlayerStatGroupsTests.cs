@@ -20,7 +20,6 @@ namespace FootballManager.Tests;
 // 27.1.1 save in Portuguese (Portugal), asked for every group's paths with the user's team as context, as the squad
 // read does: a left back, a goalkeeper (Leandro, who really has 0 pressures) and a substitute with 60 minutes (for
 // whom the game's own per-90 figures are all 0).
-[Collection(GameGateCollection.Name)]
 public class PlayerStatGroupsTests
 {
     internal const string LeftBack = """

@@ -32,7 +32,7 @@ public static class PlayerStatKeys
         [PlayerStatGroup.Defending] =
         [
             "TacklesCompletedPer90", "TackleCompletionPercentage", "KeyTacklesPer90", "InterceptionsPer90", "BlocksPer90",
-            "ShotsBlockedDefendingPer90", "ClearancesPer90", "PossessionWonPer90", "PossessionLostPer90", "GoalMistakes",
+            "ShotsBlockedDefendingPer90", "ClearancesPer90", "PossessionWonPer90", "PossessionLostPer90", "GoalMistakes", "GoalMistakesPer90",
             "FoulsPer90"
         ],
         [PlayerStatGroup.Pressing] = ["PressuresAttemptedPer90", "PressuresCompletedPer90", "PressureSuccessPercentage"],

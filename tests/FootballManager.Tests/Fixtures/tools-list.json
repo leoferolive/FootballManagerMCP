@@ -149,6 +149,26 @@
     "required": []
   },
   {
+    "name": "get_player_percentiles",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Player percentiles"
+    },
+    "properties": {
+      "competition": "string|null",
+      "composites": "boolean",
+      "metrics": "array|null",
+      "minMinutes": "integer|null",
+      "players": "array",
+      "positionGroup": "string|null",
+      "refresh": "boolean"
+    },
+    "required": [
+      "players"
+    ]
+  },
+  {
     "name": "get_role_fit",
     "annotations": {
       "openWorldHint": false,

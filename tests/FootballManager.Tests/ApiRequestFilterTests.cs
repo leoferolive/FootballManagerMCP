@@ -14,7 +14,6 @@ namespace FootballManager.Tests;
 /// the Swagger page is off unless asked for. These start the real API in memory; the game isn't involved, because
 /// none of these requests gets as far as it.
 /// </summary>
-[Collection(GameGateCollection.Name)]
 public sealed class ApiRequestFilterTests : IClassFixture<ApiFactory>, IClassFixture<ApiWithSwaggerFactory>
 {
     private readonly ApiFactory _api;

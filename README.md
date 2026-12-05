@@ -88,6 +88,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Partidas | `get_matches` | A sua temporada até agora, jogo a jogo, com a formação usada; filtros `last`, `competition`, `from`, `to`, `includeUpcoming` |
 | | `get_match` | Uma partida em detalhe: os números dos dois times, gols, cartões vermelhos, disputas de pênaltis, substituições, a posição, função e estatísticas de cada jogador, e a análise pós-jogo do jogo |
 | Adversários | `get_team` | Um relatório de observação de qualquer time: campanha, estilo em casa e fora, formações e titulares habituais, elenco |
+| Comparação | `get_player_percentiles` | Percentis de jogadores (1 a 10) contra os pares da mesma posição nos clubes de uma competição, com mediana, `n` e métricas compostas |
 | Observação | `get_scouting` | A sua estrutura de recrutamento: olheiros, focos, orçamento |
 | | `get_scouted_players` | Jogadores de uma lista de observação (recomendações, lista de observação/shortlist, um foco, a busca de jogadores) |
 | | `run_player_search` | Faz a busca de jogadores do jogo com filtros (idade, posições, nota, filtros rápidos, interesse) |
@@ -149,6 +150,55 @@ o corte de minutos e a comparação com os pares.
   `includeStats` continua dando os totais da temporada (gols, xG, xA, passes-chave), sem repetição aqui.
 - **Fora.** Os números que a tela de estatísticas tem mas o jogo não entrega por jogador (`TacklesWonPer90`,
   `ClearCutChances`, `FinalThirdPasses`, `PlayerOfTheMatchAwards`).
+
+**Percentis contra os pares (`get_player_percentiles`).** `players` (1 a 10 ids de jogador do FM) dá, para cada estatística,
+o valor, o percentil, a mediana e o `n` (os valores por trás do percentil: os dos pares que têm a estatística e o do próprio
+jogador; `rough: true` abaixo de 10). Os pares são os jogadores de todos os clubes de uma competição (`competition`, como o
+`get_team` a lista, com todos os times que o jogo lista nela; a liga do usuário por padrão; no máximo 40 times) que **podem
+jogar** o grupo de posição (`GK`, `CB`, `FB`, `DM`, `CM`, `AM`, `W`, `ST`; lados juntos; um jogador pode ser par em vários
+grupos) e têm `minMinutes` de temporada (0 a 5000, padrão 900). Vale a liga inteira, não o top-100 do `get_competition_stats`.
+
+- **Cálculo.** Percentil = parcela dos valores que o jogador supera, empate valendo meio (`(abaixo + 0,5 x iguais) / n x 100`,
+  com o próprio jogador entre os iguais): o melhor de 20 tem 97,5, todos iguais dão 50. Com menos de 5 valores (o do próprio
+  jogador incluído) não há percentil (só valor, mediana e `n`); a mediana também inclui o jogador. Estatísticas em que menos
+  é melhor (`possessionLostPer90`, `foulsPer90`, `goalMistakesPer90`, `concededPer90`) saem invertidas e marcadas com
+  `lowerIsBetter`, então percentil alto é sempre bom. Totais da temporada (`saves`, `cleanSheets`, `goalMistakes`,
+  `keyHeaders`, `expectedGoalsPrevented`, ...) e os números de uso (`minutes`) não se comparam e dão 400: use a forma por 90
+  (`goalMistakesPer90`, que passou a existir no grupo `defending`).
+- **Grupo do jogador.** O jogo dá as posições que ele joga, não a mais jogada, e as lista na ordem do campo (defesa
+  primeiro), então "o primeiro" erraria (um `D (RC)` viraria lateral). A regra é, entre os grupos que ele joga, o primeiro de
+  `GK`, `CB`, `DM`, `CM`, `AM`, `ST`, `FB`, `W`: função central antes de lateral, o mais defensivo de dois centrais (`D (RC)`
+  é `CB`, `AM (RLC)` é `AM`, `DM, M (C)` é `DM`). Pode errar (um ponta que também joga de meia central, um lateral que joga
+  de zagueiro): `positionGroups` traz todos e `positionGroup` força outro.
+- **Dados não rastreados.** O que o jogo não rastreou (`usage.detailed` falso: pressão, passes, físico, defesa) fica em
+  `unavailable` para o jogador e fora do ranking dos pares: nunca entra como zero.
+- **Padrão por grupo.** Sem `metrics`, cada grupo tem 3 a 10 estatísticas (zagueiro: desarmes, interceptações, bloqueios,
+  alívios, cabeceios, passes progressivos, posse ganha e perdida, faltas; atacante: npxG, gols, chutes, xA, dribles,
+  pressões, ...). O goleiro é medido por `expectedGoalsPreventedPer90`, `savePercentage` e `expectedSavePercentage`;
+  `concededPer90` e `savesPer90` só se pedidos, porque dependem tanto da defesa à frente quanto do goleiro. `metrics` aceita
+  chaves como as do `statGroups` (`pressuresCompletedPer90`, `defending.blocksPer90`) e compostas; `composites: true` soma as
+  compostas do grupo ao padrão.
+- **Compostas** (por 90, dos totais do jogo; sem número se faltar alguma parcela):
+  `defensiveActionsPer90` = desarmes ganhos + interceptações + bloqueios + alívios;
+  `relativeDefensiveActions` = `defensiveActionsPer90` do jogador / o mesmo número do jogador de linha médio do seu
+  time (média ponderada por minutos do elenco lido), então 1,2 é 20% acima dos colegas. **Não é ajuste pela posse**: só
+  compara o jogador com o time dele (o ajuste pela posse, como na planilha do Mustermann, exigiria ler as partidas de cada
+  time);
+  `effortPer90` = pressões tentadas + desarmes ganhos + interceptações + sprints, uma soma simples em que pressões e sprints
+  (uns 5 a 20 por 90) pesam mais que desarmes e interceptações (1 a 3): leia também as estatísticas separadas;
+  `goalsMinusExpectedGoalsPer90` = gols - xG por 90 (pênaltis entram nos dois). `nonPenaltyExpectedGoalsPlusExpectedAssistsPer90`
+  e `pressureSuccessPercentage` já são estatísticas dos grupos `shooting` e `pressing`.
+- **Custo e cache.** A primeira chamada de uma data do jogo lê o elenco de cada clube da competição (uma leitura por time,
+  4 de cada vez, com todos os grupos; uns 20 times, algumas dezenas de segundos). Cada elenco fica guardado por (clube, data
+  do jogo): uma nova data descarta tudo, uma competição que divide clubes com outra reaproveita os elencos, e `fromCache` diz
+  que nada foi lido. Um clube que o jogo não respondeu fica de fora com o aviso "N of M clubs read" e é lido de novo na
+  próxima chamada (os outros não). Dentro da mesma data nada muda: depois de uma partida jogada ou de recarregar o save na
+  mesma data, use `refresh: true`. A API atende uma requisição por vez, então nada mais corre enquanto os pares são lidos.
+  Não troca o time atual do jogo (lê o elenco pelo clube principal).
+- **Limite.** Os pares só vêm da liga do usuário e das competições que ele joga (as do `get_team`): um jogador observado
+  de outra liga volta em `notFound`. Percentis de ligas diferentes não são intercambiáveis. No início da temporada poucos
+  jogadores chegam a 900 minutos: se o corte passa da metade do maior número de minutos de alguém, a resposta avisa em
+  `warnings` e vale baixar `minMinutes`.
 
 **Respostas menores (filtros opcionais).** As respostas entram inteiras no contexto do modelo, então três ferramentas
 aceitam filtros. Todos são opcionais e, sem eles, a resposta é a de sempre. Pesos medidos num save real (Ituano, 38
@@ -284,7 +334,7 @@ O repositório também traz duas **skills** para o Claude, que conduzem o modelo
 
   | Ferramentas | Somente leitura | Destrutiva | Idempotente | Motivo |
   |---|---|---|---|---|
-  | `get_*` (14, com `get_team`) e `search_database` | sim | | | Não alteram o save. `get_team` e `search_database` mexem só em estado de tela, como descrito acima |
+  | `get_*` (15, com `get_team` e `get_player_percentiles`) e `search_database` | sim | | | Não alteram o save. `get_team` e `search_database` mexem só em estado de tela, como descrito acima |
   | `set_tactic`, `set_training` | não | sim | sim | Sobrescrevem o slot, o XI e as sessões; repetir leva ao mesmo estado |
   | `run_player_search` | não | sim | sim | Substitui os filtros da sua busca |
   | `remove_recruitment_focus`, `end_trials` | não | sim | sim | Removem um foco; dispensam jogadores em teste |
