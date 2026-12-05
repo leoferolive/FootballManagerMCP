@@ -5,6 +5,6 @@ public sealed class RefusingHandler : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        throw new HttpRequestException("No connection could be made because the target machine actively refused it.");
+        throw new HttpRequestException(HttpRequestError.ConnectionError, "No connection could be made because the target machine actively refused it.");
     }
 }

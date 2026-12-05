@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using McpServer.Autostart;
 
 namespace McpServer;
 
@@ -12,7 +13,7 @@ namespace McpServer;
 /// (the API is running). A request that outlives its timeout
 /// (reads and writes have separate ones) becomes a 504 saying so, and warning that a write may have been applied in part.
 /// </summary>
-public sealed class ApiUnreachableHandler : DelegatingHandler
+public sealed class ApiUnreachableHandler(IApiLauncher? launcher = null) : DelegatingHandler
 {
     /// <summary>
     /// How long a read (GET) may take. The handler enforces it, not <see cref="HttpClient.Timeout"/> (left infinite),
@@ -52,11 +53,28 @@ public sealed class ApiUnreachableHandler : DelegatingHandler
 
         // Kept outside the try so that a body that fails to arrive can still be disposed, whatever ends the call.
         HttpResponseMessage? response = null;
+        ApiLaunchResult? launch = null;
 
         try
         {
+            try
+            {
+                response = await base.SendAsync(request, linked.Token);
+            }
+            catch (HttpRequestException exception) when (launcher is { Enabled: true } && exception.HttpRequestError == HttpRequestError.ConnectionError)
+            {
+                // Nothing listens on the API's port, so nothing was sent (a write too): start it and send once more.
+                // The wait counts against the timeout below, and a cancelled tool call stops it.
+                launch = await launcher.EnsureRunningAsync(linked.Token);
+                if (!launch.Running)
+                {
+                    throw;
+                }
+
+                response = await base.SendAsync(request, linked.Token);
+            }
+
             // The body counts too: HttpClient would buffer it after this returns, outside the timeout.
-            response = await base.SendAsync(request, linked.Token);
             await response.Content.LoadIntoBufferAsync(linked.Token);
             return response;
         }
@@ -84,8 +102,7 @@ public sealed class ApiUnreachableHandler : DelegatingHandler
 
             return Problem(request, HttpStatusCode.ServiceUnavailable,
                 $"The Football Manager API isn't answering on {request.RequestUri?.GetLeftPart(UriPartial.Authority)}.",
-                "Start it (docker compose up -d in the repository, or dotnet run --project " +
-                "src/FootballManager/FootballManager.Api), or check MCPFM_API_URL, then try again. " + exception.Message + writeWarning);
+                StartAdvice(launcher, launch) + exception.Message + writeWarning);
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
@@ -102,6 +119,21 @@ public sealed class ApiUnreachableHandler : DelegatingHandler
             response?.Dispose();
             throw;
         }
+    }
+
+    private static string StartAdvice(IApiLauncher? launcher, ApiLaunchResult? launch)
+    {
+        if (launcher is not { Enabled: true })
+        {
+            return "Start it (docker compose up -d in the repository, or dotnet run --project " +
+                   "src/FootballManager/FootballManager.Api), or check MCPFM_API_URL, then try again. " +
+                   "To have the MCP server start it by itself, set MCPFM_API_AUTOSTART=true in this server's environment (see the README). ";
+        }
+
+        var why = launch is { Running: false } ? launch.Reason : "It was started, but still refused the connection.";
+        return $"The MCP server tried to start it (MCPFM_API_AUTOSTART is on) and couldn't: {why} " +
+               "Start it by hand (Iniciar-API.cmd, or dotnet run --project src/FootballManager/FootballManager.Api), " +
+               "or check MCPFM_API_URL and MCPFM_API_PATH, then try again. ";
     }
 
     private static string Describe(TimeSpan limit)

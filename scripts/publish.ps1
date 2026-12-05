@@ -7,7 +7,7 @@
 .DESCRIPTION
   Uses the same publish flags as the CI release (.github/workflows/ci.yml), so the output matches the release zips:
     <Destination>\McpServer\McpServer.exe    single file; the MCP client starts it (stdio).
-    <Destination>\Api\FootballManager.Api.exe + Iniciar-API.cmd    start the API with Iniciar-API.cmd (port 5120).
+    <Destination>\Api\FootballManager.Api.exe + Iniciar-API.cmd    start the API with Iniciar-API.cmd (port 5120), or let the MCP server start it (MCPFM_API_AUTOSTART=true).
   No .NET runtime is needed to RUN the result; the .NET SDK is needed to publish.
 
   Each folder is replaced on every run (published to a staging folder first, then swapped by rename, so a failed or
@@ -28,6 +28,11 @@
 .PARAMETER ApiUrl
   Value for MCPFM_API_URL, only needed when the API is not on http://localhost:5120. Used with -Register.
 
+.PARAMETER NoApiAutostart
+  With -Register, do not set MCPFM_API_AUTOSTART=true on the registered entry. By default it is set, so the MCP server
+  starts the API (Api\FootballManager.Api.exe next to its own folder, on the port of MCPFM_API_URL) when it isn't
+  answering, instead of the user running Iniciar-API.cmd. The MCP server's own default is off.
+
 .EXAMPLE
   .\scripts\publish.ps1 -WhatIf
 
@@ -38,7 +43,8 @@
 param(
     [string]$Destination = (Join-Path $env:LOCALAPPDATA 'MCPFM'),
     [switch]$Register,
-    [string]$ApiUrl
+    [string]$ApiUrl,
+    [switch]$NoApiAutostart
 )
 
 $ErrorActionPreference = 'Stop'
@@ -157,7 +163,8 @@ function Merge-ClaudeDesktopConfig {
         [Parameter(Mandatory)][string]$Path,
         [Parameter(Mandatory)][string]$ExePath,
         [string]$ApiUrl,
-        [string]$ServerName = 'football-manager'
+        [string]$ServerName = 'football-manager',
+        [switch]$ApiAutostart
     )
 
     $config = $null
@@ -186,6 +193,7 @@ function Merge-ClaudeDesktopConfig {
         $envBlock = $existing.Value.env
     }
     if ($ApiUrl) { $envBlock | Add-Member -NotePropertyName MCPFM_API_URL -NotePropertyValue $ApiUrl -Force }
+    if ($ApiAutostart) { $envBlock | Add-Member -NotePropertyName MCPFM_API_AUTOSTART -NotePropertyValue 'true' -Force }
 
     $entry = [ordered]@{ command = $ExePath; args = @() }
     if (@($envBlock.PSObject.Properties).Count -gt 0) { $entry['env'] = $envBlock }
@@ -224,7 +232,8 @@ function Register-ClaudeCode {
     param(
         [Parameter(Mandatory)][string]$ExePath,
         [string]$ApiUrl,
-        [string]$ServerName = 'football-manager'
+        [string]$ServerName = 'football-manager',
+        [switch]$ApiAutostart
     )
     if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
         Write-Warning "The 'claude' CLI was not found; skipping Claude Code. Install it, or run:`n  claude mcp add --scope user $ServerName -- `"$ExePath`""
@@ -239,6 +248,7 @@ function Register-ClaudeCode {
     finally { $ErrorActionPreference = $eap }
     $addArgs = @('mcp', 'add', '--scope', 'user', $ServerName)
     if ($ApiUrl) { $addArgs += @('-e', "MCPFM_API_URL=$ApiUrl") }
+    if ($ApiAutostart) { $addArgs += @('-e', 'MCPFM_API_AUTOSTART=true') }
     $addArgs += @('--', $ExePath)
     & claude @addArgs | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "claude mcp add failed (exit code $LASTEXITCODE)." }
@@ -266,12 +276,12 @@ function Invoke-Publish {
     }
 
     if ($Register) {
-        Register-ClaudeCode -ExePath $mcpExe -ApiUrl $ApiUrl -WhatIf:$WhatIfPreference
+        Register-ClaudeCode -ExePath $mcpExe -ApiUrl $ApiUrl -ApiAutostart:(-not $NoApiAutostart) -WhatIf:$WhatIfPreference
         $configs = @(Get-ClaudeDesktopConfigPaths)
         if ($configs.Count -eq 0) { Write-Host 'Claude Desktop config folder not found; skipping Claude Desktop.' }
         foreach ($config in $configs) {
             Write-Host "Claude Desktop: $config"
-            Merge-ClaudeDesktopConfig -Path $config -ExePath $mcpExe -ApiUrl $ApiUrl -WhatIf:$WhatIfPreference
+            Merge-ClaudeDesktopConfig -Path $config -ExePath $mcpExe -ApiUrl $ApiUrl -ApiAutostart:(-not $NoApiAutostart) -WhatIf:$WhatIfPreference
         }
         if ($configs.Count -gt 0) { Write-Host 'Fully quit Claude Desktop (tray icon) and reopen it to load the server.' }
     }
@@ -279,6 +289,7 @@ function Invoke-Publish {
     Write-Host ''
     Write-Host "MCP server: $mcpExe"
     Write-Host "API:        $startScript   (start it with this script, not the .exe; http://localhost:5120/health)"
+    Write-Host "            With -Register the MCP server starts the API by itself when it isn't running (MCPFM_API_AUTOSTART=true); registered by hand, set that variable or run the script above."
     if (-not $Register) { Write-Host "Register it with: claude mcp add --scope user football-manager -- `"$mcpExe`"  (or re-run with -Register)" }
 
     [PSCustomObject]@{ McpServerExe = $mcpExe; ApiExe = $apiExe; ApiStartScript = $startScript; Destination = $dest }
