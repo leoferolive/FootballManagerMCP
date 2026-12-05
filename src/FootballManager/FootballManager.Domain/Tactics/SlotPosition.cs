@@ -14,6 +14,9 @@ public class SlotPosition
     /// </summary>
     public TacticalPosition? Position { get; set; }
 
+    /// <summary>True when <see cref="Position"/> was read off the label rather than the game's own mask.</summary>
+    public bool PositionInferred { get; set; }
+
     public int? PlayerId { get; set; }
     public string? PlayerName { get; set; }
     public Rating? Effectiveness { get; set; }

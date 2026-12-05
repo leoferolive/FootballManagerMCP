@@ -43,8 +43,8 @@ internal static class GameConstants
 
     public static readonly string[] PlayerBasics =
     [
-        UniqueId, Name, Age, Positions, PositionMask, BestRole, Personality, Morale, Condition, Sharpness, IsInjured, AverageRating,
-        Statuses, TeamStatuses
+        UniqueId, Name, Age, Positions, PositionMask, BestRole, Personality, Morale, Condition, Sharpness, IsInjured,
+        AverageRating, Statuses, TeamStatuses
     ];
 
     // This season's numbers, all competitive matches for the club together.

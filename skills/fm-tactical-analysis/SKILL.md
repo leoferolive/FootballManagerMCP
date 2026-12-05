@@ -76,7 +76,8 @@ passes, chances created, xA) and ask the user what they see in him.
   `Positive`, `4231DMWide`), next to the game's labels in its display language. Keys are what `set_tactic` takes.
 - Positions have English codes next to the game's label: `position` in `slots[].lineup[]` and in the active lineup,
   `positionCodes` in `get_squad`. DCL/DCR are the left/right of a central pair. Reason from the codes, not the
-  labels. In an inactive slot `position` is read off the label and is `null` when the label can't be told (a position
+  labels. In an inactive slot `position` is inferred from the label (`positionInferred: true`; check it against the
+  formation name) and is `null` when the label can't be told (a position
   the active tactic gives no clue to); then use the table below, and say so if you're unsure.
 - Labels are in the game's language, and the position part of a slot label comes before the role in brackets
   ("MDCD (MAA)" = DMR). The same text can mean different things in a squad's `positions` than in a slot label.

@@ -9,7 +9,7 @@ public class PlayerResponse
     public string? Positions { get; set; }
 
     /// <summary>Every position he can play as FM's English codes (GK, DL, WBL, ...), whatever the game's language.</summary>
-    public List<string> PositionCodes { get; set; } = [];
+    public List<string>? PositionCodes { get; set; }
 
     public string? BestRole { get; set; }
     public string? Personality { get; set; }

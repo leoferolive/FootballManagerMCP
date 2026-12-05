@@ -18,6 +18,7 @@ public class PositionLanguageTests
     public PositionLanguageTests()
     {
         new MappingConfig().Register(_config);
+        new Api.Mappings.MappingConfig().Register(_config);
     }
 
     // The squad's PositionCombined mask next to the game's PositionCombinedString for the same player.
@@ -40,11 +41,25 @@ public class PositionLanguageTests
     }
 
     [Fact]
-    public void A_player_without_a_mask_has_no_codes()
+    public void A_player_without_a_mask_has_no_codes_rather_than_an_empty_list()
     {
         var player = new BridgePlayerDto { Id = 1, Name = "Fixture", Positions = "GR" }.Adapt<Player>(_config);
 
-        Assert.Empty(player.PositionCodes);
+        Assert.Null(player.PositionCodes);
+
+        var response = player.Adapt<Api.Responses.Players.PlayerResponse>(_config);
+        Assert.Null(response.PositionCodes);
+    }
+
+    [Fact]
+    public void A_slot_position_is_marked_inferred_only_when_it_was_read_off_the_label()
+    {
+        var inferred = new SlotPosition { Position = new TacticalPosition(PitchPosition.DM, PositionSide.Right), PositionInferred = true };
+        var exact = new SlotPosition { Position = new TacticalPosition(PitchPosition.DM, PositionSide.Right) };
+
+        Assert.True(inferred.Adapt<Api.Responses.Tactics.SlotPositionResponse>(_config).PositionInferred);
+        Assert.Null(exact.Adapt<Api.Responses.Tactics.SlotPositionResponse>(_config).PositionInferred);
+        Assert.Equal("DMR", exact.Adapt<Api.Responses.Tactics.SlotPositionResponse>(_config).Position);
     }
 
     private static readonly Dictionary<long, string> StyleKeys = new()

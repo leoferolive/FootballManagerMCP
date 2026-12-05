@@ -21,7 +21,8 @@ public static class TacticsTools
                  "index, which is what switching would do, so a player can look misplaced there. Positions use FM's " +
                  "English codes with L/R for the side of a central line (DCL, MCR) in 'position', beside the game's " +
                  "own label (position and role abbreviations in its display language) in 'inPossession'. In the active " +
-                 "tactic's slot 'position' is exact; in the other slots it is read off the label and is null when it " +
+                 "tactic's slot 'position' is exact; in the other slots it is read off the label (positionInferred is " +
+                 "true: check it against the formation's name) and is null when it " +
                  "can't be told (e.g. a wing-back the active tactic gives no clue to), so then go by the label. " +
                  "Settings, roles and recommendedStyles come with keys (the game's English identifiers, as set_tactic " +
                  "takes them) beside the game's labels, which are in its display language. Returns an error when the game " +

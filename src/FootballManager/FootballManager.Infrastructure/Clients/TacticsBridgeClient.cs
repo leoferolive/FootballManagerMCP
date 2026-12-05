@@ -192,6 +192,7 @@ internal sealed class TacticsBridgeClient(
             foreach (var position in slot.Lineup)
             {
                 position.Position = slot.IsActive ? actual.GetValueOrDefault(position.Index) : decoder.Decode(position.InPossession);
+                position.PositionInferred = !slot.IsActive && position.Position is not null;
             }
         }
 

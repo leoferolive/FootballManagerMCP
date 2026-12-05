@@ -14,6 +14,12 @@ public class SlotPositionResponse
     /// </summary>
     public string? Position { get; set; }
 
+    /// <summary>
+    /// True when position was read off the label (every slot but the active one), not given by the game: check it
+    /// against the formation's name. Left out when the code is exact or absent.
+    /// </summary>
+    public bool? PositionInferred { get; set; }
+
     public int? PlayerId { get; set; }
     public string? PlayerName { get; set; }
 

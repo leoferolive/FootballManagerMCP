@@ -16,8 +16,8 @@ public class Player
     /// <summary>Positions as FM abbreviates them, e.g. "D (C)" or "M/MO (G)".</summary>
     public string? Positions { get; set; }
 
-    /// <summary>Every position he can play as FM's English codes, whatever language the game runs in.</summary>
-    public List<PitchPosition> PositionCodes { get; set; } = [];
+    /// <summary>Every position he can play as FM's English codes, whatever language the game runs in. Null when the mask wasn't read.</summary>
+    public List<PitchPosition>? PositionCodes { get; set; }
 
     public string? BestRole { get; set; }
     public string? Personality { get; set; }
