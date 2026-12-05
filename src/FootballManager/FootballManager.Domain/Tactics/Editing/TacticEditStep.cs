@@ -1,3 +1,5 @@
+using FootballManager.Domain.Writes;
+
 namespace FootballManager.Domain.Tactics.Editing;
 
 /// <summary>One write of a tactic edit, e.g. a team instruction's new option or a player's move.</summary>

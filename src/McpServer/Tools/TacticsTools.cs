@@ -95,7 +95,8 @@ public static class TacticsTools
                  "and reset roles, so give the lineup in the same call; the starting eleven is the team's selection, " +
                  "shared by all slots, so bringing players in changes it whichever tactic is played. A dry run can't " +
                  "see a slot's settings until it's active, nor positions after a formation change: those steps are " +
-                 "planned at apply time. Refused while a match is being played.")]
+                 "planned at apply time. Refused while a match is being played. " +
+                 WriteReports.ResultNote)]
     public static async Task<string> SetTactic(
         IHttpClientFactory httpFactory,
         [Description("The slot to write, 1 to 3. Use slot 2 unless the user asked for another; if slot 2 holds no " +
@@ -132,6 +133,6 @@ public static class TacticsTools
             $"/api/v1/tactics?apply={apply.ToString().ToLowerInvariant()}",
             new { slot, style, mentality, teamInstructions, formation, lineup, bench }, cancellationToken);
 
-        return await response.ReadContentOrError(cancellationToken);
+        return await response.ReadWriteReportOrError("get_tactics", cancellationToken);
     }
 }

@@ -22,4 +22,7 @@ public class PlayerScoutingChangeResponse
 
     public bool? IsShortlisted { get; set; }
     public bool? IsBeingScouted { get; set; }
+
+    /// <summary>Only sent when true: the change was sent, but the game stopped answering or didn't show it afterwards, so whether it took isn't known.</summary>
+    public bool? Unconfirmed { get; set; }
 }

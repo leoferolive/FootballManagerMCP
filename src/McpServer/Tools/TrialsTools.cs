@@ -25,7 +25,8 @@ public static class TrialsTools
                  "changed since, nothing is sent. Each player's trial state is read back after sending: OfferWaiting " +
                  "(waiting for the answer) or OnTrial (accepted at once). Applying stops at the first player the game " +
                  "refuses and says so, keeping the ones already sent. About a second per player. Refused while a " +
-                 "match is being played.")]
+                 "match is being played. " +
+                 WriteReports.ResultNote)]
     public static async Task<string> OfferTrials(
         IHttpClientFactory httpFactory,
         [Description("The players' FM ids (at most 50).")]
@@ -44,7 +45,7 @@ public static class TrialsTools
             $"/api/v1/trials?apply={apply.ToString().ToLowerInvariant()}",
             new { playerIds, weeks, expectedPlayers }, cancellationToken);
 
-        return await response.ReadContentOrError(cancellationToken);
+        return await response.ReadWriteReportOrError("get_squad or get_scouted_players", cancellationToken);
     }
 
     [McpServerTool(Name = "end_trials", Title = "End trials", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -63,7 +64,8 @@ public static class TrialsTools
                  "of his trial (he stays listed, on trial, until the game's next day; ending it again is skipped), None " +
                  "once a waiting offer is withdrawn. Applying stops at the first player the " +
                  "game refuses and says so, keeping the ones already done. About a second per player. Refused while a " +
-                 "match is being played.")]
+                 "match is being played. " +
+                 WriteReports.ResultNote)]
     public static async Task<string> EndTrials(
         IHttpClientFactory httpFactory,
         [Description("The players' FM ids (at most 50).")]
@@ -80,6 +82,6 @@ public static class TrialsTools
             $"/api/v1/trials/end?apply={apply.ToString().ToLowerInvariant()}",
             new { playerIds, expectedPlayers }, cancellationToken);
 
-        return await response.ReadContentOrError(cancellationToken);
+        return await response.ReadWriteReportOrError("get_squad or get_scouted_players", cancellationToken);
     }
 }
