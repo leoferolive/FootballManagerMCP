@@ -20,7 +20,7 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                 new ProblemDetails
                 {
                     Status = StatusCodes.Status422UnprocessableEntity,
-                    Title = "The game is not compatible with this change",
+                    Title = "The game is not compatible with this change.",
                     Detail = incompatible.Message
                 },
                 (JsonSerializerOptions?)null, "application/problem+json", cancellationToken);
