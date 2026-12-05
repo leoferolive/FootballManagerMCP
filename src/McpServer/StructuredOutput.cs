@@ -32,9 +32,10 @@ public static class StructuredOutput
                 {
                     if (Schemas.TryGetValue(tool.Name, out var schema))
                     {
-                        // Assigned on every listing: the SDK builds the Tool list from its registered tools and offers no
-                        // hook to set OutputSchema once at registration (an [McpServerTool] method returning string
-                        // gets none). A copy per answer, since the Tool takes ownership of what it is given.
+                        // Assigned on every listing: SDK 2.4.0 does allow McpServerTool.Create(..., new McpServerToolCreateOptions
+                        // { UseStructuredContent, OutputSchema }) with WithTools(IEnumerable<McpServerTool>), but
+                        // WithToolsFromAssembly takes no per-tool options, hence this list filter. The Tool instances are
+                        // shared by every listing and call, so this stays set afterwards.
                         tool.OutputSchema = JsonSerializer.SerializeToElement(schema);
                     }
                 }
@@ -55,12 +56,15 @@ public static class StructuredOutput
         });
 
     /// <summary>
-    /// Sets StructuredContent from the text of a successful result when that text is a JSON object. Errors (isError)
-    /// and anything that is not an object stay text only, which the schema's clients accept for errors.
+    /// Sets StructuredContent from the text of a successful result when that text is a JSON object (replacing a non-object
+    /// one the SDK put there). Errors (isError) and anything that is not an object stay text only, which the schema's clients accept for errors.
     /// </summary>
     public static void AddStructuredContent(CallToolResult result)
     {
-        if (result.IsError == true || result.StructuredContent is not null || result.Content.Count != 1
+        // An existing StructuredContent that is not an object is the SDK's own: once tools/list has set OutputSchema on the
+        // (shared) registered Tool, the SDK wraps a string result as a JSON string there, which a client rejects against the
+        // object schema. The text is the source of truth, so that is replaced; an object put there by something else is kept.
+        if (result.IsError == true || result.StructuredContent is { ValueKind: JsonValueKind.Object } || result.Content.Count != 1
             || result.Content[0] is not TextContentBlock { Text: var text })
         {
             return;
@@ -69,14 +73,12 @@ public static class StructuredOutput
         try
         {
             using var document = JsonDocument.Parse(text);
-            if (document.RootElement.ValueKind == JsonValueKind.Object)
-            {
-                result.StructuredContent = document.RootElement.Clone();
-            }
+            result.StructuredContent = document.RootElement.ValueKind == JsonValueKind.Object ? document.RootElement.Clone() : null;
         }
         catch (JsonException)
         {
-            // Not JSON: the text is all there is.
+            // Not JSON: the text is all there is, so drop a non-object StructuredContent the SDK may have set.
+            result.StructuredContent = null;
         }
     }
 

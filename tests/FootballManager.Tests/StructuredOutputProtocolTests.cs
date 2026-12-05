@@ -53,6 +53,41 @@ public class StructuredOutputProtocolTests
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(StatusJson), JsonNode.Parse(result.StructuredContent.Value.GetRawText())));
     }
 
+    [Theory]
+    [InlineData("2025-06-18")]
+    [InlineData("2025-11-25")]
+    public async Task A_call_after_tools_list_still_returns_an_object_as_structured_content(string protocolVersion)
+    {
+        await using var session = await Session.StartAsync(protocolVersion);
+
+        // A client lists the tools first; that sets OutputSchema on the shared tool, after which the SDK itself fills
+        // StructuredContent with the string result as a JSON string (a client rejects it: "data must be object").
+        var tools = await session.Client.ListToolsAsync(cancellationToken: session.Token);
+        var schema = tools.Single(t => t.Name == "get_game_status").ProtocolTool.OutputSchema;
+        var result = await session.Client.CallToolAsync("get_game_status", cancellationToken: session.Token);
+
+        Assert.NotNull(schema);
+        Assert.NotNull(result.StructuredContent);
+        Assert.Equal(JsonValueKind.Object, result.StructuredContent.Value.ValueKind);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(StatusJson), JsonNode.Parse(result.StructuredContent.Value.GetRawText())));
+        Assert.Equal(StatusJson, Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+    }
+
+    [Fact]
+    public void A_non_object_body_drops_a_non_object_structured_content()
+    {
+        var result = new CallToolResult
+        {
+            Content = [new TextContentBlock { Text = "plain text" }],
+            StructuredContent = JsonSerializer.SerializeToElement("plain text"),
+        };
+
+        StructuredOutput.AddStructuredContent(result);
+
+        Assert.Null(result.StructuredContent);
+        Assert.Equal("plain text", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+    }
+
     [Fact]
     public async Task An_error_stays_text_only()
     {
