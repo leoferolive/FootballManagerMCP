@@ -7,7 +7,7 @@ using NSubstitute;
 
 namespace FootballManager.Tests;
 
-// What the percentiles read of other teams: every team of each competition, one squad per team without the team context,
+// What the percentiles read of other teams: every team of each competition, one squad per team read like get_team's (the team as context, put back after),
 // and the game's date.
 public class TeamsBridgeClientTests
 {
@@ -42,18 +42,26 @@ public class TeamsBridgeClientTests
     }
 
     [Fact]
-    public async Task A_squad_is_one_read_of_the_teams_players_with_no_team_context_to_put_back()
+    public async Task A_squad_is_read_with_the_team_as_context_and_the_season_numbers_then_the_own_team_is_put_back()
     {
         await _teams.GetCompetitionTeamsAsync();
         _game.Requests.Clear();
 
         var squad = await _teams.GetSquadAsync(2);
 
-        var request = Assert.Single(_game.Requests);
+        // The read, then the user's own team passed back as the current one.
+        Assert.Equal(2, _game.Requests.Count);
+        var request = _game.Requests[0];
         Assert.Contains("list=Club.MainTeam.Division.TeamList[1].Players", request, StringComparison.Ordinal);
         Assert.Contains("PositionCombined", request, StringComparison.Ordinal);
         Assert.Contains("TackleCompleted", request, StringComparison.Ordinal);
-        Assert.DoesNotContain("ref=", request, StringComparison.Ordinal);
+        Assert.Contains("ref=team:Club.MainTeam.Division.TeamList[1]", request, StringComparison.Ordinal);
+
+        // The goals (the base of goalsPer90 and goals minus xG) and the season's numbers get_team asks for are named.
+        Assert.Contains("Goals", request, StringComparison.Ordinal);
+        Assert.Contains("ExpectedGoalsOverperformance", request, StringComparison.Ordinal);
+        Assert.Contains("ref=team:Club.MainTeam", _game.Requests[1], StringComparison.Ordinal);
+        Assert.DoesNotContain("TeamList[1]", _game.Requests[1], StringComparison.Ordinal);
         Assert.DoesNotContain("Club.MainTeam.FixtureList", request, StringComparison.Ordinal);
 
         var player = Assert.Single(squad);
@@ -70,7 +78,7 @@ public class TeamsBridgeClientTests
 
         await _teams.GetSquadAsync(9);
 
-        var request = Assert.Single(_game.Requests);
+        var request = _game.Requests[0];
         Assert.Contains("list=Club.MainTeam.FixtureList[0].Competition.TeamList[2].Players", request, StringComparison.Ordinal);
         Assert.Contains("PreviousAmount", request, StringComparison.Ordinal);
         Assert.Contains("FutureAmount", request, StringComparison.Ordinal);

@@ -177,7 +177,9 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         }
     }
 
-    // One read: the squad's rows with every stat group, from the club's main team (no team context, so nothing to put back).
+    // One read: the squad's rows with every stat group, read the way get_team reads a squad (the team as context, the season's
+    // numbers named too): a squad read without the team context left out the goals of players, so their goalsPer90 (and
+    // goals minus xG) came back unavailable. The team goes along as the current one, so the user's own is put back after.
     // The fixture list is sized as when the team was listed: a cup team's path goes through the user's fixtures by index.
     public async Task<List<Player>> GetSquadAsync(int teamId, CancellationToken cancellationToken = default)
     {
@@ -186,22 +188,29 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             await GetTeamsAsync(cancellationToken);
         }
 
-        var (path, _, onGame) = _teams.TryGetValue(teamId, out var known)
+        var team = _teams.TryGetValue(teamId, out var known)
             ? known
             : throw new ArgumentException($"Team {teamId} isn't in the user's league or competitions.", nameof(teamId));
 
         var groups = Enum.GetValues<PlayerStatGroup>();
-        var squad = await bridge.GetListAsync<BridgePlayerDto>(
-            (onGame ? BridgeQuery.FromGame() : BridgeQuery.FromHuman())
-                .FixtureWindow()
-                .List($"{path}.{TeamConstants.Players}")
-                .Props([GameConstants.UniqueId, GameConstants.Name, GameConstants.PositionMask, .. PlayerStatConstants.PathsFor(groups)]),
-            cancellationToken,
-            gapsExpected: true);
 
-        return squad.Items
-            .Select(player => player.Values.BuildAdapter().AddParameters(MappingConfig.StatGroupsParameter, groups).AdaptToType<Player>())
-            .ToList();
+        try
+        {
+            var squad = await bridge.GetListAsync<BridgePlayerDto>(
+                OnTeam(team)
+                    .List($"{team.Path}.{TeamConstants.Players}")
+                    .Props([GameConstants.UniqueId, GameConstants.Name, GameConstants.PositionMask, .. SquadPathsFor(groups)]),
+                cancellationToken,
+                gapsExpected: true);
+
+            return squad.Items
+                .Select(player => player.Values.BuildAdapter().AddParameters(MappingConfig.StatGroupsParameter, groups).AdaptToType<Player>())
+                .ToList();
+        }
+        finally
+        {
+            await OwnTeam.RestoreAsync(bridge);
+        }
     }
 
     public async Task<DateOnly?> GetGameDateAsync(CancellationToken cancellationToken = default)
