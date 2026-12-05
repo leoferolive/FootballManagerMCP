@@ -1,6 +1,8 @@
 **/bin/
 **/obj/
 .git/
+.github/
+skills/
 tests/
-**/bin/
-**/obj/
+src/Plugin/
+src/McpServer/

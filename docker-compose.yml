@@ -11,8 +11,8 @@ services:
 
   footballmanager-api:
     build:
-      context: ./src
-      dockerfile: FootballManager/FootballManager.Api/Dockerfile
+      context: .
+      dockerfile: src/FootballManager/FootballManager.Api/Dockerfile
     # Bound to this machine only: the API has no authentication and changes the game.
     ports:
       - "127.0.0.1:5120:8080"
