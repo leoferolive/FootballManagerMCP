@@ -20,6 +20,9 @@ internal sealed class BridgePlayerDto
     [JsonPropertyName(GameConstants.Positions)]
     public string? Positions { get; set; }
 
+    [JsonPropertyName(GameConstants.PositionMask)]
+    public ulong? PositionMask { get; set; }
+
     [JsonPropertyName(GameConstants.BestRole)]
     public string? BestRole { get; set; }
 

@@ -5,7 +5,12 @@ public class PlayerResponse
     public int Id { get; set; }
     public required string Name { get; set; }
     public int? Age { get; set; }
+    /// <summary>Positions as the game labels them, in its display language, e.g. "D/DA (E)".</summary>
     public string? Positions { get; set; }
+
+    /// <summary>Every position he can play as FM's English codes (GK, DL, WBL, ...), whatever the game's language.</summary>
+    public List<string>? PositionCodes { get; set; }
+
     public string? BestRole { get; set; }
     public string? Personality { get; set; }
     public string? Morale { get; set; }

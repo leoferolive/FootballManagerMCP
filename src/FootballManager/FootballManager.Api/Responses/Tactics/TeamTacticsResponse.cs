@@ -1,3 +1,5 @@
+using FootballManager.Api.Responses.Tactics.Editing;
+
 namespace FootballManager.Api.Responses.Tactics;
 
 public class TeamTacticsResponse
@@ -5,5 +7,6 @@ public class TeamTacticsResponse
     public required string TeamName { get; set; }
     public List<TacticSlotResponse> Slots { get; set; } = [];
     public required ActiveTacticResponse Active { get; set; }
-    public List<string> RecommendedStyles { get; set; } = [];
+    /// <summary>The styles the game recommends, best first, each with the key set_tactic takes and the game's label.</summary>
+    public List<TacticOptionResponse> RecommendedStyles { get; set; } = [];
 }
