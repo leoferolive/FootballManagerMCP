@@ -285,6 +285,31 @@ cd C:\Code\MCPFM
 dotnet run --project src\FootballManager\FootballManager.Api
 ```
 
+**Opção A2, executável publicado (recomendada para uso diário).** O `scripts\publish.ps1` publica a API e o servidor MCP
+como executáveis autônomos (não precisam do .NET para rodar) em `%LOCALAPPDATA%\MCPFM`, e cria o `Iniciar-API.cmd`
+(porta 5120) ao lado da API:
+
+```powershell
+cd C:\Code\MCPFM
+.\scripts\publish.ps1            # -WhatIf mostra o que seria feito; -Destination muda a pasta
+& "$env:LOCALAPPDATA\MCPFM\Api\Iniciar-API.cmd"
+```
+
+Se o PowerShell bloquear o script (política de execução), rode
+`powershell -ExecutionPolicy Bypass -File .\scripts\publish.ps1`.
+
+Suba a API sempre pelo `Iniciar-API.cmd`, não pelo `FootballManager.Api.exe` direto: o `.cmd` define a porta 5120 e a
+pasta de trabalho de que a API precisa para achar o `appsettings.json` (fora dela, a API não sobe).
+
+Rode o script de novo depois de atualizar o código. Ele recria as duas pastas (configurações locais da API vão em
+variáveis de ambiente, não no `appsettings.json` publicado) e falha, mantendo a instalação anterior, se algum arquivo
+estiver em uso. Antes de publicar de novo, pare a API, feche o Claude Desktop por completo (ícone na bandeja) e feche
+as sessões do Claude Code que usam o servidor MCP: elas mantêm o `McpServer.exe` aberto.
+
+**Opção A3, sem compilar nada.** Baixe `MCPFM-Api-win-x64.zip` e `MCPFM-McpServer-win-x64.zip` da página de
+[Releases](https://github.com/leoferolive/FootballManagerMCP/releases), extraia e rode o `Iniciar-API.cmd`. Cada zip
+traz um `LEIA-ME.txt` com os detalhes. O plugin do jogo continua sendo compilado localmente (passo 4).
+
 **Opção B, com Docker.** Roda em segundo plano e inicia de novo junto com o Docker:
 
 ```powershell
@@ -300,6 +325,18 @@ docker compose up -d --build footballmanager-api
 `curl.exe http://localhost:5120/api/v1/squad` retorna o seu elenco em JSON.
 
 ### 7. Conectar o seu cliente de IA
+
+**Atalho (executável publicado):** `.\scripts\publish.ps1 -Register` publica e registra o `McpServer.exe` no Claude Code
+(escopo de usuário, via CLI `claude`) e no Claude Desktop (faz backup do `claude_desktop_config.json`, preserva as
+outras chaves e atualiza também a cópia do MSIX, se existir). A entrada `football-manager` do Claude Desktop é substituída (um `cwd` ou `type` antigo dela se perde; o `env` é
+mantido). Use `-ApiUrl http://localhost:5200` se a API não estiver na
+porta 5120. Com o zip da release, registre assim:
+
+```powershell
+claude mcp add --scope user football-manager -- C:\MCPFM\McpServer\McpServer.exe
+```
+
+Sem o atalho, ou para usar o código-fonte direto:
 
 Compile o servidor MCP uma vez antes, para que o cliente não estoure o tempo limite esperando a primeira compilação:
 
@@ -511,6 +548,9 @@ get_matches.`. Se uma chamada passar de 3 minutos, ou a API cair no meio de uma 
 pode ter sido aplicada em parte: confira o estado com `get_tactics`, `get_training` ou `get_scouting` (depois de
 escritas longas de olheiros) antes de repetir.
 
+O servidor usa o SDK C# do MCP (`ModelContextProtocol`) 2.4.0 e aceita os protocolos 2024-11-05, 2025-03-26,
+2025-06-18 e 2025-11-25, além do 2026-07-28 sem handshake (versão informada em `_meta`).
+
 **Uma alteração é recusada: "A match is being played"**
 Espere a partida terminar. As alterações são bloqueadas durante as partidas de propósito.
 
@@ -607,6 +647,10 @@ pull request: o CI (a compilação e os testes) precisa passar, e um mantenedor 
 
 - Rode `dotnet test tests/FootballManager.Tests` antes de abrir um, e adicione testes para a lógica que roda sem o
   jogo.
+- Uma mudança no nome, nos parâmetros (tipo, obrigatoriedade) ou nas anotações de uma ferramenta MCP muda o
+  `tools/list`, e o teste de snapshot (`McpProtocolSnapshotTests`) falha de propósito (as descrições ficam de fora).
+  Regenere a fixture com `MCPFM_UPDATE_SNAPSHOTS=1 dotnet test tests/FootballManager.Tests`, revise o diff de
+  `tests/FootballManager.Tests/Fixtures/tools-list.json` e inclua-o no pull request.
 - Uma mudança no plugin, ou em como uma ferramenta chega ao jogo, só pode ser verificada dentro do jogo: diga no pull
   request o que você testou, e em qual versão do jogo.
 - Siga o código ao redor: Mapster para todo mapeamento, um tipo por arquivo, chaves em todo `if`, e comentários que
