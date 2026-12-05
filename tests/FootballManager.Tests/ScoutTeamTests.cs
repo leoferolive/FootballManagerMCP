@@ -71,6 +71,15 @@ public class ScoutTeamTests
             Players = [new ScoutedPlayer { Id = 10, Name = "One" }, new ScoutedPlayer { Id = 11, Name = "Two" }]
         });
         _editor.GetMenuAsync(Arg.Any<int>(), PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns(AnyScoutMenu());
+
+        // By default the game shows each player being scouted once his scout is sent.
+        _editor.RunMenuEntryAsync(Arg.Any<int>(), PlayerMenuAction.AssignScout, Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult<ScoutedPlayer?>(Scouted(call.ArgAt<int>(0))));
+    }
+
+    private static ScoutedPlayer Scouted(int id)
+    {
+        return new ScoutedPlayer { Id = id, Name = $"Player {id}", IsBeingScouted = true };
     }
 
     [Fact]
@@ -99,7 +108,7 @@ public class ScoutTeamTests
             .Returns(_ =>
             {
                 client.Cancel();
-                return Task.FromResult<ScoutedPlayer?>(null);
+                return Task.FromResult<ScoutedPlayer?>(Scouted(10));
             });
 
         var change = (await _editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: 2, apply: true, client.Token)).Value;
@@ -147,7 +156,7 @@ public class ScoutTeamTests
             .Returns(_ =>
             {
                 client.Cancel();
-                return Task.FromResult<ScoutedPlayer?>(null);
+                return Task.FromResult<ScoutedPlayer?>(Scouted(11));
             });
 
         var change = (await editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: 2, apply: true, client.Token)).Value;
@@ -156,6 +165,32 @@ public class ScoutTeamTests
         var (level, message) = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Warning, level);
         Assert.Contains("scout_team was cancelled", message);
+    }
+
+    [Fact]
+    public async Task A_player_the_game_doesnt_show_being_scouted_after_the_scout_is_sent_is_unknown()
+    {
+        TwoPlayers();
+        _editor.RunMenuEntryAsync(11, PlayerMenuAction.AssignScout, Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .Returns(new ScoutedPlayer { Id = 11, Name = "Two", IsBeingScouted = false });
+
+        var change = (await _editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: 2, apply: true)).Value;
+
+        Assert.Equal("1 Done, 1 Unknown", change.Summary);
+        Assert.True(change.Players.Single(p => p.PlayerId == 11).Unconfirmed);
+        Assert.Contains(change.Notes, note => note.Contains("Two") && note.Contains("get_scouting"));
+    }
+
+    [Fact]
+    public async Task A_player_the_game_cant_find_after_the_scout_is_sent_is_unknown()
+    {
+        TwoPlayers();
+        _editor.RunMenuEntryAsync(10, PlayerMenuAction.AssignScout, Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<ScoutedPlayer?>(null));
+
+        var change = (await _editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: 2, apply: true)).Value;
+
+        Assert.Equal("1 Done, 1 Unknown", change.Summary);
     }
 
     // Any scout, with the ten durations in the game's order.

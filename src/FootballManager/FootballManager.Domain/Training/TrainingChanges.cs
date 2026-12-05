@@ -25,9 +25,10 @@ public class TrainingChanges
             .Concat(Sessions.Select(session => session.Change));
     }
 
-    // A refusal is a failure. What the game shows settles the rest; failing that, a write the game didn't answer, or that
-    // it took but doesn't show (yet) or that couldn't be read back as the game stopped answering, is unknown; sent and
-    // not read back because the client cancelled the read counts as done.
+    // A refusal is a failure, and a change never sent is skipped whatever the game shows (a player already resting
+    // matches a rest asked for). For the ones sent, what the game shows settles it; failing that, a write the game
+    // didn't answer, or that it took but doesn't show (yet) or that couldn't be read back as the game stopped answering,
+    // is unknown; sent and not read back because the client cancelled the read counts as done.
     private EditStepStatus Status(OptionChange change)
     {
         if (!Applied)
@@ -40,6 +41,11 @@ public class TrainingChanges
             return EditStepStatus.Failed;
         }
 
+        if (!change.Sent && !change.Unanswered)
+        {
+            return EditStepStatus.Skipped;
+        }
+
         if (change.Done == true)
         {
             return EditStepStatus.Done;
@@ -50,6 +56,6 @@ public class TrainingChanges
             return EditStepStatus.Unknown;
         }
 
-        return change.Sent ? EditStepStatus.Done : EditStepStatus.Skipped;
+        return EditStepStatus.Done;
     }
 }

@@ -675,8 +675,10 @@ jogo recusa. A API continua respondendo 200 com o relatório completo, que agora
 - `Failed`: o jogo recusou, ou guarda outro valor: sabidamente não aplicado;
 - `Unknown`: enviado, mas o jogo parou de responder (timeout) ou não mostrou a mudança depois: pode ou não ter sido
   aplicado. No `set_training`, uma alteração enviada que a leitura seguinte não mostra, ou que não pôde ser lida de
-  volta porque o jogo parou de responder, também é `Unknown`; no `offer_trials` e `end_trials`, um jogador cujo estado
-  o jogo não mostra depois do envio idem (a nota diz qual, e o jogador vem com `unconfirmed: true`);
+  volta porque o jogo parou de responder, também é `Unknown` (uma alteração que nem chegou a ser enviada fica `Skipped`,
+  mesmo que o jogo já mostre aquele valor); no `scout_team`, `offer_trials` e `end_trials`, um jogador que o jogo não
+  mostra sendo observado, ou no estado de teste pedido, depois do envio idem (a nota diz qual, e o jogador vem com
+  `unconfirmed: true`);
 - `Skipped`: não tentado porque um passo anterior falhou ou o pedido foi cancelado (numa simulação, porque um passo
   anterior não pode ser aplicado).
 

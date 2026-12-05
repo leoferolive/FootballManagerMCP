@@ -185,6 +185,22 @@ public class TrainingServiceTests
     }
 
     [Fact]
+    public async Task A_change_never_sent_stays_skipped_even_if_the_game_already_shows_it()
+    {
+        // The keeper's focus is refused, which ends the run: the winger's is never sent, though the read back shows it.
+        _game.SetFocusAsync(Keeper, 31, Arg.Any<CancellationToken>()).ThrowsAsync(new GameRejectedException("no"));
+        var after = Training();
+        after.Players[1].Focus = new TrainingOption { Id = 23, Name = "Passes" };
+        _game.GetTrainingAsync(Arg.Any<CancellationToken>()).Returns(Training(), after);
+
+        var changes = (await _training.SetTrainingAsync(
+            Edits([new() { PlayerId = Keeper, Focus = 31 }, new() { PlayerId = Winger, Focus = 23 }]), apply: true)).Value;
+
+        await _game.DidNotReceive().SetFocusAsync(Winger, Arg.Any<long>(), Arg.Any<CancellationToken>());
+        Assert.Equal("1 Failed, 1 Skipped", changes.Summary);
+    }
+
+    [Fact]
     public async Task A_game_that_stops_answering_to_a_change_leaves_it_unknown_and_the_rest_skipped()
     {
         _game.SetFocusAsync(Keeper, 31, Arg.Any<CancellationToken>()).ThrowsAsync(new GameUnavailableException("timeout"));

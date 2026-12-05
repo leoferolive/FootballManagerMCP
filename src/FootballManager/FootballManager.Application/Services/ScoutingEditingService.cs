@@ -282,6 +282,14 @@ public class ScoutingEditingService(
                 var after = await editor.RunMenuEntryAsync(planned[i].Player.Id, PlayerMenuAction.AssignScout, planned[i].Entry, CancellationToken.None);
                 change.Players[i].Applied = true;
                 change.Players[i].IsBeingScouted = after?.IsBeingScouted;
+
+                // Sent without a refusal, but the game doesn't show him being scouted: whether it took isn't known.
+                if (after?.IsBeingScouted != true)
+                {
+                    change.Players[i].Unconfirmed = true;
+                    change.Notes.Add($"The scout was sent for {planned[i].Player.Name}, but the game doesn't show him " +
+                                     "being scouted afterwards: check get_scouting before sending again.");
+                }
             }
             catch (Exception exception) when (exception is GameRejectedException or GameUnavailableException)
             {
