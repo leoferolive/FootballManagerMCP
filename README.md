@@ -405,11 +405,19 @@ Exemplo de `KnownGameVersions`, na raiz do `appsettings.json`, ao lado de `Infra
 ]
 ```
 
-Atualizar a API pelo zip de uma nova versão sobrescreve o `appsettings.json`. Para a sua configuração sobreviver, use um
-`appsettings.Production.json` ao lado dele (o ambiente padrão do ASP.NET é `Production`; um perfil que defina `ASPNETCORE_ENVIRONMENT` outro precisa de um arquivo com esse nome) ou variáveis de ambiente
-(`KnownGameVersions__0__Version`, `KnownGameVersions__0__ReadsTested`, `KnownGameVersions__0__WritesTested`,
-`KnownGameVersions__0__Note`). As variáveis são mescladas por posição com o arquivo: `KnownGameVersions__0__Note` altera
-só a nota do primeiro item da lista que está no arquivo.
+Atualizar a API pelo zip de uma nova versão sobrescreve o `appsettings.json`, então ponha a sua configuração onde ela
+sobrevive:
+
+- **Release (`Iniciar-API.cmd`):** um `appsettings.Production.json` ao lado do executável da API, com a mesma seção. O zip
+  não traz esse arquivo, então ele não é sobrescrito.
+- **A partir do código-fonte (`dotnet run`):** um `appsettings.Development.json`, porque os perfis de launch usam o
+  ambiente Development.
+- **Docker:** as variáveis `KnownGameVersions__0__Version`, `KnownGameVersions__0__ReadsTested`,
+  `KnownGameVersions__0__WritesTested` e `KnownGameVersions__0__Note` em `environment:` no `docker-compose.yml` (os
+  arquivos de configuração ficam dentro da imagem).
+
+As variáveis de ambiente são mescladas por posição com o arquivo: `KnownGameVersions__0__Note` altera só a nota do
+primeiro item da lista que está no arquivo.
 
 A API escuta na porta 5120. O servidor MCP espera encontrá-la lá.
 

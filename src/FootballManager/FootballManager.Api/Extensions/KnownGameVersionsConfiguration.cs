@@ -16,12 +16,12 @@ public static class KnownGameVersionsConfiguration
     public static KnownGameVersions Read(IConfiguration configuration)
     {
         var section = configuration.GetSection("KnownGameVersions");
-        var entries = new List<KnownGameVersionSettings>();
+        var entries = new List<(string Key, KnownGameVersionSettings Entry)>();
         var problems = new List<string>();
 
         if (!section.Exists())
         {
-            return KnownGameVersions.Create(entries);
+            return KnownGameVersions.BuiltIn;
         }
 
         foreach (var child in section.GetChildren().OrderBy(child => int.TryParse(child.Key, out var index) ? index : int.MaxValue))
@@ -34,12 +34,20 @@ public static class KnownGameVersionsConfiguration
 
             foreach (var setting in child.GetChildren().Where(setting => !Settings.Contains(setting.Key, StringComparer.OrdinalIgnoreCase)))
             {
-                problems.Add($"KnownGameVersions[{entries.Count}]: unknown setting \"{setting.Key}\" ignored.");
+                problems.Add($"KnownGameVersions[{child.Key}]: unknown setting \"{setting.Key}\" ignored.");
             }
 
-            entries.Add(child.Get<KnownGameVersionSettings>() ?? new KnownGameVersionSettings());
+            try
+            {
+                entries.Add((child.Key, child.Get<KnownGameVersionSettings>() ?? new KnownGameVersionSettings()));
+            }
+            catch (InvalidOperationException error)
+            {
+                // A value that isn't a boolean ("yes") makes the binder throw; it mustn't keep the API from starting.
+                problems.Add($"KnownGameVersions[{child.Key}]: {error.Message}");
+            }
         }
 
-        return KnownGameVersions.Create(entries, problems);
+        return KnownGameVersions.CreateKeyed(entries, problems);
     }
 }

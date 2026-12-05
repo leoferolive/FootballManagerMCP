@@ -47,14 +47,22 @@ public sealed class KnownGameVersions
         IEnumerable<KnownGameVersionSettings>? configured,
         IEnumerable<string>? configurationProblems = null)
     {
+        var keyed = (configured ?? []).Select((entry, position) => (position.ToString(), entry));
+
+        return CreateKeyed(keyed, configurationProblems);
+    }
+
+    /// <summary>Like the other overload, naming each entry by the key the user wrote (for the problem messages).</summary>
+    public static KnownGameVersions CreateKeyed(
+        IEnumerable<(string Key, KnownGameVersionSettings Entry)> configured,
+        IEnumerable<string>? configurationProblems = null)
+    {
         var byVersion = BuiltInEntries.ToDictionary(known => known.Version, StringComparer.Ordinal);
         var problems = new List<string>(configurationProblems ?? []);
         var candidates = new List<(string Label, string Version, KnownGameVersionSettings Entry)>();
-        var position = 0;
-
-        foreach (var entry in configured ?? [])
+        foreach (var (key, entry) in configured)
         {
-            var label = $"KnownGameVersions[{position++}]";
+            var label = $"KnownGameVersions[{key}]";
             var version = entry.Version?.Trim();
 
             if (string.IsNullOrEmpty(version))

@@ -52,7 +52,7 @@ public class StatusService(IStatusGameClient gameClient, KnownGameVersions known
         // A settings typo leaves the user's build unknown; saying so lets the model explain why.
         if (knownVersions.Problems.Count > 0)
         {
-            warnings.Add($"KnownGameVersions entries ignored: {string.Join(" ", knownVersions.Problems)}");
+            warnings.Add($"KnownGameVersions configuration problems: {string.Join(" ", knownVersions.Problems)}");
         }
 
         if (readings.Unanswered.Count > 0)

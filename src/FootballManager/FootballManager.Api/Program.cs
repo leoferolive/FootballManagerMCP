@@ -87,7 +87,7 @@ var app = builder.Build();
 
 foreach (var problem in knownGameVersions.Problems)
 {
-    app.Logger.LogWarning("KnownGameVersions entry ignored: {Problem}", problem);
+    app.Logger.LogWarning("KnownGameVersions configuration problem: {Problem}", problem);
 }
 
 // Configure the HTTP request pipeline

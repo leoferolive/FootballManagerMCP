@@ -152,14 +152,14 @@ public class StatusServiceTests
     }
 
     [Fact]
-    public async Task Ignored_configuration_entries_are_reported_as_a_warning()
+    public async Task Configuration_problems_are_reported_as_a_warning()
     {
         var service = new StatusService(_client, KnownGameVersions.Create([new KnownGameVersionSettings()]));
         _client.ReadAsync(Arg.Any<CancellationToken>()).Returns(Running());
 
         var status = await service.GetStatusAsync();
 
-        Assert.Contains(status.Warnings, warning => warning.StartsWith("KnownGameVersions entries ignored:") && warning.Contains("Version is required"));
+        Assert.Contains(status.Warnings, warning => warning.StartsWith("KnownGameVersions configuration problems:") && warning.Contains("Version is required"));
     }
 
     // The plugin's WriteGuard refuses during a match and when the game doesn't say whether there is one.
