@@ -11,6 +11,9 @@ public class PlayerResponse
     /// <summary>Every position he can play as FM's English codes (GK, DL, WBL, ...), whatever the game's language.</summary>
     public List<string>? PositionCodes { get; set; }
 
+    /// <summary>The foot he favours, with how well he uses each; left out when unknown.</summary>
+    public PlayerFootResponse? Foot { get; set; }
+
     public string? BestRole { get; set; }
     public string? Personality { get; set; }
     public string? Morale { get; set; }

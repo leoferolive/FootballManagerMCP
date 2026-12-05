@@ -4,6 +4,7 @@ using FootballManager.Infrastructure.Clients;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace FootballManager.Tests;
 
@@ -142,5 +143,23 @@ public sealed class ApiRequestFilterTests : IClassFixture<ApiFactory>, IClassFix
         Assert.NotSame(firstBridge, secondBridge);
         Assert.Same(firstBridge.OwnTeamState, secondBridge.OwnTeamState);
         Assert.Same(_api.Services.GetRequiredService<OwnTeamState>(), firstBridge.OwnTeamState);
+    }
+
+    // The API's own HTTP JSON options (the real host's): enums by name, nothing sent for what is null.
+    [Fact]
+    public void A_players_foot_is_served_as_names_and_leaves_out_what_the_game_does_not_tell()
+    {
+        var options = _api.Services.GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>().Value.SerializerOptions;
+        var foot = new Api.Responses.Players.PlayerFootResponse
+        {
+            Preferred = Domain.Players.PreferredFoot.LeftOnly,
+            Label = "Só Esquerdo",
+            Left = 20
+        };
+
+        var json = System.Text.Json.JsonSerializer.Serialize(foot, options);
+
+        Assert.Contains("\"preferred\":\"LeftOnly\"", json);
+        Assert.DoesNotContain("right", json);
     }
 }

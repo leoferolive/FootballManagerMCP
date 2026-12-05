@@ -66,7 +66,7 @@ internal static class ScoutingConstants
         GameConstants.UniqueId, GameConstants.Name, GameConstants.Age, GameConstants.Positions, ClubName, NationName,
         Recommendation, GradeLabel, Grade, AbilityStars, PotentialStars, MinValue, MaxValue, MinWage, MaxWage,
         BestPosition, BestRole, BestOutOfPossessionRole, StrongestArea, WeakestArea, Knowledge, IsShortlisted,
-        IsBeingScouted, DaysSinceLastScouted, GameConstants.Statuses, GameConstants.TeamStatuses
+        IsBeingScouted, DaysSinceLastScouted, GameConstants.Statuses, GameConstants.TeamStatuses, .. GameConstants.Foot
     ];
 
     // The club's latest report on a player. A report's parts are records; their fields read as paths too.

@@ -11,6 +11,9 @@ public class ScoutedPlayerResponse
     public string? Nation { get; set; }
     public string? Positions { get; set; }
 
+    /// <summary>The foot he favours, with how well he uses each; left out when unknown.</summary>
+    public PlayerFootResponse? Foot { get; set; }
+
     /// <summary>A position code, e.g. "DC".</summary>
     public string? BestPosition { get; set; }
 

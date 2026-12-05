@@ -113,6 +113,11 @@ como `MDCD (MAA)`) ao lado de `position` (o código em inglês, como `DMR`). No 
 formação) e vem `null` quando não dá para saber (por exemplo, um ala-defensivo
 que a tática ativa não usa), caso em que vale o rótulo. `recommendedStyles` é uma lista de `{ key, label }`.
 
+O pé preferido vem em `foot` em `get_squad`, no elenco de `get_team`, em `get_scouted_players` (inclusive os resultados
+da busca) e em `get_competition_stats`: `{ "preferred": "LeftOnly", "label": "Só Esquerdo", "left": 20, "right": 7 }`.
+`preferred` é `LeftOnly`, `Left`, `RightOnly`, `Right` ou `Either` (o `label` está no idioma do jogo) e `left`/`right`
+são a força de cada pé, de 1 a 20; o que o jogo não informa fica de fora, e o `foot` inteiro some se ele não responde.
+
 Todas as ferramentas declaram *anotações MCP* (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) e
 um título, que o `tools/list` devolve ao cliente. Veja a classificação em [Segurança](#segurança).
 
