@@ -200,7 +200,8 @@ public class MappingConfig
             .Map(dest => dest.Currency, src => ScoutingBudget.Currency);
 
         config.NewConfig<PlayerScoutingChange, PlayerScoutingChangeResponse>()
-            .Map(dest => dest.ConfirmationIsWarning, src => src.ConfirmationIsWarning ? true : (bool?)null);
+            .Map(dest => dest.ConfirmationIsWarning, src => src.ConfirmationIsWarning ? true : (bool?)null)
+            .Map(dest => dest.Unconfirmed, src => src.Unconfirmed ? true : (bool?)null);
 
         // Every player of a team gets the same scout and duration, and mostly the same confirmation: they're given
         // once, and a player's own confirmation only when it says something else.
@@ -221,7 +222,8 @@ public class MappingConfig
             });
 
         config.NewConfig<PlayerScoutingChange, TeamScoutedPlayerResponse>()
-            .Map(dest => dest.Name, src => src.PlayerName);
+            .Map(dest => dest.Name, src => src.PlayerName)
+            .Map(dest => dest.Unconfirmed, src => src.Unconfirmed ? true : (bool?)null);
 
         config.NewConfig<SkippedPlayer, SkippedPlayerResponse>()
             .Map(dest => dest.Name, src => src.PlayerName);
@@ -251,7 +253,8 @@ public class MappingConfig
             });
 
         config.NewConfig<PlayerScoutingChange, TrialPlayerResponse>()
-            .Map(dest => dest.Name, src => src.PlayerName);
+            .Map(dest => dest.Name, src => src.PlayerName)
+            .Map(dest => dest.Unconfirmed, src => src.Unconfirmed ? true : (bool?)null);
     }
 
     // The game names the player in his confirmation: two say the same when they do with the names left out.

@@ -3,6 +3,7 @@ using FootballManager.Application.ResultErrors;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Tactics.Editing;
 using NSubstitute;
+using FootballManager.Domain.Writes;
 
 namespace FootballManager.Tests;
 
