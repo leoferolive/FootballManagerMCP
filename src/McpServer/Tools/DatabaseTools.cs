@@ -11,7 +11,8 @@ public static class DatabaseTools
                  "players, staff, clubs, national teams, nations and competitions anywhere in the world, not only " +
                  "those the user's scouting knows. Returns the results from the closest match down, each with its kind " +
                  "(Player, Staff, Club, NationalTeam, Nation, Competition, Other), its FM id and name, the game's line " +
-                 "under the name (a player's position and club or 'Sans contrat', a staff member's job, a club's " +
+                 "under the name (a player's position and club, or the game's text for a free agent, in the game's " +
+                 "language; a staff member's job, a club's " +
                  "standing), and by kind: a person's age, nationality, club (with its id and nation) and league, a " +
                  "player's positions, a staff member's job; a club's full name, nation and league; a competition's " +
                  "nation; a national team's type (men's or women's), nation and continent; a nation's continent. " +
