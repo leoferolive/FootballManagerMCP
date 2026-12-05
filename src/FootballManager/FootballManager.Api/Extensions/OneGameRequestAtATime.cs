@@ -30,17 +30,14 @@ public sealed class OneGameRequestAtATime(RequestDelegate next)
             return;
         }
 
+        var busy = false;
+
         try
         {
             // The status doesn't take its turn: busy means it answers without reading the game.
             if (IsStatus(context.Request.Path))
             {
-                if (!await Gate.WaitAsync(0, context.RequestAborted))
-                {
-                    context.Items[GameBusyKey] = true;
-                    await next(context);
-                    return;
-                }
+                busy = !await Gate.WaitAsync(0, context.RequestAborted);
             }
             else
             {
@@ -50,6 +47,13 @@ public sealed class OneGameRequestAtATime(RequestDelegate next)
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
             // The client gave up while waiting its turn: nothing ran, and there's no one to answer.
+            return;
+        }
+
+        if (busy)
+        {
+            context.Items[GameBusyKey] = true;
+            await next(context);
             return;
         }
 

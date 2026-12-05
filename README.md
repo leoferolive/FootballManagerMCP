@@ -115,10 +115,11 @@ análise tática completa e um plano de jogo com essas ferramentas (veja o
 ## Segurança
 
 - **`get_game_status` diz se a IA deve mexer.** As instruções dela mandam chamá-lo no início da conversa e antes de
-  qualquer alteração: `writes.allowed: false` (partida ao vivo, jogo fechado, sem save) significa não propor
-  alterações, e `compatibility.writesTested: false` (hoje, a 27.1.1.2511875) significa avisar você antes. A lista de
+  qualquer alteração: `writes.allowed: false` (partida ao vivo, jogo processando, jogo fechado, sem save, ou outra
+  requisição em andamento no jogo) significa não propor alterações, e `compatibility.writesTested: false` (hoje, a 27.1.1.2511875) significa avisar você antes. A lista de
   versões testadas fica em `KnownGameVersions` (`src/FootballManager/FootballManager.Application/Status`) e deve ser
-  atualizada junto com as notas de teste deste README.
+  atualizada junto com as notas de teste deste README. Se `plugin.reachable` vier `null`, o jogo estava ocupado com
+  outra requisição e não foi consultado: a IA deve chamar de novo em instantes.
 - **Leituras não alteram o seu jogo.** Duas pequenas exceções: o `search_database` digita o texto na caixa de busca do
   jogo, e o `get_team` torna por um instante o time que ele lê o time atual do jogo, e depois volta para o seu. A API
   atende uma requisição por vez, então nada mais lê ou escreve enquanto outro time é o atual.

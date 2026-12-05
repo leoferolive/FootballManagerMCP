@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace FootballManager.Tests;
 
+[Collection(GameGateCollection.Name)]
 public class OneGameRequestAtATimeTests
 {
     private static DefaultHttpContext Request(string path)
@@ -10,7 +11,8 @@ public class OneGameRequestAtATimeTests
         return new DefaultHttpContext { Request = { Path = path } };
     }
 
-    // The gate is shared by every request of the process: this test is the only one that takes it.
+    // The gate is shared by every request of the process: tests that send API requests through it run one at a
+    // time (the GameGate collection), or this one's "free" check could meet another test holding it.
     [Fact]
     public async Task The_status_doesnt_queue_behind_a_request_using_the_game()
     {
