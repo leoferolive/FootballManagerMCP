@@ -19,6 +19,9 @@ public class ScoutedPlayer
     /// <summary>Positions as FM abbreviates them, e.g. "D (C)" or "M/MO (G)".</summary>
     public string? Positions { get; set; }
 
+    /// <summary>The foot he favours and how well he uses each, as far as the user's scouting knows. Null when the game doesn't tell.</summary>
+    public PlayerFoot? Foot { get; set; }
+
     /// <summary>The position the scouts rate him best in.</summary>
     public TacticalPosition? BestPosition { get; set; }
 

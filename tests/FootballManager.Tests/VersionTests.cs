@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using McpServer;
@@ -15,16 +16,14 @@ public class VersionTests
         return string.IsNullOrEmpty(suffix) ? prefix : $"{prefix}-{suffix}";
     }
 
-    private static string RepoFile(params string[] parts)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MCPFM.slnx")))
-        {
-            dir = dir.Parent;
-        }
+    // The repo root is stamped into the test assembly at build (see the csproj), not found by walking up from the binaries:
+    // those may sit outside the repo (dotnet test --artifacts-path, a shared output folder).
+    private static string RepoFile(params string[] parts) => Path.Combine([RepoRoot, .. parts]);
 
-        return Path.Combine([dir?.FullName ?? throw new InvalidOperationException("MCPFM.slnx not found"), .. parts]);
-    }
+    private static string RepoRoot =>
+        typeof(VersionTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(a => a.Key == "RepoRoot").Value
+        ?? throw new InvalidOperationException("RepoRoot metadata missing");
 
     [Fact]
     public void The_central_version_prefix_matches_the_plugins_version()

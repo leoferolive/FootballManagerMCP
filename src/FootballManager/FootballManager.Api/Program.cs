@@ -12,12 +12,9 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Bootstrap Serilog
-Log.Logger = new LoggerConfiguration()
-    .ReadFrom.Configuration(builder.Configuration)
-    .Enrich.WithProperty("Application", "FootballManager.Api")
-    .CreateBootstrapLogger();
-
+// No bootstrap logger: nothing logs before the host is built, and UseSerilog assigns the process-wide Log.Logger at
+// Build. A bootstrap (reloadable) logger would be frozen by UseSerilog, which races when several hosts start in one
+// process (parallel test collections: "The logger is already frozen").
 builder.Host.UseSerilog((context, loggerConfig) =>
 {
     loggerConfig
@@ -31,7 +28,7 @@ builder.Host.UseSerilog((context, loggerConfig) =>
 var mappingConfig = new MappingConfig();
 mappingConfig.Register(TypeAdapterConfig.GlobalSettings);
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(options => options.Conventions.Add(new ProblemResponsesConvention()))
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
