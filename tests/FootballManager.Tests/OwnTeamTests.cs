@@ -14,6 +14,11 @@ public class OwnTeamTests
     private readonly FakeGame _game = new();
     private readonly GameBridge _bridge;
 
+    static OwnTeamTests()
+    {
+        FootballManager.Api.Mappings.MapsterSetup.Ensure();
+    }
+
     public OwnTeamTests()
     {
         var factory = Substitute.For<IHttpClientFactory>();

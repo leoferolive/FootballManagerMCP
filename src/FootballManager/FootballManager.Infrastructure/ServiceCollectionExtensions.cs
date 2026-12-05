@@ -48,7 +48,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<DatabaseSearchBridgeClient>();
         services.AddScoped<IDatabaseSearchGameClient>(provider => provider.GetRequiredService<DatabaseSearchBridgeClient>());
 
-        // Mapster maps are registered once per process by FootballManager.Api.Mappings.MapsterSetup.
+        Mappings.MapsterSetup.Ensure();
 
         return services;
     }
