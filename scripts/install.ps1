@@ -7,7 +7,8 @@
 .DESCRIPTION
   Steps (each one is reported; a step that cannot run is skipped with the reason and what to do):
     1. Prerequisites: .NET 10 SDK, and at least one enabled NuGet source (without one the plugin build fails with
-       NU1100; the script offers to add https://api.nuget.org/v3/index.json as 'nuget.org').
+       NU1100; the script offers to enable a disabled nuget.org source under its own name, or to add
+       https://api.nuget.org/v3/index.json as 'nuget.org'; if declined or it fails, it is reported as pending).
     2. Finds Football Manager 27: -GameDir, else Steam (app 4530370: registry + libraryfolders.vdf, then the
        'Football Manager 27*' folders of every library), else Epic.
     3. Diagnoses BepInEx in the game folder: winhttp.dll + doorstop_config.ini, BepInEx\core and the interop
@@ -45,7 +46,7 @@
   Do not publish the MCP server and API (only the plugin).
 
 .PARAMETER Force
-  Do not ask before adding the nuget.org source.
+  Do not ask before enabling or adding the nuget.org source.
 
 .PARAMETER Uninstall
   Remove what this script installed (see DESCRIPTION).
