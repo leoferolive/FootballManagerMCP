@@ -1,0 +1,152 @@
+using FootballManager.Application.Exceptions;
+using FootballManager.Application.Interfaces;
+using FootballManager.Application.ResultErrors;
+using FootballManager.Application.Services;
+using FootballManager.Domain.Database;
+using FootballManager.Domain.Matches;
+using FootballManager.Domain.Messages;
+using FootballManager.Domain.Players;
+using FootballManager.Domain.Tactics;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+
+namespace FootballManager.Tests;
+
+public class MatchesServiceTests
+{
+    private const int Us = 10;
+    private const int Rival = 20;
+
+    private readonly IMatchesGameClient _game = Substitute.For<IMatchesGameClient>();
+    private readonly MatchesService _service;
+
+    public MatchesServiceTests()
+    {
+        _service = new MatchesService(_game);
+    }
+
+    private static MatchSummary Match(string date, bool home, int? ours, int? theirs, bool played = true, bool friendly = false)
+    {
+        var us = new MatchSide { TeamId = Us, TeamName = "Ituano", Goals = ours, ExpectedGoals = ours };
+        var them = new MatchSide { TeamId = Rival, TeamName = "Rival", Goals = theirs, ExpectedGoals = theirs };
+
+        return new MatchSummary
+        {
+            Date = DateOnly.Parse(date),
+            IsPlayed = played,
+            IsFriendly = friendly,
+            TeamId = Us,
+            Home = home ? us : them,
+            Away = home ? them : us
+        };
+    }
+
+    private void Fixtures(params MatchSummary[] matches)
+    {
+        _game.GetFixturesAsync(default).ReturnsForAnyArgs(new TeamFixtures { TeamName = "Ituano", Fixtures = [.. matches] });
+    }
+
+    [Fact]
+    public async Task The_record_counts_results_from_our_side_whichever_the_venue()
+    {
+        Fixtures(
+            Match("2026-08-01", home: true, 2, 0),
+            Match("2026-08-08", home: false, 1, 1),
+            Match("2026-08-15", home: false, 0, 3),
+            Match("2026-08-22", home: true, 1, 2));
+
+        var matches = (await _service.GetMatchesAsync()).Value;
+
+        Assert.Equal((4, 1, 1, 2, 4, 6), (matches.Overall.Played, matches.Overall.Won, matches.Overall.Drawn, matches.Overall.Lost, matches.Overall.GoalsFor, matches.Overall.GoalsAgainst));
+        Assert.Equal((2, 1, 0, 1, 3, 2), (matches.Home.Played, matches.Home.Won, matches.Home.Drawn, matches.Home.Lost, matches.Home.GoalsFor, matches.Home.GoalsAgainst));
+        Assert.Equal((2, 0, 1, 1, 1, 4), (matches.Away.Played, matches.Away.Won, matches.Away.Drawn, matches.Away.Lost, matches.Away.GoalsFor, matches.Away.GoalsAgainst));
+        Assert.Equal(6, matches.Overall.ExpectedGoalsAgainst);
+    }
+
+    [Fact]
+    public async Task Friendlies_are_listed_only_when_asked_for_and_never_count_towards_the_record()
+    {
+        Fixtures(Match("2026-07-20", home: true, 5, 0, friendly: true), Match("2026-08-01", home: true, 1, 0));
+
+        var without = (await _service.GetMatchesAsync()).Value;
+        var with = (await _service.GetMatchesAsync(includeFriendlies: true)).Value;
+
+        Assert.Single(without.Played);
+        Assert.Equal(2, with.Played.Count);
+        Assert.Equal(1, with.Overall.Played);
+        Assert.Equal(1, with.Overall.GoalsFor);
+    }
+
+    [Fact]
+    public async Task Unplayed_matches_are_upcoming_and_outside_the_record()
+    {
+        Fixtures(Match("2026-08-01", home: true, 1, 0), Match("2026-08-08", home: false, null, null, played: false));
+
+        var matches = (await _service.GetMatchesAsync()).Value;
+
+        Assert.Single(matches.Played);
+        Assert.Single(matches.Upcoming);
+        Assert.Equal(1, matches.Overall.Played);
+        Assert.Equal("Ituano", matches.TeamName);
+    }
+
+    [Fact]
+    public async Task A_played_match_without_a_score_has_no_outcome_and_is_left_out_of_the_record()
+    {
+        Fixtures(Match("2026-08-01", home: true, null, null));
+
+        var matches = (await _service.GetMatchesAsync()).Value;
+
+        Assert.Single(matches.Played);
+        Assert.Equal(0, matches.Overall.Played);
+    }
+
+    [Fact]
+    public async Task A_game_that_is_down_is_reported_as_unavailable_for_the_season()
+    {
+        _game.GetFixturesAsync(default).ThrowsAsyncForAnyArgs(new GameUnavailableException("down"));
+
+        Assert.IsType<GameUnavailableError>((await _service.GetMatchesAsync()).Errors.Single());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("11/10/2026")]
+    [InlineData("2026-13-01")]
+    [InlineData("2026-10-11T10:00")]
+    [InlineData("2026-2-3")]
+    public async Task A_date_not_written_as_yyyy_mm_dd_is_refused(string date)
+    {
+        var result = await _service.GetMatchAsync(date);
+
+        Assert.Equal("date", Assert.IsType<ValidationError>(result.Errors.Single()).PropertyName);
+        await _game.DidNotReceiveWithAnyArgs().GetMatchAsync(default, default);
+    }
+
+    [Fact]
+    public async Task A_date_without_a_match_does_not_exist()
+    {
+        _game.GetMatchAsync(default, default).ReturnsForAnyArgs((MatchDetail?)null);
+
+        Assert.IsType<EntityDoesNotExistError>((await _service.GetMatchAsync("2026-10-11")).Errors.Single());
+    }
+
+    [Fact]
+    public async Task A_match_is_looked_up_by_its_day()
+    {
+        var detail = Substitute.For<MatchDetail>();
+        _game.GetMatchAsync(new DateOnly(2026, 10, 11), Arg.Any<CancellationToken>()).Returns(detail);
+
+        var result = await _service.GetMatchAsync("2026-10-11");
+
+        Assert.Same(detail, result.Value);
+    }
+
+    [Fact]
+    public async Task A_game_that_is_down_is_reported_as_unavailable_for_a_match()
+    {
+        _game.GetMatchAsync(default, default).ThrowsAsyncForAnyArgs(new GameUnavailableException("down"));
+
+        Assert.IsType<GameUnavailableError>((await _service.GetMatchAsync("2026-10-11")).Errors.Single());
+    }
+}
