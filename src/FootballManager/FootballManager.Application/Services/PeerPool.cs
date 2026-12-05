@@ -4,10 +4,8 @@ namespace FootballManager.Application.Services;
 
 /// <summary>A player of a competition's squads, with what's needed to rank him.</summary>
 internal sealed record PeerPlayer(
-    int Id, string Name, int TeamId, string TeamName, List<PositionGroup> Groups, int Minutes, PlayerSeasonDetail? Detail)
-{
-    public PositionGroup? Primary => Groups.Count == 0 ? null : Groups[0];
-}
+    int Id, string Name, int TeamId, string TeamName, List<PositionGroup> Groups, PositionGroup? DefaultGroup, int Minutes,
+    PlayerSeasonDetail? Detail);
 
 /// <summary>Every player of a competition's squads, read once on a game date.</summary>
 internal sealed class PeerPool
@@ -35,7 +33,7 @@ internal sealed class PeerPool
     private static Dictionary<int, double> TeamRates(List<PeerPlayer> players)
     {
         return players
-            .Where(p => p.Primary != PositionGroup.GK && p.Minutes > 0 && PercentileMetrics.DefensiveActions(p) is not null)
+            .Where(p => p.DefaultGroup != PositionGroup.GK && p.Minutes > 0 && PercentileMetrics.DefensiveActions(p) is not null)
             .GroupBy(p => p.TeamId)
             .ToDictionary(
                 team => team.Key,
@@ -44,35 +42,44 @@ internal sealed class PeerPool
 }
 
 /// <summary>
-/// The pools read so far, for the game date they were read on: the numbers only change when the game moves on, so a
-/// second request the same day doesn't read the league again. A new date drops them all.
+/// The squads read so far, by club, for the game date they were read on: the numbers only change when the game moves on,
+/// so a second request the same day doesn't read them again, and one that failed halfway resumes with the clubs it
+/// missed. A new date drops them all, and so does a refresh.
 /// </summary>
 public sealed class PeerPoolCache
 {
-    private const int MaxPools = 6;
     private readonly object _gate = new();
-    private readonly Dictionary<string, PeerPool> _pools = [];
+    private readonly Dictionary<int, List<PeerPlayer>> _clubs = [];
     private DateOnly? _date;
 
-    internal PeerPool? Get(string competition, DateOnly date)
+    internal List<PeerPlayer>? Get(DateOnly date, int clubId)
     {
         lock (_gate)
         {
-            return _date == date && _pools.TryGetValue(competition, out var pool) ? pool : null;
+            return _date == date && _clubs.TryGetValue(clubId, out var players) ? players : null;
         }
     }
 
-    internal void Set(PeerPool pool, DateOnly date)
+    internal void Set(DateOnly date, int clubId, List<PeerPlayer> players)
     {
         lock (_gate)
         {
-            if (_date != date || _pools.Count >= MaxPools)
+            if (_date != date)
             {
-                _pools.Clear();
+                _clubs.Clear();
             }
 
             _date = date;
-            _pools[pool.Competition] = pool;
+            _clubs[clubId] = players;
+        }
+    }
+
+    internal void Clear()
+    {
+        lock (_gate)
+        {
+            _clubs.Clear();
+            _date = null;
         }
     }
 }

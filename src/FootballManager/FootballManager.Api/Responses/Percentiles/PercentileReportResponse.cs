@@ -33,7 +33,7 @@ public class PlayerPercentilesResponse
     public required string Name { get; set; }
     public string? Team { get; set; }
 
-    /// <summary>The group he was ranked in: the one asked for, else the first he's listed in.</summary>
+    /// <summary>The group he was ranked in: the one asked for, else the default of his groups (CB before FB, DM before CM, AM before W).</summary>
     public PositionGroup? PositionGroup { get; set; }
 
     /// <summary>Every group he can play, for asking again with another.</summary>
@@ -42,7 +42,7 @@ public class PlayerPercentilesResponse
     public int Minutes { get; set; }
     public bool? Detailed { get; set; }
 
-    /// <summary>Players of the group with enough minutes, him included.</summary>
+    /// <summary>Players who can play the group with enough minutes, him included.</summary>
     public int Peers { get; set; }
 
     public List<PercentileMetricResponse>? Metrics { get; set; }
@@ -66,15 +66,18 @@ public class PercentileMetricResponse
 
     public double Value { get; set; }
 
-    /// <summary>0-100, higher is always better (flipped where less is better); absent when fewer than 5 peers have the stat.</summary>
+    /// <summary>0-100, higher is always better (flipped where less is better); absent when fewer than 5 values stand behind it.</summary>
     public double? Percentile { get; set; }
 
-    /// <summary>The peers' median, in the stat's own unit.</summary>
+    /// <summary>The median of the peers' values and his own, in the stat's own unit.</summary>
     public double Median { get; set; }
 
-    /// <summary>Peers with a number for the stat.</summary>
+    /// <summary>Values of the stat: the peers' that have one, and his own.</summary>
     public int N { get; set; }
 
     /// <summary>Present (true) for a stat where less is better, which the percentile has already flipped.</summary>
     public bool? LowerIsBetter { get; set; }
+
+    /// <summary>Present (true) when fewer than 10 values stand behind the percentile.</summary>
+    public bool? Rough { get; set; }
 }

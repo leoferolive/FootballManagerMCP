@@ -10,6 +10,12 @@ public interface ITeamsGameClient
     Task<List<KnownTeam>> GetTeamsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The user's league and each competition of the user's fixtures with all of its teams. Unlike
+    /// <see cref="GetTeamsAsync"/> (a team once, in the first competition listing it), a team is in every competition it plays.
+    /// </summary>
+    Task<List<CompetitionTeams>> GetCompetitionTeamsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// A club the game's search has listed (<see cref="IDatabaseSearchGameClient"/>), as itself or as a person's club,
     /// by its FM id: its first team. Null when no search has listed it.
     /// </summary>

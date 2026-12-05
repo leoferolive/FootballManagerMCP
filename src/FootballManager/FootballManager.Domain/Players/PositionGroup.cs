@@ -47,19 +47,26 @@ public static class PositionGroups
         };
     }
 
-    /// <summary>Every group a player can play, in the game's order of positions (defence first); empty when his positions weren't read.</summary>
+    /// <summary>Every group a player can play; empty when his positions weren't read.</summary>
     public static List<PositionGroup> Of(Player player)
     {
         return (player.PositionCodes ?? []).Select(Of).Distinct().ToList();
     }
 
+    // Central jobs before wide ones, and the more defensive of two central ones: a "D (RC)" is a CB, not a full-back; an
+    // "AM (RLC)" an AM, not a winger; "DM, M (C)" a DM. The game's positions come in the pitch's bit order (defence
+    // first), which says nothing about which one he plays, so the order is this rule's, not the list's.
+    private static readonly PositionGroup[] DefaultOrder =
+        [PositionGroup.GK, PositionGroup.CB, PositionGroup.DM, PositionGroup.CM, PositionGroup.AM, PositionGroup.ST, PositionGroup.FB, PositionGroup.W];
+
     /// <summary>
-    /// The group the player is compared in by default: the first of his groups. The game gives the positions a player can
-    /// play, not the one he's played most, so a player listed "AM (C), ST" counts as an AM; ask for another group to override.
+    /// The group the player is compared in when none is asked for: of the groups he can play, the first in the order
+    /// above. The game gives the positions a player can play, not the one he's played most (no natural position is read
+    /// yet), so ask for another group when this one is wrong.
     /// </summary>
-    public static PositionGroup? Primary(Player player)
+    public static PositionGroup? Default(Player player)
     {
         var groups = Of(player);
-        return groups.Count == 0 ? null : groups[0];
+        return DefaultOrder.Cast<PositionGroup?>().FirstOrDefault(group => groups.Contains(group!.Value));
     }
 }

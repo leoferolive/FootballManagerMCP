@@ -8,7 +8,7 @@ public class PercentilesRequest
     /// <summary>The competition whose clubs are the peers, named as get_team's teams list it; the user's league when left out.</summary>
     public string? Competition { get; set; }
 
-    /// <summary>GK, CB, FB, DM, CM, AM, W or ST; the first group each player is listed in when left out.</summary>
+    /// <summary>GK, CB, FB, DM, CM, AM, W or ST; when left out, each player's default of the groups he can play (CB before FB, DM before CM, AM before W).</summary>
     public string? PositionGroup { get; set; }
 
     /// <summary>Season minutes the player and his peers need (0 to 5000); 900 when left out.</summary>
@@ -19,4 +19,7 @@ public class PercentilesRequest
 
     /// <summary>Add the group's composites to the default stats.</summary>
     public bool Composites { get; set; }
+
+    /// <summary>Read the clubs again even when they were read on this game date (after a match was played or a save was reloaded on the same date).</summary>
+    public bool Refresh { get; set; }
 }

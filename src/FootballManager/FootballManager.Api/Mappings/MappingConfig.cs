@@ -59,7 +59,8 @@ public class MappingConfig
             .Map(dest => dest.Value, src => Math.Round(src.Value, 3))
             .Map(dest => dest.Median, src => Math.Round(src.Median, 3))
             .Map(dest => dest.Percentile, src => src.Percentile == null ? null : (double?)Math.Round(src.Percentile.Value, 1))
-            .Map(dest => dest.LowerIsBetter, src => src.LowerIsBetter ? true : (bool?)null);
+            .Map(dest => dest.LowerIsBetter, src => src.LowerIsBetter ? true : (bool?)null)
+            .Map(dest => dest.Rough, src => src.Rough ? true : (bool?)null);
 
         // Scores and positions as FM writes them: "17" or "15-17", "DCL". Mapster inlines these, null sources included.
         config.NewConfig<Rating, string?>()

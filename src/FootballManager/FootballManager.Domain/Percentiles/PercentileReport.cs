@@ -43,7 +43,7 @@ public class PlayerPercentiles
     public int Minutes { get; set; }
     public bool? Detailed { get; set; }
 
-    /// <summary>The peers: players of the group with at least the minimum minutes, him included.</summary>
+    /// <summary>Players who can play the group with at least the minimum minutes, him included.</summary>
     public int Peers { get; set; }
 
     public List<PercentileMetric> Metrics { get; set; } = [];
@@ -70,11 +70,14 @@ public class PercentileMetric
     /// <summary>0-100, higher is better (already flipped for a stat where less is better); null when too few peers have the stat.</summary>
     public double? Percentile { get; set; }
 
-    /// <summary>The peers' median, in the stat's own unit.</summary>
+    /// <summary>The median of the peers' values and his own, in the stat's own unit.</summary>
     public double Median { get; set; }
 
-    /// <summary>Peers with a number for this stat.</summary>
+    /// <summary>Values of the stat: the peers' that have one, and his own.</summary>
     public int N { get; set; }
 
     public bool LowerIsBetter { get; set; }
+
+    /// <summary>Fewer than 10 values (the player's own included): the percentile is rough.</summary>
+    public bool Rough { get; set; }
 }

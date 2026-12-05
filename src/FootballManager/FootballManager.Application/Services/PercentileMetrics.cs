@@ -20,14 +20,15 @@ internal static class PercentileMetrics
     /// <summary>The stats where a lower number is the better one: they're flipped so a high percentile is always good.</summary>
     public static readonly IReadOnlySet<string> LowerIsBetter = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "PossessionLostPer90", "FoulsPer90", "GoalMistakes", "ConcededPer90"
+        "PossessionLostPer90", "FoulsPer90", "GoalMistakesPer90", "ConcededPer90"
     };
 
     public static IReadOnlyList<string> CompositeNames { get; } =
         [DefensiveActionsPer90, RelativeDefensiveActions, EffortPer90, GoalsMinusExpectedGoalsPer90];
 
-    private static readonly string[] Goalkeeper =
-        ["savePercentage", "expectedGoalsPreventedPer90", "concededPer90", "savesPer90"];
+    // Goals conceded and saves per 90 say as much about the defence in front of him as about him, so they are only asked
+    // for by name; the save percentage is read against what the shots were worth.
+    private static readonly string[] Goalkeeper = ["expectedGoalsPreventedPer90", "savePercentage", "expectedSavePercentage"];
 
     private static readonly string[] CentreBack =
     [
@@ -103,6 +104,12 @@ internal static class PercentileMetrics
         };
     }
 
+    /// <summary>Whether a key names a stat that isn't ranked because it's a season total or a usage number.</summary>
+    public static bool IsTotal(string key)
+    {
+        return PlayerStatKeys.Resolve(key.Trim()) is { IsRate: false };
+    }
+
     /// <summary>The metric a key names (a composite, or a stat with or without its group), or null when it names none.</summary>
     public static MetricSpec? Resolve(string key)
     {
@@ -113,8 +120,9 @@ internal static class PercentileMetrics
             return Composite(composite);
         }
 
-        // The usage numbers (minutes, appearances, distance) say how much he played, not how well.
-        if (PlayerStatKeys.Resolve(name) is not { Group: not null } stat)
+        // The usage numbers (minutes, appearances, distance) say how much he played, not how well; a season total
+        // (saves, clean sheets, key headers) grows with the minutes, so it doesn't compare.
+        if (PlayerStatKeys.Resolve(name) is not { IsRate: true } stat)
         {
             return null;
         }

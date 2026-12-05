@@ -74,21 +74,27 @@ a few matches.
 - **Against the user's squad**: `get_squad` with the same groups and the same positions. A signing should beat the
   incumbent on the role's metrics. The other direction is an audit: an incumbent who is close to a younger or cheaper
   candidate is a sell-or-keep question to put to the user, not a decision.
-- **Against peers**: `get_player_percentiles(players: [ids])`. It ranks each player in each stat against the players of
-  his position group (GK, CB, FB, DM, CM, AM, W, ST) in the clubs of one competition (the user's league by default), with
-  a minutes cut (`minMinutes`, default 900). The percentile is the share of peers beaten, ties half, 0-100 and always
-  higher-is-better (possession lost, fouls, goal mistakes and goals conceded are flipped; `lowerIsBetter` marks them).
-  Read `n` and `peers`, and the `warnings`: early in the season few reach 900 minutes, so lower `minMinutes` (about 450)
-  and call the result rough. `unavailable` lists the stats the game did not track for him: say so, never fill them in.
-  The group is the first one the player is listed in (the game gives positions he can play, not the one he plays most):
-  check `positionGroups` and ask again with `positionGroup` when the label is wrong (an AM/ST listed striker).
+- **Against peers**: `get_player_percentiles(players: [ids])`. It ranks each player in each stat against the players who
+  can play his position group (GK, CB, FB, DM, CM, AM, W, ST) in the clubs of one competition (the user's league by
+  default), with a minutes cut (`minMinutes`, default 900). The percentile is the share of values beaten, ties half, 0-100
+  and always higher-is-better (possession lost, fouls, goal mistakes per 90 and goals conceded are flipped;
+  `lowerIsBetter` marks them). Read `n` (values behind it, his own included), `rough` (under 10) and the `warnings`: early
+  in the season few reach 900 minutes, so lower `minMinutes` and call the result rough. `unavailable` lists the stats the
+  game did not track for him: say so, never fill them in. Season totals (saves, cleanSheets, goalMistakes) are refused:
+  use the per-90 form. Goalkeepers are ranked on xG prevented and save %; `concededPer90`/`savesPer90` only on request,
+  since they depend on the defence in front of him.
+  The group is the first of CB, DM, CM, AM, ST, FB, W that he can play (a `D (RC)` is a CB, an `AM (RLC)` an AM), because
+  the game gives the positions he can play, not the one he plays most: check `positionGroups` and ask again with
+  `positionGroup` when the label is wrong (a winger who can also play central midfield, a full-back used as a CB).
   `composites: true` adds defensiveActionsPer90, relativeDefensiveActions (his rate against the average outfield player
-  of his own team, 1.2 = 20% above), effortPer90 and goalsMinusExpectedGoalsPer90. The first call of a game date reads
-  every club's squad (tens of seconds, the game is busy: no writes meanwhile); later calls reuse it. Peers come only
-  from the user's league and the competitions `get_team` lists, so a scouted player of another league is `notFound`:
-  rank him against his own league only if it is one of those, and never compare percentiles of different leagues as if
-  they were the same scale. For a candidate from elsewhere, compare his raw per-90 values with the table of
-  `get_competition_stats` for his league instead.
+  of his own team, 1.2 = 20% above; NOT a possession adjustment), effortPer90 (a plain sum dominated by pressures and
+  sprints: read the parts too) and goalsMinusExpectedGoalsPer90 (penalties in both). The first call of a game date reads
+  every club's squad (tens of seconds, the game is busy: no writes meanwhile); squads are kept per game date, so later
+  calls are instant, a club that failed ("N of M clubs read") is retried next time, and `refresh: true` re-reads after a
+  match or a reload on the same date. Peers come only from the user's league and the competitions `get_team` lists, so a
+  scouted player of another league is `notFound`: never compare percentiles of different leagues as if they were the same
+  scale. For a candidate from elsewhere, compare his raw per-90 values with the table of `get_competition_stats` for
+  his league instead.
 - **Across leagues**: weigh by `get_competitions` reputation and say so. Optionally adjust defensive actions for
   possession (multiply by 50 / (100 - the team's possession %)); say that it is an adjustment.
 - **Sustainability**: luck cuts both ways. Goals below xG with a high xG (and shots) is a buy-low; goals far above xG

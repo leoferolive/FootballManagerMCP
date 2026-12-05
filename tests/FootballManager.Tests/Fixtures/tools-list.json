@@ -158,7 +158,8 @@
       "metrics": "array|null",
       "minMinutes": "integer|null",
       "players": "array",
-      "positionGroup": "string|null"
+      "positionGroup": "string|null",
+      "refresh": "boolean"
     },
     "required": [
       "players"

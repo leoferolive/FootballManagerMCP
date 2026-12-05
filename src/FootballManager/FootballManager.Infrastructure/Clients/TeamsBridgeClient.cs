@@ -41,6 +41,46 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
     public async Task<List<KnownTeam>> GetTeamsAsync(CancellationToken cancellationToken = default)
     {
+        var known = new List<KnownTeam>();
+
+        foreach (var (name, listPath, teams) in await ReadCompetitionsAsync(cancellationToken))
+        {
+            Add(known, teams, listPath, name);
+        }
+
+        return known;
+    }
+
+    public async Task<List<CompetitionTeams>> GetCompetitionTeamsAsync(CancellationToken cancellationToken = default)
+    {
+        var known = new List<KnownTeam>();
+        var competitions = new List<CompetitionTeams>();
+
+        foreach (var (name, listPath, teams) in await ReadCompetitionsAsync(cancellationToken))
+        {
+            // Remembers where each team is (the first list it's in), and lists every team the competition has.
+            Add(known, teams, listPath, name);
+            var all = new List<KnownTeam>();
+
+            foreach (var item in teams.Items)
+            {
+                if (item.Values is { Id: { } id, Name: { } teamName } && all.All(team => team.Id != id))
+                {
+                    all.Add(new KnownTeam(id, teamName, name));
+                }
+            }
+
+            competitions.Add(new CompetitionTeams(name, all));
+        }
+
+        return competitions;
+    }
+
+    // The user's league, then every other competition the user plays in this season (through the first of its fixtures),
+    // each with its team list as the game gave it.
+    private async Task<List<(string Name, string ListPath, BridgeListDto<BridgeTeamDto> Teams)>> ReadCompetitionsAsync(
+        CancellationToken cancellationToken)
+    {
         var league = bridge.GetRecordAsync<BridgeLeagueDto>(BridgeQuery.FromHuman().Props([TeamConstants.LeagueName]), cancellationToken);
         var leagueTeams = TeamListAsync(TeamConstants.LeagueTeams, cancellationToken);
         var fixtures = bridge.GetListAsync<BridgeFixtureDto>(
@@ -54,10 +94,8 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         await Task.WhenAll(league, leagueTeams, fixtures);
 
         var leagueName = (await league).Values.Name ?? string.Empty;
-        var known = new List<KnownTeam>();
-        Add(known, await leagueTeams, TeamConstants.LeagueTeams, leagueName);
+        var result = new List<(string, string, BridgeListDto<BridgeTeamDto>)> { (leagueName, TeamConstants.LeagueTeams, await leagueTeams) };
 
-        // Every other competition the user plays in this season, through the first of its fixtures.
         var competitions = (await fixtures).Items
             .Select((fixture, index) => (fixture.Values, Path: TeamConstants.Item(TeamConstants.OwnFixtures, index)))
             .Where(fixture => fixture.Values.IsFriendly != true && fixture.Values.Competition is { } name && name != leagueName)
@@ -69,10 +107,10 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
         for (var i = 0; i < competitions.Count; i++)
         {
-            Add(known, lists[i], competitions[i].TeamsPath, competitions[i].Name);
+            result.Add((competitions[i].Name, competitions[i].TeamsPath, lists[i]));
         }
 
-        return known;
+        return result;
     }
 
     public async Task<KnownTeam?> GetSearchedTeamAsync(int clubId, CancellationToken cancellationToken = default)

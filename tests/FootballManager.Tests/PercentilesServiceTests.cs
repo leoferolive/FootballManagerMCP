@@ -71,11 +71,11 @@ public class PercentilesServiceTests
     public PercentilesServiceTests()
     {
         _service = new PercentilesService(_game, _cache);
-        _game.GetTeamsAsync(Arg.Any<CancellationToken>()).Returns(
+        // The cup has the league's two clubs too: a team is in every competition it plays.
+        _game.GetCompetitionTeamsAsync(Arg.Any<CancellationToken>()).Returns(
         [
-            new KnownTeam(1, "Alfa", "Liga"),
-            new KnownTeam(2, "Beta", "Liga"),
-            new KnownTeam(9, "Gama", "Copa")
+            new CompetitionTeams("Liga", [new KnownTeam(1, "Alfa", "Liga"), new KnownTeam(2, "Beta", "Liga")]),
+            new CompetitionTeams("Copa", [new KnownTeam(1, "Alfa", "Copa"), new KnownTeam(2, "Beta", "Copa"), new KnownTeam(9, "Gama", "Copa")])
         ]);
         _game.GetGameDateAsync(Arg.Any<CancellationToken>()).Returns(_ => _date);
         _game.GetSquadAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(call => _squads.GetValueOrDefault(call.Arg<int>()) ?? []);
@@ -334,7 +334,10 @@ public class PercentilesServiceTests
         Assert.Equal(2, league.Value.Teams);
         Assert.Equal(12, league.Value.PlayersRead);
         Assert.Equal("Copa", cup.Value.Competition);
-        Assert.Equal(1, cup.Value.PlayersRead);
+
+        // The cup keeps the clubs the league has, and its own.
+        Assert.Equal(3, cup.Value.Teams);
+        Assert.Equal(13, cup.Value.PlayersRead);
     }
 
     [Fact]
@@ -356,7 +359,7 @@ public class PercentilesServiceTests
 
         var result = await _service.GetPercentilesAsync(new PercentilesQuery([1], MinMinutes: 900));
 
-        Assert.Contains(result.Value.Warnings, w => w.Contains("Lower minMinutes", StringComparison.Ordinal));
+        Assert.Contains(result.Value.Warnings, w => w.Contains("Lower minMinutes", StringComparison.Ordinal) && w.Contains("200", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -367,6 +370,7 @@ public class PercentilesServiceTests
         var error = Assert.IsType<ValidationError>(Assert.Single(result.Errors));
         Assert.Equal("competition", error.PropertyName);
         Assert.Contains("Liga (2 teams)", error.ErrorMessages.Single());
+        Assert.Contains("Copa (3 teams)", error.ErrorMessages.Single());
         await _game.DidNotReceive().GetSquadAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
@@ -388,13 +392,13 @@ public class PercentilesServiceTests
         var result = await _service.GetPercentilesAsync(query);
 
         Assert.Equal(parameter, Assert.IsType<ValidationError>(Assert.Single(result.Errors)).PropertyName);
-        await _game.DidNotReceive().GetTeamsAsync(Arg.Any<CancellationToken>());
+        await _game.DidNotReceive().GetCompetitionTeamsAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task A_game_that_cannot_be_read_is_reported_as_unavailable()
     {
-        _game.GetTeamsAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new GameUnavailableException("closed"));
+        _game.GetCompetitionTeamsAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new GameUnavailableException("closed"));
 
         var result = await _service.GetPercentilesAsync(new PercentilesQuery([1]));
 
@@ -428,5 +432,181 @@ public class PercentilesServiceTests
         Assert.Equal(31.0 / 2098 * 90, tackles.Value, 9);
         Assert.Equal(9, tackles.N);
         Assert.Equal(362.0 / 2098 * 90, Metric(player, "possessionLostPer90").Value, 9);
+    }
+
+    private static Player WithCodes(Player player, params PitchPosition[] codes)
+    {
+        player.PositionCodes = [.. codes];
+        return player;
+    }
+
+    [Theory]
+    [InlineData(PositionGroup.CB, PitchPosition.DR, PitchPosition.DC)]
+    [InlineData(PositionGroup.CB, PitchPosition.DC, PitchPosition.DR, PitchPosition.DL)]
+    [InlineData(PositionGroup.AM, PitchPosition.AMR, PitchPosition.AML, PitchPosition.AMC)]
+    [InlineData(PositionGroup.DM, PitchPosition.DM, PitchPosition.MC)]
+    [InlineData(PositionGroup.CM, PitchPosition.MC, PitchPosition.MR, PitchPosition.ML)]
+    [InlineData(PositionGroup.FB, PitchPosition.DR, PitchPosition.WBR)]
+    [InlineData(PositionGroup.W, PitchPosition.MR, PitchPosition.AMR)]
+    [InlineData(PositionGroup.ST, PitchPosition.AMR, PitchPosition.ST)]
+    [InlineData(PositionGroup.GK, PitchPosition.GK)]
+    public void A_players_default_group_prefers_the_central_job_whatever_the_order_of_his_positions(
+        PositionGroup expected, params PitchPosition[] codes)
+    {
+        Assert.Equal(expected, PositionGroups.Default(new Player { Name = "x", PositionCodes = [.. codes] }));
+    }
+
+    [Fact]
+    public void A_player_with_no_positions_has_no_default_group()
+    {
+        Assert.Null(PositionGroups.Default(new Player { Name = "x" }));
+    }
+
+    [Fact]
+    public async Task Peers_are_everyone_who_can_play_the_group_not_just_those_listed_for_it_first()
+    {
+        Centre_backs();
+
+        // A "D (RC)": ranked as a CB, and a peer of the full-backs too.
+        _squads[1].Add(WithCodes(Peer(40, PitchPosition.DR, 1500, true, ("TacklesCompletedPer90", 6.5)), PitchPosition.DR, PitchPosition.DC));
+        _squads[2].Add(Peer(41, PitchPosition.DR, 1500, true, ("TacklesCompletedPer90", 3)));
+
+        var centreBack = Only(await _service.GetPercentilesAsync(new PercentilesQuery([40])));
+        Assert.Equal(PositionGroup.CB, centreBack.PositionGroup);
+        Assert.Equal([PositionGroup.FB, PositionGroup.CB], centreBack.PositionGroups);
+        Assert.Equal(13, centreBack.Peers);
+
+        var fullBack = Only(await _service.GetPercentilesAsync(new PercentilesQuery([41])));
+        Assert.Equal(PositionGroup.FB, fullBack.PositionGroup);
+        Assert.Equal(2, fullBack.Peers);
+    }
+
+    [Fact]
+    public async Task A_players_listed_twice_across_squads_counts_once()
+    {
+        Centre_backs();
+        _squads[2].Add(Peer(1, PitchPosition.DC, 1500, true, ("TacklesCompletedPer90", 1)));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([1]));
+
+        Assert.Equal(12, result.Value.PlayersRead);
+    }
+
+    [Fact]
+    public async Task A_goalkeeper_is_ranked_on_what_he_prevents_and_not_on_what_the_defence_in_front_allows()
+    {
+        _squads[1] = [.. Enumerable.Range(1, 6).Select(i => Peer(
+            i, PitchPosition.GK, 1500, true, ("ExpectedGoalsPreventedPer90", i * 0.1), ("SavePercentage", 60 + i), ("ExpectedSavePercentage", 70),
+            ("ConcededPer90", 2 - i * 0.1), ("SavesPer90", 3)))];
+
+        var plain = Only(await _service.GetPercentilesAsync(new PercentilesQuery([6])));
+
+        Assert.Equal(["expectedGoalsPreventedPer90", "savePercentage", "expectedSavePercentage"], plain.Metrics.Select(m => m.Key));
+
+        var asked = Only(await _service.GetPercentilesAsync(new PercentilesQuery([6], Metrics: ["concededPer90"])));
+
+        // Conceding least is the best: flipped.
+        Assert.True(Metric(asked, "concededPer90").LowerIsBetter);
+        Assert.Equal(5.5 / 6 * 100, Metric(asked, "concededPer90").Percentile!.Value, 9);
+    }
+
+    [Fact]
+    public async Task Goal_mistakes_are_ranked_per_90_and_flipped_and_season_totals_are_refused()
+    {
+        Centre_backs();
+        _squads[1].Add(Peer(30, PitchPosition.DC, 1500, true, ("GoalMistakesPer90", 0)));
+
+        var player = Only(await _service.GetPercentilesAsync(new PercentilesQuery([30], Metrics: ["goalMistakesPer90"])));
+        Assert.True(Metric(player, "goalMistakesPer90").LowerIsBetter);
+
+        foreach (var total in new[] { "goalMistakes", "saves", "cleanSheets", "keyHeaders", "expectedGoalsPrevented", "savesHeld", "minutes" })
+        {
+            var refused = await _service.GetPercentilesAsync(new PercentilesQuery([1], Metrics: [total]));
+            var error = Assert.IsType<ValidationError>(Assert.Single(refused.Errors));
+            Assert.Equal("metrics", error.PropertyName);
+            Assert.Contains("total", error.ErrorMessages.Single(), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task A_stat_with_few_values_is_marked_rough()
+    {
+        _squads[1] = [.. Enumerable.Range(1, 6).Select(i => Peer(i, PitchPosition.DC, 1500, true, ("TacklesCompletedPer90", i)))];
+
+        var player = Only(await _service.GetPercentilesAsync(new PercentilesQuery([6], Metrics: [Tackles])));
+
+        Assert.True(Metric(player, Tackles).Rough);
+    }
+
+    [Fact]
+    public async Task The_early_season_warning_looks_at_the_minutes_there_are_not_at_the_share_of_players()
+    {
+        Centre_backs(minutes: 1500);
+
+        // The most anyone has played is 1500: a cut over half of it (750) warns, one at or under it doesn't.
+        Assert.Empty((await _service.GetPercentilesAsync(new PercentilesQuery([1], MinMinutes: 750))).Value.Warnings);
+        Assert.NotEmpty((await _service.GetPercentilesAsync(new PercentilesQuery([1], MinMinutes: 751))).Value.Warnings);
+    }
+
+    [Fact]
+    public async Task A_club_the_game_fails_on_is_left_out_with_a_warning_and_read_again_next_time()
+    {
+        Centre_backs();
+        var failing = true;
+        _game.GetSquadAsync(2, Arg.Any<CancellationToken>()).Returns(_ => failing
+            ? throw new GameUnavailableException("busy")
+            : _squads[2]);
+
+        var first = await _service.GetPercentilesAsync(new PercentilesQuery([1]));
+
+        Assert.Equal(6, first.Value.PlayersRead);
+        Assert.Contains(first.Value.Warnings, w => w.Contains("1 of 2 clubs read", StringComparison.Ordinal) && w.Contains("Beta", StringComparison.Ordinal));
+
+        failing = false;
+        _game.ClearReceivedCalls();
+        var second = await _service.GetPercentilesAsync(new PercentilesQuery([1]));
+
+        // Only the club that failed is read again; the first club's squad was kept.
+        Assert.Equal(12, second.Value.PlayersRead);
+        await _game.Received(1).GetSquadAsync(2, Arg.Any<CancellationToken>());
+        await _game.DidNotReceive().GetSquadAsync(1, Arg.Any<CancellationToken>());
+        Assert.False(second.Value.FromCache);
+        Assert.DoesNotContain(second.Value.Warnings, w => w.Contains("clubs read", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task When_no_club_can_be_read_the_game_is_unavailable()
+    {
+        _game.GetSquadAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns<List<Player>>(_ => throw new GameUnavailableException("closed"));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([1]));
+
+        Assert.IsType<GameUnavailableError>(Assert.Single(result.Errors));
+    }
+
+    [Fact]
+    public async Task Refresh_reads_every_club_again_on_the_same_date()
+    {
+        Centre_backs();
+
+        await _service.GetPercentilesAsync(new PercentilesQuery([1]));
+        var again = await _service.GetPercentilesAsync(new PercentilesQuery([1], Refresh: true));
+
+        Assert.False(again.Value.FromCache);
+        await _game.Received(4).GetSquadAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_competition_with_more_clubs_than_can_be_read_is_refused_by_its_real_size()
+    {
+        _game.GetCompetitionTeamsAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            new CompetitionTeams("Mundial", [.. Enumerable.Range(1, PercentilesService.MaxTeams + 1).Select(i => new KnownTeam(i, $"T{i}", "Mundial"))])
+        ]);
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([1]));
+
+        Assert.Equal("competition", Assert.IsType<ValidationError>(Assert.Single(result.Errors)).PropertyName);
+        await _game.DidNotReceive().GetSquadAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 }

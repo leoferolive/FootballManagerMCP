@@ -75,6 +75,7 @@ internal static class PlayerStatConstants
             new("PossessionWonPer90", "PossessionWon", PerNinety: true),
             new("PossessionLostPer90", PossessionLost, PerNinety: true),
             new("GoalMistakes", "GoalMistakes"),
+            new("GoalMistakesPer90", "GoalMistakes", PerNinety: true),
             new("FoulsPer90", "FoulsMade", PerNinety: true)
         ],
         [PlayerStatGroup.Pressing] =

@@ -25,7 +25,7 @@ public class PercentilesController(IPercentilesService percentilesService) : Con
         CancellationToken cancellationToken = default)
     {
         var query = new PercentilesQuery(
-            request.Players, request.Competition, request.PositionGroup, request.MinMinutes, request.Metrics, request.Composites);
+            request.Players, request.Competition, request.PositionGroup, request.MinMinutes, request.Metrics, request.Composites, request.Refresh);
 
         var result = await percentilesService.GetPercentilesAsync(query, cancellationToken);
         return result.ToGetResult<PercentileReport, PercentileReportResponse>(report => report.Adapt<PercentileReportResponse>());
