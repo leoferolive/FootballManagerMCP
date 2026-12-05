@@ -280,7 +280,8 @@ docker compose up -d --build footballmanager-api
 ```
 
 `docker compose up -d seq` adiciona o [Seq](https://datalust.co/seq), um visualizador de logs em
-<http://localhost:5342>. É opcional.
+<http://localhost:5342>. É opcional. Com a Opção A, para enviar os logs a esse Seq, defina antes de `dotnet run`:
+`$env:Seq__ServerUrl = 'http://localhost:5342'`.
 
 **Verificação:** `curl.exe http://localhost:5120/health` responde `Healthy`. Com o seu save carregado,
 `curl.exe http://localhost:5120/api/v1/squad` retorna o seu elenco em JSON.
@@ -310,13 +311,13 @@ claude mcp add --scope user football-manager -- dotnet run --project C:\Code\MCP
     "football-manager": {
       "command": "C:\\Program Files\\dotnet\\dotnet.exe",
       "args": ["run", "--project", "C:\\Code\\MCPFM\\src\\McpServer", "--no-build"],
-      "env": { "MCPFM_API_URL": "http://localhost:5120" }
+      "env": { "MCPFM_API_URL": "http://localhost:5200" }
     }
   }
 }
 ```
 
-- O bloco `env` é opcional: `MCPFM_API_URL` só é necessário se a API não estiver em `http://localhost:5120`.
+- O bloco `env` é opcional: `MCPFM_API_URL` só é necessário se a API não estiver em `http://localhost:5120` (o exemplo usa a porta 5200).
 - Use o caminho completo do `dotnet.exe`: o Claude Desktop nem sempre encontra o `dotnet` pelo PATH. O `--no-build`
   usa a compilação que você acabou de fazer e evita o tempo limite na inicialização; compile de novo
   (`dotnet build src\McpServer`) depois de atualizar o código.
@@ -403,12 +404,12 @@ A API escuta na porta 5120.
 
 | Configuração | Padrão | O que é |
 |---|---|---|
-| `MCPFM_API_URL` | `http://localhost:5120` | O endereço da API. Só precisa mudar se você subiu a API em outra porta ou máquina (por exemplo, com `ASPNETCORE_URLS`). Tem de ser uma URL `http` ou `https` completa; um valor inválido impede o servidor de iniciar, com uma mensagem dizendo o motivo |
+| `MCPFM_API_URL` | `http://localhost:5120` | O endereço da API. Só precisa mudar se você subiu a API em outra porta (por exemplo, com `ASPNETCORE_URLS`). Tem de ser `esquema://host:porta`, sem caminho; um valor inválido impede o servidor de iniciar, com uma mensagem dizendo o motivo. Se usar outro nome além de `localhost`/`127.0.0.1`/`[::1]`, inclua-o em `AllowedHosts` da API (veja Segurança) |
 
-No Claude Code, passe-a com `-e` (antes do nome do servidor):
+No Claude Code, passe-a com `-e`, depois do nome do servidor:
 
 ```powershell
-claude mcp add --scope user -e MCPFM_API_URL=http://localhost:5200 football-manager -- dotnet run --project C:\Code\MCPFM\src\McpServer
+claude mcp add --scope user football-manager -e MCPFM_API_URL=http://localhost:5200 -- dotnet run --project C:\Code\MCPFM\src\McpServer
 ```
 
 No Claude Desktop, use o campo `env` da configuração do servidor (passo 7).

@@ -16,6 +16,8 @@ com o jogo fechado.
      (Rodar FootballManager.Api.exe direto sobe na porta 5000 e o MCP nao a encontra.)
    - Para usar outra porta, defina ASPNETCORE_URLS antes de rodar Iniciar-API.cmd e informe o mesmo endereco ao
      servidor MCP em MCPFM_API_URL (veja abaixo).
+   - Logs no Seq (opcional; sem isso, so vao para o console): antes de Iniciar-API.cmd, na mesma janela, rode
+       set Seq__ServerUrl=http://localhost:5342
    - Teste: curl.exe http://localhost:5120/health responde Healthy.
    - Configuracao: appsettings.json ao lado do exe, ou variaveis de ambiente (README, secao Configuration).
 
@@ -24,9 +26,8 @@ com o jogo fechado.
    - Claude Code:
        claude mcp add --scope user football-manager -- C:\MCPFM\McpServer\McpServer.exe
    - Se a API nao estiver em http://localhost:5120, informe o endereco dela na variavel MCPFM_API_URL:
-       claude mcp add --scope user -e MCPFM_API_URL=http://localhost:5200 football-manager -- C:\MCPFM\McpServer\McpServer.exe
+       claude mcp add --scope user football-manager -e MCPFM_API_URL=http://localhost:5200 -- C:\MCPFM\McpServer\McpServer.exe
      No Claude Desktop, use o campo "env" do servidor: "env": { "MCPFM_API_URL": "http://localhost:5200" }
-   - Logs no Seq: so sao enviados se Seq__ServerUrl estiver definida (opcional; sem ela, so vao para o console).
    - Outros clientes: registre um servidor stdio com o comando C:\MCPFM\McpServer\McpServer.exe, sem argumentos.
 
 Conferir os downloads: SHA256SUMS.txt traz o SHA-256 de cada arquivo da release.

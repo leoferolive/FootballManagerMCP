@@ -21,10 +21,17 @@ public static class ApiEndpoint
     {
         var value = string.IsNullOrWhiteSpace(configured) ? DefaultUrl : configured.Trim();
 
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+        // Only scheme://host:port: every route the tools call is absolute ("/api/v1/..."), which would silently drop
+        // any path, and a query, fragment or user info has no meaning here.
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri)
+            || uri.Scheme is not ("http" or "https")
+            || uri.AbsolutePath != "/"
+            || uri.Query.Length > 0
+            || uri.Fragment.Length > 0
+            || uri.UserInfo.Length > 0)
         {
             throw new InvalidOperationException(
-                $"{SettingName} must be an absolute http or https URL such as {DefaultUrl}, but it is '{value}'.");
+                $"{SettingName} must be an http or https URL with only scheme://host:port, no path, such as {DefaultUrl}, but it is '{value}'.");
         }
 
         return uri;

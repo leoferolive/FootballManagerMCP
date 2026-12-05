@@ -27,6 +27,9 @@ public class ApiEndpointTests
     [InlineData("not a url")]
     [InlineData("/relative")]
     [InlineData("ftp://localhost:5120")]
+    [InlineData("http://localhost:5120/base")]
+    [InlineData("http://localhost:5120?x=1")]
+    [InlineData("http://user:pw@localhost:5120")]
     public void An_invalid_URL_fails_naming_the_setting(string configured)
     {
         var exception = Assert.Throws<InvalidOperationException>(() => ApiEndpoint.Resolve(configured));
