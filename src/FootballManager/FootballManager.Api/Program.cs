@@ -12,15 +12,9 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Bootstrap Serilog: what logs while the host is still being built (startup errors). Plain CreateLogger, not
-// CreateBootstrapLogger: a ReloadableLogger is frozen by UseSerilog below, and Log.Logger is process-wide, so two hosts
-// starting in one process (parallel test collections) would hit "The logger is already frozen". Nothing is lost: the
-// host replaces this logger with the configured one, and in production there is one host per process.
-Log.Logger = new LoggerConfiguration()
-    .ReadFrom.Configuration(builder.Configuration)
-    .Enrich.WithProperty("Application", "FootballManager.Api")
-    .CreateLogger();
-
+// No bootstrap logger: nothing logs before the host is built, and UseSerilog assigns the process-wide Log.Logger at
+// Build. A bootstrap (reloadable) logger would be frozen by UseSerilog, which races when several hosts start in one
+// process (parallel test collections: "The logger is already frozen").
 builder.Host.UseSerilog((context, loggerConfig) =>
 {
     loggerConfig
