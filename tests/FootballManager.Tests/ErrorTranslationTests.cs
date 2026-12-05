@@ -21,7 +21,7 @@ public class ErrorTranslationTests
 
     private static async Task<string> ErrorOf(HttpResponseMessage response)
     {
-        var exception = await Assert.ThrowsAsync<McpException>(response.ReadContentOrError);
+        var exception = await Assert.ThrowsAsync<McpException>(() => response.ReadContentOrError());
         return exception.Message;
     }
 
@@ -135,17 +135,21 @@ public class ErrorTranslationTests
     [Fact]
     public async Task A_client_timeout_says_so_and_warns_about_partial_writes()
     {
-        using var client = new HttpClient(new ApiUnreachableHandler { InnerHandler = new TimeoutHandler() })
+        using var client = new HttpClient(new ApiUnreachableHandler
+        {
+            InnerHandler = new TimeoutHandler(),
+            WriteTimeoutOverride = TimeSpan.FromMilliseconds(50)
+        })
         {
             BaseAddress = new Uri("http://localhost:5120"),
-            Timeout = TimeSpan.FromMilliseconds(50)
+            Timeout = Timeout.InfiniteTimeSpan
         };
 
         using var response = await client.PostAsync("/api/v1/tactics", new StringContent("{}"));
 
         Assert.Equal(HttpStatusCode.GatewayTimeout, response.StatusCode);
         var message = await ErrorOf(response);
-        Assert.Contains("didn't answer within 3 minutes", message);
+        Assert.Contains("didn't answer within 0.05 seconds", message);
         Assert.Contains("get_tactics", message);
     }
 

@@ -12,4 +12,7 @@ public class TacticEdit
 
     /// <summary>What the reader should know about the edit's effects, e.g. a style resetting the instructions.</summary>
     public List<string> Notes { get; set; } = [];
+
+    /// <summary>Whether any step has been written to the game.</summary>
+    public bool AnyDone => Steps.Any(step => step.Status == EditStepStatus.Done);
 }
