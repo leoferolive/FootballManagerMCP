@@ -37,8 +37,14 @@ public class RecruitmentFocus
     /// <summary>As the game writes it, e.g. "Created by: Recruitment analyst".</summary>
     public string? CreatedBy { get; set; }
 
-    /// <summary>As the game writes dates, e.g. "21/10/2026".</summary>
-    public string? Created { get; set; }
+    /// <summary>
+    /// The day it was created. Null when the game's text leaves the day and month order open (the focus has no date
+    /// property of its own), in which case <see cref="CreatedText"/> is all there is.
+    /// </summary>
+    public DateOnly? Created { get; set; }
+
+    /// <summary>The creation date as the game shows it, in its language and order, e.g. "21/10/2026".</summary>
+    public string? CreatedText { get; set; }
 
     public int? MinAge { get; set; }
     public int? MaxAge { get; set; }
