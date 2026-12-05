@@ -1,8 +1,8 @@
 using System.Net;
-using Microsoft.AspNetCore.Hosting;
+using FootballManager.Api.Extensions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FootballManager.Tests;
 
@@ -12,29 +12,12 @@ namespace FootballManager.Tests;
 /// the Swagger page is off unless asked for. These start the real API in memory; the game isn't involved, because
 /// none of these requests gets as far as it.
 /// </summary>
-public sealed class ApiRequestFilterTests : IClassFixture<ApiRequestFilterTests.Api>, IClassFixture<ApiRequestFilterTests.ApiWithSwagger>
+public sealed class ApiRequestFilterTests : IClassFixture<ApiFactory>, IClassFixture<ApiWithSwaggerFactory>
 {
-    /// <summary>The API as it starts by default (Swagger off).</summary>
-    public sealed class Api : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseEnvironment(Environments.Development);
-    }
+    private readonly ApiFactory _api;
+    private readonly ApiWithSwaggerFactory _apiWithSwagger;
 
-    /// <summary>The API started with Swagger:Enabled=true.</summary>
-    public sealed class ApiWithSwagger : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment(Environments.Development);
-            builder.ConfigureAppConfiguration((_, config) =>
-                config.AddInMemoryCollection(new Dictionary<string, string?> { ["Swagger:Enabled"] = "true" }));
-        }
-    }
-
-    private readonly Api _api;
-    private readonly ApiWithSwagger _apiWithSwagger;
-
-    public ApiRequestFilterTests(Api api, ApiWithSwagger apiWithSwagger)
+    public ApiRequestFilterTests(ApiFactory api, ApiWithSwaggerFactory apiWithSwagger)
     {
         _api = api;
         _apiWithSwagger = apiWithSwagger;
@@ -48,11 +31,23 @@ public sealed class ApiRequestFilterTests : IClassFixture<ApiRequestFilterTests.
         request.Headers.Host = host;
         if (withClientHeader)
         {
-            request.Headers.Add("X-MCPFM-Client", "mcp");
+            request.Headers.Add(RequireMcpClientForWrites.HeaderName, RequireMcpClientForWrites.HeaderValue);
         }
 
         using var response = await client.SendAsync(request);
         return response.StatusCode;
+    }
+
+    [Fact]
+    public void TheTestApis_NeverPointAtTheRealGameOrSeq()
+    {
+        foreach (var factory in new ApiFactory[] { _api, _apiWithSwagger })
+        {
+            var configuration = factory.Services.GetRequiredService<IConfiguration>();
+
+            Assert.Equal("http://127.0.0.1:1", configuration["InfrastructureSettings:GameBridgeBaseUrl"]);
+            Assert.Equal("http://127.0.0.1:1", configuration["Seq:ServerUrl"]);
+        }
     }
 
     [Theory]
@@ -92,7 +87,7 @@ public sealed class ApiRequestFilterTests : IClassFixture<ApiRequestFilterTests.
         using var client = _api.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/training");
         request.Headers.Host = "localhost:5120";
-        request.Headers.Add("X-MCPFM-Client", "browser");
+        request.Headers.Add(RequireMcpClientForWrites.HeaderName, "browser");
 
         using var response = await client.SendAsync(request);
 
@@ -105,7 +100,7 @@ public sealed class ApiRequestFilterTests : IClassFixture<ApiRequestFilterTests.
         // No body: the controller turns it down (415), past the filter and without reaching the game.
         var status = await Send(_api, HttpMethod.Post, "/api/v1/training", "localhost:5120", withClientHeader: true);
 
-        Assert.NotEqual(HttpStatusCode.Forbidden, status);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, status);
     }
 
     [Fact]

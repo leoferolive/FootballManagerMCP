@@ -1,7 +1,7 @@
 namespace FootballManager.Api.Extensions;
 
 /// <summary>
-/// Lets a request that changes something through only if it carries the MCP server's own header. The API has no CORS,
+/// Lets a request that may change something (any method other than GET, HEAD and OPTIONS) through only if it carries the MCP server's own header. The API has no CORS,
 /// so a web page on another origin can't add a header like this one; and the MCP server always sends it. That keeps a
 /// page open in the browser from writing to the game through the API (the plugin's own write header, which the API
 /// adds on every write it forwards, would otherwise be no obstacle). Reads pass: they don't change the game.
@@ -20,13 +20,11 @@ public sealed class RequireMcpClientForWrites(RequestDelegate next)
 
         if (!isRead && context.Request.Headers[HeaderName] != HeaderValue)
         {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            await context.Response.WriteAsJsonAsync(new
-            {
-                title = "Writes to this API are only accepted from the MCP server.",
-                detail = $"Send the header '{HeaderName}: {HeaderValue}' with every POST, PUT and DELETE. " +
-                         "It keeps web pages from changing your game through the API."
-            });
+            await Results.Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Writes to this API are only accepted from the MCP server.",
+                detail: $"Send the header '{HeaderName}: {HeaderValue}' with every request other than GET, HEAD and OPTIONS. " +
+                        "It keeps web pages from changing your game through the API.").ExecuteAsync(context);
             return;
         }
 

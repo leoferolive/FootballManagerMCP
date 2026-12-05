@@ -131,7 +131,7 @@ análise tática completa e um plano de jogo com essas ferramentas (veja o
   próprio, que uma página aberta no seu navegador não consegue enviar a ele. A API, que fica entre o navegador e o
   plugin, tem as próprias travas: só responde a requisições endereçadas a `localhost`, `127.0.0.1` ou `[::1]` (uma
   página que aponta o próprio domínio para esta máquina, o "DNS rebinding", chega com outro `Host` e recebe 400), e só
-  aceita POST, PUT e DELETE que tragam o cabeçalho `X-MCPFM-Client: mcp`, que o servidor MCP sempre envia e uma página
+  aceita alterações (qualquer método além de GET, HEAD e OPTIONS) que tragam o cabeçalho `X-MCPFM-Client: mcp`, que o servidor MCP sempre envia e uma página
   de outra origem não consegue enviar (sem ele, 403). A API e o Seq só escutam nesta máquina. Quem chama a API por
   script precisa mandar esse cabeçalho nas alterações, e quem a acessa por outro nome (IP da rede, nome da máquina)
   precisa listá-lo em `AllowedHosts`.
