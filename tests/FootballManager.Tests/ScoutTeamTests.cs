@@ -1,6 +1,7 @@
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Scouting;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 
 namespace FootballManager.Tests;
@@ -105,6 +106,28 @@ public class ScoutTeamTests
         Assert.Contains("cancelled after 1 of 2", Assert.Single(change.Notes));
         await _editor.DidNotReceive().RunMenuEntryAsync(11, Arg.Any<PlayerMenuAction>(), Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>());
         await _editor.Received(1).RunMenuEntryAsync(10, PlayerMenuAction.AssignScout, Arg.Any<IReadOnlyList<int>>(), Arg.Is<CancellationToken>(token => !token.CanBeCanceled));
+    }
+
+    [Fact]
+    public async Task Cancelled_during_the_last_player_it_still_logs_what_was_written()
+    {
+        using var client = new CancellationTokenSource();
+        var logger = new RecordingLogger<ScoutingEditingService>();
+        var editing = new ScoutingEditingService(_editor, _scouting, logger);
+        TwoPlayers();
+        _editor.RunMenuEntryAsync(11, PlayerMenuAction.AssignScout, Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                client.Cancel();
+                return Task.FromResult<ScoutedPlayer?>(null);
+            });
+
+        var change = (await editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: 2, apply: true, client.Token)).Value;
+
+        Assert.Equal(2, change.Players.Count(p => p.Applied));
+        var (level, message) = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, level);
+        Assert.Contains("scout_team was cancelled", message);
     }
 
     // Any scout, with the ten durations in the game's order.

@@ -273,8 +273,7 @@ public class ScoutingEditingService(
                 change.Notes.Add($"The request was cancelled after {i} of {planned.Count} players; the rest weren't sent a " +
                                  "scout: check get_scouting before trying again.");
                 change.Players.RemoveRange(i, change.Players.Count - i);
-                CancelledWrites.Log(logger, "scout_team", change.Players.Select(p => $"{p.PlayerName}: scouted"), change.Notes);
-                return;
+                break;
             }
 
             try
@@ -290,8 +289,15 @@ public class ScoutingEditingService(
                                  $"{change.Players.Count - i} players weren't sent a scout" +
                                  (exception is GameUnavailableException ? $", and whether {planned[i].Player.Name} was isn't known." : "."));
                 change.Players.RemoveRange(i, change.Players.Count - i);
-                return;
+                break;
             }
+        }
+
+        // Whatever ended the run (the last player finishing included), a client that cancelled never sees what was
+        // written: log it.
+        if (cancellationToken.IsCancellationRequested && change.Players.Any(p => p.Applied))
+        {
+            CancelledWrites.Log(logger, "scout_team", change.Players.Where(p => p.Applied).Select(p => $"{p.PlayerName}: scouted"), change.Notes);
         }
     }
 

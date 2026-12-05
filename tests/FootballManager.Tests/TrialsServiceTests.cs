@@ -2,6 +2,7 @@ using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Scouting;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 
@@ -142,6 +143,32 @@ public class TrialsServiceTests
         Assert.Contains("cancelled after 1 of 2", Assert.Single(trials.Notes));
         await _editor.DidNotReceive().RunMenuEntryAsync(2, Arg.Any<PlayerMenuAction>(), Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>());
         await _editor.Received(1).RunMenuEntryAsync(1, PlayerMenuAction.OfferTrial, Arg.Any<IReadOnlyList<int>>(), Arg.Is<CancellationToken>(token => !token.CanBeCanceled));
+    }
+
+    [Fact]
+    public async Task Cancelled_during_the_last_player_it_still_logs_what_was_written()
+    {
+        using var client = new CancellationTokenSource();
+        var logger = new RecordingLogger<TrialsService>();
+        var trials = new TrialsService(_editor, logger);
+        Players(1);
+        _editor.GetOfferedActionsAsync(1, Arg.Any<CancellationToken>())
+            .Returns(Set(PlayerMenuAction.OfferTrial), Set(PlayerMenuAction.WithdrawOffer));
+        TrialMenu(1);
+        _editor.RunMenuEntryAsync(1, PlayerMenuAction.OfferTrial, Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                client.Cancel();
+                return Task.FromResult<ScoutedPlayer?>(null);
+            });
+
+        var result = (await trials.OfferAsync([1], weeks: 2, expectedPlayers: 1, apply: true, client.Token)).Value;
+
+        Assert.True(Assert.Single(result.Players).Applied);
+        var (level, message) = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, level);
+        Assert.Contains("trials was cancelled", message);
+        Assert.Contains("Player 1", message);
     }
 
     [Fact]
