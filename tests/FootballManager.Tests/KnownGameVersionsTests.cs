@@ -96,6 +96,18 @@ public class KnownGameVersionsTests
     }
 
     [Fact]
+    public void An_invalid_copy_of_a_repeated_version_still_drops_the_valid_one()
+    {
+        var versions = KnownGameVersions.Create(
+            [Entry("27.1.1.2511875", reads: true, writes: true), Entry("27.1.1.2511875", reads: false, writes: true)]);
+
+        Assert.False(versions.Find("27.1.1.2511875")!.WritesTested);
+        Assert.Equal(2, versions.Problems.Count);
+        Assert.Contains(versions.Problems, problem => problem.Contains("WritesTested without ReadsTested"));
+        Assert.Contains(versions.Problems, problem => problem.Contains("KnownGameVersions[0], KnownGameVersions[1]"));
+    }
+
+    [Fact]
     public void Writes_tested_without_reads_tested_is_ignored_and_reported()
     {
         var versions = KnownGameVersions.Create([Entry("27.2.0.1", reads: false, writes: true)]);

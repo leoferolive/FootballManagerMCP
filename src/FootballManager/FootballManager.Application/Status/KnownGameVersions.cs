@@ -59,7 +59,9 @@ public sealed class KnownGameVersions
     {
         var byVersion = BuiltInEntries.ToDictionary(known => known.Version, StringComparer.Ordinal);
         var problems = new List<string>(configurationProblems ?? []);
-        var candidates = new List<(string Label, string Version, KnownGameVersionSettings Entry)>();
+        // Every entry that names a version takes part in the duplicate check, valid or not: otherwise an invalid copy
+        // would be dropped first and the other copy would still apply, though it's unclear which one was meant.
+        var named = new List<(string Label, string Version, KnownGameVersionSettings Entry, bool Valid)>();
         foreach (var (key, entry) in configured)
         {
             var label = $"KnownGameVersions[{key}]";
@@ -76,14 +78,15 @@ public sealed class KnownGameVersions
             else if (entry.WritesTested && !entry.ReadsTested)
             {
                 problems.Add($"{label}: Version \"{version}\" has WritesTested without ReadsTested.");
+                named.Add((label, version, entry, Valid: false));
             }
             else
             {
-                candidates.Add((label, version, entry));
+                named.Add((label, version, entry, Valid: true));
             }
         }
 
-        var repeated = candidates
+        var repeated = named
             .GroupBy(candidate => candidate.Version, StringComparer.Ordinal)
             .Where(group => group.Count() > 1)
             .ToDictionary(group => group.Key, group => string.Join(", ", group.Select(candidate => candidate.Label)));
@@ -93,7 +96,8 @@ public sealed class KnownGameVersions
             problems.Add($"Version \"{version}\" is listed more than once ({labels}); all of them were ignored.");
         }
 
-        foreach (var (_, version, entry) in candidates.Where(candidate => !repeated.ContainsKey(candidate.Version)))
+        foreach (var (_, version, entry, _) in named.Where(candidate =>
+                     candidate.Valid && !repeated.ContainsKey(candidate.Version)))
         {
             var note = string.IsNullOrWhiteSpace(entry.Note) ? DefaultConfiguredNote : entry.Note.Trim();
 
