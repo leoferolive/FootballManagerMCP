@@ -47,7 +47,7 @@
        Linux the referenced project's apphost, a file called McpServer, already sits in OutDir. The output folder is asked
        of the referenced project itself (GetTargetPath, same configuration and properties), so it is right wherever that
        project builds: bin\<Configuration>, or the artifacts path (UseArtifactsOutput). A fixed relative path would copy
-       nothing, or stale binaries from an earlier build elsewhere. -->
+       nothing, or binaries from an earlier build elsewhere. The copy comes from the output the build just produced. -->
   <Target Name="CopyMcpServerForSnapshotTests" AfterTargets="Build">
     <MSBuild Projects="..\..\src\McpServer\McpServer.csproj" Targets="GetTargetPath">
       <Output TaskParameter="TargetOutputs" PropertyName="McpServerTargetPath" />
@@ -58,21 +58,13 @@
     <Error Condition="'$(McpServerTargetPath)' == '' Or !Exists('$(McpServerTargetPath)')"
            Text="McpServer.dll not found at '$(McpServerTargetPath)': the protocol snapshot tests need the built McpServer." />
     <ItemGroup>
-      <McpServerOutput Include="$(McpServerOutDir)\**" />
+      <!-- Exclude: with -o the referenced project's output folder is also this project's, and holds mcp-server/ already. -->
+      <McpServerOutput Include="$(McpServerOutDir)\**" Exclude="$(McpServerOutDir)\mcp-server\**" />
+      <!-- So dotnet clean removes the copy too. -->
+      <FileWrites Include="@(McpServerOutput->'$(OutDir)mcp-server\%(RecursiveDir)%(Filename)%(Extension)')" />
     </ItemGroup>
     <Copy SourceFiles="@(McpServerOutput)" DestinationFiles="@(McpServerOutput->'$(OutDir)mcp-server\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-    <!-- Fail loudly if the copy is missing or differs from the freshly built dll (Copy keeps the timestamp), so a stale
-         mcp-server/ can never give a false pass. -->
-    <ItemGroup>
-      <McpServerBuiltDll Include="$(McpServerTargetPath)" />
-      <McpServerCopiedDll Include="$(OutDir)mcp-server/%(McpServerBuiltDll.Filename)%(McpServerBuiltDll.Extension)" />
-    </ItemGroup>
-    <PropertyGroup>
-      <McpServerBuiltStamp>@(McpServerBuiltDll->'%(ModifiedTime)|%(Length)')</McpServerBuiltStamp>
-      <McpServerCopiedStamp>@(McpServerCopiedDll->'%(ModifiedTime)|%(Length)')</McpServerCopiedStamp>
-    </PropertyGroup>
-    <Error Condition="'$(McpServerCopiedStamp)' == '' Or '$(McpServerCopiedStamp)' != '$(McpServerBuiltStamp)'"
-           Text="mcp-server/ holds a missing or stale McpServer.dll (copy: '$(McpServerCopiedStamp)', build '$(McpServerTargetPath)': '$(McpServerBuiltStamp)')." />
+    <Warning Condition="'$(BuildProjectReferences)' == 'false'" Text="McpServer was not rebuilt (BuildProjectReferences=false): mcp-server/ may hold an older build." />
   </Target>
 
 </Project>

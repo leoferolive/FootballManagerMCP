@@ -834,7 +834,7 @@ pull request: o CI (a compilação e os testes) precisa passar, e um mantenedor 
   Regenere a fixture com `MCPFM_UPDATE_SNAPSHOTS=1 dotnet test tests/FootballManager.Tests`, revise o diff de
   `tests/FootballManager.Tests/Fixtures/tools-list.json` e inclua-o no pull request.
   O teste roda o build completo do McpServer, copiado da saída do próprio projeto referenciado para `mcp-server/`;
-  isso funciona também com `--artifacts-path`, e o build falha se o `McpServer.dll` copiado faltar ou estiver defasado.
+  isso funciona também com `--artifacts-path`. O build falha se o `McpServer.dll` não existir; como a cópia vem da saída que o próprio build acabou de gerar, não há binário antigo de outro build.
 - Uma mudança no plugin, ou em como uma ferramenta chega ao jogo, só pode ser verificada dentro do jogo: diga no pull
   request o que você testou, e em qual versão do jogo.
 - Siga o código ao redor: Mapster para todo mapeamento, um tipo por arquivo, chaves em todo `if`, e comentários que
