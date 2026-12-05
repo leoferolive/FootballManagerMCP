@@ -383,3 +383,7 @@ aiplays.md
 
 # Release assets (start script, readme) shipped in the release zips, not build output.
 !.github/release/
+
+# Local configuration overrides the README tells users to create; never committed.
+appsettings.Development.json
+appsettings.Production.json

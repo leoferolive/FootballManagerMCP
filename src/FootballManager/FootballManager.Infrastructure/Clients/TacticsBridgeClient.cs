@@ -326,7 +326,7 @@ internal sealed class TacticsBridgeClient(
     }
 
     // The players come in lineup order; the labels are keyed by slot index, the player's own slot listed twice.
-    private static List<SlotPosition> SlotLineup(BridgeSlotPositionsDto positions, BridgeListDto<BridgeSlotPlayerDto> players)
+    internal static List<SlotPosition> SlotLineup(BridgeSlotPositionsDto positions, BridgeListDto<BridgeSlotPlayerDto> players)
     {
         var labels = (positions.Positions ?? [])
             .Select(Unwrap)
