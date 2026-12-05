@@ -47,6 +47,13 @@ public class Player
     /// <summary>Only filled when asked for.</summary>
     public PlayerSeasonStats? SeasonStats { get; set; }
 
+    /// <summary>
+    /// This season's numbers by group, only for the groups asked for: stat name to value, with the zeroes (nothing
+    /// happened, or the game doesn't track it for the player's league) left out. Null when asked for none, or when
+    /// the player has no minutes.
+    /// </summary>
+    public Dictionary<PlayerStatGroup, Dictionary<string, double>>? StatGroups { get; set; }
+
     /// <summary>Hidden. Only requested when the user agreed to see hidden data; null when the game masks it.</summary>
     public int? CurrentAbility { get; set; }
 

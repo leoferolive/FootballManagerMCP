@@ -18,14 +18,19 @@ public class SquadController(ISquadService squadService) : ControllerBase
     /// <param name="includeAttributes">Add each player's visible attributes.</param>
     /// <param name="includeHidden">Add hidden attributes and current/potential ability (masked without the In-Game Editor).</param>
     /// <param name="includeStats">Add each player's numbers this season (goals, xG, key passes, ...).</param>
+    /// <param name="statGroups">
+    /// Add each player's numbers for these groups (repeat the parameter): shooting, creating, passing, defending,
+    /// pressing, aerial, physical, goalkeeping. Per 90 minutes, with usage (appearances and minutes) always added.
+    /// </param>
     [HttpGet]
     public async Task<Results<Ok<SquadResponse>, ProblemHttpResult>> GetAsync(
         [FromQuery] bool includeAttributes = false,
         [FromQuery] bool includeHidden = false,
         [FromQuery] bool includeStats = false,
+        [FromQuery] List<PlayerStatGroup>? statGroups = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await squadService.GetSquadAsync(includeAttributes, includeHidden, includeStats, cancellationToken);
+        var result = await squadService.GetSquadAsync(includeAttributes, includeHidden, includeStats, statGroups, cancellationToken);
         return result.ToGetResult<Squad, SquadResponse>(s => s.Adapt<SquadResponse>());
     }
 }

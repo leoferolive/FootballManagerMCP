@@ -41,7 +41,8 @@ public class MappingConfig
 
         config.NewConfig<Player, PlayerResponse>()
             .Map(dest => dest.Statuses, src => src.Statuses.Count > 0 ? src.Statuses : null)
-            .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes));
+            .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes))
+            .Map(dest => dest.StatGroups, src => NameStatGroups(src.StatGroups));
 
         Rounded(config.NewConfig<PlayerSeasonStats, PlayerSeasonStatsResponse>());
 
@@ -320,6 +321,20 @@ public class MappingConfig
         return setter
             .AddDestinationTransform((double value) => Math.Round(value, 2))
             .AddDestinationTransform((double? value) => value.HasValue ? Math.Round(value.Value, 2) : value);
+    }
+
+    // As FM27's JSON keys go, in camelCase, with the numbers to two decimals.
+    public static Dictionary<string, Dictionary<string, double>>? NameStatGroups(
+        Dictionary<PlayerStatGroup, Dictionary<string, double>>? groups)
+    {
+        return groups?.ToDictionary(
+            group => CamelCase(group.Key.ToString()),
+            group => group.Value.ToDictionary(stat => CamelCase(stat.Key), stat => Math.Round(stat.Value, 2)));
+    }
+
+    private static string CamelCase(string name)
+    {
+        return char.ToLowerInvariant(name[0]) + name[1..];
     }
 
     // Grouped by category with FM's own notation, which is far more compact than one object per attribute when a

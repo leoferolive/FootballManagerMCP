@@ -122,8 +122,9 @@ internal sealed class BridgePlayerDto
     public double? PassCompletionPercentage { get; set; }
 
     /// <summary>
-    /// Every other requested path: the attribute range bounds, keyed like "AttributeFinishing.AttributeMinValue".
-    /// The game sends 0 for a bound it masks (attributes are 1-20).
+    /// Every other requested path: the attribute range bounds, keyed like "AttributeFinishing.AttributeMinValue"
+    /// (the game sends 0 for a bound it masks, attributes being 1-20), and the stat groups' numbers, keyed by
+    /// their property ("PressuresAttemptedPer90").
     /// </summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement> AttributeBounds { get; set; } = [];

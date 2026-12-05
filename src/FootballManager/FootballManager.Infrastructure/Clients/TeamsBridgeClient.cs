@@ -28,6 +28,11 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         .. GameConstants.PlayerSeasonStats
     ];
 
+    private static List<string> SquadPathsFor(IReadOnlyCollection<PlayerStatGroup> statGroups)
+    {
+        return [.. SquadPaths, .. PlayerStatConstants.PathsFor(statGroups)];
+    }
+
     // Where each known team is, by id, once listed: its path, from the game root when found by the search.
     private readonly Dictionary<int, (string Path, string Name, bool OnGame)> _teams = [];
 
@@ -109,7 +114,8 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             : null;
     }
 
-    public async Task<TeamSeason> GetSeasonAsync(int teamId, CancellationToken cancellationToken = default)
+    public async Task<TeamSeason> GetSeasonAsync(
+        int teamId, IReadOnlyCollection<PlayerStatGroup> statGroups, CancellationToken cancellationToken = default)
     {
         if (!_teams.ContainsKey(teamId))
         {
@@ -122,7 +128,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
         try
         {
-            return await ReadSeasonAsync(teamId, team, cancellationToken);
+            return await ReadSeasonAsync(teamId, team, statGroups, cancellationToken);
         }
         finally
         {
@@ -133,7 +139,8 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
     // Five reads in all, each over the whole fixture list (rows in the same order): the summaries with the lineup in
     // possession, the home side's numbers, the away side's, the lineup out of possession; and the squad.
     private async Task<TeamSeason> ReadSeasonAsync(
-        int teamId, (string Path, string Name, bool OnGame) team, CancellationToken cancellationToken)
+        int teamId, (string Path, string Name, bool OnGame) team, IReadOnlyCollection<PlayerStatGroup> statGroups,
+        CancellationToken cancellationToken)
     {
         var (path, name, _) = team;
         var fixtureList = $"{path}.{TeamConstants.FixtureList}";
@@ -150,7 +157,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             cancellationToken,
             gapsExpected: true);
         var squad = bridge.GetListAsync<BridgePlayerDto>(
-            OnTeam(team).List($"{path}.{TeamConstants.Players}").Props(SquadPaths),
+            OnTeam(team).List($"{path}.{TeamConstants.Players}").Props(SquadPathsFor(statGroups)),
             cancellationToken,
             gapsExpected: true);
 

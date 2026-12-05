@@ -66,6 +66,8 @@ public class MappingConfig
             .Map(dest => dest.Statuses, src => AllStatuses(src.Statuses, src.TeamStatuses))
             .Map(dest => dest.TrialUntil, src => src.TrialIsValid == true ? src.TrialEndDate : null)
             .Map(dest => dest.Attributes, src => AttributeBoundsMapper.ToAttributes(src.AttributeBounds))
+            // The stat groups asked for, each only with the numbers the game filled in.
+            .Map(dest => dest.StatGroups, src => PlayerStatGroupsMapper.Read(src))
             // Appearances always comes back when the season's numbers were asked for.
             .Map(dest => dest.SeasonStats, src => src.Appearances == null ? null : src);
 

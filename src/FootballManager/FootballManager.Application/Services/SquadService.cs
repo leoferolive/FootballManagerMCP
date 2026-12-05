@@ -12,6 +12,7 @@ public interface ISquadService
         bool includeAttributes = false,
         bool includeHidden = false,
         bool includeStats = false,
+        IReadOnlyCollection<PlayerStatGroup>? statGroups = null,
         CancellationToken cancellationToken = default);
 }
 
@@ -21,6 +22,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         bool includeAttributes = false,
         bool includeHidden = false,
         bool includeStats = false,
+        IReadOnlyCollection<PlayerStatGroup>? statGroups = null,
         CancellationToken cancellationToken = default)
     {
         // Hidden values are never fetched unless asked for, so they can't leak into an answer by accident.
@@ -40,7 +42,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
 
         try
         {
-            squad = await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, cancellationToken);
+            squad = await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, statGroups ?? [], cancellationToken);
         }
         catch (GameUnavailableException exception)
         {

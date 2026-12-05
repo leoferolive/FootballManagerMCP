@@ -5,6 +5,7 @@ using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
 using FootballManager.Application.Text;
 using FootballManager.Domain.Matches;
+using FootballManager.Domain.Players;
 using FootballManager.Domain.Teams;
 
 namespace FootballManager.Application.Services;
@@ -12,7 +13,8 @@ namespace FootballManager.Application.Services;
 public interface ITeamsService
 {
     /// <summary>A scouting report on a team, named in the game's language (e.g. "Barcelone") or by its FM id.</summary>
-    Task<Result<TeamReport>> GetTeamAsync(string team, CancellationToken cancellationToken = default);
+    Task<Result<TeamReport>> GetTeamAsync(
+        string team, IReadOnlyCollection<PlayerStatGroup>? statGroups = null, CancellationToken cancellationToken = default);
 }
 
 // Builds a scouting report from a team's competitive matches: its record, its numbers per match against what its
@@ -22,7 +24,8 @@ public class TeamsService(ITeamsGameClient gameClient) : ITeamsService
     public const int RegularPlayersShown = 16;
     private const int SuggestionsShown = 12;
 
-    public async Task<Result<TeamReport>> GetTeamAsync(string team, CancellationToken cancellationToken = default)
+    public async Task<Result<TeamReport>> GetTeamAsync(
+        string team, IReadOnlyCollection<PlayerStatGroup>? statGroups = null, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -39,7 +42,7 @@ public class TeamsService(ITeamsGameClient gameClient) : ITeamsService
                 return found.ToResult<TeamReport>();
             }
 
-            return Result.Ok(Report(await gameClient.GetSeasonAsync(found.Value.Id, cancellationToken)));
+            return Result.Ok(Report(await gameClient.GetSeasonAsync(found.Value.Id, statGroups ?? [], cancellationToken)));
         }
         catch (GameUnavailableException exception)
         {
