@@ -17,6 +17,10 @@ internal static class GameConstants
     public const string Name = "Name";
     public const string Age = "Age";
     public const string Positions = "PositionCombinedString";
+
+    // The same positions as a bit mask (see PositionMasks), which reads the same in every display language.
+    public const string PositionMask = "PositionCombined";
+
     public const string BestRole = "BestRole";
     public const string Personality = "Personality";
     public const string Morale = "MoraleString";
@@ -39,7 +43,7 @@ internal static class GameConstants
 
     public static readonly string[] PlayerBasics =
     [
-        UniqueId, Name, Age, Positions, BestRole, Personality, Morale, Condition, Sharpness, IsInjured, AverageRating,
+        UniqueId, Name, Age, Positions, PositionMask, BestRole, Personality, Morale, Condition, Sharpness, IsInjured, AverageRating,
         Statuses, TeamStatuses
     ];
 

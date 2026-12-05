@@ -19,9 +19,13 @@ public static class TacticsTools
                  "available at that position. Effectiveness scores are 0-100; role ratings are 0-20 (the game's stars, " +
                  "20 = five stars). Inactive slots are rated with the current eleven moved into that tactic by slot " +
                  "index, which is what switching would do, so a player can look misplaced there. Positions use FM's " +
-                 "English codes with L/R for the side of a central line (DCL, MCR). Settings and roles come with keys " +
-                 "(the game's English identifiers, as set_tactic takes them) beside the game's labels, which are in its " +
-                 "display language. Returns an error when the game isn't running or no save is loaded.")]
+                 "English codes with L/R for the side of a central line (DCL, MCR) in 'position', beside the game's " +
+                 "own label (position and role abbreviations in its display language) in 'inPossession'. In the active " +
+                 "tactic's slot 'position' is exact; in the other slots it is read off the label and is null when it " +
+                 "can't be told (e.g. a wing-back the active tactic gives no clue to), so then go by the label. " +
+                 "Settings, roles and recommendedStyles come with keys (the game's English identifiers, as set_tactic " +
+                 "takes them) beside the game's labels, which are in its display language. Returns an error when the game " +
+                 "isn't running or no save is loaded.")]
     public static async Task<string> GetTactics(IHttpClientFactory httpFactory)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");

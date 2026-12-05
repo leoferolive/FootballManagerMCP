@@ -36,6 +36,7 @@ public class MappingConfig
         config.NewConfig<Squad, SquadResponse>();
 
         config.NewConfig<Player, PlayerResponse>()
+            .Map(dest => dest.PositionCodes, src => src.PositionCodes)
             .Map(dest => dest.Statuses, src => src.Statuses.Count > 0 ? src.Statuses : null)
             .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes));
 

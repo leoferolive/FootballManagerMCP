@@ -52,6 +52,8 @@ public class MappingConfig
         config.NewConfig<BridgePlayerDto, Player>()
             .Map(dest => dest.Id, src => src.Id ?? 0)
             .Map(dest => dest.Name, src => src.Name ?? string.Empty)
+            // The mask is language-free; the label in Positions is in the game's display language.
+            .Map(dest => dest.PositionCodes, src => src.PositionMask == null ? new List<PitchPosition>() : PositionMasks.All(src.PositionMask.Value))
             .Map(dest => dest.Condition, src => src.Condition >= 0 ? src.Condition : null)
             .Map(dest => dest.IsInjured, src => src.IsInjured ?? false)
             // The game sends 0 for a player without appearances.
@@ -502,7 +504,7 @@ public class MappingConfig
         config.NewConfig<BridgeSlotPlayerDto, SlotPosition>()
             .Map(dest => dest.PlayerId, src => src.Id)
             .Map(dest => dest.PlayerName, src => src.Name)
-            .Ignore(dest => dest.Index, dest => dest.InPossession!);
+            .Ignore(dest => dest.Index, dest => dest.InPossession!, dest => dest.Position!);
     }
 
     // The tactics screen's catalogs, as tactic edits name things: the game's identifiers as keys, its labels as labels.

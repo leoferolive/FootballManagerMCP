@@ -74,10 +74,32 @@ passes, chances created, xA) and ask the user what they see in him.
 **Keys, labels and position codes**
 - Settings and roles come as keys, the game's English identifiers whatever language it runs in (`CentreForward`,
   `Positive`, `4231DMWide`), next to the game's labels in its display language. Keys are what `set_tactic` takes.
-- Positions in the active lineup use English codes: DCL/DCR are the left/right of a central pair.
-- Advice and inactive slots' position labels are in the game's language. In French, for example: GB = GK, DD/DG =
-  DR/DL, DC(D/G) = DC(R/L), MDC(D/G) = DM(R/L), MD/MG = MR/ML, MC(D/G) = MC(R/L), MOD/MOG/MOC = AMR/AML/AMC,
-  BTC(D/G) = ST(R/L). D = droite (right), G = gauche (left).
+- Positions have English codes next to the game's label: `position` in `slots[].lineup[]` and in the active lineup,
+  `positionCodes` in `get_squad`. DCL/DCR are the left/right of a central pair. Reason from the codes, not the
+  labels. In an inactive slot `position` is read off the label and is `null` when the label can't be told (a position
+  the active tactic gives no clue to); then use the table below, and say so if you're unsure.
+- Labels are in the game's language, and the position part of a slot label comes before the role in brackets
+  ("MDCD (MAA)" = DMR). The same text can mean different things in a squad's `positions` than in a slot label.
+  Seen so far: pt-PT with the game itself; French from the first version of this skill. Other languages follow the
+  same pattern (position letters, then a side letter), so check a label against the codes before trusting it.
+
+  | Code | pt-PT slot label | pt-PT squad `positions` | French slot label |
+  |---|---|---|---|
+  | GK | GR | GR | GB |
+  | DR / DL | DD / DE | D (D) / D (E) | DD / DG |
+  | DC, DCR / DCL | DC, DCD / DCE | D (C) | DC, DCD / DCG |
+  | WBR / WBL | DAD (inferred) / DAE | DA (D) / DA (E), as in "D/DA (E)" | (not observed) |
+  | DM, DMR / DML | MDC, MDCD / MDCE | MD | MDC, MDCD / MDCG |
+  | MR / ML | MD / ME (inferred) | M (D) / M (E) | MD / MG |
+  | MC, MCR / MCL | MC, MCD / MCE | M (C) | MC, MCD / MCG |
+  | AMR / AML | MOD / MOE | MO (D) / MO (E) | MOD / MOG |
+  | AMC, AMCR / AMCL | MOC, MOCD / MOCE | MO (C) | MOC |
+  | ST, STR / STL | PLC, PLCD / PLCE (the last two inferred) | PL (C) | BTC, BTCD / BTCG |
+
+  Letters: D = direita/droite (right), E = esquerda (left), G = gauche (left), C = central. In pt-PT, **MD means DM
+  in a squad's `positions` and in formation names ("4-3-3 MD Com Extremos"), but in slot labels the DM is MDC and
+  MD/ME would be the right/left midfielder.** In the squad's `positions`, a bracket lists the sides a position is
+  played on, e.g. "MO (DEC)" = AMR, AML and AMC, and "D/DA (E)" = DL and WBL.
 - Answer in the user's language, quoting the game's role names as the game writes them.
 - Formation keys don't always match the shape the game shows (`343DMWide` is labelled 5-2-3): go by the label.
 

@@ -106,7 +106,11 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 
 Nomes e rótulos vêm no idioma de exibição do jogo (confirmado com o jogo em Português de Portugal). Configurações e
 funções também vêm com as chaves em inglês do jogo (`CentreForward`, `MuchHigherTempo`), que é o que o `set_tactic`
-recebe.
+recebe. As posições seguem a mesma regra: `get_squad` traz `positions` (o texto do jogo, como `D/DA (E)`) ao lado de
+`positionCodes` (`["DL", "WBL"]`), e `get_tactics` traz, em cada posição dos slots, `inPossession` (o rótulo do jogo,
+como `MDCD (MAA)`) ao lado de `position` (o código em inglês, como `DMR`). No slot ativo o código é exato; nos outros ele
+é lido do rótulo a partir do vocabulário do slot ativo e vem `null` quando não dá para saber (por exemplo, um ala-defensivo
+que a tática ativa não usa), caso em que vale o rótulo. `recommendedStyles` é uma lista de `{ key, label }`.
 
 O repositório também traz uma **skill** para o Claude, `skills/fm-tactical-analysis`, que conduz o modelo por uma
 análise tática completa e um plano de jogo com essas ferramentas (veja o
