@@ -252,26 +252,32 @@ public class ApiLauncherTests
         Assert.Contains("MCPFM_API_AUTOSTART", exception.Message);
     }
 
+    // Paths are built from the temp folder so that the same tests run where the separator isn't a backslash.
+    private static readonly string Root = Path.Combine(Path.GetTempPath(), "mcpfm-resolver-tests");
+    private static string P(params string[] parts) => Path.Combine([Root, .. parts]);
+    private static string? FakeDotnet() => P("dotnet", "dotnet.exe");
+
     [Fact]
     public void The_published_layout_is_found_next_to_the_MCP_server_folder_with_the_port_from_the_URL()
     {
-        const string exe = @"C:\mcpfm\Api\FootballManager.Api.exe";
+        var exe = P("mcpfm", "Api", "FootballManager.Api.exe");
 
-        var command = ApiCommandResolver.Resolve(null, @"C:\mcpfm\McpServer\", Url, p => p == exe, _ => false, out var error);
+        var command = ApiCommandResolver.Resolve(null, P("mcpfm", "McpServer") + Path.DirectorySeparatorChar, Url, p => p == exe, _ => false, FakeDotnet, out var error);
 
         Assert.Null(error);
         Assert.NotNull(command);
         Assert.Equal(exe, command.FileName);
         Assert.Equal(["--urls", "http://localhost:5171"], command.Arguments);
-        Assert.Equal(@"C:\mcpfm\Api", command.WorkingDirectory);
+        Assert.Equal(P("mcpfm", "Api"), command.WorkingDirectory);
     }
 
     [Fact]
     public void A_configured_path_wins_and_a_folder_means_the_exe_inside_it()
     {
-        const string exe = @"D:\apps\fm\FootballManager.Api.exe";
+        var folder = P("apps", "fm");
+        var exe = Path.Combine(folder, "FootballManager.Api.exe");
 
-        var command = ApiCommandResolver.Resolve(@"D:\apps\fm", @"C:\mcpfm\McpServer\", Url, p => p == exe || p.EndsWith("FootballManager.Api.exe"), p => p == @"D:\apps\fm", out _);
+        var command = ApiCommandResolver.Resolve(folder, P("mcpfm", "McpServer"), Url, p => p == exe, p => p == folder, FakeDotnet, out _);
 
         Assert.Equal(exe, command!.FileName);
     }
@@ -279,37 +285,61 @@ public class ApiLauncherTests
     [Fact]
     public void A_configured_path_that_does_not_exist_is_an_error_naming_the_setting()
     {
-        var command = ApiCommandResolver.Resolve(@"D:\nope\Api.exe", @"C:\mcpfm\McpServer\", Url, _ => false, _ => false, out var error);
+        var command = ApiCommandResolver.Resolve(P("nope", "Api.exe"), P("mcpfm", "McpServer"), Url, _ => false, _ => false, FakeDotnet, out var error);
 
         Assert.Null(command);
         Assert.Contains("MCPFM_API_PATH", error);
     }
 
     [Fact]
-    public void A_configured_dll_runs_with_dotnet()
+    public void A_configured_dll_runs_with_the_resolved_dotnet_not_a_bare_name()
     {
-        var command = ApiCommandResolver.Resolve(@"D:\fm\FootballManager.Api.dll", @"C:\x\", Url, _ => true, _ => false, out _);
+        var dll = P("fm", "FootballManager.Api.dll");
 
-        Assert.Equal("dotnet", command!.FileName);
-        Assert.Equal([@"D:\fm\FootballManager.Api.dll", "--urls", "http://localhost:5171"], command.Arguments);
+        var command = ApiCommandResolver.Resolve(dll, P("x"), Url, _ => true, _ => false, FakeDotnet, out _);
+
+        Assert.Equal(FakeDotnet(), command!.FileName);
+        Assert.Equal([dll, "--urls", "http://localhost:5171"], command.Arguments);
     }
 
     [Fact]
     public void Running_from_source_finds_the_project_by_walking_up_and_uses_dotnet_run()
     {
-        var project = Path.Combine(@"C:\repo", "src", "FootballManager", "FootballManager.Api", "FootballManager.Api.csproj");
+        var project = P("repo", "src", "FootballManager", "FootballManager.Api", "FootballManager.Api.csproj");
 
-        var command = ApiCommandResolver.Resolve(null, @"C:\repo\src\McpServer\bin\Debug\net10.0\", Url, p => p == project, _ => false, out _);
+        var command = ApiCommandResolver.Resolve(null, P("repo", "src", "McpServer", "bin", "Debug", "net10.0") + Path.DirectorySeparatorChar, Url, p => p == project, _ => false, FakeDotnet, out _);
 
-        Assert.Equal("dotnet", command!.FileName);
+        Assert.Equal(FakeDotnet(), command!.FileName);
         Assert.Equal(["run", "--project", project, "--no-launch-profile", "--", "--urls", "http://localhost:5171"], command.Arguments);
         Assert.True(command.StartupTimeout > TimeSpan.FromSeconds(60));
     }
 
     [Fact]
+    public void Without_a_dotnet_to_run_a_dll_or_project_is_an_error_not_a_PATH_lookup()
+    {
+        var command = ApiCommandResolver.Resolve(P("fm", "FootballManager.Api.dll"), P("x"), Url, _ => true, _ => false, () => null, out var error);
+
+        Assert.Null(command);
+        Assert.Contains("dotnet", error);
+    }
+
+    [Fact]
+    public void Dotnet_is_found_from_DOTNET_HOST_PATH_the_host_or_the_PATH_but_never_a_relative_PATH_entry()
+    {
+        var host = P("sdk", "dotnet.exe");
+        var onPath = P("bin", DotnetLocator.ExecutableName);
+        var relative = Path.Combine("planted", "dotnet.exe");
+
+        Assert.Equal(host, DotnetLocator.Find(host, null, "", _ => true));
+        Assert.Equal(host, DotnetLocator.Find(null, host, "", _ => true));
+        Assert.Equal(onPath, DotnetLocator.Find(null, P("x", "McpServer.exe"), string.Join(Path.PathSeparator, "planted", P("bin")), p => p == onPath || p == relative));
+        Assert.Null(DotnetLocator.Find(null, P("x", "McpServer.exe"), "planted", _ => true));
+    }
+
+    [Fact]
     public void With_nothing_found_the_error_names_the_setting()
     {
-        var command = ApiCommandResolver.Resolve(null, @"C:\somewhere\McpServer\", Url, _ => false, _ => false, out var error);
+        var command = ApiCommandResolver.Resolve(null, P("somewhere", "McpServer"), Url, _ => false, _ => false, FakeDotnet, out var error);
 
         Assert.Null(command);
         Assert.Contains("MCPFM_API_PATH", error);
@@ -434,6 +464,10 @@ public class ApiLauncherTests
         public bool HasExited => exited;
 
         public string? LogPath => @"C:\logs\api-test.log";
+
+        public void Dispose()
+        {
+        }
     }
 
     private sealed class ReviveOnStartHandler(FakeApi api) : HttpMessageHandler

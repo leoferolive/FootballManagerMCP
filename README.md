@@ -418,6 +418,12 @@ omite. Como funciona:
   job object do cliente, e **continua rodando** quando o cliente fecha (o outro cliente segue usando-a). Se o job não
   permitir o breakaway, ela é iniciada dentro dele e morre junto com o servidor MCP; a próxima chamada a inicia de novo.
   Para parar a API: encerre o processo `FootballManager.Api.exe`.
+- No Claude Desktop instalado pela Microsoft Store (MSIX), a escrita de arquivos novos em `%LOCALAPPDATA%` é
+  virtualizada: o log da API iniciada por ele fica em `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Local\MCPFM\logs`.
+  O servidor MCP detecta esse contexto e a mensagem de erro cita o caminho provável.
+- `dotnet` (para `.dll`, `.csproj` ou o código-fonte) é localizado por caminho completo: `DOTNET_HOST_PATH`, o próprio
+  processo, ou entradas absolutas do `PATH` (nunca a pasta atual). Se o job object do cliente não permitir o breakaway,
+  o servidor MCP avisa no stderr que a API morrerá junto com ele.
 - Se o início falhar (arquivo não encontrado, saiu logo, não respondeu em 30 s), a ferramenta recebe o 503 de sempre
   com o motivo; não há nova tentativa por 20 s.
 - No início, o servidor MCP compara a versão da API em execução (cabeçalho `X-MCPFM-Version`) com a sua e avisa no

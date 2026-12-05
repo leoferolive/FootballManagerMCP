@@ -47,7 +47,8 @@ public sealed class NamedMutexStartLock(string name) : IApiStartLock
         { IsBackground = true, Name = "MCPFM-api-start-lock" };
         thread.Start();
 
-        cancellationToken.Register(() => acquired.TrySetCanceled(cancellationToken));
+        var registration = cancellationToken.Register(() => acquired.TrySetCanceled(cancellationToken));
+        _ = acquired.Task.ContinueWith(_ => registration.Dispose(), TaskScheduler.Default);
         return acquired.Task;
     }
 

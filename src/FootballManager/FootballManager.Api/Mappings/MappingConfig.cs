@@ -26,7 +26,6 @@ using FootballManager.Domain.Tactics.Effectiveness;
 using FootballManager.Domain.Teams;
 using FootballManager.Domain.Training;
 using Mapster;
-using System.Reflection;
 
 namespace FootballManager.Api.Mappings;
 
@@ -101,12 +100,8 @@ public class MappingConfig
     private static void RegisterStatus(TypeAdapterConfig config)
     {
         config.NewConfig<GameStatus, GameStatusResponse>()
-            .Map(dest => dest.Api, src => new ApiInfoResponse { Version = ApiVersion });
+            .Map(dest => dest.Api, src => new ApiInfoResponse { Version = ApiBuildInfo.Version });
     }
-
-    private static readonly string ApiVersion =
-        (typeof(MappingConfig).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-         ?? typeof(MappingConfig).Assembly.GetName().Version?.ToString() ?? "unknown").Split('+')[0];
 
     // A player's stats come keyed by stat, which reads shorter than a list in long player lists.
     private static void RegisterCompetitions(TypeAdapterConfig config)

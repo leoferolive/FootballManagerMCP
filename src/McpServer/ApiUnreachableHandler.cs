@@ -63,9 +63,21 @@ public sealed class ApiUnreachableHandler(IApiLauncher? launcher = null) : Deleg
             }
             catch (HttpRequestException exception) when (launcher is { Enabled: true } && exception.HttpRequestError == HttpRequestError.ConnectionError)
             {
-                // Nothing listens on the API's port, so nothing was sent (a write too): start it and send once more.
+                // ConnectionError means the TCP connection was never made (refused), so no byte of the request, a write
+                // included, reached anything: it is safe to start the API and send it once more. (Checked against a real
+                // socket: a reset after the request was sent is HttpRequestError.Unknown or ResponseEnded, not this.)
                 // The wait counts against the timeout below, and a cancelled tool call stops it.
-                launch = await launcher.EnsureRunningAsync(linked.Token);
+                try
+                {
+                    launch = await launcher.EnsureRunningAsync(linked.Token);
+                }
+                catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+                {
+                    // The call's own time limit ran out while the API was starting: say that, not "the write may have been applied".
+                    launch = new ApiLaunchResult(ApiLaunchOutcome.Failed,
+                        $"Starting it took longer than this call's limit of {Describe(limit)}.");
+                }
+
                 if (!launch.Running)
                 {
                     throw;

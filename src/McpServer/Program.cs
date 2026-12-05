@@ -42,10 +42,10 @@ builder.Services.AddSingleton<IApiLauncher>(new ApiLauncher(
     apiUrl,
     probe,
     new NamedMutexStartLock(NamedMutexStartLock.NameFor(apiUrl)),
-    new DetachedProcessStarter(DetachedProcessStarter.DefaultLogDirectory),
+    new DetachedProcessStarter(DetachedProcessStarter.DefaultLogDirectory, Log),
     () =>
     {
-        var command = ApiCommandResolver.Resolve(autostart.ApiPath, AppContext.BaseDirectory, apiUrl, File.Exists, Directory.Exists, out var error);
+        var command = ApiCommandResolver.Resolve(autostart.ApiPath, AppContext.BaseDirectory, apiUrl, File.Exists, Directory.Exists, DotnetLocator.Find, out var error);
         if (command is null)
         {
             Log("MCPFM: " + error);

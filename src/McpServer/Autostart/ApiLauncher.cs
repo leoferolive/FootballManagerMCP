@@ -49,7 +49,7 @@ public interface IApiProcessStarter
     IStartedApiProcess Start(ApiLaunchCommand command);
 }
 
-public interface IStartedApiProcess
+public interface IStartedApiProcess : IDisposable
 {
     int Id { get; }
 
@@ -171,6 +171,7 @@ public sealed class ApiLauncher(
                 return Fail($"Starting the API failed: {exception.Message}");
             }
 
+            using var _ = process;
             var deadline = DateTime.UtcNow + command.StartupTimeout;
             while (true)
             {

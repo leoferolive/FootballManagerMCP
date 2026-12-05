@@ -14,7 +14,7 @@ namespace McpServer.Autostart;
 ///   the job doesn't allow breakaway the call is retried without it: the API then lives and dies with the MCP server.
 /// No window, new process group. Off Windows it falls back to a plain redirected Process.Start.
 /// </summary>
-public sealed class DetachedProcessStarter(string logDirectory) : IApiProcessStarter
+public sealed class DetachedProcessStarter(string logDirectory, Action<string>? log = null) : IApiProcessStarter
 {
     public static string DefaultLogDirectory { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MCPFM", "logs");
@@ -25,7 +25,7 @@ public sealed class DetachedProcessStarter(string logDirectory) : IApiProcessSta
         var logPath = Path.Combine(logDirectory, $"api-{DateTime.Now:yyyyMMdd}.log");
 
         return OperatingSystem.IsWindows()
-            ? StartWindows(command, logPath)
+            ? StartWindows(command, logPath, log ?? (_ => { }))
             : StartPortable(command, logPath);
     }
 
@@ -100,49 +100,72 @@ public sealed class DetachedProcessStarter(string logDirectory) : IApiProcessSta
         public bool HasExited => process.HasExited;
 
         public string? LogPath => logPath;
+
+        public void Dispose() => process.Dispose();
     }
 
-    private sealed class WindowsProcess(int id, string logPath) : IStartedApiProcess
+    // Holds the process handle: a PID can be reused once the process is gone, a handle can't.
+    private sealed class WindowsProcess(IntPtr handle, int id, string logPath) : IStartedApiProcess
     {
         public int Id => id;
 
-        public bool HasExited
-        {
-            get
-            {
-                try
-                {
-                    using var process = Process.GetProcessById(id);
-                    return process.HasExited;
-                }
-                catch (ArgumentException)
-                {
-                    return true;
-                }
-            }
-        }
+        public bool HasExited => NativeMethods.WaitForSingleObject(handle, 0) != NativeMethods.WaitTimeout;
 
         public string? LogPath => logPath;
+
+        public void Dispose() => NativeMethods.CloseHandle(handle);
     }
 
-    private static WindowsProcess StartWindows(ApiLaunchCommand command, string logPath)
+    /// <summary>
+    /// A packaged client (Claude Desktop from the Microsoft Store) runs with file-system write virtualization: a new file
+    /// under %LOCALAPPDATA% written by it, or by the API it starts, lands in the package's LocalCache folder instead.
+    /// Returns where the log probably is in that case, or null when this process isn't packaged.
+    /// </summary>
+    public static string? VirtualizedPath(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        var length = 0u;
+        if (NativeMethods.GetCurrentPackageFamilyName(ref length, null) != NativeMethods.InsufficientBuffer)
+        {
+            return null;   // APPMODEL_ERROR_NO_PACKAGE (15700) or unsupported: not packaged
+        }
+
+        var family = new StringBuilder((int)length);
+        if (NativeMethods.GetCurrentPackageFamilyName(ref length, family) != 0)
+        {
+            return null;
+        }
+
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return path.StartsWith(local, StringComparison.OrdinalIgnoreCase)
+            ? Path.Combine(local, "Packages", family.ToString(), "LocalCache", "Local", path[local.Length..].TrimStart(Path.DirectorySeparatorChar))
+            : null;
+    }
+
+    private static WindowsProcess StartWindows(ApiLaunchCommand command, string logPath, Action<string> warn)
     {
         var inherit = new NativeMethods.SecurityAttributes { Length = Marshal.SizeOf<NativeMethods.SecurityAttributes>(), InheritHandle = true };
 
         var nul = NativeMethods.CreateFile("NUL", NativeMethods.GenericRead, NativeMethods.ShareReadWrite, ref inherit,
             NativeMethods.OpenExisting, 0, IntPtr.Zero);
+        var nulError = Marshal.GetLastWin32Error();
         var log = NativeMethods.CreateFile(logPath, NativeMethods.FileAppendData, NativeMethods.ShareReadWrite, ref inherit,
             NativeMethods.OpenAlways, 0, IntPtr.Zero);
+        var logError = Marshal.GetLastWin32Error();
         if (nul == NativeMethods.InvalidHandle || log == NativeMethods.InvalidHandle)
         {
-            var error = Marshal.GetLastWin32Error();
             Close(nul);
             Close(log);
-            throw new Win32Exception(error, $"Couldn't open {logPath} for the API's output.");
+            throw new Win32Exception(nul == NativeMethods.InvalidHandle ? nulError : logError, $"Couldn't open {logPath} for the API's output.");
         }
 
         var attributeList = IntPtr.Zero;
         var handleArray = IntPtr.Zero;
+        var initialized = false;
         try
         {
             var size = IntPtr.Zero;
@@ -152,6 +175,8 @@ public sealed class DetachedProcessStarter(string logDirectory) : IApiProcessSta
             {
                 throw new Win32Exception(Marshal.GetLastWin32Error());
             }
+
+            initialized = true;
 
             // Exactly the two handles the child is given as its standard handles; no other inheritable handle of ours.
             handleArray = Marshal.AllocHGlobal(IntPtr.Size * 2);
@@ -187,17 +212,26 @@ public sealed class DetachedProcessStarter(string logDirectory) : IApiProcessSta
                 {
                     throw new Win32Exception(error, $"Couldn't start {command.FileName}.");
                 }
+
+                warn("MCPFM: the client's job object doesn't allow breakaway, so the API runs inside it and will stop when this client " +
+                     "closes the MCP server; the next tool call starts it again.");
             }
 
-            NativeMethods.CloseHandle(info.Process);
             NativeMethods.CloseHandle(info.Thread);
-            return new WindowsProcess(info.ProcessId, logPath);
+            var shown = VirtualizedPath(logPath) is { } virtualized
+                ? $"{logPath} (this client is a packaged app, so the file is probably in {virtualized})"
+                : logPath;
+            return new WindowsProcess(info.Process, info.ProcessId, shown);
         }
         finally
         {
             if (attributeList != IntPtr.Zero)
             {
-                NativeMethods.DeleteProcThreadAttributeList(attributeList);
+                if (initialized)
+                {
+                    NativeMethods.DeleteProcThreadAttributeList(attributeList);
+                }
+
                 Marshal.FreeHGlobal(attributeList);
             }
 
@@ -244,6 +278,8 @@ public sealed class DetachedProcessStarter(string logDirectory) : IApiProcessSta
         public const uint CreateBreakawayFromJob = 0x01000000;
         public const uint CreateNoWindow = 0x08000000;
         public const int ErrorAccessDenied = 5;
+        public const uint WaitTimeout = 0x102;
+        public const int InsufficientBuffer = 122;
         public static readonly IntPtr HandleListAttribute = (IntPtr)0x00020002;
         public static readonly IntPtr InvalidHandle = new(-1);
 
@@ -304,6 +340,12 @@ public sealed class DetachedProcessStarter(string logDirectory) : IApiProcessSta
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool UpdateProcThreadAttribute(IntPtr list, uint flags, IntPtr attribute, IntPtr value,
             IntPtr size, IntPtr previousValue, IntPtr returnSize);
+
+        [DllImport("kernel32.dll")]
+        public static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        public static extern int GetCurrentPackageFamilyName(ref uint length, StringBuilder? name);
 
         [DllImport("kernel32.dll")]
         public static extern void DeleteProcThreadAttributeList(IntPtr list);
