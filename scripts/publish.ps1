@@ -73,12 +73,24 @@ function Publish-Components {
         if ($running.Count -gt 0) { throw "$($c.ExeName) is running from $($c.Target) (PID $($running.Id -join ', ')). Stop it and run again." }
     }
 
-    foreach ($c in $todo) {   # best effort: drop .new-*/.old-* folders a previous interrupted run left behind
+    # Folders a previous interrupted run left behind. If the target itself is missing, its newest .old-* is the only
+    # copy of the previous install: restore it first, so a failing publish below still leaves a working install.
+    # The remaining .new-*/.old-* folders are removed (best effort).
+    foreach ($c in $todo) {
         $parent = Split-Path -Parent $c.Target
         if (-not (Test-Path -LiteralPath $parent)) { continue }
         $pattern = '^' + [regex]::Escape((Split-Path -Leaf $c.Target)) + '\.(new|old)-[0-9a-f]{32}$'
-        Get-ChildItem -LiteralPath $parent -Directory -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -match $pattern } |
+        $leftovers = @(Get-ChildItem -LiteralPath $parent -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match $pattern })
+        if (-not (Test-Path -LiteralPath $c.Target)) {
+            $backup = $leftovers | Where-Object { $_.Name -match '\.old-' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($backup) {
+                Rename-Item -LiteralPath $backup.FullName -NewName (Split-Path -Leaf $c.Target)
+                Write-Warning "Restored the previous install of $($c.Name) from $($backup.FullName)."
+                $leftovers = @($leftovers | Where-Object { $_.FullName -ne $backup.FullName })
+            }
+        }
+        $leftovers |
             ForEach-Object {
                 $leftover = $_.FullName
                 try { Remove-Item -LiteralPath $leftover -Recurse -Force -ErrorAction Stop }
