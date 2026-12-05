@@ -48,7 +48,7 @@ public class TacticsServiceTests
 
         var tactics = (await _service.GetTacticsAsync()).Value;
 
-        Assert.Equal(["High", "WiderHigh", "Low", "Unrated"], tactics.Active.Lineup[0].InPossession.RoleOptions.Select(r => r.Role));
+        Assert.Equal(["High", "WiderHigh", "Low", "Unrated"], tactics.Active!.Lineup[0].InPossession.RoleOptions.Select(r => r.Role));
     }
 
     [Fact]

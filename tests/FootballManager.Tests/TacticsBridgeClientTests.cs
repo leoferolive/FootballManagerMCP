@@ -38,7 +38,7 @@ public class TacticsBridgeClientTests
 
         Assert.Equal("Ituano", tactics.TeamName);
 
-        var active = tactics.Active;
+        var active = tactics.Active!;
         Assert.Equal("4-1-2-3 MD Com Extremos", active.InPossessionFormation);
         Assert.Equal("433DMWide", active.InPossessionFormationKey);
         Assert.Equal("4-4-2 Losango Sem Extremos", active.OutOfPossessionFormation);
@@ -66,7 +66,7 @@ public class TacticsBridgeClientTests
         // The plugin throws while the catalog doesn't exist, which its server answers as a 500.
         game.Fail("/instructions", HttpStatusCode.InternalServerError, "The tactics screen hasn't been opened yet.");
 
-        var instructions = (await game.Client().GetTacticsAsync()).Active.TeamInstructions;
+        var instructions = (await game.Client().GetTacticsAsync()).Active!.TeamInstructions;
 
         // Only the eleven main ones, by the game's property names.
         Assert.Equal(11, instructions.Count);
@@ -273,7 +273,7 @@ public class TacticsBridgeClientTests
     [Fact]
     public async Task The_lineup_pairs_each_slot_with_its_player_and_both_phases()
     {
-        var lineup = (await new Game().Client().GetTacticsAsync()).Active.Lineup;
+        var lineup = (await new Game().Client().GetTacticsAsync()).Active!.Lineup;
 
         Assert.Equal(Enumerable.Range(0, 11), lineup.Select(position => position.Index));
         Assert.Equal(["Leandro", "Erick", "Vitão"], lineup.Take(3).Select(position => position.PlayerName));
@@ -287,7 +287,7 @@ public class TacticsBridgeClientTests
     [Fact]
     public async Task A_lineup_slots_role_comes_from_the_players_role_table_at_the_slots_position()
     {
-        var lineup = (await new Game().Client().GetTacticsAsync()).Active.Lineup;
+        var lineup = (await new Game().Client().GetTacticsAsync()).Active!.Lineup;
 
         // Slot 6 is a right central midfielder (2098176: a side bit and MC's 1024).
         var inPossession = lineup[6].InPossession;
@@ -328,7 +328,7 @@ public class TacticsBridgeClientTests
     [Fact]
     public async Task A_role_table_the_game_leaves_empty_means_no_role_name_and_no_options()
     {
-        var lineup = (await new Game().Client().GetTacticsAsync()).Active.Lineup;
+        var lineup = (await new Game().Client().GetTacticsAsync()).Active!.Lineup;
 
         // The game answered no roles for slot 8 (a left striker) out of possession.
         var outOfPossession = lineup[8].OutOfPossession;
@@ -349,7 +349,7 @@ public class TacticsBridgeClientTests
         game.Edit("lineup-in-possession", json =>
             json["items"]![6]!["values"]!["PlayerFromTeamSelectionIndex.UniqueId"] = null);
 
-        var lineup = (await game.Client().GetTacticsAsync()).Active.Lineup;
+        var lineup = (await game.Client().GetTacticsAsync()).Active!.Lineup;
 
         Assert.Null(lineup[6].PlayerId);
         Assert.Empty(lineup[6].InPossession.RoleOptions);
@@ -368,7 +368,7 @@ public class TacticsBridgeClientTests
         game.Edit("lineup-in-possession", json =>
             json["items"]![2]!["values"]!.AsObject().Remove("PositionValue"));
 
-        var lineup = (await game.Client().GetTacticsAsync()).Active.Lineup;
+        var lineup = (await game.Client().GetTacticsAsync()).Active!.Lineup;
 
         Assert.Null(lineup[2].InPossession.Position);
         Assert.Empty(lineup[2].InPossession.RoleOptions);
@@ -384,7 +384,7 @@ public class TacticsBridgeClientTests
         game.Edit("lineup-in-possession", json =>
             json["items"]![6]!["values"]!["RoleValue"] = 1);
 
-        var inPossession = (await game.Client().GetTacticsAsync()).Active.Lineup[6].InPossession;
+        var inPossession = (await game.Client().GetTacticsAsync()).Active!.Lineup[6].InPossession;
 
         Assert.Null(inPossession.Role);
         Assert.Null(inPossession.RoleShortName);
@@ -399,7 +399,7 @@ public class TacticsBridgeClientTests
         game.Edit("lineup-in-possession", json =>
             json["items"]![6]!["values"]!.AsObject().Remove("PlayerFromTeamSelectionIndex.CurrentRoleStarRange"));
 
-        var inPossession = (await game.Client().GetTacticsAsync()).Active.Lineup[6].InPossession;
+        var inPossession = (await game.Client().GetTacticsAsync()).Active!.Lineup[6].InPossession;
 
         Assert.Null(inPossession.Rating);
         Assert.Equal("ChannelMidfielder", inPossession.RoleKey);
@@ -416,7 +416,7 @@ public class TacticsBridgeClientTests
             items.RemoveAt(9);
         });
 
-        var lineup = (await game.Client().GetTacticsAsync()).Active.Lineup;
+        var lineup = (await game.Client().GetTacticsAsync()).Active!.Lineup;
 
         Assert.Equal(Enumerable.Range(0, 9), lineup.Select(position => position.Index));
     }
@@ -518,6 +518,50 @@ public class TacticsBridgeClientTests
         Assert.Equal(11, tactics.Active.Lineup.Count);
         Assert.Equal("GK", tactics.Slots[0].Lineup[0].Position?.Code);
         Assert.Contains(game.Routes, route => route.Contains("each=TacticIndex:2:2", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Asking_for_slot_one_with_slot_three_active_still_decodes_its_positions()
+    {
+        var full = (await new Game().Client().GetTacticsAsync()).Slots[0];
+
+        var game = new Game();
+        var slot = (await game.Client().GetTacticsAsync(slot: 1)).Slots.Single();
+
+        Assert.Equal(
+            full.Lineup.Select(p => (p.InPossession, p.Position?.Code, p.PositionInferred)),
+            slot.Lineup.Select(p => (p.InPossession, p.Position?.Code, p.PositionInferred)));
+        Assert.Equal("DMR", slot.Lineup[5].Position?.Code);
+        Assert.Contains(game.Routes, route => route.Contains("each=TacticIndex:0:0", StringComparison.Ordinal) == false
+            && route.Contains("each=TacticIndex:0:2", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task When_the_game_lists_the_active_slots_positions_only_after_evaluating_it_that_is_done_once_more()
+    {
+        var full = (await new Game().Client().GetTacticsAsync()).Slots[1];
+
+        var game = new Game { ListsPositionsOnlyAfterEvaluation = true };
+        var slot = (await game.Client().GetTacticsAsync(slot: 2)).Slots.Single();
+
+        // Without the fallback the active slot's labels would be empty and every position null.
+        Assert.Equal(full.Lineup.Select(p => p.Position?.Code), slot.Lineup.Select(p => p.Position?.Code));
+        Assert.Equal("MCR", slot.Lineup[6].Position?.Code);
+        Assert.Contains(game.Routes, route => route.Contains("each=TacticIndex:2:2", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_invalid_active_slot_leaves_the_asked_slot_undecoded_without_failing()
+    {
+        var game = new Game();
+        game.Edit("overview", json => json["values"]!["TacticSlot3Valid"] = false);
+
+        var tactics = await game.Client().GetTacticsAsync(slot: 1);
+
+        Assert.Null(tactics.Active);
+        var slot = Assert.Single(tactics.Slots);
+        Assert.All(slot.Lineup, position => Assert.Null(position.Position));
+        Assert.Equal("GR (GRC)", slot.Lineup[0].InPossession);
     }
 
     [Fact]
@@ -750,6 +794,10 @@ public class TacticsBridgeClientTests
         private readonly Dictionary<string, JsonNode> _fixtures = Names.ToDictionary(name => name, name => JsonNode.Parse(Fixture(name))!);
         private readonly Dictionary<string, (HttpStatusCode Status, string Body)> _failures = [];
         private readonly List<(HttpMethod Method, string Request)> _sent = [];
+        private readonly HashSet<int> _evaluated = [];
+
+        /// <summary>When set, the game lists a slot's positions only once that slot's effectiveness was read.</summary>
+        public bool ListsPositionsOnlyAfterEvaluation { get; set; }
         private readonly List<(int Index, bool InPossession, long Mask)> _unmatchedRoleTables = [];
 
         /// <summary>The role tables asked for that weren't captured, which the plugin answers with the game's empty one.</summary>
@@ -949,6 +997,24 @@ public class TacticsBridgeClientTests
             var answer = _fixtures[fixture].DeepClone();
             var items = answer["items"]!.AsArray();
             var kept = Enumerable.Range(first, last - first + 1).Select(index => items[index]!.DeepClone()).ToList();
+
+            lock (_sent)
+            {
+                if (fixture == "effectiveness")
+                {
+                    _evaluated.UnionWith(Enumerable.Range(first, last - first + 1));
+                }
+                else if (ListsPositionsOnlyAfterEvaluation)
+                {
+                    for (var i = 0; i < kept.Count; i++)
+                    {
+                        if (!_evaluated.Contains(first + i))
+                        {
+                            kept[i]["values"] = new JsonObject();
+                        }
+                    }
+                }
+            }
 
             answer["items"] = new JsonArray(kept.ToArray());
             answer["count"] = kept.Count;

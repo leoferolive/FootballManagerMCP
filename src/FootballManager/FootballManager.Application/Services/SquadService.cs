@@ -87,7 +87,14 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
 
         if (wanted.Value.Count > 0)
         {
+            var unread = squad.Players.Where(p => p.PositionCodes is null).Select(p => p.Name).ToList();
+
             squad.Players = squad.Players.Where(p => p.PositionCodes?.Intersect(wanted.Value).Any() == true).ToList();
+
+            if (unread.Count > 0)
+            {
+                squad.Warnings = [.. squad.Warnings ?? [], $"Position not read for {string.Join(", ", unread)}, so they're left out of the positions filter."];
+            }
         }
 
         return Result.Ok(squad);

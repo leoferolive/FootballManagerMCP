@@ -304,8 +304,10 @@ internal sealed class TacticsBridgeClient(
         };
     }
 
-    // With a slot named, only that slot's effectiveness and players are evaluated; its positions are read along with the
-    // active slot's, whose labels calibrate the decoding of the others.
+    // With a slot named, only that slot's effectiveness and players are evaluated. Its positions are read in one fan-out
+    // with the active slot's (and any slot between them, which costs nothing to list), whose labels calibrate the
+    // decoding of the others. If the game hasn't listed the active slot's positions because that slot was never
+    // evaluated, its effectiveness is read once and the positions again.
     private async Task<SlotsRead> SlotsAsync(BridgeTacticOverviewDto settings, int? only, CancellationToken cancellationToken)
     {
         string?[] names = [settings.Slot1Name, settings.Slot2Name, settings.Slot3Name];
@@ -352,12 +354,41 @@ internal sealed class TacticsBridgeClient(
             Lineup = SlotLineup(positions.Result.Items[index - positionsFirst].Values, players[index].Result)
         }).ToList();
 
-        var activeLabels = slots.FirstOrDefault(slot => slot.IsActive)?.Lineup
-            ?? (active is { } index2
-                ? SlotLineup(positions.Result.Items[index2 - positionsFirst].Values, new BridgeListDto<BridgeSlotPlayerDto>())
-                : []);
+        var activeLabels = slots.FirstOrDefault(slot => slot.IsActive)?.Lineup;
+
+        if (activeLabels is null && active is { } activeIndex)
+        {
+            activeLabels = SlotLineup(positions.Result.Items[activeIndex - positionsFirst].Values, new BridgeListDto<BridgeSlotPlayerDto>());
+
+            if (activeLabels.All(position => position.InPossession is null))
+            {
+                activeLabels = await ActiveLabelsAfterEvaluationAsync(activeIndex, cancellationToken);
+            }
+        }
+
+        activeLabels ??= [];
 
         return new SlotsRead(slots, activeLabels);
+    }
+
+    private async Task<List<SlotPosition>> ActiveLabelsAfterEvaluationAsync(int active, CancellationToken cancellationToken)
+    {
+        await bridge.GetListAsync<BridgeSlotEffectivenessDto>(
+            OnTactic().Each(TacticConstants.TacticIndex, active, active).Props(TacticConstants.SlotEffectivenessParts),
+            cancellationToken,
+            gapsExpected: true);
+
+        var positions = await bridge.GetListAsync<BridgeSlotPositionsDto>(
+            BridgeQuery.FromHuman()
+                .List(TacticConstants.SquadPath)
+                .Index(0)
+                .Ref(TacticConstants.HumanTeam, TacticConstants.TeamPath)
+                .Each(TacticConstants.TacticIndex, active, active)
+                .WithHumanAndTeam()
+                .Props([TacticConstants.SlotPositions]),
+            cancellationToken);
+
+        return SlotLineup(positions.Items[0].Values, new BridgeListDto<BridgeSlotPlayerDto>());
     }
 
     private sealed record SlotsRead(List<TacticSlot> Slots, List<SlotPosition> ActiveLabels);

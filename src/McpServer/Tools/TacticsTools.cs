@@ -54,7 +54,7 @@ public static class TacticsTools
             query.Add("includeRoleOptions=false");
         }
 
-        var response = await http.GetAsync($"/api/v1/tactics?{string.Join('&', query)}", cancellationToken);
+        var response = await http.GetAsync(query.Count == 0 ? "/api/v1/tactics" : $"/api/v1/tactics?{string.Join('&', query)}", cancellationToken);
         return await response.ReadContentOrError(cancellationToken);
     }
 

@@ -85,7 +85,9 @@ public class MatchesService(IMatchesGameClient gameClient) : IMatchesService
 
         if (last is { } count && played.Count > count)
         {
-            played = played[^count..];
+            // The most recent by date, whatever order the game listed them in; the list keeps its own order.
+            var keep = played.OrderBy(f => f.Date).TakeLast(count).ToHashSet();
+            played = played.Where(keep.Contains).ToList();
         }
 
         var filtered = last is not null || named is not null || fromDay is not null || toDay is not null;

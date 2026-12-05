@@ -39,7 +39,7 @@ public class ResponseFilterToolTests
     {
         await TacticsTools.GetTactics(_factory);
 
-        Assert.Equal("/api/v1/tactics?", Sent);
+        Assert.Equal("/api/v1/tactics", Sent);
     }
 
     [Fact]

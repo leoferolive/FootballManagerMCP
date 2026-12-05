@@ -194,6 +194,33 @@ public class MatchesServiceTests
     }
 
     [Fact]
+    public async Task Last_picks_by_date_when_the_game_lists_the_matches_out_of_order()
+    {
+        Fixtures(
+            Match("2026-05-01", home: true, 1, 0),
+            Match("2026-01-10", home: true, 0, 1),
+            Match("2026-03-05", home: true, 2, 2),
+            Match("2026-02-01", home: true, 1, 0));
+
+        var matches = (await _service.GetMatchesAsync(last: 2)).Value;
+
+        // The two latest by date, in the order the game gave them.
+        Assert.Equal(["2026-05-01", "2026-03-05"], matches.Played.Select(m => m.Date.ToString("yyyy-MM-dd")));
+    }
+
+    [Fact]
+    public async Task A_friendly_competition_with_friendlies_left_out_lists_nothing_and_the_record_is_empty()
+    {
+        Fixtures(In("Amistosos", Match("2026-07-20", home: true, 5, 0, friendly: true)), In("Série B", Match("2026-08-01", home: true, 1, 0)));
+
+        var matches = (await _service.GetMatchesAsync(competition: "Amistosos")).Value;
+
+        Assert.Empty(matches.Played);
+        Assert.Equal(0, matches.FilteredRecord!.Played);
+        Assert.Equal(1, matches.Overall.Played);
+    }
+
+    [Fact]
     public async Task A_last_larger_than_the_season_lists_every_match()
     {
         Season();

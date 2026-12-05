@@ -135,6 +135,17 @@ public class SquadServiceTests
     }
 
     [Fact]
+    public async Task Players_whose_positions_were_not_read_are_named_in_a_warning_when_filtering_by_position()
+    {
+        Returns(At(1, PitchPosition.DC), new Player { Id = 2, Name = "Unread" });
+
+        var squad = (await _service.GetSquadAsync(positions: ["DC"])).Value;
+
+        Assert.Equal([1], squad.Players.Select(p => p.Id));
+        Assert.Contains("Unread", Assert.Single(squad.Warnings!));
+    }
+
+    [Fact]
     public async Task Ids_and_positions_must_both_hold()
     {
         Returns(At(1, PitchPosition.DC), At(2, PitchPosition.DC), At(3, PitchPosition.ST));
