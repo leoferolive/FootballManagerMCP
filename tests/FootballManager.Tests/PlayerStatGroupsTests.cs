@@ -1,30 +1,40 @@
+using System.Net;
+using System.Text;
 using System.Text.Json;
 using FootballManager.Api.Responses.Players;
+using FootballManager.Application.Services;
 using FootballManager.Domain.Players;
+using FootballManager.Infrastructure.Clients;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos.Players;
 using FootballManager.Infrastructure.Mappings;
 using Mapster;
+using McpServer.Tools;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 
 namespace FootballManager.Tests;
 
 // The stat groups a player's season is read in. The fixtures are the plugin's own answers for three players of an FM27
-// 27.1.1 save in Portuguese (Portugal) (a left back, a goalkeeper and a substitute with 60 minutes),
-// asked for every group's paths with the user's team as context, as the squad read does.
+// 27.1.1 save in Portuguese (Portugal), asked for every group's paths with the user's team as context, as the squad
+// read does: a left back, a goalkeeper (Leandro, who really has 0 pressures) and a substitute with 60 minutes (for
+// whom the game's own per-90 figures are all 0).
 public class PlayerStatGroupsTests
 {
     private const string LeftBack = """
-        {"Name":"Patryck Lanza","Appearances":32,"Minutes":{"PropertyValue":2098,"Count":32},"ExpectedAssists":{"PropertyValue":9.45,"Count":32},"NonPenaltyExpectedGoals":{"PropertyValue":4.3,"Count":32},"ShotsPer90":{"PropertyValue":1.9304099142040039,"Count":1},"GoalsPer90":{"PropertyValue":0.25738798856053385,"Count":1},"ExpectedGoalsPer90":{"PropertyValue":0.18446139180171592,"Count":1},"ShotsOnTargetPer90":{"PropertyValue":0.9866539561487131,"Count":1},"ShotsOutsideBoxPer90":{"PropertyValue":0.686367969494757,"Count":32},"AssistsPer90":{"PropertyValue":0.4718779790276454,"Count":1},"OpenPlayKeyPassesPer90":{"PropertyValue":3.474737845567207,"Count":32},"ChancesCreatedPer90":{"PropertyValue":1.0295519542421354,"Count":1},"DribblesMadePer90":{"PropertyValue":3.2602478551000953,"Count":32},"CrossAttemptsPer90":{"PropertyValue":10.510009532888466,"Count":1},"CrossesCompletedPer90":{"PropertyValue":2.5738798856053386,"Count":1},"OpenPlayCrossCompletionPercentage":{"PropertyValue":27,"Count":32},"FoulsAgainst":{"PropertyValue":22,"Count":32},"ProgressivePassesPer90":{"PropertyValue":9.952335557673976,"Count":32},"TacklesCompletedPer90":{"PropertyValue":1.3298379408960916,"Count":32},"TackleCompletionPercentage":{"PropertyValue":79,"Count":32},"KeyTacklesPer90":{"PropertyValue":0.04289799809342231,"Count":1},"InterceptionsPer90":{"PropertyValue":4.07530981887512,"Count":1},"BlocksPer90":{"PropertyValue":0.5147759771210677,"Count":1},"ShotsBlockedDefendingPer90":{"PropertyValue":0.3431839847473785,"Count":32},"ClearancesPer90":{"PropertyValue":0.9866539561487131,"Count":32},"PossessionWonPer90":{"PropertyValue":10.724499523355577,"Count":1},"PossessionLostPer90":{"PropertyValue":15.529075309818875,"Count":1},"GoalMistakes":{"PropertyValue":1,"Count":32},"FoulsMade":{"PropertyValue":21,"Count":32},"PressuresAttemptedPer90":{"PropertyValue":7.764537654909438,"Count":32},"PressuresCompletedPer90":{"PropertyValue":2.3164918970448047,"Count":32},"HeaderAttemptsPer90":{"PropertyValue":3.045757864632984,"Count":1},"HeadersCompletedPer90":{"PropertyValue":1.9304099142040039,"Count":1},"HeaderCompletionPercentage":{"PropertyValue":63,"Count":32},"KeyHeaders":{"PropertyValue":6,"Count":32},"DistanceRanPer90":{"PropertyValue":13.384175300598145,"Count":1},"SprintsPer90":{"PropertyValue":23.55100095328885,"Count":32},"TotalSaves":{"PropertyValue":0,"Count":0},"SavesHeld":{"PropertyValue":0,"Count":0},"SavesParried":{"PropertyValue":0,"Count":0},"SavesTipped":{"PropertyValue":0,"Count":0},"TotalSavePercentage":{"PropertyValue":0,"Count":0},"TotalExpectedSavePercentage":{"PropertyValue":0,"Count":0},"ExpectedGoalsPrevented":{"PropertyValue":0,"Count":0},"ExpectedGoalsPreventedPer90":{"PropertyValue":0,"Count":0},"CleanSheets":{"PropertyValue":0,"Count":0},"ConcededPer90":{"PropertyValue":0,"Count":0}}
+        {"Name":"Patryck Lanza","Appearances":32,"Assists":11,"Blocks":{"PropertyValue":12,"Count":32},"ChancesCreated":{"PropertyValue":24,"Count":32},"CleanSheets":{"PropertyValue":0,"Count":0},"Clearances":{"PropertyValue":23,"Count":32},"Conceded":{"PropertyValue":0,"Count":0},"CrossAttempts":{"PropertyValue":245,"Count":32},"CrossesCompleted":{"PropertyValue":60,"Count":32},"DistanceRan":{"PropertyValue":312,"Count":32},"DribblesMade":{"PropertyValue":76,"Count":32},"ExpectedAssists":{"PropertyValue":9.45,"Count":32},"ExpectedGoals":{"PropertyValue":4.3,"Count":32},"ExpectedGoalsPrevented":{"PropertyValue":0,"Count":0},"FoulsAgainst":{"PropertyValue":22,"Count":32},"FoulsMade":{"PropertyValue":21,"Count":32},"GoalMistakes":{"PropertyValue":1,"Count":32},"Goals":6,"HeaderAttempts":{"PropertyValue":71,"Count":32},"HeaderCompleted":{"PropertyValue":45,"Count":32},"HeaderCompletionPercentage":{"PropertyValue":63,"Count":32},"Interceptions":{"PropertyValue":95,"Count":32},"KeyHeaders":{"PropertyValue":6,"Count":32},"KeyTackles":{"PropertyValue":1,"Count":32},"Minutes":{"PropertyValue":2098,"Count":32},"NonPenaltyExpectedGoals":{"PropertyValue":4.3,"Count":32},"OpenPlayCrossCompletionPercentage":{"PropertyValue":27,"Count":32},"OpenPlayKeyPasses":{"PropertyValue":81,"Count":32},"PossessionLost":{"PropertyValue":362,"Count":32},"PossessionWon":{"PropertyValue":250,"Count":32},"PressuresAttempted":{"PropertyValue":181,"Count":32},"PressuresCompleted":{"PropertyValue":54,"Count":32},"ProgressivePasses":{"PropertyValue":232,"Count":32},"SavesHeld":{"PropertyValue":0,"Count":0},"SavesParried":{"PropertyValue":0,"Count":0},"SavesTipped":{"PropertyValue":0,"Count":0},"ShotsBlockedDefending":{"PropertyValue":8,"Count":32},"ShotsOnTarget":{"PropertyValue":23,"Count":32},"ShotsOutsideBoxPer90":{"PropertyValue":0.686367969494757,"Count":32},"ShotsPer90":{"PropertyValue":1.9304099142040039,"Count":1},"SprintsPer90":{"PropertyValue":23.55100095328885,"Count":32},"TackleCompleted":{"PropertyValue":31,"Count":32},"TackleCompletionPercentage":{"PropertyValue":79,"Count":32},"TotalExpectedSavePercentage":{"PropertyValue":0,"Count":0},"TotalSavePercentage":{"PropertyValue":0,"Count":0},"TotalSaves":{"PropertyValue":0,"Count":0}}
         """;
 
     private const string Goalkeeper = """
-        {"Name":"Saulo","Appearances":25,"Minutes":{"PropertyValue":2250,"Count":25},"ExpectedAssists":{"PropertyValue":0,"Count":25},"NonPenaltyExpectedGoals":{"PropertyValue":0,"Count":25},"ShotsPer90":{"PropertyValue":0,"Count":0},"GoalsPer90":{"PropertyValue":0,"Count":0},"ExpectedGoalsPer90":{"PropertyValue":0,"Count":1},"ShotsOnTargetPer90":{"PropertyValue":0,"Count":0},"ShotsOutsideBoxPer90":{"PropertyValue":0,"Count":0},"AssistsPer90":{"PropertyValue":0,"Count":0},"OpenPlayKeyPassesPer90":{"PropertyValue":0,"Count":25},"ChancesCreatedPer90":{"PropertyValue":0,"Count":0},"DribblesMadePer90":{"PropertyValue":0,"Count":0},"CrossAttemptsPer90":{"PropertyValue":0,"Count":0},"CrossesCompletedPer90":{"PropertyValue":0,"Count":0},"OpenPlayCrossCompletionPercentage":{"PropertyValue":0,"Count":0},"FoulsAgainst":{"PropertyValue":0,"Count":25},"ProgressivePassesPer90":{"PropertyValue":0.16,"Count":25},"TacklesCompletedPer90":{"PropertyValue":0,"Count":0},"TackleCompletionPercentage":{"PropertyValue":0,"Count":0},"KeyTacklesPer90":{"PropertyValue":0,"Count":1},"InterceptionsPer90":{"PropertyValue":0.6,"Count":1},"BlocksPer90":{"PropertyValue":0,"Count":0},"ShotsBlockedDefendingPer90":{"PropertyValue":0,"Count":0},"ClearancesPer90":{"PropertyValue":0.52,"Count":25},"PossessionWonPer90":{"PropertyValue":8.32,"Count":1},"PossessionLostPer90":{"PropertyValue":0.4,"Count":1},"GoalMistakes":{"PropertyValue":1,"Count":25},"FoulsMade":{"PropertyValue":0,"Count":25},"PressuresAttemptedPer90":{"PropertyValue":0,"Count":25},"PressuresCompletedPer90":{"PropertyValue":0,"Count":25},"HeaderAttemptsPer90":{"PropertyValue":0,"Count":0},"HeadersCompletedPer90":{"PropertyValue":0,"Count":0},"HeaderCompletionPercentage":{"PropertyValue":0,"Count":0},"KeyHeaders":{"PropertyValue":0,"Count":25},"DistanceRanPer90":{"PropertyValue":6.544000625610352,"Count":1},"SprintsPer90":{"PropertyValue":0.12,"Count":25},"TotalSaves":{"PropertyValue":64,"Count":25},"SavesHeld":{"PropertyValue":25,"Count":25},"SavesParried":{"PropertyValue":29,"Count":25},"SavesTipped":{"PropertyValue":10,"Count":25},"TotalSavePercentage":{"PropertyValue":70,"Count":25},"TotalExpectedSavePercentage":{"PropertyValue":86,"Count":25},"ExpectedGoalsPrevented":{"PropertyValue":-8.22,"Count":25},"ExpectedGoalsPreventedPer90":{"PropertyValue":-0.32880000000000004,"Count":25},"CleanSheets":{"PropertyValue":7,"Count":25},"ConcededPer90":{"PropertyValue":1.2,"Count":1}}
+        {"Name":"Leandro","Appearances":15,"Assists":0,"Blocks":{"PropertyValue":0,"Count":0},"ChancesCreated":{"PropertyValue":0,"Count":15},"CleanSheets":{"PropertyValue":6,"Count":15},"Clearances":{"PropertyValue":0,"Count":0},"Conceded":{"PropertyValue":13,"Count":15},"CrossAttempts":{"PropertyValue":0,"Count":0},"CrossesCompleted":{"PropertyValue":0,"Count":0},"DistanceRan":{"PropertyValue":87.19999694824219,"Count":15},"DribblesMade":{"PropertyValue":0,"Count":15},"ExpectedAssists":{"PropertyValue":0,"Count":15},"ExpectedGoals":{"PropertyValue":0,"Count":15},"ExpectedGoalsPrevented":{"PropertyValue":-0.22,"Count":15},"FoulsAgainst":{"PropertyValue":0,"Count":15},"FoulsMade":{"PropertyValue":0,"Count":15},"GoalMistakes":{"PropertyValue":0,"Count":15},"Goals":0,"HeaderAttempts":{"PropertyValue":0,"Count":0},"HeaderCompleted":{"PropertyValue":0,"Count":0},"HeaderCompletionPercentage":{"PropertyValue":0,"Count":0},"Interceptions":{"PropertyValue":10,"Count":15},"KeyHeaders":{"PropertyValue":0,"Count":15},"KeyTackles":{"PropertyValue":0,"Count":15},"Minutes":{"PropertyValue":1350,"Count":15},"NonPenaltyExpectedGoals":{"PropertyValue":0,"Count":15},"OpenPlayCrossCompletionPercentage":{"PropertyValue":0,"Count":0},"OpenPlayKeyPasses":{"PropertyValue":0,"Count":15},"PossessionLost":{"PropertyValue":21,"Count":15},"PossessionWon":{"PropertyValue":133,"Count":15},"PressuresAttempted":{"PropertyValue":0,"Count":15},"PressuresCompleted":{"PropertyValue":0,"Count":15},"ProgressivePasses":{"PropertyValue":4,"Count":15},"SavesHeld":{"PropertyValue":20,"Count":15},"SavesParried":{"PropertyValue":8,"Count":15},"SavesTipped":{"PropertyValue":8,"Count":15},"ShotsBlockedDefending":{"PropertyValue":0,"Count":0},"ShotsOnTarget":{"PropertyValue":0,"Count":0},"ShotsOutsideBoxPer90":{"PropertyValue":0,"Count":0},"ShotsPer90":{"PropertyValue":0,"Count":0},"SprintsPer90":{"PropertyValue":0.13333333333333333,"Count":15},"TackleCompleted":{"PropertyValue":0,"Count":15},"TackleCompletionPercentage":{"PropertyValue":0,"Count":15},"TotalExpectedSavePercentage":{"PropertyValue":85,"Count":15},"TotalSavePercentage":{"PropertyValue":76,"Count":15},"TotalSaves":{"PropertyValue":36,"Count":15}}
         """;
 
-    // A substitute with one appearance of 60 minutes this season.
-    private const string Substitute = """
-        {"Name":"Werton","Appearances":1,"Minutes":{"PropertyValue":60,"Count":1},"ExpectedAssists":{"PropertyValue":0,"Count":1},"NonPenaltyExpectedGoals":{"PropertyValue":0.09,"Count":1},"ShotsPer90":{"PropertyValue":0,"Count":0},"GoalsPer90":{"PropertyValue":0,"Count":0},"ExpectedGoalsPer90":{"PropertyValue":0,"Count":0},"ShotsOnTargetPer90":{"PropertyValue":0,"Count":0},"ShotsOutsideBoxPer90":{"PropertyValue":0,"Count":0},"AssistsPer90":{"PropertyValue":0,"Count":0},"OpenPlayKeyPassesPer90":{"PropertyValue":0,"Count":0},"ChancesCreatedPer90":{"PropertyValue":0,"Count":0},"DribblesMadePer90":{"PropertyValue":0,"Count":0},"CrossAttemptsPer90":{"PropertyValue":0,"Count":0},"CrossesCompletedPer90":{"PropertyValue":0,"Count":0},"OpenPlayCrossCompletionPercentage":{"PropertyValue":0,"Count":1},"FoulsAgainst":{"PropertyValue":0,"Count":1},"ProgressivePassesPer90":{"PropertyValue":0,"Count":0},"TacklesCompletedPer90":{"PropertyValue":0,"Count":0},"TackleCompletionPercentage":{"PropertyValue":0,"Count":0},"KeyTacklesPer90":{"PropertyValue":0,"Count":0},"InterceptionsPer90":{"PropertyValue":0,"Count":0},"BlocksPer90":{"PropertyValue":0,"Count":0},"ShotsBlockedDefendingPer90":{"PropertyValue":0,"Count":0},"ClearancesPer90":{"PropertyValue":0,"Count":0},"PossessionWonPer90":{"PropertyValue":0,"Count":0},"PossessionLostPer90":{"PropertyValue":0,"Count":0},"GoalMistakes":{"PropertyValue":0,"Count":1},"FoulsMade":{"PropertyValue":3,"Count":1},"PressuresAttemptedPer90":{"PropertyValue":0,"Count":0},"PressuresCompletedPer90":{"PropertyValue":0,"Count":0},"HeaderAttemptsPer90":{"PropertyValue":0,"Count":0},"HeadersCompletedPer90":{"PropertyValue":0,"Count":0},"HeaderCompletionPercentage":{"PropertyValue":0,"Count":1},"KeyHeaders":{"PropertyValue":0,"Count":1},"DistanceRanPer90":{"PropertyValue":0,"Count":0},"SprintsPer90":{"PropertyValue":0,"Count":0},"TotalSaves":{"PropertyValue":0,"Count":0},"SavesHeld":{"PropertyValue":0,"Count":0},"SavesParried":{"PropertyValue":0,"Count":0},"SavesTipped":{"PropertyValue":0,"Count":0},"TotalSavePercentage":{"PropertyValue":0,"Count":0},"TotalExpectedSavePercentage":{"PropertyValue":0,"Count":0},"ExpectedGoalsPrevented":{"PropertyValue":0,"Count":0},"ExpectedGoalsPreventedPer90":{"PropertyValue":0,"Count":0},"CleanSheets":{"PropertyValue":0,"Count":0},"ConcededPer90":{"PropertyValue":0,"Count":0}}
+    private const string Reserve = """
+        {"Name":"Werton","Appearances":1,"Assists":0,"Blocks":{"PropertyValue":1,"Count":1},"ChancesCreated":{"PropertyValue":0,"Count":1},"CleanSheets":{"PropertyValue":0,"Count":0},"Clearances":{"PropertyValue":0,"Count":1},"Conceded":{"PropertyValue":0,"Count":0},"CrossAttempts":{"PropertyValue":8,"Count":1},"CrossesCompleted":{"PropertyValue":0,"Count":1},"DistanceRan":{"PropertyValue":7.300000190734863,"Count":1},"DribblesMade":{"PropertyValue":1,"Count":1},"ExpectedAssists":{"PropertyValue":0,"Count":1},"ExpectedGoals":{"PropertyValue":0.09,"Count":1},"ExpectedGoalsPrevented":{"PropertyValue":0,"Count":0},"FoulsAgainst":{"PropertyValue":0,"Count":1},"FoulsMade":{"PropertyValue":3,"Count":1},"GoalMistakes":{"PropertyValue":0,"Count":1},"Goals":0,"HeaderAttempts":{"PropertyValue":1,"Count":1},"HeaderCompleted":{"PropertyValue":0,"Count":1},"HeaderCompletionPercentage":{"PropertyValue":0,"Count":1},"Interceptions":{"PropertyValue":0,"Count":1},"KeyHeaders":{"PropertyValue":0,"Count":1},"KeyTackles":{"PropertyValue":0,"Count":1},"Minutes":{"PropertyValue":60,"Count":1},"NonPenaltyExpectedGoals":{"PropertyValue":0.09,"Count":1},"OpenPlayCrossCompletionPercentage":{"PropertyValue":0,"Count":1},"OpenPlayKeyPasses":{"PropertyValue":0,"Count":1},"PossessionLost":{"PropertyValue":14,"Count":1},"PossessionWon":{"PropertyValue":0,"Count":1},"PressuresAttempted":{"PropertyValue":3,"Count":1},"PressuresCompleted":{"PropertyValue":1,"Count":1},"ProgressivePasses":{"PropertyValue":4,"Count":1},"SavesHeld":{"PropertyValue":0,"Count":0},"SavesParried":{"PropertyValue":0,"Count":0},"SavesTipped":{"PropertyValue":0,"Count":0},"ShotsBlockedDefending":{"PropertyValue":0,"Count":1},"ShotsOnTarget":{"PropertyValue":2,"Count":1},"ShotsOutsideBoxPer90":{"PropertyValue":0,"Count":0},"ShotsPer90":{"PropertyValue":0,"Count":0},"SprintsPer90":{"PropertyValue":0,"Count":0},"TackleCompleted":{"PropertyValue":0,"Count":0},"TackleCompletionPercentage":{"PropertyValue":0,"Count":0},"TotalExpectedSavePercentage":{"PropertyValue":0,"Count":0},"TotalSavePercentage":{"PropertyValue":0,"Count":0},"TotalSaves":{"PropertyValue":0,"Count":0}}
         """;
+
+    private static readonly PlayerStatGroup[] AllGroups = Enum.GetValues<PlayerStatGroup>();
 
     private readonly TypeAdapterConfig _config = new();
 
@@ -39,151 +49,344 @@ public class PlayerStatGroupsTests
         return JsonSerializer.Deserialize<BridgePlayerDto>(json)!;
     }
 
-    private Player Map(string json)
+    private PlayerSeasonDetail Detail(string json, params PlayerStatGroup[] groups)
     {
-        return Read(json).Adapt<Player>(_config);
+        return Read(json).BuildAdapter(_config)
+            .AddParameters(MappingConfig.StatGroupsParameter, (IReadOnlyCollection<PlayerStatGroup>)(groups.Length == 0 ? AllGroups : groups))
+            .AdaptToType<Player>().StatGroups!;
+    }
+
+    // The same player with other minutes, as the game would have him at that point of the season.
+    private static string WithMinutes(string json, int minutes)
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+        node["Minutes"] = new System.Text.Json.Nodes.JsonObject { ["PropertyValue"] = minutes, ["Count"] = 3 };
+        return node.ToJsonString();
+    }
+
+    private static string Without(string json, params string[] names)
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+
+        foreach (var name in names)
+        {
+            node[name] = 0;
+        }
+
+        return node.ToJsonString();
     }
 
     [Fact]
-    public void An_outfield_player_has_each_group_asked_for_with_the_minutes_behind_it()
+    public void An_outfield_player_has_each_group_with_the_minutes_behind_it()
     {
-        var groups = Map(LeftBack).StatGroups!;
+        var detail = Detail(LeftBack);
 
+        Assert.Equal(2098, detail.Usage.Minutes);
+        Assert.Equal(32, detail.Usage.Appearances);
+        Assert.True(detail.Usage.Detailed);
+        Assert.Equal(312.0 / 2098 * 90, detail.Usage.DistanceKmPer90!.Value, 6);
         Assert.Equal(
             [PlayerStatGroup.Shooting, PlayerStatGroup.Creating, PlayerStatGroup.Passing, PlayerStatGroup.Defending,
-             PlayerStatGroup.Pressing, PlayerStatGroup.Aerial, PlayerStatGroup.Physical, PlayerStatGroup.Usage],
-            groups.Keys);
-        Assert.Equal(2098, groups[PlayerStatGroup.Usage]["Minutes"]);
-        Assert.Equal(32, groups[PlayerStatGroup.Usage]["Appearances"]);
+             PlayerStatGroup.Pressing, PlayerStatGroup.Aerial, PlayerStatGroup.Physical],
+            detail.Groups.Keys);
+        Assert.DoesNotContain(PlayerStatGroup.Goalkeeping, detail.Groups.Keys);
+    }
 
-        // The game's own per-90 figures and percentages (0-100), as it keeps them.
-        Assert.Equal(9.95, groups[PlayerStatGroup.Passing]["ProgressivePassesPer90"], 2);
-        Assert.Equal(1.33, groups[PlayerStatGroup.Defending]["TacklesCompletedPer90"], 2);
+    [Fact]
+    public void Rates_come_from_the_games_totals_and_the_minutes_and_match_the_games_own_per_90()
+    {
+        var groups = Detail(LeftBack).Groups;
+
+        // 54 of 181 pressures, 250 won and 362 lost possessions, 232 progressive passes, 31 tackles, 45 headers.
+        Assert.Equal(181.0 / 2098 * 90, groups[PlayerStatGroup.Pressing]["PressuresAttemptedPer90"], 9);
+        Assert.Equal(54.0 / 181 * 100, groups[PlayerStatGroup.Pressing]["PressureSuccessPercentage"], 9);
+        Assert.Equal(362.0 / 2098 * 90, groups[PlayerStatGroup.Defending]["PossessionLostPer90"], 9);
+        Assert.Equal(21.0 / 2098 * 90, groups[PlayerStatGroup.Defending]["FoulsPer90"], 9);
+        Assert.Equal(232.0 / 2098 * 90, groups[PlayerStatGroup.Passing]["ProgressivePassesPer90"], 9);
+        Assert.Equal(312.0 / 2098 * 90, groups[PlayerStatGroup.Physical]["DistanceRanPer90"], 9);
+        Assert.Equal(22.0 / 2098 * 90, groups[PlayerStatGroup.Creating]["FoulsAgainstPer90"], 9);
+        Assert.Equal(9.45 / 2098 * 90, groups[PlayerStatGroup.Creating]["ExpectedAssistsPer90"], 9);
+        Assert.Equal((4.3 + 9.45) / 2098 * 90, groups[PlayerStatGroup.Shooting]["NonPenaltyExpectedGoalsPlusExpectedAssistsPer90"], 9);
+
+        // What the game keeps as a per-90 alone is read as it is, and so are its percentages (0-100).
+        Assert.Equal(1.9304099, groups[PlayerStatGroup.Shooting]["ShotsPer90"], 6);
         Assert.Equal(79, groups[PlayerStatGroup.Defending]["TackleCompletionPercentage"]);
-        Assert.Equal(10.72, groups[PlayerStatGroup.Defending]["PossessionWonPer90"], 2);
-        Assert.Equal(7.76, groups[PlayerStatGroup.Pressing]["PressuresAttemptedPer90"], 2);
         Assert.Equal(63, groups[PlayerStatGroup.Aerial]["HeaderCompletionPercentage"]);
-        Assert.Equal(13.38, groups[PlayerStatGroup.Physical]["DistanceRanPer90"], 2);
 
-        // Shots per 90 is also one of the season's numbers, read as a typed property.
-        Assert.Equal(1.93, groups[PlayerStatGroup.Shooting]["ShotsPer90"], 2);
+        // For a player with the minutes, the game's own figures say the same.
+        Assert.Equal(1.33, groups[PlayerStatGroup.Defending]["TacklesCompletedPer90"], 2);
+        Assert.Equal(10.72, groups[PlayerStatGroup.Defending]["PossessionWonPer90"], 2);
     }
 
     [Fact]
-    public void Rates_the_game_leaves_out_are_worked_out_from_its_totals_and_the_minutes()
+    public void A_real_zero_is_a_zero_not_a_missing_number()
     {
-        var groups = Map(LeftBack).StatGroups!;
+        // Leandro the goalkeeper really made no pressure, dribble or cross in 1350 minutes.
+        var groups = Detail(Goalkeeper).Groups;
 
-        // 4.3 non-penalty xG and 9.45 xA over 2098 minutes; 21 fouls made and 22 won.
-        Assert.Equal(4.3 / 2098 * 90, groups[PlayerStatGroup.Shooting]["NonPenaltyExpectedGoalsPer90"], 6);
-        Assert.Equal((4.3 + 9.45) / 2098 * 90, groups[PlayerStatGroup.Shooting]["NonPenaltyExpectedGoalsPlusExpectedAssistsPer90"], 6);
-        Assert.Equal(9.45 / 2098 * 90, groups[PlayerStatGroup.Creating]["ExpectedAssistsPer90"], 6);
-        Assert.Equal(22.0 / 2098 * 90, groups[PlayerStatGroup.Creating]["FoulsAgainstPer90"], 6);
-        Assert.Equal(21.0 / 2098 * 90, groups[PlayerStatGroup.Defending]["FoulsPer90"], 6);
-
-        // Pressures completed over attempted, from the per-90 rates, which share the minutes.
-        var player = Read(LeftBack);
-        var attempted = player.AttributeBounds["PressuresAttemptedPer90"].GetProperty("PropertyValue").GetDouble();
-        var completed = player.AttributeBounds["PressuresCompletedPer90"].GetProperty("PropertyValue").GetDouble();
-        Assert.Equal(completed / attempted * 100, groups[PlayerStatGroup.Pressing]["PressureSuccessPercentage"], 6);
-        Assert.InRange(groups[PlayerStatGroup.Pressing]["PressureSuccessPercentage"], 29, 30);
-    }
-
-    [Fact]
-    public void What_the_game_answers_with_zero_is_left_out_not_read_as_a_measurement()
-    {
-        var groups = Map(LeftBack).StatGroups!;
-
-        // An outfield player saved nothing: no goalkeeping group at all, and no zeroes inside the others.
-        Assert.DoesNotContain(PlayerStatGroup.Goalkeeping, groups.Keys);
-        Assert.All(groups.Values.SelectMany(group => group.Values), value => Assert.NotEqual(0, value));
+        Assert.Equal(0, groups[PlayerStatGroup.Pressing]["PressuresAttemptedPer90"]);
+        Assert.Equal(0, groups[PlayerStatGroup.Creating]["CrossAttemptsPer90"]);
+        Assert.False(groups[PlayerStatGroup.Pressing].ContainsKey("PressureSuccessPercentage"), "no pressures, no share");
+        Assert.Equal(133.0 / 1350 * 90, groups[PlayerStatGroup.Defending]["PossessionWonPer90"], 9);
     }
 
     [Fact]
     public void A_goalkeeper_has_his_saves_and_the_goals_he_kept_out_beyond_the_shots_faced()
     {
-        var groups = Map(Goalkeeper).StatGroups!;
-        var goalkeeping = groups[PlayerStatGroup.Goalkeeping];
+        var goalkeeping = Detail(Goalkeeper).Groups[PlayerStatGroup.Goalkeeping];
 
-        Assert.Equal(64, goalkeeping["Saves"]);
-        Assert.Equal(25, goalkeeping["SavesHeld"]);
-        Assert.Equal(29, goalkeeping["SavesParried"]);
-        Assert.Equal(10, goalkeeping["SavesTipped"]);
-        Assert.Equal(70, goalkeeping["SavePercentage"]);
-        Assert.Equal(86, goalkeeping["ExpectedSavePercentage"]);
-        Assert.Equal(7, goalkeeping["CleanSheets"]);
-        Assert.Equal(1.2, goalkeeping["ConcededPer90"], 2);
+        Assert.Equal(36, goalkeeping["Saves"]);
+        Assert.Equal(20, goalkeeping["SavesHeld"]);
+        Assert.Equal(8, goalkeeping["SavesParried"]);
+        Assert.Equal(8, goalkeeping["SavesTipped"]);
+        Assert.Equal(76, goalkeeping["SavePercentage"]);
+        Assert.Equal(85, goalkeeping["ExpectedSavePercentage"]);
+        Assert.Equal(6, goalkeeping["CleanSheets"]);
 
         // Below zero: he let in more than the shots were worth, and the sign is the point.
-        Assert.Equal(-8.22, goalkeeping["ExpectedGoalsPrevented"], 2);
-        Assert.Equal(-0.3288, goalkeeping["ExpectedGoalsPreventedPer90"], 4);
+        Assert.Equal(-0.22, goalkeeping["ExpectedGoalsPrevented"], 2);
+        Assert.Equal(-0.22 / 1350 * 90, goalkeeping["ExpectedGoalsPreventedPer90"], 9);
 
-        // The game rounds its own saves per 90 to 2; 64 saves in 2250 minutes is 2.56.
-        Assert.Equal(64.0 / 2250 * 90, goalkeeping["SavesPer90"], 6);
-        Assert.DoesNotContain(PlayerStatGroup.Shooting, groups.Keys);
-        Assert.DoesNotContain(PlayerStatGroup.Creating, groups.Keys);
+        // The game truncates its own saves per 90 to 2; 36 saves in 1350 minutes is 2.4.
+        Assert.Equal(2.4, goalkeeping["SavesPer90"], 9);
+        Assert.Equal(13.0 / 1350 * 90, goalkeeping["ConcededPer90"], 9);
     }
 
     [Fact]
-    public void A_player_with_under_90_minutes_has_only_the_rates_worked_out_from_totals()
+    public void An_outfield_player_has_no_goalkeeping_group_even_when_asked_for_it()
     {
-        var groups = Map(Substitute).StatGroups!;
-
-        // The game's own per-90 figures are all 0 for him, so nothing of theirs is left in; the totals it does keep
-        // (3 fouls made, 0.09 non-penalty xG in 60 minutes) still give a rate.
-        Assert.Equal(60, groups[PlayerStatGroup.Usage]["Minutes"]);
-        Assert.Equal([PlayerStatGroup.Shooting, PlayerStatGroup.Defending, PlayerStatGroup.Usage], groups.Keys);
-        Assert.Equal(new Dictionary<string, double> { ["FoulsPer90"] = 4.5 }, groups[PlayerStatGroup.Defending]);
-        Assert.Equal(0.09 / 60 * 90, groups[PlayerStatGroup.Shooting]["NonPenaltyExpectedGoalsPer90"], 6);
+        Assert.Empty(Detail(LeftBack, PlayerStatGroup.Goalkeeping).Groups);
     }
 
     [Fact]
-    public void A_player_without_minutes_has_no_stat_groups()
+    public void A_player_the_game_did_not_track_loses_the_groups_that_depend_on_tracking()
     {
-        var player = Read("""{"UniqueId":9,"Name":"Fixture","Minutes":{"PropertyValue":0,"Count":0},"InterceptionsPer90":{"PropertyValue":0,"Count":0}}""");
+        // No distance run and no possession lost in 2098 minutes: the pressing, passing, physical and defending
+        // zeroes would only mean "not recorded". The events it counts without tracking stay.
+        var detail = Detail(Without(LeftBack, "DistanceRan", "PossessionLost"));
 
-        Assert.Null(player.Adapt<Player>(_config).StatGroups);
+        Assert.False(detail.Usage.Detailed);
+        Assert.Null(detail.Usage.DistanceKmPer90);
+        Assert.Equal([PlayerStatGroup.Shooting, PlayerStatGroup.Creating, PlayerStatGroup.Aerial], detail.Groups.Keys);
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(71, true)]
+    [InlineData(72, true)]
+    [InlineData(86, true)]
+    [InlineData(89, true)]
+    [InlineData(90, false)]
+    [InlineData(91, false)]
+    public void Under_90_minutes_a_player_has_his_usage_and_no_stat(int minutes, bool onlyUsage)
+    {
+        // The game zeroes its per-90 figures up to 71 minutes and the distance up to 89; the threshold is ours, above both.
+        var detail = Detail(WithMinutes(LeftBack, minutes));
+
+        Assert.Equal(minutes, detail.Usage.Minutes);
+        Assert.Equal(onlyUsage, detail.Groups.Count == 0);
+        Assert.Equal(onlyUsage, detail.Usage.Detailed is null);
+        Assert.Equal(onlyUsage, detail.Usage.DistanceKmPer90 is null);
+
+        if (!onlyUsage)
+        {
+            Assert.Equal(181.0 / minutes * 90, detail.Groups[PlayerStatGroup.Pressing]["PressuresAttemptedPer90"], 9);
+        }
     }
 
     [Fact]
-    public void Without_a_group_asked_for_the_seasons_numbers_alone_add_none()
+    public void A_substitute_the_game_gave_all_zero_rates_has_only_his_usage()
     {
-        var player = Read("""{"UniqueId":9,"Name":"Fixture","Appearances":3,"Minutes":{"PropertyValue":270,"Count":3},"ShotsPer90":{"PropertyValue":1.5,"Count":1}}""");
+        var detail = Detail(Reserve);
 
-        var mapped = player.Adapt<Player>(_config);
+        Assert.Equal(60, detail.Usage.Minutes);
+        Assert.Equal(1, detail.Usage.Appearances);
+        Assert.Empty(detail.Groups);
+    }
+
+    [Fact]
+    public void Without_a_group_asked_for_a_player_has_no_stat_groups_whatever_the_game_sent()
+    {
+        var mapped = Read(LeftBack).Adapt<Player>(_config);
 
         Assert.Null(mapped.StatGroups);
-        Assert.Equal(3, mapped.SeasonStats!.Appearances);
+        Assert.Equal(32, mapped.SeasonStats!.Appearances);
     }
 
     [Fact]
-    public void The_response_names_groups_and_stats_in_camel_case_with_two_decimals()
+    public void Only_the_groups_asked_for_are_read()
     {
-        var response = Map(Goalkeeper).Adapt<PlayerResponse>(_config);
+        var detail = Detail(LeftBack, PlayerStatGroup.Aerial, PlayerStatGroup.Aerial);
+
+        Assert.Equal([PlayerStatGroup.Aerial], detail.Groups.Keys);
+    }
+
+    [Fact]
+    public void The_response_names_groups_and_stats_in_camel_case_with_three_decimals_and_two_for_percentages()
+    {
+        var response = Read(Goalkeeper).BuildAdapter(_config)
+            .AddParameters(MappingConfig.StatGroupsParameter, (IReadOnlyCollection<PlayerStatGroup>)AllGroups)
+            .AdaptToType<Player>().Adapt<PlayerResponse>(_config);
         var groups = response.StatGroups!;
 
-        Assert.Equal(2250, groups["usage"]["minutes"]);
-        Assert.Equal(-0.33, groups["goalkeeping"]["expectedGoalsPreventedPer90"]);
-        Assert.Equal(2.56, groups["goalkeeping"]["savesPer90"]);
-        Assert.Equal(86, groups["goalkeeping"]["expectedSavePercentage"]);
+        var usage = Assert.IsType<PlayerUsageResponse>(groups["usage"]);
+        Assert.Equal(1350, usage.Minutes);
+        Assert.Equal(15, usage.Appearances);
+        Assert.True(usage.Detailed);
+        Assert.Equal(Math.Round(87.2 / 1350 * 90, 2), usage.DistanceKmPer90);
+
+        var goalkeeping = Assert.IsType<Dictionary<string, double>>(groups["goalkeeping"]);
+        Assert.Equal(-0.015, goalkeeping["expectedGoalsPreventedPer90"]);
+        Assert.Equal(2.4, goalkeeping["savesPer90"]);
+        Assert.Equal(85, goalkeeping["expectedSavePercentage"]);
+        Assert.Equal(Math.Round(13.0 / 1350 * 90, 3), goalkeeping["concededPer90"]);
 
         Assert.Null(new Player { Id = 1, Name = "Fixture" }.Adapt<PlayerResponse>(_config).StatGroups);
     }
 
     [Fact]
-    public void Nothing_is_read_for_no_groups_and_each_group_reads_its_inputs_once()
+    public void The_paths_asked_for_hold_no_duplicates_and_each_group_reads_what_its_rates_need()
     {
         Assert.Empty(PlayerStatConstants.PathsFor([]));
-        Assert.Empty(PlayerStatConstants.PathsFor([PlayerStatGroup.Usage]));
 
-        var paths = PlayerStatConstants.PathsFor([PlayerStatGroup.Shooting, PlayerStatGroup.Creating, PlayerStatGroup.Shooting]).ToList();
+        var paths = PlayerStatConstants.PathsFor([PlayerStatGroup.Shooting, PlayerStatGroup.Goalkeeping, PlayerStatGroup.Shooting]).ToList();
 
         Assert.Equal(paths.Count, paths.Distinct().Count());
-        Assert.Contains("Minutes", paths);
-        Assert.Contains("Appearances", paths);
-        Assert.Contains("ExpectedAssists", paths);
-        Assert.Contains("NonPenaltyExpectedGoals", paths);
-        Assert.Contains("FoulsAgainst", paths);
-        Assert.DoesNotContain("TotalSaves", paths);
+        Assert.All(
+            new[] { "Minutes", "Appearances", "DistanceRan", "PossessionLost", "ExpectedAssists", "NonPenaltyExpectedGoals", "TotalSaves", "Conceded" },
+            path => Assert.Contains(path, paths));
+        Assert.DoesNotContain("PressuresAttempted", paths);
+    }
+
+    [Theory]
+    [InlineData("defending")]
+    [InlineData("Defending")]
+    [InlineData(" GOALKEEPING ")]
+    public void Group_names_are_read_in_any_case(string name)
+    {
+        var result = StatGroupNames.Parse([name]);
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(result.Value);
+    }
+
+    [Theory]
+    [InlineData("usage")]
+    [InlineData("3")]
+    [InlineData("-1")]
+    [InlineData("shooting,creating")]
+    [InlineData("")]
+    [InlineData("bogus")]
+    public void Anything_but_one_of_the_eight_groups_is_refused_listing_them(string name)
+    {
+        var result = StatGroupNames.Parse(["shooting", name]);
+
+        Assert.True(result.IsFailed);
+        var message = Assert.Single(result.Errors.OfType<FootballManager.Application.ResultErrors.ValidationError>()).ErrorMessages.Single();
+        Assert.Contains("shooting, creating, passing, defending, pressing, aerial, physical, goalkeeping", message);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/squad?statGroups=usage")]
+    [InlineData("/api/v1/squad?statGroups=3")]
+    [InlineData("/api/v1/squad?statGroups=defending&statGroups=bogus")]
+    [InlineData("/api/v1/teams/Ituano?statGroups=usage")]
+    [InlineData("/api/v1/teams/Ituano?statGroups=2")]
+    public async Task The_API_answers_400_for_a_group_that_is_not_one_of_the_eight(string path)
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("shooting, creating, passing, defending, pressing, aerial, physical, goalkeeping", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task The_squad_read_asks_the_game_for_the_groups_paths_and_keeps_the_seasons_numbers_off_unless_asked()
+    {
+        var plugin = new FakeSquadGame(LeftBack);
+        var client = SquadClient(plugin);
+
+        var squad = await client.GetSquadAsync([], false, false, [PlayerStatGroup.Pressing], CancellationToken.None);
+
+        var asked = plugin.SquadProps!;
+        Assert.Contains("PressuresAttempted", asked);
+        Assert.Contains("DistanceRan", asked);
+        Assert.Contains("Minutes", asked);
+        Assert.DoesNotContain("TotalSaves", asked);
+        Assert.Equal(asked.Count, asked.Distinct().Count());
+
+        var player = Assert.Single(squad.Players);
+        Assert.Null(player.SeasonStats);
+        Assert.Equal(181.0 / 2098 * 90, player.StatGroups!.Groups[PlayerStatGroup.Pressing]["PressuresAttemptedPer90"], 9);
+
+        var withSeason = await SquadClient(new FakeSquadGame(LeftBack))
+            .GetSquadAsync([], false, true, [PlayerStatGroup.Pressing], CancellationToken.None);
+        Assert.Equal(32, withSeason.Players[0].SeasonStats!.Appearances);
+
+        var plain = new FakeSquadGame(LeftBack);
+        var none = await SquadClient(plain).GetSquadAsync([], false, false, [], CancellationToken.None);
+        Assert.DoesNotContain("PressuresAttempted", plain.SquadProps!);
+        Assert.Null(none.Players[0].StatGroups);
+    }
+
+    [Fact]
+    public async Task The_MCP_tools_send_each_group_by_its_lowercase_name()
+    {
+        var handler = new RecordingHandler("{}");
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient("FootballManagerApi").Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5120") });
+
+        await SquadTools.GetSquad(factory, statGroups: [StatGroup.Defending, StatGroup.Goalkeeping]);
+        await TeamsTools.GetTeam(factory, "Criciúma", [StatGroup.Pressing]);
+        await TeamsTools.GetTeam(factory, "Criciúma");
+
+        Assert.Equal("statGroups=defending&statGroups=goalkeeping", Query(handler.Requests[0].Uri!, "includeStats=false"));
+        Assert.Equal("statGroups=pressing", handler.Requests[1].Uri!.Query.TrimStart('?'));
+        Assert.Equal(string.Empty, handler.Requests[2].Uri!.Query.TrimStart('?'));
+    }
+
+    private static string Query(Uri uri, string without)
+    {
+        return string.Join('&', uri.Query.TrimStart('?').Split('&').Where(part => part.StartsWith("statGroups")));
+    }
+
+    private static SquadBridgeClient SquadClient(FakeSquadGame plugin)
+    {
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(plugin) { BaseAddress = new Uri("http://localhost:5121") });
+        var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
+        return new SquadBridgeClient(bridge, new GameVocabulary(bridge));
+    }
+
+    // The plugin with one player in the squad, keeping which paths the squad read asked for.
+    private sealed class FakeSquadGame(string player) : HttpMessageHandler
+    {
+        public List<string>? SquadProps { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.PathAndQuery;
+            string body;
+
+            if (path.StartsWith("/squad"))
+            {
+                var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
+                SquadProps = [.. query["props"]!.Split(',')];
+                body = $$"""{"count":1,"items":[{"source":{"$ref":"Person","index":1},"values":{{player}}}]}""";
+            }
+            else if (path.StartsWith("/enums"))
+            {
+                body = "{}";
+            }
+            else
+            {
+                body = """{"values":{"TeamName":"Ituano"}}""";
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+        }
     }
 }

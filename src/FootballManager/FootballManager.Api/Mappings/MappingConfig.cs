@@ -323,13 +323,33 @@ public class MappingConfig
             .AddDestinationTransform((double? value) => value.HasValue ? Math.Round(value.Value, 2) : value);
     }
 
-    // As FM27's JSON keys go, in camelCase, with the numbers to two decimals.
-    public static Dictionary<string, Dictionary<string, double>>? NameStatGroups(
-        Dictionary<PlayerStatGroup, Dictionary<string, double>>? groups)
+    // "usage" first, then each group in camelCase, per-90 rates to three decimals and percentages to two.
+    public static Dictionary<string, object>? NameStatGroups(PlayerSeasonDetail? detail)
     {
-        return groups?.ToDictionary(
-            group => CamelCase(group.Key.ToString()),
-            group => group.Value.ToDictionary(stat => CamelCase(stat.Key), stat => Math.Round(stat.Value, 2)));
+        if (detail is null)
+        {
+            return null;
+        }
+
+        var named = new Dictionary<string, object>
+        {
+            ["usage"] = new PlayerUsageResponse
+            {
+                Appearances = detail.Usage.Appearances,
+                Minutes = detail.Usage.Minutes,
+                Detailed = detail.Usage.Detailed,
+                DistanceKmPer90 = detail.Usage.DistanceKmPer90 is { } km ? Math.Round(km, 2) : null
+            }
+        };
+
+        foreach (var (group, stats) in detail.Groups)
+        {
+            named[CamelCase(group.ToString())] = stats.ToDictionary(
+                stat => CamelCase(stat.Key),
+                stat => Math.Round(stat.Value, stat.Key.EndsWith("Percentage", StringComparison.Ordinal) ? 2 : 3));
+        }
+
+        return named;
     }
 
     private static string CamelCase(string name)

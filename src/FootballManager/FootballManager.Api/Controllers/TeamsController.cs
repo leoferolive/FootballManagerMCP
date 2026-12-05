@@ -2,7 +2,6 @@ using Asp.Versioning;
 using FootballManager.Api.Extensions;
 using FootballManager.Api.Responses.Teams;
 using FootballManager.Application.Services;
-using FootballManager.Domain.Players;
 using FootballManager.Domain.Teams;
 using Mapster;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -22,12 +21,13 @@ public class TeamsController(ITeamsService teamsService) : ControllerBase
     /// <param name="team">The team's name as the game writes it (any case, accents optional), or its FM id.</param>
     /// <param name="statGroups">
     /// Add each squad player's numbers for these groups (repeat the parameter): shooting, creating, passing, defending,
-    /// pressing, aerial, physical, goalkeeping. Per 90 minutes, with usage (appearances and minutes) always added.
+    /// pressing, aerial, physical, goalkeeping. Per 90 minutes, with "usage" (appearances, minutes, whether the game
+    /// tracked him in detail) always added; under 90 minutes there's only "usage".
     /// </param>
     [HttpGet("{team}")]
     public async Task<Results<Ok<TeamReportResponse>, ProblemHttpResult>> GetAsync(
         string team,
-        [FromQuery] List<PlayerStatGroup>? statGroups = null,
+        [FromQuery] List<string>? statGroups = null,
         CancellationToken cancellationToken = default)
     {
         var result = await teamsService.GetTeamAsync(team, statGroups, cancellationToken);

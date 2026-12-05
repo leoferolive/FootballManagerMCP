@@ -119,26 +119,34 @@ da busca) e em `get_competition_stats`: `{ "preferred": "LeftOnly", "label": "S�
 são a força de cada pé, de 1 a 20; o que o jogo não informa fica de fora, e o `foot` inteiro some se ele não responde.
 
 **Estatísticas por 90 minutos (Moneyball).** `get_squad` e `get_team` aceitam `statGroups`, uma lista de grupos
-(`shooting`, `creating`, `passing`, `defending`, `pressing`, `aerial`, `physical`, `goalkeeping`) que acrescenta, em cada
-jogador, o bloco `statGroups` com os números da temporada atual (todas as competições oficiais do clube juntas), em chaves
-inglesas: `{ "defending": { "tacklesCompletedPer90": 1.33, "interceptionsPer90": 4.08, "possessionWonPer90": 10.72, ... },
-"pressing": { "pressuresAttemptedPer90": 7.76, "pressureSuccessPercentage": 29.83 }, "usage": { "appearances": 32,
-"minutes": 2098 } }`. O bloco `usage` (jogos e minutos) vem sempre junto, para ler cada taxa contra os minutos que a
-sustentam: abaixo de uns 900 minutos um número por 90 engana, e o jogo deixou zeradas as taxas por 90 de um reserva
-com 60 minutos. Percentuais vão de 0 a 100. O goleiro tem `goalkeeping`: defesas (`saves`, `savesPer90`, `savesHeld`,
-`savesParried`, `savesTipped`), `savePercentage`, `expectedSavePercentage` (o percentual que os chutes enfrentados
-valiam), `expectedGoalsPrevented` e `expectedGoalsPreventedPer90` (abaixo de zero: sofreu mais do que os chutes valiam),
-`cleanSheets` e `concededPer90`. Algumas taxas o MCPFM calcula a partir dos totais do jogo, sem outra fonte:
-`nonPenaltyExpectedGoalsPer90`, `nonPenaltyExpectedGoalsPlusExpectedAssistsPer90`, `expectedAssistsPer90`, `foulsPer90`,
-`foulsAgainstPer90`, `pressureSuccessPercentage` e `savesPer90`. **Zero não aparece**: o jogo responde 0 tanto para quem
-nunca fez aquilo quanto para uma liga em que ele não registra o número (nas ligas simuladas de forma leve, passes
-progressivos, pressões e posse ganha vêm zerados), então o MCPFM omite o valor, o grupo inteiro quando todos são zero, e o
-bloco todo para quem não tem minutos; um grupo pedido que não aparece quer dizer "sem dados", não "zero". O parâmetro é
-opcional e a resposta padrão não muda: cada grupo custa uns 0,1 KB por jogador (o elenco do Criciúma, 46 jogadores,
-vai de 42 KB para 55 KB com `defending`, `pressing` e `goalkeeping`, e para 73 KB com os oito grupos), então peça só os
-grupos de que a pergunta precisa. `includeStats` continua dando os totais da temporada (gols, xG, xA, passes-chave), sem
-repetição no `statGroups`. Ficam de fora os números que a tela de estatísticas tem mas o jogo não entrega por jogador
-(`TacklesWonPer90`, `ClearCutChances`, `FinalThirdPasses`, `PlayerOfTheMatchAwards`).
+(`shooting`, `creating`, `passing`, `defending`, `pressing`, `aerial`, `physical`, `goalkeeping`; qualquer outro valor,
+inclusive `usage` ou um número, dá 400 com a lista dos oito) que acrescenta, em cada jogador, o bloco `statGroups` com os
+números da temporada atual (todas as competições oficiais do clube juntas), em chaves inglesas:
+`{ "usage": { "appearances": 32, "minutes": 2098, "detailed": true, "distanceKmPer90": 13.38 },
+"defending": { "tacklesCompletedPer90": 1.33, "interceptionsPer90": 4.075, "possessionWonPer90": 10.724, ... },
+"pressing": { "pressuresAttemptedPer90": 7.765, "pressureSuccessPercentage": 29.83 } }`.
+
+- **Taxas exatas.** O jogo zera as suas taxas por 90 até 71 minutos na temporada (e a distância até 89), então o MCPFM
+  calcula cada taxa a partir do total do jogo (`total / minutos x 90`, a mesma fórmula do jogo), e só lê como vêm as três
+  que existem apenas por 90 (`shotsPer90`, `shotsOutsideBoxPer90`, `sprintsPer90`). Taxas saem com 3 casas e percentuais
+  (0 a 100) com 2. Abaixo de 90 minutos o jogador só traz o `usage`: nenhuma taxa vale com tão pouco jogo, e acima
+  de uns 900 minutos elas já são confiáveis.
+- **Zero é zero.** O valor 0 é uma medição do jogo (um goleiro que nunca pressionou tem `pressuresAttemptedPer90: 0`).
+  O que o jogo não rastreou fica de fora: se o jogador não tem distância percorrida nem posse perdida, `usage.detailed` é
+  `false` e os grupos que dependem desse rastreamento (`pressing`, `passing`, `physical`, `defending`) não aparecem; os
+  que contam eventos (`shooting`, `creating`, `aerial`) ficam. Um grupo ausente quer dizer "não rastreado" ou "não
+  pedido", nunca zero. `goalkeeping` só aparece para quem já enfrentou chutes.
+- **Dados parciais.** `usage.distanceKmPer90` serve de filtro: um jogador de linha com menos de uns 9 km por 90 teve só
+  parte das partidas rastreada (goleiros correm uns 5 a 6).
+- **Goleiro.** `saves`, `savesPer90`, `savesHeld`, `savesParried`, `savesTipped`, `savePercentage`,
+  `expectedSavePercentage` (o percentual que os chutes enfrentados valiam), `expectedGoalsPrevented` e
+  `expectedGoalsPreventedPer90` (abaixo de zero: sofreu mais do que os chutes valiam), `cleanSheets` e `concededPer90`.
+- **Peso.** O parâmetro é opcional e a resposta padrão não muda. Cada grupo custa uns 0,15 KB por jogador (o elenco do
+  Criciúma, 46 jogadores, vai de 42 KB para 60 KB com `defending`, `pressing` e `goalkeeping`, e para 84 KB com os oito;
+  o `get_squad` de 38 jogadores, de 18 KB para 36 KB e 59 KB), então peça só os grupos de que a pergunta precisa.
+  `includeStats` continua dando os totais da temporada (gols, xG, xA, passes-chave), sem repetição aqui.
+- **Fora.** Os números que a tela de estatísticas tem mas o jogo não entrega por jogador (`TacklesWonPer90`,
+  `ClearCutChances`, `FinalThirdPasses`, `PlayerOfTheMatchAwards`).
 
 Todas as ferramentas declaram *anotações MCP* (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) e
 um título, que o `tools/list` devolve ao cliente. Veja a classificação em [Segurança](#segurança).

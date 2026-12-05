@@ -31,6 +31,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             .ToList()
             .BuildAdapter()
             .AddParameters(MappingConfig.StatusKeysParameter, await statusKeys)
+            .AddParameters(MappingConfig.StatGroupsParameter, statGroups)
             .AdaptToType<List<Player>>();
 
         // The season's numbers are read as the base of the stat groups' rates; they only go out when asked for.
@@ -71,6 +72,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
         paths.AddRange(PlayerStatConstants.PathsFor(statGroups));
 
+        // Season numbers and the stat groups share some paths (minutes, appearances, xG).
         return paths.Distinct().ToList();
     }
 }

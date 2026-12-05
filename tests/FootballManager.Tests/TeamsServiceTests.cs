@@ -28,7 +28,7 @@ public class TeamsServiceTests
             new KnownTeam(Rival, "Atlético de Madrid", "Liga"),
             new KnownTeam(300, "Real Madrid", "Liga")
         ]);
-        _game.GetSeasonAsync(default, default).ReturnsForAnyArgs(new TeamSeason { TeamId = Barca, TeamName = "Barcelone" });
+        _game.GetSeasonAsync(default, default!, default).ReturnsForAnyArgs(new TeamSeason { TeamId = Barca, TeamName = "Barcelone" });
     }
 
     private static TeamMatch Played(
@@ -65,7 +65,7 @@ public class TeamsServiceTests
 
     private void Season(params TeamMatch[] matches)
     {
-        _game.GetSeasonAsync(Barca, Arg.Any<CancellationToken>()).Returns(new TeamSeason
+        _game.GetSeasonAsync(Barca, Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<CancellationToken>()).Returns(new TeamSeason
         {
             TeamId = Barca,
             TeamName = "Barcelone",
@@ -85,7 +85,7 @@ public class TeamsServiceTests
         var result = await _service.GetTeamAsync("atletico de madrid");
 
         Assert.True(result.IsSuccess);
-        await _game.Received(1).GetSeasonAsync(Rival, Arg.Any<CancellationToken>());
+        await _game.Received(1).GetSeasonAsync(Rival, Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public class TeamsServiceTests
         var result = await _service.GetTeamAsync("777");
 
         Assert.True(result.IsSuccess);
-        await _game.Received(1).GetSeasonAsync(777, Arg.Any<CancellationToken>());
+        await _game.Received(1).GetSeasonAsync(777, Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class TeamsServiceTests
         var result = await _service.GetTeamAsync("777");
 
         Assert.Contains("search for it first", Assert.IsType<ValidationError>(result.Errors.Single()).ErrorMessages.Single());
-        await _game.DidNotReceiveWithAnyArgs().GetSeasonAsync(default, default);
+        await _game.DidNotReceiveWithAnyArgs().GetSeasonAsync(default, default!, default);
     }
 
     [Fact]

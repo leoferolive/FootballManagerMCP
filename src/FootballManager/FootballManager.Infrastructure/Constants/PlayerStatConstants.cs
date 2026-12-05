@@ -3,75 +3,119 @@ using FootballManager.Domain.Players;
 namespace FootballManager.Infrastructure.Constants;
 
 // The player properties behind each stat group, read the same way for the user's squad and for any other team's. Each
-// is a record holding the value and how many matches it covers, which the game keeps for the season, all competitive
-// matches for the club together. A "Per90" property is already per 90 minutes played; a "Percentage" runs 0-100.
+// answers the season, all competitive matches for the club together, as a value or a record of the value and how many
+// matches it covers.
+//
+// The game's "Per90" properties are exactly total ÷ minutes × 90, but it answers 0 for them below 72 season minutes
+// (and for distance below 90), and rounds or truncates some (TotalSavesPer90 is truncated to a whole number: 36 saves in
+// 15 matches reads 2). So every rate whose total the player has is worked out from the total; only three exist as
+// per-90 alone (ShotsPer90, ShotsOutsideBoxPer90, SprintsPer90), and they're read as they come. A
+// "Percentage" runs 0-100.
 //
 // Names the stats screens use that the player never answers in FM27 27.1.1 (pending, even in the user's own squad):
-// TacklesWonPer90 (TacklesCompletedPer90 is the same count), ClearCutChances, SavesPercentage (the player's is
-// TotalSavePercentage), PlayerOfTheMatchAwards, FinalThirdPasses, FoulsPer90 (FoulsMade and FoulsAgainst are totals
-// it answers, divided by the minutes). TotalSavesPer90 is left out too: the game rounds it to a whole number (36 saves
-// in 15 matches reads 2), so saves are read as a total and divided by the minutes instead.
+// TacklesWonPer90 (TackleCompleted is the same count), ClearCutChances, SavesPercentage (the player's is
+// TotalSavePercentage), PlayerOfTheMatchAwards, FinalThirdPasses, FoulsPer90 (FoulsMade is its total).
 internal static class PlayerStatConstants
 {
-    // Saves in total; the per-90 rate is worked out from it and the minutes.
+    public const string DistanceRan = "DistanceRan";
+    public const string PossessionLost = "PossessionLost";
     public const string TotalSaves = "TotalSaves";
+    public const string Conceded = "Conceded";
+    public const string CleanSheets = "CleanSheets";
+    public const string PressuresAttempted = "PressuresAttempted";
+    public const string PressuresCompleted = "PressuresCompleted";
 
-    // What the game calls the save percentage it would expect from the shots faced (0-100); read as ExpectedSavePercentage.
-    public const string TotalExpectedSavePercentage = "TotalExpectedSavePercentage";
-
-    // The share of the shots on target he faced that he saved (0-100); read as SavePercentage.
-    public const string TotalSavePercentage = "TotalSavePercentage";
-
-    // Fouls committed and won in total; the per-90 rates are worked out from them and the minutes.
-    public const string FoulsMade = "FoulsMade";
-    public const string FoulsAgainst = "FoulsAgainst";
-
-    // Worked out from the totals the game keeps, never from per-90 figures it has already rounded.
-    public const string ExpectedAssistsPer90 = "ExpectedAssistsPer90";
-    public const string NonPenaltyExpectedGoalsPer90 = "NonPenaltyExpectedGoalsPer90";
+    // Worked out from two totals, so they're not in the per-group lists.
     public const string NonPenaltyExpectedGoalsPlusExpectedAssistsPer90 = "NonPenaltyExpectedGoalsPlusExpectedAssistsPer90";
     public const string PressureSuccessPercentage = "PressureSuccessPercentage";
-    public const string SavesPer90 = "SavesPer90";
-    public const string FoulsPer90 = "FoulsPer90";
-    public const string FoulsAgainstPer90 = "FoulsAgainstPer90";
 
-    /// <summary>The game's property paths of each group's stats; the stat's name in the answer is the path, but for the renamed ones.</summary>
-    public static readonly IReadOnlyDictionary<PlayerStatGroup, string[]> Groups = new Dictionary<PlayerStatGroup, string[]>
+    /// <summary>
+    /// The groups whose numbers come from the game's possession and running tracking, which it doesn't do for every
+    /// match (the lower leagues, amateur sides): without it their zeroes mean "not recorded", so they're left out.
+    /// </summary>
+    public static readonly IReadOnlySet<PlayerStatGroup> TrackingDependent = new HashSet<PlayerStatGroup>
     {
-        [PlayerStatGroup.Shooting] = ["GoalsPer90", "ExpectedGoalsPer90", GameConstants.ShotsPer90, "ShotsOnTargetPer90", "ShotsOutsideBoxPer90"],
+        PlayerStatGroup.Pressing, PlayerStatGroup.Passing, PlayerStatGroup.Physical, PlayerStatGroup.Defending
+    };
+
+    public static readonly IReadOnlyDictionary<PlayerStatGroup, PlayerStat[]> Groups = new Dictionary<PlayerStatGroup, PlayerStat[]>
+    {
+        [PlayerStatGroup.Shooting] =
+        [
+            new("GoalsPer90", "Goals", PerNinety: true),
+            new("ExpectedGoalsPer90", "ExpectedGoals", PerNinety: true),
+            new("NonPenaltyExpectedGoalsPer90", "NonPenaltyExpectedGoals", PerNinety: true),
+            new("ShotsPer90", GameConstants.ShotsPer90),
+            new("ShotsOnTargetPer90", "ShotsOnTarget", PerNinety: true),
+            new("ShotsOutsideBoxPer90", "ShotsOutsideBoxPer90")
+        ],
         [PlayerStatGroup.Creating] =
         [
-            "AssistsPer90", "OpenPlayKeyPassesPer90", "ChancesCreatedPer90", "DribblesMadePer90", "CrossAttemptsPer90",
-            "CrossesCompletedPer90", "OpenPlayCrossCompletionPercentage"
+            new("AssistsPer90", "Assists", PerNinety: true),
+            new("ExpectedAssistsPer90", "ExpectedAssists", PerNinety: true),
+            new("OpenPlayKeyPassesPer90", "OpenPlayKeyPasses", PerNinety: true),
+            new("ChancesCreatedPer90", "ChancesCreated", PerNinety: true),
+            new("DribblesMadePer90", "DribblesMade", PerNinety: true),
+            new("CrossAttemptsPer90", "CrossAttempts", PerNinety: true),
+            new("CrossesCompletedPer90", "CrossesCompleted", PerNinety: true),
+            new("OpenPlayCrossCompletionPercentage", "OpenPlayCrossCompletionPercentage"),
+            new("FoulsAgainstPer90", "FoulsAgainst", PerNinety: true)
         ],
-        [PlayerStatGroup.Passing] = ["ProgressivePassesPer90"],
+        [PlayerStatGroup.Passing] = [new("ProgressivePassesPer90", "ProgressivePasses", PerNinety: true)],
         [PlayerStatGroup.Defending] =
         [
-            "TacklesCompletedPer90", "TackleCompletionPercentage", "KeyTacklesPer90", "InterceptionsPer90", "BlocksPer90",
-            "ShotsBlockedDefendingPer90", "ClearancesPer90", "PossessionWonPer90", "PossessionLostPer90", "GoalMistakes"
+            new("TacklesCompletedPer90", "TackleCompleted", PerNinety: true),
+            new("TackleCompletionPercentage", "TackleCompletionPercentage"),
+            new("KeyTacklesPer90", "KeyTackles", PerNinety: true),
+            new("InterceptionsPer90", "Interceptions", PerNinety: true),
+            new("BlocksPer90", "Blocks", PerNinety: true),
+            new("ShotsBlockedDefendingPer90", "ShotsBlockedDefending", PerNinety: true),
+            new("ClearancesPer90", "Clearances", PerNinety: true),
+            new("PossessionWonPer90", "PossessionWon", PerNinety: true),
+            new("PossessionLostPer90", PossessionLost, PerNinety: true),
+            new("GoalMistakes", "GoalMistakes"),
+            new("FoulsPer90", "FoulsMade", PerNinety: true)
         ],
-        [PlayerStatGroup.Pressing] = ["PressuresAttemptedPer90", "PressuresCompletedPer90"],
-        [PlayerStatGroup.Aerial] = ["HeaderAttemptsPer90", "HeadersCompletedPer90", "HeaderCompletionPercentage", "KeyHeaders"],
-        [PlayerStatGroup.Physical] = ["DistanceRanPer90", "SprintsPer90"],
+        [PlayerStatGroup.Pressing] =
+        [
+            new("PressuresAttemptedPer90", PressuresAttempted, PerNinety: true),
+            new("PressuresCompletedPer90", PressuresCompleted, PerNinety: true)
+        ],
+        [PlayerStatGroup.Aerial] =
+        [
+            new("HeaderAttemptsPer90", "HeaderAttempts", PerNinety: true),
+            new("HeadersCompletedPer90", "HeaderCompleted", PerNinety: true),
+            new("HeaderCompletionPercentage", "HeaderCompletionPercentage"),
+            new("KeyHeaders", "KeyHeaders")
+        ],
+        [PlayerStatGroup.Physical] =
+        [
+            new("DistanceRanPer90", DistanceRan, PerNinety: true),
+            new("SprintsPer90", "SprintsPer90")
+        ],
         [PlayerStatGroup.Goalkeeping] =
         [
-            TotalSaves, "SavesHeld", "SavesParried", "SavesTipped", TotalSavePercentage, TotalExpectedSavePercentage, "ExpectedGoalsPrevented",
-            "ExpectedGoalsPreventedPer90", "CleanSheets", "ConcededPer90"
+            new("Saves", TotalSaves),
+            new("SavesPer90", TotalSaves, PerNinety: true),
+            new("SavesHeld", "SavesHeld"),
+            new("SavesParried", "SavesParried"),
+            new("SavesTipped", "SavesTipped"),
+            new("SavePercentage", "TotalSavePercentage"),
+            new("ExpectedSavePercentage", "TotalExpectedSavePercentage"),
+            new("ExpectedGoalsPrevented", "ExpectedGoalsPrevented"),
+            new("ExpectedGoalsPreventedPer90", "ExpectedGoalsPrevented", PerNinety: true),
+            new("CleanSheets", CleanSheets),
+            new("ConcededPer90", Conceded, PerNinety: true)
         ]
     };
 
-    // What the rates worked out per 90 need besides each group's own stats.
-    private static readonly IReadOnlyDictionary<PlayerStatGroup, string[]> Inputs = new Dictionary<PlayerStatGroup, string[]>
-    {
-        [PlayerStatGroup.Shooting] = [GameConstants.NonPenaltyExpectedGoals, GameConstants.ExpectedAssists],
-        [PlayerStatGroup.Creating] = [GameConstants.ExpectedAssists, FoulsAgainst],
-        [PlayerStatGroup.Defending] = [FoulsMade]
-    };
-
-    /// <summary>The paths to read for these groups: their stats, the minutes and appearances, and what the worked-out rates need.</summary>
+    /// <summary>
+    /// The paths to read for these groups: their stats, the minutes and appearances, what the tracking check and
+    /// and the two-total rates need.
+    /// </summary>
     public static IEnumerable<string> PathsFor(IReadOnlyCollection<PlayerStatGroup> groups)
     {
-        var wanted = groups.Where(group => Groups.ContainsKey(group)).Distinct().ToList();
+        var wanted = groups.Where(Groups.ContainsKey).Distinct().ToList();
 
         if (wanted.Count == 0)
         {
@@ -79,8 +123,9 @@ internal static class PlayerStatConstants
         }
 
         return wanted
-            .SelectMany(group => Groups[group].Concat(Inputs.GetValueOrDefault(group, [])))
-            .Concat([GameConstants.Appearances, GameConstants.Minutes])
+            .SelectMany(group => Groups[group].Select(stat => stat.Path))
+            .Concat([GameConstants.Appearances, GameConstants.Minutes, DistanceRan, PossessionLost])
+            .Concat(wanted.Contains(PlayerStatGroup.Shooting) ? [GameConstants.NonPenaltyExpectedGoals, GameConstants.ExpectedAssists] : [])
             .Distinct();
     }
 }

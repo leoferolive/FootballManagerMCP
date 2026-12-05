@@ -20,14 +20,15 @@ public class SquadController(ISquadService squadService) : ControllerBase
     /// <param name="includeStats">Add each player's numbers this season (goals, xG, key passes, ...).</param>
     /// <param name="statGroups">
     /// Add each player's numbers for these groups (repeat the parameter): shooting, creating, passing, defending,
-    /// pressing, aerial, physical, goalkeeping. Per 90 minutes, with usage (appearances and minutes) always added.
+    /// pressing, aerial, physical, goalkeeping. Per 90 minutes, with "usage" (appearances, minutes, whether the game
+    /// tracked him in detail) always added; under 90 minutes there's only "usage".
     /// </param>
     [HttpGet]
     public async Task<Results<Ok<SquadResponse>, ProblemHttpResult>> GetAsync(
         [FromQuery] bool includeAttributes = false,
         [FromQuery] bool includeHidden = false,
         [FromQuery] bool includeStats = false,
-        [FromQuery] List<PlayerStatGroup>? statGroups = null,
+        [FromQuery] List<string>? statGroups = null,
         CancellationToken cancellationToken = default)
     {
         var result = await squadService.GetSquadAsync(includeAttributes, includeHidden, includeStats, statGroups, cancellationToken);

@@ -127,5 +127,5 @@ internal sealed class BridgePlayerDto
     /// their property ("PressuresAttemptedPer90").
     /// </summary>
     [JsonExtensionData]
-    public Dictionary<string, JsonElement> AttributeBounds { get; set; } = [];
+    public Dictionary<string, JsonElement> ExtraPaths { get; set; } = [];
 }

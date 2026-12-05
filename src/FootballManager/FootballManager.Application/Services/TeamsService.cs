@@ -14,7 +14,7 @@ public interface ITeamsService
 {
     /// <summary>A scouting report on a team, named in the game's language (e.g. "Barcelone") or by its FM id.</summary>
     Task<Result<TeamReport>> GetTeamAsync(
-        string team, IReadOnlyCollection<PlayerStatGroup>? statGroups = null, CancellationToken cancellationToken = default);
+        string team, IReadOnlyCollection<string>? statGroups = null, CancellationToken cancellationToken = default);
 }
 
 // Builds a scouting report from a team's competitive matches: its record, its numbers per match against what its
@@ -25,8 +25,15 @@ public class TeamsService(ITeamsGameClient gameClient) : ITeamsService
     private const int SuggestionsShown = 12;
 
     public async Task<Result<TeamReport>> GetTeamAsync(
-        string team, IReadOnlyCollection<PlayerStatGroup>? statGroups = null, CancellationToken cancellationToken = default)
+        string team, IReadOnlyCollection<string>? statGroups = null, CancellationToken cancellationToken = default)
     {
+        var groups = StatGroupNames.Parse(statGroups);
+
+        if (groups.IsFailed)
+        {
+            return groups.ToResult<TeamReport>();
+        }
+
         try
         {
             var found = Find(team, await gameClient.GetTeamsAsync(cancellationToken));
@@ -42,7 +49,7 @@ public class TeamsService(ITeamsGameClient gameClient) : ITeamsService
                 return found.ToResult<TeamReport>();
             }
 
-            return Result.Ok(Report(await gameClient.GetSeasonAsync(found.Value.Id, statGroups ?? [], cancellationToken)));
+            return Result.Ok(Report(await gameClient.GetSeasonAsync(found.Value.Id, groups.Value, cancellationToken)));
         }
         catch (GameUnavailableException exception)
         {

@@ -30,7 +30,8 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
     private static List<string> SquadPathsFor(IReadOnlyCollection<PlayerStatGroup> statGroups)
     {
-        return [.. SquadPaths, .. PlayerStatConstants.PathsFor(statGroups)];
+        // The season's numbers and the stat groups share some paths (minutes, appearances, xG).
+        return [.. SquadPaths.Concat(PlayerStatConstants.PathsFor(statGroups)).Distinct()];
     }
 
     // Where each known team is, by id, once listed: its path, from the game root when found by the search.
@@ -167,7 +168,9 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         var players = (await squad).Items
             .Where(player => player.Source?.Index is not null)
             .GroupBy(player => player.Source!.Index!.Value)
-            .ToDictionary(group => group.Key, group => group.First().Values.Adapt<Player>());
+            .ToDictionary(
+                group => group.Key,
+                group => group.First().Values.BuildAdapter().AddParameters(MappingConfig.StatGroupsParameter, statGroups).AdaptToType<Player>());
 
         var names = await keys;
         var home = (await homeStats).Items;

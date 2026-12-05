@@ -40,23 +40,24 @@ public static class SquadTools
         bool includeStats = false,
         [Description("Per-90 stat groups to add for every player, any of: shooting, creating, passing, defending, " +
                      "pressing, aerial, physical, goalkeeping (several allowed). " +
-                     "shooting (goals, xG, shots and shots on target per 90, shots from outside the box, plus non-penalty xG and " +
-                     "npxG+xA per 90), creating (assists, key passes, chances created, dribbles, crosses attempted and " +
-                     "completed per 90, cross completion %, plus xA per 90), passing (progressive passes per 90), defending " +
+                     "shooting (goals, xG, non-penalty xG, shots, shots on target and shots from outside the box per 90, plus " +
+                     "npxG+xA per 90), creating (assists, xA, key passes, chances created, dribbles, crosses attempted and " +
+                     "completed per 90, cross completion %, fouls won), passing (progressive passes per 90), defending " +
                      "(tackles completed per 90 and tackle %, key tackles, interceptions, blocks, shots blocked, clearances, " +
-                     "possession won and lost per 90, goal mistakes), pressing (pressures attempted and completed per 90 and " +
-                     "the success %), aerial (header attempts and headers won per 90, header %, key headers), physical " +
-                     "(distance in km and sprints per 90) and goalkeeping (saves with their per-90 rate, saves held, " +
-                     "parried and tipped, the save % the shots faced were worth, xG prevented in total and per 90, clean " +
-                     "sheets, goals conceded per 90). " +
-                     "Each comes under statGroups with a 'usage' block " +
-                     "(appearances, minutes) so every rate can be read against the minutes behind it: below ~900 " +
-                     "minutes a per-90 figure misleads. The season's numbers, all competitive matches for the club " +
-                     "together; percentages run 0-100. A stat the game answers 0 for is left out (no data for the " +
-                     "player's league, or he never did it), and so is the whole block for a player without minutes. " +
-                     "Adds about 0.1 KB per player per group (all eight: about 32 KB for a full squad), so ask only for the groups the question needs: " +
-                     "defending/pressing for defenders and midfielders, goalkeeping for keepers. Leave empty for none.")]
-        List<string>? statGroups = null)
+                     "possession won and lost, fouls made, goal mistakes), pressing (pressures attempted and completed per " +
+                     "90 and the success %), aerial (header attempts and headers won per 90, header %, key headers), physical " +
+                     "(km run and sprints per 90) and goalkeeping (saves and saves per 90, held, parried and tipped, save % and " +
+                     "the save % the shots faced were worth, xG prevented in total and per 90, clean sheets, goals conceded " +
+                     "per 90; only for players who faced shots). " +
+                     "Each player gets a statGroups block: 'usage' first (appearances, minutes, detailed: whether the game tracked " +
+                     "his running and possession, and distanceKmPer90: an outfield player under about 9 has only partial " +
+                     "tracking), then each group. Season numbers, all competitive matches for the club together; rates are " +
+                     "exact (total / minutes x 90) and percentages run 0-100. A zero is a real zero. A group that's missing " +
+                     "means the game didn't track it for that player (detailed false drops pressing, passing, physical and " +
+                     "defending) or wasn't asked for. Under 90 minutes only 'usage' comes, and below ~900 minutes a rate " +
+                     "still misleads. Adds about 0.15 KB per player per group (all eight: about 40 KB for a squad of " +
+                     "40-46), so ask only for the groups the question needs. Leave empty for none.")]
+        List<StatGroup>? statGroups = null)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
@@ -66,7 +67,7 @@ public static class SquadTools
 
         foreach (var group in statGroups ?? [])
         {
-            query += $"&statGroups={Uri.EscapeDataString(group)}";
+            query += $"&statGroups={group.ToString().ToLowerInvariant()}";
         }
 
         var response = await http.GetAsync($"/api/v1/squad?{query}");
