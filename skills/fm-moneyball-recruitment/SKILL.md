@@ -1,6 +1,6 @@
 ---
 name: fm-moneyball-recruitment
-description: Find, compare and judge players by their numbers ("Moneyball") in Football Manager 27, using the football-manager MCP tools (get_competitions, get_competition_stats, get_squad, get_team, run_player_search, get_scouted_players, get_scouting, scout_player, shortlist_player, create_shortlist, search_database, plus get_tactics and get_role_fit for the role). Use when the user asks who to sign for a position or role, for a replacement for a starter, whether a player is worth what he costs, who in their squad is under- or over-performing, whether to sell or keep someone, or to build a shortlist from per-90 stats, xG, pressing, tackles, passing or similar numbers rather than attributes.
+description: Find, compare and judge players by their numbers ("Moneyball") in Football Manager 27, using the football-manager MCP tools (get_competitions, get_competition_stats, get_squad, get_team, run_player_search, get_scouted_players, get_player_percentiles, get_scouting, scout_player, shortlist_player, create_shortlist, search_database, plus get_tactics and get_role_fit for the role). Use when the user asks who to sign for a position or role, for a replacement for a starter, whether a player is worth what he costs, who in their squad is under- or over-performing, whether to sell or keep someone, or to build a shortlist from per-90 stats, xG, pressing, tackles, passing or similar numbers rather than attributes.
 ---
 
 # FM Moneyball recruitment
@@ -74,9 +74,21 @@ a few matches.
 - **Against the user's squad**: `get_squad` with the same groups and the same positions. A signing should beat the
   incumbent on the role's metrics. The other direction is an audit: an incumbent who is close to a younger or cheaper
   candidate is a sell-or-keep question to put to the user, not a decision.
-- **Against peers**: percentiles by position (`get_player_percentiles`, #59) don't exist yet. Until then, compare
-  within the set you pulled: rank each candidate on each metric among the returned players of the same position, and
-  call a number good only relative to them. Never compare a DC with a ST.
+- **Against peers**: `get_player_percentiles(players: [ids])`. It ranks each player in each stat against the players of
+  his position group (GK, CB, FB, DM, CM, AM, W, ST) in the clubs of one competition (the user's league by default), with
+  a minutes cut (`minMinutes`, default 900). The percentile is the share of peers beaten, ties half, 0-100 and always
+  higher-is-better (possession lost, fouls, goal mistakes and goals conceded are flipped; `lowerIsBetter` marks them).
+  Read `n` and `peers`, and the `warnings`: early in the season few reach 900 minutes, so lower `minMinutes` (about 450)
+  and call the result rough. `unavailable` lists the stats the game did not track for him: say so, never fill them in.
+  The group is the first one the player is listed in (the game gives positions he can play, not the one he plays most):
+  check `positionGroups` and ask again with `positionGroup` when the label is wrong (an AM/ST listed striker).
+  `composites: true` adds defensiveActionsPer90, relativeDefensiveActions (his rate against the average outfield player
+  of his own team, 1.2 = 20% above), effortPer90 and goalsMinusExpectedGoalsPer90. The first call of a game date reads
+  every club's squad (tens of seconds, the game is busy: no writes meanwhile); later calls reuse it. Peers come only
+  from the user's league and the competitions `get_team` lists, so a scouted player of another league is `notFound`:
+  rank him against his own league only if it is one of those, and never compare percentiles of different leagues as if
+  they were the same scale. For a candidate from elsewhere, compare his raw per-90 values with the table of
+  `get_competition_stats` for his league instead.
 - **Across leagues**: weigh by `get_competitions` reputation and say so. Optionally adjust defensive actions for
   possession (multiply by 50 / (100 - the team's possession %)); say that it is an adjustment.
 - **Sustainability**: luck cuts both ways. Goals below xG with a high xG (and shots) is a buy-low; goals far above xG

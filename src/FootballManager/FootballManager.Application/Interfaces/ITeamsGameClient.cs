@@ -21,4 +21,13 @@ public interface ITeamsGameClient
     /// </summary>
     Task<TeamSeason> GetSeasonAsync(
         int teamId, IReadOnlyCollection<PlayerStatGroup> statGroups, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A team's first-team players with their season numbers in every stat group and their positions, by the team's FM id
+    /// (one of <see cref="GetTeamsAsync"/>'s). One read, without the team's fixtures.
+    /// </summary>
+    Task<List<Player>> GetSquadAsync(int teamId, CancellationToken cancellationToken = default);
+
+    /// <summary>The game's current date; null when the game doesn't say.</summary>
+    Task<DateOnly?> GetGameDateAsync(CancellationToken cancellationToken = default);
 }

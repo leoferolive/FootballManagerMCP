@@ -1,3 +1,4 @@
+using System.Globalization;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Matches;
@@ -7,6 +8,7 @@ using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Matches;
 using FootballManager.Infrastructure.Dtos.Players;
+using FootballManager.Infrastructure.Dtos.Status;
 using FootballManager.Infrastructure.Dtos.Teams;
 using FootballManager.Infrastructure.Mappings;
 using Mapster;
@@ -135,6 +137,39 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         {
             await OwnTeam.RestoreAsync(bridge);
         }
+    }
+
+    // One read: the squad's rows with every stat group, from the club's main team (no team context, so nothing to put back).
+    public async Task<List<Player>> GetSquadAsync(int teamId, CancellationToken cancellationToken = default)
+    {
+        if (!_teams.ContainsKey(teamId))
+        {
+            await GetTeamsAsync(cancellationToken);
+        }
+
+        var (path, _, onGame) = _teams.TryGetValue(teamId, out var known)
+            ? known
+            : throw new ArgumentException($"Team {teamId} isn't in the user's league or competitions.", nameof(teamId));
+
+        var groups = Enum.GetValues<PlayerStatGroup>();
+        var squad = await bridge.GetListAsync<BridgePlayerDto>(
+            (onGame ? BridgeQuery.FromGame() : BridgeQuery.FromHuman())
+                .List($"{path}.{TeamConstants.Players}")
+                .Props([GameConstants.UniqueId, GameConstants.Name, GameConstants.PositionMask, .. PlayerStatConstants.PathsFor(groups)]),
+            cancellationToken,
+            gapsExpected: true);
+
+        return squad.Items
+            .Select(player => player.Values.BuildAdapter().AddParameters(MappingConfig.StatGroupsParameter, groups).AdaptToType<Player>())
+            .ToList();
+    }
+
+    public async Task<DateOnly?> GetGameDateAsync(CancellationToken cancellationToken = default)
+    {
+        var record = await bridge.GetRecordAsync<BridgeGameDateDto>(
+            BridgeQuery.FromGame().Props([StatusConstants.GameDate]), cancellationToken);
+
+        return DateOnly.TryParse(record.Values?.Date, CultureInfo.InvariantCulture, out var day) ? day : null;
     }
 
     // Five reads in all, each over the whole fixture list (rows in the same order): the summaries with the lineup in
