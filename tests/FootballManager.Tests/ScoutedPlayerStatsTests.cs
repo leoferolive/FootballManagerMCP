@@ -30,7 +30,7 @@ public class ScoutedPlayerStatsTests
     // The client adapts with the global config, as the app registers it at start.
     static ScoutedPlayerStatsTests()
     {
-        new MappingConfig().Register(TypeAdapterConfig.GlobalSettings);
+        Infrastructure.Mappings.MapsterSetup.Ensure();
     }
 
     public ScoutedPlayerStatsTests()

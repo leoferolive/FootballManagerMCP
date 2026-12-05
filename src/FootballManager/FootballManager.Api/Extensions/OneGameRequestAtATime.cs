@@ -7,7 +7,7 @@ namespace FootballManager.Api.Extensions;
 /// players, fixtures and tactic answer for it until the user's own is put back), so a request running alongside could
 /// read that team's data, or write its tactic. Requests wait their turn instead; the health check doesn't.
 /// </summary>
-public sealed class OneGameRequestAtATime(RequestDelegate next)
+public sealed class OneGameRequestAtATime(RequestDelegate next, GameGate gate)
 {
     private const string ApiPrefix = "/api";
 
@@ -19,10 +19,6 @@ public sealed class OneGameRequestAtATime(RequestDelegate next)
 
     // api/v1/status, whatever the version.
     private static readonly Regex StatusPath = new(@"^/api/v[^/]+/status/?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
-    // One per middleware instance, i.e. per API pipeline: the process runs one, so it is one gate for the game, and test
-    // hosts running side by side each get their own instead of contending for a process-wide lock.
-    private readonly SemaphoreSlim _gate = new(1, 1);
 
     public async Task InvokeAsync(HttpContext context)
     {
@@ -39,11 +35,11 @@ public sealed class OneGameRequestAtATime(RequestDelegate next)
             // The status doesn't take its turn: busy means it answers without reading the game.
             if (IsStatus(context.Request.Path))
             {
-                busy = !await _gate.WaitAsync(0, context.RequestAborted);
+                busy = !await gate.TryEnterAsync(context.RequestAborted);
             }
             else
             {
-                await _gate.WaitAsync(context.RequestAborted);
+                await gate.WaitAsync(context.RequestAborted);
             }
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
@@ -65,7 +61,7 @@ public sealed class OneGameRequestAtATime(RequestDelegate next)
         }
         finally
         {
-            _gate.Release();
+            gate.Release();
         }
     }
 

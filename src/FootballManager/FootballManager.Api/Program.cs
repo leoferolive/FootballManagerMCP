@@ -55,6 +55,7 @@ builder.Services.AddSwaggerGen(options =>
     options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, $"{typeof(Program).Assembly.GetName().Name}.xml")));
 
 // Add health checks
+builder.Services.AddSingleton<GameGate>();
 builder.Services.AddHealthChecks();
 
 // Add API versioning

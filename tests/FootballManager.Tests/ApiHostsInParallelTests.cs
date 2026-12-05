@@ -2,13 +2,11 @@ namespace FootballManager.Tests;
 
 /// <summary>
 /// Several in-memory API hosts starting at the same moment, as they do when xUnit runs test collections in parallel.
-/// Deliberately outside the GameGate collection: that collection serialises only the classes that join it, and the
-/// host's logging must not depend on every test class remembering to.
+/// Each host has its own request gate, so hosts running side by side do not wait on one another.
 /// </summary>
 /// <remarks>
 /// Hosts running in parallel share the process-wide Serilog <c>Log.Logger</c>, so their logs are not isolated from
-/// each other. A test that captures log output must set <c>RequestLoggingOptions.Logger</c> on its own host or join a
-/// serial collection.
+/// each other. A test that captures log output must set <c>RequestLoggingOptions.Logger</c> on its own host or run serially.
 /// </remarks>
 public class ApiHostsInParallelTests
 {
