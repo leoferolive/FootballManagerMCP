@@ -2,6 +2,7 @@ using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Scouting;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 
@@ -100,6 +101,77 @@ public class TrialsServiceTests
     }
 
     [Fact]
+    public async Task Cancelled_before_the_first_player_it_cancels_and_sends_nothing()
+    {
+        using var client = new CancellationTokenSource();
+        Players(1, 2);
+        _editor.GetOfferedActionsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Set(PlayerMenuAction.OfferTrial));
+        TrialMenu(1);
+        TrialMenu(2);
+        _editor.GetMenuAsync(2, PlayerMenuAction.OfferTrial, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            client.Cancel();
+            return TrialEntries();
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _trials.OfferAsync([1, 2], weeks: 2, expectedPlayers: 2, apply: true, client.Token));
+
+        await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);
+    }
+
+    [Fact]
+    public async Task Cancelled_after_the_first_player_that_one_finishes_and_the_rest_isnt_sent()
+    {
+        using var client = new CancellationTokenSource();
+        Players(1, 2);
+        _editor.GetOfferedActionsAsync(1, Arg.Any<CancellationToken>())
+            .Returns(Set(PlayerMenuAction.OfferTrial), Set(PlayerMenuAction.WithdrawOffer));
+        _editor.GetOfferedActionsAsync(2, Arg.Any<CancellationToken>()).Returns(Set(PlayerMenuAction.OfferTrial));
+        TrialMenu(1);
+        TrialMenu(2);
+        _editor.RunMenuEntryAsync(1, PlayerMenuAction.OfferTrial, Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                client.Cancel();
+                return Task.FromResult<ScoutedPlayer?>(null);
+            });
+
+        var trials = (await _trials.OfferAsync([1, 2], weeks: 2, expectedPlayers: 2, apply: true, client.Token)).Value;
+
+        Assert.Equal(1, Assert.Single(trials.Players).PlayerId);
+        Assert.Contains("cancelled after 1 of 2", Assert.Single(trials.Notes));
+        await _editor.DidNotReceive().RunMenuEntryAsync(2, Arg.Any<PlayerMenuAction>(), Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>());
+        await _editor.Received(1).RunMenuEntryAsync(1, PlayerMenuAction.OfferTrial, Arg.Any<IReadOnlyList<int>>(), Arg.Is<CancellationToken>(token => !token.CanBeCanceled));
+    }
+
+    [Fact]
+    public async Task Cancelled_during_the_last_player_it_still_logs_what_was_written()
+    {
+        using var client = new CancellationTokenSource();
+        var logger = new RecordingLogger<TrialsService>();
+        var trials = new TrialsService(_editor, logger);
+        Players(1);
+        _editor.GetOfferedActionsAsync(1, Arg.Any<CancellationToken>())
+            .Returns(Set(PlayerMenuAction.OfferTrial), Set(PlayerMenuAction.WithdrawOffer));
+        TrialMenu(1);
+        _editor.RunMenuEntryAsync(1, PlayerMenuAction.OfferTrial, Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                client.Cancel();
+                return Task.FromResult<ScoutedPlayer?>(null);
+            });
+
+        var result = (await trials.OfferAsync([1], weeks: 2, expectedPlayers: 1, apply: true, client.Token)).Value;
+
+        Assert.True(Assert.Single(result.Players).Applied);
+        var (level, message) = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, level);
+        Assert.Contains("trials was cancelled", message);
+        Assert.Contains("Player 1", message);
+    }
+
+    [Fact]
     public async Task An_ended_trial_still_listed_is_skipped_as_leaving()
     {
         Players(1);
@@ -139,14 +211,19 @@ public class TrialsServiceTests
     // The game's trial menu: one entry, with the lengths one week to four below it.
     private void TrialMenu(int playerId)
     {
-        _editor.GetMenuAsync(playerId, PlayerMenuAction.OfferTrial, Arg.Any<CancellationToken>()).Returns(new List<MenuEntry>
-        {
+        _editor.GetMenuAsync(playerId, PlayerMenuAction.OfferTrial, Arg.Any<CancellationToken>()).Returns(TrialEntries());
+    }
+
+    private static List<MenuEntry> TrialEntries()
+    {
+        return
+        [
             new()
             {
                 Label = "Offer trial",
                 Children = Enumerable.Range(1, 4).Select(weeks => new MenuEntry { Label = $"{weeks} weeks", CanRun = true }).ToList()
             }
-        });
+        ];
     }
 
     private static HashSet<PlayerMenuAction> Set(params PlayerMenuAction[] actions)

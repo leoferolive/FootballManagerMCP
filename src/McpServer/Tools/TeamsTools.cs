@@ -51,13 +51,14 @@ public static class TeamsTools
                      "defending) or wasn't asked for. Under 90 minutes only 'usage' comes, and below ~900 minutes a rate " +
                      "still misleads. Adds about 0.15 KB per player per group (all eight: about 40 KB for a squad of " +
                      "40-46), so ask only for the groups the question needs. Leave empty for none.")]
-        List<StatGroup>? statGroups = null)
+        List<StatGroup>? statGroups = null,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var query = string.Join('&', (statGroups ?? []).Select(group => $"statGroups={group.ToString().ToLowerInvariant()}"));
 
-        var response = await http.GetAsync($"/api/v1/teams/{Uri.EscapeDataString(team)}?{query}");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync($"/api/v1/teams/{Uri.EscapeDataString(team)}?{query}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 }
