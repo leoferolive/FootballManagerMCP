@@ -8,7 +8,8 @@ namespace McpServer;
 
 /// <summary>
 /// Turns "the API isn't running" into an answer the model can act on: a 503 saying what to start, rather than a
-/// connection error that fails the tool call without a word on why. A request that outlives its timeout
+/// connection error that fails the tool call without a word on why. An answer cut off mid-body is a 502 that says so
+/// (the API is running). A request that outlives its timeout
 /// (reads and writes have separate ones) becomes a 504 saying so, and warning that a write may have been applied in part.
 /// </summary>
 public sealed class ApiUnreachableHandler : DelegatingHandler
@@ -49,12 +50,30 @@ public sealed class ApiUnreachableHandler : DelegatingHandler
         using var timeout = new CancellationTokenSource(limit);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
 
+        // Kept outside the try so that a body that fails to arrive can still be disposed, whatever ends the call.
+        HttpResponseMessage? response = null;
+
         try
         {
             // The body counts too: HttpClient would buffer it after this returns, outside the timeout.
-            var response = await base.SendAsync(request, linked.Token);
+            response = await base.SendAsync(request, linked.Token);
             await response.Content.LoadIntoBufferAsync(linked.Token);
             return response;
+        }
+        catch (HttpRequestException exception) when (response is not null)
+        {
+            // The API answered, then the connection dropped while its body was being read: it is running, so don't say
+            // otherwise. A write got through to it and may have been applied, in whole or in part.
+            response.Dispose();
+
+            var writeWarning = isRead
+                ? ""
+                : " This was a write and the API received it, so the game may have applied it, in whole or in part: " +
+                  "read the current state (get_tactics, get_training, ...) before repeating it.";
+
+            return Problem(request, HttpStatusCode.BadGateway,
+                $"The Football Manager API's answer from {request.RequestUri?.GetLeftPart(UriPartial.Authority)} was cut off.",
+                "The connection dropped while the response was being read. " + exception.Message + writeWarning);
         }
         catch (HttpRequestException exception)
         {
@@ -70,10 +89,18 @@ public sealed class ApiUnreachableHandler : DelegatingHandler
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
+            response?.Dispose();
+
             return Problem(request, HttpStatusCode.GatewayTimeout,
                 $"The Football Manager API didn't answer within {Describe(limit)}.",
                 "If this was a write (set_tactic, set_training, ...), the game may have applied part of it: read the " +
                 "current state (get_tactics, get_training, ...) before repeating it.");
+        }
+        catch
+        {
+            // The client's cancellation (or anything else) propagates, without leaking a half-read response.
+            response?.Dispose();
+            throw;
         }
     }
 
