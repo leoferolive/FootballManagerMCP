@@ -110,7 +110,11 @@ public class OwnTeamTests
         await Assert.ThrowsAsync<GameUnavailableException>(() => OwnTeam.RestoreAsync(_bridge));
         _game.Clear();
 
+        // The game holds the first attempt until all three have started, as when it's frozen: otherwise the first can
+        // fail before the others arrive, and those then rightly try again.
+        _game.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var reads = new[] { ReadAsync(), ReadAsync(), ReadAsync() };
+        _game.Hold.SetResult();
 
         foreach (var read in reads)
         {
@@ -214,6 +218,7 @@ public class OwnTeamTests
         public List<HttpMethod> Methods { get; } = [];
         public bool Failing { get; set; }
         public bool FailRestoreOnly { get; set; }
+        public TaskCompletionSource? Hold { get; set; }
 
         public void Clear()
         {
@@ -230,6 +235,11 @@ public class OwnTeamTests
             }
 
             await Task.Yield();
+
+            if (Hold is { } hold)
+            {
+                await hold.Task;
+            }
 
             var path = request.RequestUri.PathAndQuery;
 
