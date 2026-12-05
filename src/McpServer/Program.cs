@@ -1,4 +1,5 @@
 using McpServer;
+using ModelContextProtocol.Protocol;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -17,7 +18,7 @@ builder.Services.AddHttpClient("FootballManagerApi", c =>
 }).AddHttpMessageHandler<ApiUnreachableHandler>();
 
 builder.Services
-    .AddMcpServer()
+    .AddMcpServer(o => o.ServerInfo = new Implementation { Name = "McpServer", Version = BuildInfo.Version })
     .WithStdioServerTransport()
     .WithToolsFromAssembly();
 
