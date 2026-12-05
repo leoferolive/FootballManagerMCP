@@ -46,6 +46,20 @@ public class DisplayTextParsingTests
     [InlineData("14 joueurs", 14)]
     [InlineData("0 jogadores", 0)]
     [InlineData("Jogadores: 7", 7)] // synthetic: not a text seen from the game, only the digits-after-words edge
+    [InlineData("12", 12)]
+    [InlineData("1.234 jogadores", 1234)]
+    [InlineData("1,234 players", 1234)]
+    [InlineData("1 234 joueurs", 1234)]
+    [InlineData("1\u00A0234 joueurs", 1234)]
+    [InlineData("1\u202F234 joueurs", 1234)]
+    [InlineData("1\u2009234 joueurs", 1234)]
+    [InlineData("1'234 jogadores", 1234)] // Swiss
+    [InlineData("1\u2019234 jogadores", 1234)]
+    [InlineData("12.345.678 jogadores", 12345678)]
+    [InlineData("1234 players", 1234)]
+    [InlineData("1.5 jogadores", 1)] // a decimal is not a thousands group: only exactly three digits after the separator are
+    [InlineData("2,5 players", 2)]
+    [InlineData("1.2345 jogadores", 1)]
     public void A_shortlists_size_is_the_first_number_in_its_text(string count, int expected)
     {
         Assert.Equal(expected, Shortlist(count).Players);
