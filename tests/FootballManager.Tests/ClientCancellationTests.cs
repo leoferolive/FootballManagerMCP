@@ -54,9 +54,18 @@ public class ClientCancellationTests
         using var client = Client(new SlowBodyHandler());
         using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 
-        using var response = await client.GetAsync("/api/v1/squad", HttpCompletionOption.ResponseHeadersRead, cancel.Token);
+        // The default path (ResponseContentRead): the body is read inside the handler, under the cancellation.
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync("/api/v1/squad", cancel.Token));
+    }
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => response.ReadContentOrError(cancel.Token));
+    [Fact]
+    public async Task A_body_that_stalls_past_the_timeout_is_a_504()
+    {
+        using var client = Client(new SlowBodyHandler(), read: TimeSpan.FromMilliseconds(100));
+
+        using var response = await client.GetAsync("/api/v1/squad");
+
+        Assert.Equal(HttpStatusCode.GatewayTimeout, response.StatusCode);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using FluentResults;
+using Microsoft.Extensions.Logging;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
@@ -19,7 +20,7 @@ public interface ITacticEditingService
 // resets the mentality and team instructions), mentality, team instructions, formations (which redo the lineup), and
 // last the lineup: picks, position moves, roles, player instructions. Each stage plans from what the game holds after
 // the one before, so a dry run can only plan what it can see. The first failed write stops the edit.
-public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditingService
+public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEditingService>? logger = null) : ITacticEditingService
 {
     public const int SlotCount = 3;
     public const int LineupSize = 11;
@@ -79,6 +80,12 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
                 // the error.
                 edit.Notes.Add($"The game stopped answering partway ({exception.Message}). The steps marked Done were " +
                                "applied, the others weren't: check get_tactics before trying again.");
+            }
+
+            if (cancellationToken.IsCancellationRequested && edit.AnyDone)
+            {
+                CancelledWrites.Log(logger, "set_tactic",
+                    edit.Steps.Select(step => $"{step.Action} {step.Subject} {step.To}: {step.Status}"), edit.Notes);
             }
 
             return Result.Ok(edit);
@@ -384,7 +391,8 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
         CancellationToken cancellationToken)
     {
         // Writes never take the request's token: one that has started finishes (the game bounds it with its own
-        // timeout), so cancelling can't leave a single property half written. Cancellation is honoured between steps.
+        // timeout, 60 s by default plus the slot-switch polling, so the API's one-request lock can stay held ~65 s after a
+        // cancel), so cancelling can't leave a single property half written. Cancellation is honoured between steps.
         private static CancellationToken WriteToken => CancellationToken.None;
 
         private bool _stopped;

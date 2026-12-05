@@ -550,7 +550,7 @@ Toda falha da API (parâmetro inválido, partida inexistente, jogo fechado, API 
 resultado com `isError: true` e uma mensagem curta. O SDK acrescenta o prefixo `An error occurred invoking '<tool>': `,
 então o cliente vê, por exemplo, `An error occurred invoking 'get_role_fit': Invalid parameters - position: Unknown
 position 'XX'...` ou `An error occurred invoking 'get_match': No match was played on 1900-01-01. Use a date listed by
-get_matches.`. Se uma chamada passar de 3 minutos, ou a API cair no meio de uma escrita, a mensagem avisa que a escrita
+get_matches.`. Se uma chamada passar do limite (3 minutos para leituras, 10 para escritas), ou a API cair no meio de uma escrita, a mensagem avisa que a escrita
 pode ter sido aplicada em parte: confira o estado com `get_tactics`, `get_training` ou `get_scouting` (depois de
 escritas longas de olheiros) antes de repetir.
 
@@ -558,16 +558,20 @@ escritas longas de olheiros) antes de repetir.
 
 Cancelar uma chamada no cliente repassa o cancelamento até a API e o jogo (o servidor MCP passa o `CancellationToken`
 da ferramenta ao `HttpClient`). O cancelamento nunca vira o erro de timeout: o cliente só vê a mensagem de "a API não
-respondeu em N minutos" quando o limite do servidor MCP estourou de fato (3 minutos para leituras e, em separado, 3
+respondeu em N minutos" quando o limite do servidor MCP estourou de fato (3 minutos para leituras e, em separado, 10
 minutos para escritas).
 
 - **Leituras e simulações (`apply=false`)**: cancelam a qualquer momento e não mudam nada no jogo.
 - **Escritas (`apply=true`) antes da primeira alteração**: cancelam sem escrever nada.
 - **Escritas depois da primeira alteração** (`set_tactic`, `set_training`): a alteração em andamento termina, para que
-  nenhuma propriedade fique pela metade, e a API para entre um passo e o próximo. Os passos que já tinham sido aplicados
+  nenhuma propriedade fique pela metade (o jogo limita cada escrita ao seu próprio timeout, 60 s por padrão, então a
+  trava de uma requisição por vez da API pode ficar presa por cerca de 65 s depois do cancelamento), e a API para entre um passo e o próximo. Os passos que já tinham sido aplicados
   continuam aplicados e os restantes ficam como `Skipped`; como o cliente já desistiu da chamada, esse relatório não
   chega a ele, então confira o estado com `get_tactics` ou `get_training` antes de repetir.
-- `offer_trials`, `end_trials` e as ferramentas de olheiros ainda param no meio de um jogador/passo ao cancelar.
+- `offer_trials`, `end_trials` e `scout_team` seguem a mesma regra por jogador: o jogador em andamento termina e os
+  seguintes não são enviados. Escritas de um passo só (`create_recruitment_focus`, `remove_recruitment_focus`,
+  `create_shortlist`, `scout_player`, `shortlist_player`) cancelam antes de começar ou terminam.
+- Quando o cancelamento chega depois de escritas, a API registra um aviso (`LogWarning`) com os passos aplicados.
 - Ainda não há notificações de progresso (`notifications/progress`) para escritas longas.
 
 O servidor usa o SDK C# do MCP (`ModelContextProtocol`) 2.4.0 e aceita os protocolos 2024-11-05, 2025-03-26,

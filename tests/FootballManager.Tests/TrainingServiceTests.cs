@@ -166,6 +166,23 @@ public class TrainingServiceTests
     }
 
     [Fact]
+    public async Task Cancelled_during_the_confirmation_read_says_all_changes_were_sent()
+    {
+        using var client = new CancellationTokenSource();
+        _game.GetTrainingAsync(Arg.Any<CancellationToken>()).Returns(
+            _ => Training(),
+            _ =>
+            {
+                client.Cancel();
+                throw new OperationCanceledException(client.Token);
+            });
+
+        var changes = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Keeper, Focus = 31 }]), apply: true, client.Token)).Value;
+
+        Assert.Contains(changes.Notes, note => note.Contains("all 1 changes were sent"));
+    }
+
+    [Fact]
     public async Task Cancelled_before_the_first_change_it_cancels_and_sends_nothing()
     {
         using var client = new CancellationTokenSource();

@@ -20,10 +20,12 @@ public sealed class ApiUnreachableHandler : DelegatingHandler
     public static readonly TimeSpan ReadTimeout = TimeSpan.FromMinutes(3);
 
     /// <summary>
-    /// How long a write may take. A whole tactic written to the game, one step after another, takes up to a minute
-    /// or two; writes get their own limit so that tuning one never shortens the other.
+    /// How long a write may take, counting the wait for the API's one-request lock. A tactic written step by step takes
+    /// a minute or two, and trials or scouting for up to 50 players take longer; a write that outlives it is stopped
+    /// between steps by the API (the cancellation ends it safely), so the limit can be generous. Separate from the
+    /// read limit so that tuning one never shortens the other.
     /// </summary>
-    public static readonly TimeSpan WriteTimeout = TimeSpan.FromMinutes(3);
+    public static readonly TimeSpan WriteTimeout = TimeSpan.FromMinutes(10);
 
     // Plain text for the model to read: apostrophes as they are, not escaped as '.
     private static readonly JsonSerializerOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -49,7 +51,10 @@ public sealed class ApiUnreachableHandler : DelegatingHandler
 
         try
         {
-            return await base.SendAsync(request, linked.Token);
+            // The body counts too: HttpClient would buffer it after this returns, outside the timeout.
+            var response = await base.SendAsync(request, linked.Token);
+            await response.Content.LoadIntoBufferAsync(linked.Token);
+            return response;
         }
         catch (HttpRequestException exception)
         {
