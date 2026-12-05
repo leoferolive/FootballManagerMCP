@@ -63,6 +63,20 @@ public class TeamsBridgeClientTests
     }
 
     [Fact]
+    public async Task A_cup_teams_squad_is_read_with_the_fixture_list_sized_as_when_it_was_listed()
+    {
+        await _teams.GetCompetitionTeamsAsync();
+        _game.Requests.Clear();
+
+        await _teams.GetSquadAsync(9);
+
+        var request = Assert.Single(_game.Requests);
+        Assert.Contains("list=Club.MainTeam.FixtureList[0].Competition.TeamList[2].Players", request, StringComparison.Ordinal);
+        Assert.Contains("PreviousAmount", request, StringComparison.Ordinal);
+        Assert.Contains("FutureAmount", request, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_team_the_game_never_listed_is_refused()
     {
         await Assert.ThrowsAsync<ArgumentException>(() => _teams.GetSquadAsync(404));

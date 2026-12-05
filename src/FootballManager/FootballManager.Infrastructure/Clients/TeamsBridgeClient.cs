@@ -178,6 +178,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
     }
 
     // One read: the squad's rows with every stat group, from the club's main team (no team context, so nothing to put back).
+    // The fixture list is sized as when the team was listed: a cup team's path goes through the user's fixtures by index.
     public async Task<List<Player>> GetSquadAsync(int teamId, CancellationToken cancellationToken = default)
     {
         if (!_teams.ContainsKey(teamId))
@@ -192,6 +193,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         var groups = Enum.GetValues<PlayerStatGroup>();
         var squad = await bridge.GetListAsync<BridgePlayerDto>(
             (onGame ? BridgeQuery.FromGame() : BridgeQuery.FromHuman())
+                .FixtureWindow()
                 .List($"{path}.{TeamConstants.Players}")
                 .Props([GameConstants.UniqueId, GameConstants.Name, GameConstants.PositionMask, .. PlayerStatConstants.PathsFor(groups)]),
             cancellationToken,
