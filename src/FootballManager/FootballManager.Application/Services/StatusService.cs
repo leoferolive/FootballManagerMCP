@@ -16,7 +16,7 @@ public interface IStatusService
     GameStatus BusyStatus();
 }
 
-public class StatusService(IStatusGameClient gameClient) : IStatusService
+public class StatusService(IStatusGameClient gameClient, KnownGameVersions knownVersions) : IStatusService
 {
     // The Continue button's state while the game works through the days.
     private const string ProcessingState = "Processing";
@@ -48,6 +48,12 @@ public class StatusService(IStatusGameClient gameClient) : IStatusService
         }
 
         var compatibility = CompatibilityOf(readings, warnings);
+
+        // A settings typo leaves the user's build unknown; saying so lets the model explain why.
+        if (knownVersions.Problems.Count > 0)
+        {
+            warnings.Add($"KnownGameVersions configuration problems: {string.Join(" ", knownVersions.Problems)}");
+        }
 
         if (readings.Unanswered.Count > 0)
         {
@@ -85,7 +91,7 @@ public class StatusService(IStatusGameClient gameClient) : IStatusService
         }
     }
 
-    private static CompatibilityStatus? CompatibilityOf(GameReadings readings, List<string> warnings)
+    private CompatibilityStatus? CompatibilityOf(GameReadings readings, List<string> warnings)
     {
         if (readings.Plugin.Reachable is not true)
         {
@@ -101,7 +107,7 @@ public class StatusService(IStatusGameClient gameClient) : IStatusService
             return new CompatibilityStatus { GameVersionKnown = false, Note = "version unreadable" };
         }
 
-        var known = KnownGameVersions.Find(version);
+        var known = knownVersions.Find(version);
 
         if (known is null)
         {
@@ -112,6 +118,11 @@ public class StatusService(IStatusGameClient gameClient) : IStatusService
                 GameVersionKnown = false,
                 Note = $"{version}: not tried yet."
             };
+        }
+
+        if (!known.ReadsTested)
+        {
+            warnings.Add("Reads haven't been tested on this game version: answers may be wrong.");
         }
 
         if (!known.WritesTested)

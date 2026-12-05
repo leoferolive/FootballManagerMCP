@@ -15,7 +15,7 @@ namespace FootballManager.Infrastructure.Clients;
 // short: a closed game, a plugin that doesn't answer or a game too busy to answer (a processing Continue keeps its
 // main thread) leave that part out instead of failing the whole status. It uses the plugin's HTTP client directly
 // because /status is text, not JSON, and because the other clients' errors would make this one fail.
-internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, ILogger<StatusBridgeClient> logger) : IStatusGameClient
+internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, ILogger<StatusBridgeClient> logger, OwnTeamState ownTeamState) : IStatusGameClient
 {
     // The continue root isn't one of BridgeQuery's: the Continue button's own state.
     private static readonly string ContinueQuery = $"/get?root={StatusConstants.ContinueRoot}&props={StatusConstants.ContinueState}";
@@ -62,9 +62,14 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
     {
         var date = TryGetAsync<BridgeGameDateDto>(http, BridgeQuery.FromGame().Props([StatusConstants.GameDate]).ToString(), cancellationToken);
         var flow = TryGetAsync<BridgeContinueDto>(http, ContinueQuery, cancellationToken);
-        var career = TryGetAsync<BridgeCareerDto>(
-            http, BridgeQuery.FromHuman().Props([StatusConstants.TeamName, StatusConstants.NextFixture, StatusConstants.LiveMatch]).ToString(),
-            cancellationToken);
+
+        // The career is read from the human team: while the game may be on another team (a team read couldn't put the
+        // user's back), it isn't read at all, so no team or live match is reported (fails closed).
+        var career = ownTeamState.IsLost
+            ? Task.FromResult<BridgeRecordDto<BridgeCareerDto>?>(null)
+            : TryGetAsync<BridgeCareerDto>(
+                http, BridgeQuery.FromHuman().Props([StatusConstants.TeamName, StatusConstants.NextFixture, StatusConstants.LiveMatch]).ToString(),
+                cancellationToken);
 
         await Task.WhenAll(date, flow, career);
 

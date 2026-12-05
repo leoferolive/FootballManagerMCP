@@ -26,6 +26,7 @@ public static class ServiceCollectionExtensions
             }
         });
 
+        services.AddSingleton<OwnTeamState>();
         services.AddScoped<GameBridge>();
         services.AddSingleton<RemovedFocusLog>();
         services.AddSingleton<SearchPositions>();
