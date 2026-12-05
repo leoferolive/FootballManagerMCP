@@ -65,6 +65,9 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
 
         try
         {
+            // A dry run asks too: a plan whose ids the game lacks would promise what applying refuses.
+            await gameClient.EnsureWritableAsync(cancellationToken);
+
             var training = await gameClient.GetTrainingAsync(cancellationToken);
             var changes = new TrainingChanges { Applied = apply };
             errors = Plan(edits, training, changes);

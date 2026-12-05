@@ -20,6 +20,16 @@ public class ScoutTeamTests
     }
 
     [Fact]
+    public async Task A_dry_run_fails_like_applying_when_the_game_lacks_an_id()
+    {
+        _editor.EnsurePlayerMenuWritableAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new GameIncompatibleException("The game has no \"X\"."));
+
+        await Assert.ThrowsAsync<GameIncompatibleException>(
+            () => _editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: null, apply: false));
+        await _editor.DidNotReceiveWithAnyArgs().GetTeamPlayersAsync(default);
+    }
+
+    [Fact]
     public async Task Applying_needs_the_count_the_user_agreed_to()
     {
         var result = await _editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: null, apply: true);

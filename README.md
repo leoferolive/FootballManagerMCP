@@ -211,7 +211,8 @@ O repositório também traz duas **skills** para o Claude, que conduzem o modelo
   jogo e a API registra um aviso no log (`Different`); se o plugin não responde, vale o número do código, sem
   verificação (`NotChecked`). Se o jogo responde e **não tem** o nome (`NotFound`, inclusive um nome que dois ids
   compartilham), as alterações que dependem dele (menu do jogador e treino) são recusadas com 422, pedindo para rodar
-  o relatório: o número do código não é confiável. O resumo aparece em `compatibility.ids` do `get_game_status`
+  o relatório: o número do código não é confiável. A simulação (`apply: false`) faz a mesma conferência e também falha
+  com 422, em vez de prometer um plano que a aplicação recusaria. O resumo aparece em `compatibility.ids` do `get_game_status`
   (`ok`, `divergent` ou `unverified`, com `compatibility.idProblems` e um aviso; consultado em até 5 segundos, como as
   outras leituras do status) e o detalhe, id por id, em `GET /api/v1/compatibility` (somente leitura). Ids que o jogo
   não nomeia (ids das estatísticas de competição, `DragDropExtraData3`, `Holidays`, o evento `1001` do calendário de
@@ -908,6 +909,8 @@ pull request: o CI (a compilação e os testes) precisa passar, e um mantenedor 
   `tools/list`, e o teste de snapshot (`McpProtocolSnapshotTests`) falha de propósito (as descrições ficam de fora).
   Regenere a fixture com `MCPFM_UPDATE_SNAPSHOTS=1 dotnet test tests/FootballManager.Tests`, revise o diff de
   `tests/FootballManager.Tests/Fixtures/tools-list.json` e inclua-o no pull request.
+  O teste roda o build completo do McpServer, copiado da saída do próprio projeto referenciado para `mcp-server/`;
+  isso funciona também com `--artifacts-path`. O build falha se o `McpServer.dll` não existir; como a cópia vem da saída que o próprio build acabou de gerar, não há binário antigo de outro build.
 - Uma mudança no plugin, ou em como uma ferramenta chega ao jogo, só pode ser verificada dentro do jogo: diga no pull
   request o que você testou, e em qual versão do jogo.
 - Siga o código ao redor: Mapster para todo mapeamento, um tipo por arquivo, chaves em todo `if`, e comentários que
