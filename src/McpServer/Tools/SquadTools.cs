@@ -6,7 +6,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class SquadTools
 {
-    [McpServerTool(Name = "get_squad")]
+    [McpServerTool(Name = "get_squad", Title = "Squad", ReadOnly = true, OpenWorld = false)]
     [Description("Get the user's first-team squad from their running Football Manager 27 save, read live from the game. " +
                  "For each player: FM id, name, age, positions, best role, personality, morale, condition (%, absent " +
                  "while injured), match sharpness (%), injury status, average rating this season, and the statuses the " +

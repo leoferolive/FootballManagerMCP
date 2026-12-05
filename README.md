@@ -108,6 +108,10 @@ Nomes e rótulos vêm no idioma de exibição do jogo (confirmado com o jogo em 
 funções também vêm com as chaves em inglês do jogo (`CentreForward`, `MuchHigherTempo`), que é o que o `set_tactic`
 recebe.
 
+Todas as ferramentas declaram *anotações MCP* (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) e
+um título, que o `tools/list` devolve ao cliente. Veja a classificação em [Segurança](#segurança).
+
+
 O repositório também traz uma **skill** para o Claude, `skills/fm-tactical-analysis`, que conduz o modelo por uma
 análise tática completa e um plano de jogo com essas ferramentas (veja o
 [passo 8](#8-opcional-instalar-a-skill-de-análise-tática)).
@@ -123,6 +127,21 @@ análise tática completa e um plano de jogo com essas ferramentas (veja o
 - **Leituras não alteram o seu jogo.** Duas pequenas exceções: o `search_database` digita o texto na caixa de busca do
   jogo, e o `get_team` torna por um instante o time que ele lê o time atual do jogo, e depois volta para o seu. A API
   atende uma requisição por vez, então nada mais lê ou escreve enquanto outro time é o atual.
+- **As ferramentas declaram o que fazem ao cliente.** Cada ferramenta leva anotações MCP, então um cliente pode liberar
+  sozinho as leituras e pedir a sua confirmação nas alterações. São *dicas*: o cliente pode ignorá-las, então elas não
+  substituem a regra de confirmar antes de `apply: true`. A anotação vale para a ferramenta inteira, não para cada
+  chamada, e por isso descreve o pior caso: toda ferramenta com `apply` é marcada como não somente leitura, mesmo que
+  a chamada padrão seja uma simulação. Todas têm `openWorldHint: false` (o domínio é o seu save local).
+
+  | Ferramentas | Somente leitura | Destrutiva | Idempotente | Motivo |
+  |---|---|---|---|---|
+  | `get_*` (14, com `get_team`) e `search_database` | sim | | | Não alteram o save. `get_team` e `search_database` mexem só em estado de tela, como descrito acima |
+  | `set_tactic`, `set_training` | não | sim | sim | Sobrescrevem o slot, o XI e as sessões; repetir leva ao mesmo estado |
+  | `run_player_search` | não | sim | sim | Substitui os filtros da sua busca |
+  | `remove_recruitment_focus`, `end_trials` | não | sim | sim | Removem um foco; dispensam jogadores em teste |
+  | `shortlist_player` | não | sim | sim | Também retira jogadores da lista (`remove`) |
+  | `scout_player`, `scout_team` | não | sim | não | Gastam orçamento de observação, sem volta; repetir gasta de novo |
+  | `create_recruitment_focus`, `create_shortlist`, `offer_trials` | não | não | não | Só acrescentam; repetir duplica ou falha por nome repetido |
 - **Toda alteração é primeiro uma simulação.** As ferramentas que alteram algo (`set_tactic`, `run_player_search`,
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
   `create_shortlist`, `offer_trials`, `end_trials`, `set_training`) apenas verificam e descrevem a alteração, a menos

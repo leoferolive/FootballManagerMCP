@@ -6,7 +6,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class TeamsTools
 {
-    [McpServerTool(Name = "get_team")]
+    [McpServerTool(Name = "get_team", Title = "Team scouting report", ReadOnly = true, OpenWorld = false)]
     [Description("Get a scouting report on any team of the user's league, or of a competition the user plays in this " +
                  "season (European competitions, cups), or on any club in the world found with search_database (by " +
                  "its id: a club result's id, or a person's clubId), read live from the game. Returns, from the team's competitive " +

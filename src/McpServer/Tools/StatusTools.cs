@@ -6,7 +6,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class StatusTools
 {
-    [McpServerTool(Name = "get_game_status", ReadOnly = true, Idempotent = true)]
+    [McpServerTool(Name = "get_game_status", Title = "Game status", ReadOnly = true, OpenWorld = false)]
     [Description("Get the state of the game and the bridge, changing nothing. Call it at the start of the conversation " +
                  "and before any change. Says whether the plugin answers (plugin.reachable), the game's and the " +
                  "plugin's versions, whether a save is loaded (save.loaded, save.loading, save.name), the in-game " +

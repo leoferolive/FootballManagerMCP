@@ -7,7 +7,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class TacticsTools
 {
-    [McpServerTool(Name = "get_tactics")]
+    [McpServerTool(Name = "get_tactics", Title = "Tactics", ReadOnly = true, OpenWorld = false)]
     [Description("Get the user's tactics from their running Football Manager 27 save, read live from the game without " +
                  "changing anything. Returns the three tactic slots (numbered 1-3 as in the game: name, which one is " +
                  "active, and the game's own 'tactical effectiveness' assessment of each: overall, player ability with " +
@@ -30,7 +30,7 @@ public static class TacticsTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "get_role_fit")]
+    [McpServerTool(Name = "get_role_fit", Title = "Role fit", ReadOnly = true, OpenWorld = false)]
     [Description("For one position, list every role the game offers there (in or out of possession) with its key, " +
                  "the attributes each role relies on most, and the squad players the game rates best in it (0-20, the " +
                  "game's stars, 20 = five stars). Players who can't play the position at all are left out. Use it to " +
@@ -56,7 +56,7 @@ public static class TacticsTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "get_tactic_options")]
+    [McpServerTool(Name = "get_tactic_options", Title = "Tactic options", ReadOnly = true, OpenWorld = false)]
     [Description("List everything a tactic can be set to in the running game, read live without changing anything: " +
                  "tactical styles, mentalities, the formations the game offers for each phase, every team instruction " +
                  "with its options and the active tactic's current choice, the player instruction groups of each " +
@@ -74,7 +74,7 @@ public static class TacticsTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "set_tactic")]
+    [McpServerTool(Name = "set_tactic", Title = "Set tactic", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Create or change a tactic in one of the user's three tactic slots in the running game, by key (see " +
                  "get_tactic_options, get_role_fit, get_tactics and get_squad). Anything left out stays as it is. " +
                  "By default this is a dry run: it checks every key and returns the planned steps without changing " +
