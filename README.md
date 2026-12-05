@@ -425,9 +425,10 @@ Com o jogo aberto, o seu save carregado e a API iniciada, peça ao seu assistent
 
 1. Feche o jogo e compile o plugin de novo (passo 4).
 2. Reinicie a API: pare e rode o `dotnet run` de novo, ou rode de novo `docker compose up -d --build footballmanager-api`.
+   Com a Opção A2, pare a API, feche o Claude Desktop (bandeja) e as sessões do Claude Code e rode
+   `.\scripts\publish.ps1` de novo (republica API e servidor MCP); com a A3, baixe os zips da nova release.
 3. Reconecte o servidor MCP no seu cliente (no Claude Code: `/mcp`, depois reconecte o `football-manager`). Se você usa
-   `--no-build` (Claude Code, Claude Desktop, Codex), rode `dotnet build src\McpServer` antes. Com o executável
-   publicado, rode `.\scripts\publish.ps1` de novo (passo 6, Opção A2).
+   `--no-build`, rode `dotnet build src\McpServer` antes.
 
 **Depois de uma atualização do jogo:** o BepInEx gera de novo os assemblies de interop na próxima abertura, o que leva
 alguns minutos outra vez. Depois feche o jogo e compile o plugin de novo (passo 4). Uma atualização do jogo pode mudar
@@ -564,17 +565,16 @@ O contêiner chega ao jogo por `host.docker.internal`, e o plugin só responde a
 O `docker-compose.yml` configura as duas coisas; mantenha essas duas linhas se for editá-lo.
 
 **O seu cliente não lista as ferramentas, ou estoura o tempo limite ao iniciar o servidor**
-Compile o servidor MCP antes (`dotnet build src\McpServer`), use `--no-build` no `dotnet run`, confira o caminho na configuração do seu cliente e depois
-reconecte ou reinicie o cliente. No Claude Desktop, use o caminho completo do `dotnet.exe`, confira se está editando o
+Compile o servidor MCP antes (`dotnet build src\McpServer`), use `--no-build` no `dotnet run` (ou registre o
+`McpServer.exe` publicado, passo 7), confira o caminho na configuração do seu cliente e depois reconecte ou reinicie o
+cliente. No Claude Desktop, use o caminho completo do `dotnet.exe`, confira se está editando o
 arquivo de configuração certo (a versão da Microsoft Store usa outro caminho) e feche o app pela bandeja do sistema
 antes de abrir de novo (veja o [passo 7](#7-conectar-o-seu-cliente-de-ia)).
 
 **`dotnet test` ou `dotnet build` falha com MSB3027 / MSB3021 (arquivo bloqueado)**
 A API (ou o servidor MCP) está rodando a partir de `bin\Debug` e mantém as DLLs bloqueadas, então o MSBuild não
 consegue sobrescrevê-las. Pare a API (e feche as sessões que usam o servidor MCP via `dotnet run`) e rode de novo, ou
-rode a API pelo executável publicado (passo 6, Opção A2/A3), que não usa o `bin`. Também dá para desviar a saída:
-`dotnet test tests\FootballManager.Tests --artifacts-path C:\Temp\mcpfm-artifacts` (os `VersionTests` funcionam com
-`--artifacts-path`).
+rode a API pelo executável publicado (passo 6, Opção A2/A3) ou pelo Docker (Opção B), que não usam o `bin`.
 
 **Porta já em uso**
 Mude a porta do plugin no `mcpfm.bridge.cfg` e o `InfrastructureSettings__GameBridgeBaseUrl` para combinar.
@@ -639,12 +639,13 @@ as ferramentas.
   `Plugin.cs` (uma constante, exigida pelo atributo do BepInEx, que deve ser igual ao `VersionPrefix`). Os testes
   derivam o resto sozinhos e falham se os dois divergirem. Depois faça o commit e crie a tag: o workflow de release usa
   o nome da tag como versão (`-p:Version=`) e falha se ela não for igual a `VersionPrefix[-VersionSuffix]`.
-- **Testes:** `dotnet test tests/FootballManager.Tests` (se a API estiver rodando de `bin\Debug` e der MSB3027, veja
-  [Solução de problemas](#solução-de-problemas)) cobre os mapeamentos, a lógica de futebol (pareamento da
+- **Testes:** `dotnet test tests/FootballManager.Tests` cobre os mapeamentos, a lógica de futebol (pareamento da
   escalação, substituições, posições, busca de times) e os serviços contra clientes de jogo falsos: travas de
   contagem, itens pulados, execuções parciais, verificações do banco de reservas, e se as gravações chegam ao plugin do
   jeito que ele exige. Nada precisa do jogo. O CI (`.github/workflows/ci.yml`) compila e testa tudo menos o plugin, e
   gera a imagem Docker da API, a cada push na main e a cada pull request.
+  Se a API estiver rodando de `bin\Debug`, o build falha com MSB3027; veja
+  [Solução de problemas](#solução-de-problemas).
 
 ## Roteiro
 
