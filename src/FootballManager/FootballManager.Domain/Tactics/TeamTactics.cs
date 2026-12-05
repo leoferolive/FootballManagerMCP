@@ -1,3 +1,5 @@
+using FootballManager.Domain.Tactics.Editing;
+
 namespace FootballManager.Domain.Tactics;
 
 /// <summary>The user's tactics, read live from the running game: the three slots, and the active one in full.</summary>
@@ -7,6 +9,6 @@ public class TeamTactics
     public List<TacticSlot> Slots { get; set; } = [];
     public required ActiveTactic Active { get; set; }
 
-    /// <summary>The tactical styles the game recommends for this squad, best first.</summary>
-    public List<string> RecommendedStyles { get; set; } = [];
+    /// <summary>The tactical styles the game recommends for this squad, best first: the key set_tactic takes and the game's label.</summary>
+    public List<TacticOption> RecommendedStyles { get; set; } = [];
 }

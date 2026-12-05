@@ -23,8 +23,8 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
     // What the user's scouting can tell of another team's players, and their season.
     private static readonly string[] SquadPaths =
     [
-        GameConstants.UniqueId, GameConstants.Name, GameConstants.Age, GameConstants.Positions, GameConstants.BestRole,
-        GameConstants.IsInjured, GameConstants.AverageRating, .. GameConstants.PlayerSeasonStats
+        GameConstants.UniqueId, GameConstants.Name, GameConstants.Age, GameConstants.Positions, GameConstants.PositionMask,
+        GameConstants.BestRole, GameConstants.IsInjured, GameConstants.AverageRating, .. GameConstants.PlayerSeasonStats
     ];
 
     // Where each known team is, by id, once listed: its path, from the game root when found by the search.

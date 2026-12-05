@@ -106,7 +106,12 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 
 Nomes e rótulos vêm no idioma de exibição do jogo (confirmado com o jogo em Português de Portugal). Configurações e
 funções também vêm com as chaves em inglês do jogo (`CentreForward`, `MuchHigherTempo`), que é o que o `set_tactic`
-recebe.
+recebe. As posições seguem a mesma regra: `get_squad` traz `positions` (o texto do jogo, como `D/DA (E)`) ao lado de
+`positionCodes` (`["DL", "WBL"]`), e `get_tactics` traz, em cada posição dos slots, `inPossession` (o rótulo do jogo,
+como `MDCD (MAA)`) ao lado de `position` (o código em inglês, como `DMR`). No slot ativo o código é exato; nos outros ele
+é inferido do rótulo a partir do vocabulário do slot ativo (`positionInferred: true`: confira com o nome da
+formação) e vem `null` quando não dá para saber (por exemplo, um ala-defensivo
+que a tática ativa não usa), caso em que vale o rótulo. `recommendedStyles` é uma lista de `{ key, label }`.
 
 Todas as ferramentas declaram *anotações MCP* (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) e
 um título, que o `tools/list` devolve ao cliente. Veja a classificação em [Segurança](#segurança).
@@ -281,7 +286,8 @@ docker compose up -d --build footballmanager-api
 ```
 
 `docker compose up -d seq` adiciona o [Seq](https://datalust.co/seq), um visualizador de logs em
-<http://localhost:5342>. É opcional.
+<http://localhost:5342>. É opcional. Com a Opção A, para enviar os logs a esse Seq, defina antes de `dotnet run`:
+`$env:Seq__ServerUrl = 'http://localhost:5342'`.
 
 **Verificação:** `curl.exe http://localhost:5120/health` responde `Healthy`. Com o seu save carregado,
 `curl.exe http://localhost:5120/api/v1/squad` retorna o seu elenco em JSON.
@@ -310,12 +316,14 @@ claude mcp add --scope user football-manager -- dotnet run --project C:\Code\MCP
   "mcpServers": {
     "football-manager": {
       "command": "C:\\Program Files\\dotnet\\dotnet.exe",
-      "args": ["run", "--project", "C:\\Code\\MCPFM\\src\\McpServer", "--no-build"]
+      "args": ["run", "--project", "C:\\Code\\MCPFM\\src\\McpServer", "--no-build"],
+      "env": { "MCPFM_API_URL": "http://localhost:5200" }
     }
   }
 }
 ```
 
+- O bloco `env` é opcional: `MCPFM_API_URL` só é necessário se a API não estiver em `http://localhost:5120` (o exemplo usa a porta 5200).
 - Use o caminho completo do `dotnet.exe`: o Claude Desktop nem sempre encontra o `dotnet` pelo PATH. O `--no-build`
   usa a compilação que você acabou de fazer e evita o tempo limite na inicialização; compile de novo
   (`dotnet build src\McpServer`) depois de atualizar o código.
@@ -395,7 +403,7 @@ abertura:
 | `AllowedHosts` | `localhost;127.0.0.1;[::1]` | Os nomes (sem a porta) a que a API responde; qualquer outro `Host` recebe 400. Só mude se precisar chamá-la por outro nome, e então de uma máquina em que você confie |
 | `KnownGameVersions` | (vazio) | Versões do jogo que você testou, para o `get_game_status` reconhecê-las. Uma lista (veja o exemplo abaixo). Soma-se à tabela embutida e, se a versão já estiver nela, a sua entrada vence. `Version` é obrigatória (sem espaços), `ReadsTested` e `WritesTested` valem `false` se omitidos, `WritesTested` exige `ReadsTested` e `Note` é opcional. **Atenção:** `WritesTested: true` faz a IA deixar de avisar antes de alterações nessa versão. Só marque se você mesmo conferiu que as alterações funcionam, por sua conta e risco (faça backup do save). Uma entrada inválida (inclusive versão repetida, que descarta as duas) é ignorada e aparece como aviso no `get_game_status` e no log, e a API continua iniciando |
 | `Swagger__Enabled` | `false` | Liga a página do Swagger em <http://localhost:5120/swagger>. Ela documenta a API inteira, então fica desligada a menos que você a peça |
-| `Seq__ServerUrl` | `http://localhost:5341` | Para onde enviar os logs, se houver um servidor Seq rodando. Sem ele, os logs só vão para o console. O Seq do arquivo compose responde em `http://localhost:5342` (o contêiner da API já aponta para ele) |
+| `Seq__ServerUrl` | _(vazio)_ | Para onde enviar os logs, se houver um servidor Seq rodando. Sem ele, os logs só vão para o console e nenhuma conexão ao Seq é tentada. O Seq do arquivo compose responde em `http://localhost:5342` (o contêiner da API já aponta para ele) |
 
 Exemplo de `KnownGameVersions`, na raiz do `appsettings.json`, ao lado de `InfrastructureSettings`:
 
@@ -419,7 +427,21 @@ sobrevive:
 As variáveis de ambiente são mescladas por posição com o arquivo: `KnownGameVersions__0__Note` altera só a nota do
 primeiro item da lista que está no arquivo.
 
-A API escuta na porta 5120. O servidor MCP espera encontrá-la lá.
+A API escuta na porta 5120.
+
+**O servidor MCP** lê uma variável de ambiente, definida no cliente de IA que o inicia:
+
+| Configuração | Padrão | O que é |
+|---|---|---|
+| `MCPFM_API_URL` | `http://localhost:5120` | O endereço da API. Só precisa mudar se você subiu a API em outra porta (por exemplo, com `ASPNETCORE_URLS`). Tem de ser `esquema://host:porta`, sem caminho; um valor inválido impede o servidor de iniciar, com uma mensagem dizendo o motivo. Se usar outro nome além de `localhost`/`127.0.0.1`/`[::1]`, inclua-o em `AllowedHosts` da API (veja Segurança) |
+
+No Claude Code, passe-a com `-e`, depois do nome do servidor:
+
+```powershell
+claude mcp add --scope user football-manager -e MCPFM_API_URL=http://localhost:5200 -- dotnet run --project C:\Code\MCPFM\src\McpServer
+```
+
+No Claude Desktop, use o campo `env` da configuração do servidor (passo 7).
 
 **A pasta do jogo** usada na compilação do plugin é a propriedade de build `FM27Dir` (passo 4).
 
