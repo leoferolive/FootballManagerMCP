@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Asp.Versioning;
+using FootballManager.Api;
 using FootballManager.Api.ExceptionHandler;
 using FootballManager.Api.Extensions;
 using FootballManager.Api.Mappings;
@@ -101,6 +102,18 @@ if (app.Configuration.GetValue<bool>("Swagger:Enabled"))
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
+// The API's version on every answer (the MCP server's start-up check compares it with its own, to warn about an old
+// API left running after an update).
+app.Use((context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers["X-MCPFM-Version"] = ApiBuildInfo.Version;
+        return Task.CompletedTask;
+    });
+    return next(context);
+});
 
 app.UseSerilogRequestLogging();
 
