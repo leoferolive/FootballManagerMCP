@@ -1,5 +1,8 @@
 using System.Net;
 using System.Text;
+using FootballManager.Application.Services;
+using FootballManager.Domain.Percentiles;
+using FootballManager.Domain.Players;
 using FootballManager.Domain.Tactics;
 using FootballManager.Infrastructure.Clients;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -79,9 +82,25 @@ public class TeamsBridgeClientTests
         await _teams.GetSquadAsync(9);
 
         var request = _game.Requests[0];
+        Assert.Contains("ref=team:Club.MainTeam", _game.Requests[^1], StringComparison.Ordinal);
+        Assert.DoesNotContain("FixtureList[0]", _game.Requests[^1], StringComparison.Ordinal);
         Assert.Contains("list=Club.MainTeam.FixtureList[0].Competition.TeamList[2].Players", request, StringComparison.Ordinal);
         Assert.Contains("PreviousAmount", request, StringComparison.Ordinal);
         Assert.Contains("FutureAmount", request, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_player_whose_goals_the_game_left_pending_has_no_goals_per_90_nor_goals_minus_xg()
+    {
+        await _teams.GetCompetitionTeamsAsync();
+        _game.GoalsPending = true;
+
+        var player = Assert.Single(await _teams.GetSquadAsync(2));
+
+        var peer = new PeerPlayer(7, "Lateral", 2, "T2", [], null, 1800, player.StatGroups);
+        var pool = new PeerPool("Liga", null, 1, [peer with { Groups = [PositionGroup.CB] }]);
+        Assert.Null(PercentileMetrics.Resolve(PercentileMetrics.GoalsMinusExpectedGoalsPer90)!.Value(peer, pool));
+        Assert.Null(PercentileMetrics.Resolve("goalsPer90")!.Value(peer, pool));
     }
 
     [Fact]
@@ -102,6 +121,8 @@ public class TeamsBridgeClientTests
 
         public List<string> Requests { get; } = [];
 
+        public bool GoalsPending { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
@@ -113,7 +134,11 @@ public class TeamsBridgeClientTests
 
             string body;
 
-            if (path.Contains("list=Club.MainTeam.Division.TeamList[1].Players", StringComparison.Ordinal))
+            if (GoalsPending && path.Contains("list=Club.MainTeam.Division.TeamList[1].Players", StringComparison.Ordinal))
+            {
+                body = "{\"count\":1,\"items\":[{\"values\":{\"UniqueId\":7,\"Name\":\"Lateral\",\"PositionCombined\":4,\"ExpectedGoals\":{\"PropertyValue\":9.0,\"Count\":20},\"Minutes\":{\"PropertyValue\":1800,\"Count\":20}},\"pending\":[\"Goals\"]}]}";
+            }
+            else if (path.Contains("list=Club.MainTeam.Division.TeamList[1].Players", StringComparison.Ordinal))
             {
                 body = "{\"count\":1,\"items\":[{\"values\":{\"UniqueId\":7,\"Name\":\"Lateral\",\"PositionCombined\":4,\"Minutes\":{\"PropertyValue\":1800,\"Count\":20}}}]}";
             }

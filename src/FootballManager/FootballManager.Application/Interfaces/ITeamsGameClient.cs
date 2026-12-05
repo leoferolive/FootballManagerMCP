@@ -30,7 +30,7 @@ public interface ITeamsGameClient
 
     /// <summary>
     /// A team's first-team players with their season numbers in every stat group and their positions, by the team's FM id
-    /// (one of <see cref="GetTeamsAsync"/>'s). One read, without the team's fixtures.
+    /// (one of <see cref="GetTeamsAsync"/>'s). One read with the team as context (as get_team reads a squad, or the goals don't come), without the team's fixtures; the user's own team is put back after.
     /// </summary>
     Task<List<Player>> GetSquadAsync(int teamId, CancellationToken cancellationToken = default);
 

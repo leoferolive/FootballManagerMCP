@@ -199,7 +199,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             var squad = await bridge.GetListAsync<BridgePlayerDto>(
                 OnTeam(team)
                     .List($"{team.Path}.{TeamConstants.Players}")
-                    .Props([GameConstants.UniqueId, GameConstants.Name, GameConstants.PositionMask, .. SquadPathsFor(groups)]),
+                    .Props(SquadPathsFor(groups)),
                 cancellationToken,
                 gapsExpected: true);
 
