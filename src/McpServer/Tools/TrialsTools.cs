@@ -35,15 +35,16 @@ public static class TrialsTools
         [Description("False (the default) only checks. True sends the offers: only once the user has agreed.")]
         bool apply = false,
         [Description("Needed with apply=true: the number of players the dry run listed (its count), as the user agreed to it.")]
-        int? expectedPlayers = null)
+        int? expectedPlayers = null,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
             $"/api/v1/trials?apply={apply.ToString().ToLowerInvariant()}",
-            new { playerIds, weeks, expectedPlayers });
+            new { playerIds, weeks, expectedPlayers }, cancellationToken);
 
-        return await response.ReadContentOrError();
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "end_trials", Title = "End trials", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -70,14 +71,15 @@ public static class TrialsTools
         [Description("False (the default) only checks. True lets them go: only once the user has agreed.")]
         bool apply = false,
         [Description("Needed with apply=true: the number of players the dry run listed (its count), as the user agreed to it.")]
-        int? expectedPlayers = null)
+        int? expectedPlayers = null,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
             $"/api/v1/trials/end?apply={apply.ToString().ToLowerInvariant()}",
-            new { playerIds, expectedPlayers });
+            new { playerIds, expectedPlayers }, cancellationToken);
 
-        return await response.ReadContentOrError();
+        return await response.ReadContentOrError(cancellationToken);
     }
 }

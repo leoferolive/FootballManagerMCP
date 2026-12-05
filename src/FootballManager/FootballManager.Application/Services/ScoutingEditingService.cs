@@ -1,4 +1,6 @@
 using FluentResults;
+using Microsoft.Extensions.Logging;
+
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
@@ -51,7 +53,8 @@ public interface IScoutingEditingService
 // Changes the user's scouting as the game's screens would, after checking every value against what the game offers
 // right now: the areas and ages of the focus wizard, the entries of a player's menu. A dry run checks and says what
 // would be done; nothing is written without apply.
-public class ScoutingEditingService(IScoutingEditorGameClient editor, IScoutingGameClient scouting) : IScoutingEditingService
+public class ScoutingEditingService(
+    IScoutingEditorGameClient editor, IScoutingGameClient scouting, ILogger<ScoutingEditingService>? logger = null) : IScoutingEditingService
 {
     // The focus wizard won't go below half a star.
     public const int MinStars = 1;
@@ -86,7 +89,9 @@ public class ScoutingEditingService(IScoutingEditorGameClient editor, IScoutingG
 
             if (apply)
             {
-                creation.Focus = await editor.CreateFocusAsync(draft, cancellationToken);
+                // A write in flight is never cut off by a cancel (the game bounds it with its own timeout).
+                cancellationToken.ThrowIfCancellationRequested();
+                creation.Focus = await editor.CreateFocusAsync(draft, CancellationToken.None);
 
                 if (creation.Focus is null)
                 {
@@ -122,7 +127,8 @@ public class ScoutingEditingService(IScoutingEditorGameClient editor, IScoutingG
 
             if (apply)
             {
-                await editor.RemoveFocusAsync(focusId, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                await editor.RemoveFocusAsync(focusId, CancellationToken.None);
             }
 
             return Result.Ok(new FocusRemoval { Applied = apply, Focus = focus });
@@ -255,9 +261,24 @@ public class ScoutingEditingService(IScoutingEditorGameClient editor, IScoutingG
     {
         for (var i = 0; i < planned.Count; i++)
         {
+            // Cancelled before the first scout: nothing was sent. After it, the one being sent finishes (its write never
+            // takes the request's token: the game bounds it with its own timeout) and the run stops between players.
+            if (cancellationToken.IsCancellationRequested)
+            {
+                if (i == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                change.Notes.Add($"The request was cancelled after {i} of {planned.Count} players; the rest weren't sent a " +
+                                 "scout: check get_scouting before trying again.");
+                change.Players.RemoveRange(i, change.Players.Count - i);
+                break;
+            }
+
             try
             {
-                var after = await editor.RunMenuEntryAsync(planned[i].Player.Id, PlayerMenuAction.AssignScout, planned[i].Entry, cancellationToken);
+                var after = await editor.RunMenuEntryAsync(planned[i].Player.Id, PlayerMenuAction.AssignScout, planned[i].Entry, CancellationToken.None);
                 change.Players[i].Applied = true;
                 change.Players[i].IsBeingScouted = after?.IsBeingScouted;
             }
@@ -268,8 +289,15 @@ public class ScoutingEditingService(IScoutingEditorGameClient editor, IScoutingG
                                  $"{change.Players.Count - i} players weren't sent a scout" +
                                  (exception is GameUnavailableException ? $", and whether {planned[i].Player.Name} was isn't known." : "."));
                 change.Players.RemoveRange(i, change.Players.Count - i);
-                return;
+                break;
             }
+        }
+
+        // Whatever ended the run (the last player finishing included), a client that cancelled never sees what was
+        // written: log it.
+        if (cancellationToken.IsCancellationRequested && change.Players.Any(p => p.Applied))
+        {
+            CancelledWrites.Log(logger, "scout_team", change.Players.Where(p => p.Applied).Select(p => $"{p.PlayerName}: scouted"), change.Notes);
         }
     }
 
@@ -330,7 +358,8 @@ public class ScoutingEditingService(IScoutingEditorGameClient editor, IScoutingG
                 return Result.Ok(new ShortlistCreation { Name = wanted, Shortlists = lists });
             }
 
-            await editor.CreateShortlistAsync(wanted, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            await editor.CreateShortlistAsync(wanted, CancellationToken.None);
 
             return Result.Ok(new ShortlistCreation
             {
@@ -471,7 +500,8 @@ public class ScoutingEditingService(IScoutingEditorGameClient editor, IScoutingG
 
             if (apply)
             {
-                var after = await editor.RunMenuEntryAsync(playerId, action, entry.Value, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                var after = await editor.RunMenuEntryAsync(playerId, action, entry.Value, CancellationToken.None);
                 change.IsShortlisted = after?.IsShortlisted ?? (action == PlayerMenuAction.RemoveFromShortlist ? false : null);
                 change.IsBeingScouted = after?.IsBeingScouted;
             }

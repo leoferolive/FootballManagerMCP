@@ -1,4 +1,6 @@
 using FluentResults;
+using Microsoft.Extensions.Logging;
+
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
@@ -32,7 +34,7 @@ public interface ITrialsService
 // (an entry per length, one to four weeks), the withdrawal of an offer he hasn't answered, or the end of his trial,
 // each with the confirmation it would show. A free agent may accept at once and join the club for the trial. A dry run
 // reads the menus and says what would be sent; nothing is written without apply.
-public class TrialsService(IScoutingEditorGameClient editor) : ITrialsService
+public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsService>? logger = null) : ITrialsService
 {
     public const int MinWeeks = 1;
     public const int MaxWeeks = 4;
@@ -260,13 +262,29 @@ public class TrialsService(IScoutingEditorGameClient editor) : ITrialsService
             var (player, action, entry) = planned[i];
             var change = changes.Players[i];
 
+            // Cancelled before the first player: nothing was sent. After it, the player being sent finishes (his write
+            // and the reads confirming it never take the request's token: the game bounds them with its own timeout) and
+            // the run stops between players.
+            if (cancellationToken.IsCancellationRequested)
+            {
+                if (i == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                changes.Notes.Add($"The request was cancelled after {i} of {planned.Count} players; the rest weren't " +
+                                  $"{done}: check the players' trial status before trying again.");
+                changes.Players.RemoveRange(i, changes.Players.Count - i);
+                break;
+            }
+
             try
             {
-                var after = await RunAsync(player.Id, action, entry, reached, cancellationToken);
+                var after = await RunAsync(player.Id, action, entry, reached, CancellationToken.None);
 
                 change.Applied = true;
                 change.IsShortlisted = after?.IsShortlisted ?? change.IsShortlisted;
-                change.Trial = await StateAfterAsync(player.Id, reached, cancellationToken);
+                change.Trial = await StateAfterAsync(player.Id, reached, CancellationToken.None);
 
                 if (!reached(change.Trial.Value))
                 {
@@ -280,8 +298,15 @@ public class TrialsService(IScoutingEditorGameClient editor) : ITrialsService
                                   $"{changes.Players.Count - i} players weren't {done}" +
                                   (exception is GameUnavailableException ? $", and whether {player.Name} was isn't known." : "."));
                 changes.Players.RemoveRange(i, changes.Players.Count - i);
-                return;
+                break;
             }
+        }
+
+        // Whatever ended the run (the last player finishing included), a client that cancelled never sees what was
+        // written: log it.
+        if (cancellationToken.IsCancellationRequested && changes.Players.Any(p => p.Applied))
+        {
+            CancelledWrites.Log(logger, "trials", changes.Players.Where(p => p.Applied).Select(p => $"{p.PlayerName}: {p.Action}"), changes.Notes);
         }
     }
 
