@@ -8,7 +8,7 @@ namespace FootballManager.Api.Extensions;
 
 public static class ResultExtensions
 {
-    public static Results<Ok<TResponseModel>, BadRequest, NotFound, ProblemHttpResult> ToGetResult<TDomainModel, TResponseModel>(
+    public static Results<Ok<TResponseModel>, ProblemHttpResult> ToGetResult<TDomainModel, TResponseModel>(
         this Result<TDomainModel> serviceResult, Func<TDomainModel, TResponseModel> mapper)
     {
         if (serviceResult.IsSuccess)
