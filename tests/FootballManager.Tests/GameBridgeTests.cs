@@ -67,6 +67,23 @@ public class GameBridgeTests
             () => bridge.WriteAsync<JsonElement>("/set?path=X&confirm=true", CancellationToken.None));
     }
 
+    // An old plugin has no /write-check (404): say to update it, rather than fail with a generic "couldn't answer".
+    [Fact]
+    public async Task An_old_plugin_without_write_check_is_told_to_update_and_nothing_is_written()
+    {
+        var handler = new RouteHandler(_ => "{}", path => path.StartsWith("/write-check") ? System.Net.HttpStatusCode.NotFound : System.Net.HttpStatusCode.OK);
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5121") });
+        var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
+
+        var exception = await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameRejectedException>(
+            () => bridge.WriteAsync<JsonElement>("/set?path=X&confirm=true", CancellationToken.None));
+
+        Assert.Contains("predates this API", exception.Message);
+        Assert.Contains(">= 0.14.0", exception.Message);
+        Assert.Equal(["/write-check?timeoutMs=3000"], handler.Paths);
+    }
+
     [Fact]
     public async Task A_dry_run_is_neither_checked_nor_stamped()
     {

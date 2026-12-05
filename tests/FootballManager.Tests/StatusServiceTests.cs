@@ -195,7 +195,8 @@ public class StatusServiceTests
         var status = await StatusOf(readings);
 
         Assert.False(status.Writes.Allowed);
-        Assert.Contains("didn't say whether changes would be accepted", status.Writes.Reason);
+        Assert.Contains("didn't say in time whether changes would be accepted", status.Writes.Reason);
+        Assert.DoesNotContain("rebuild", status.Writes.Reason);
     }
 
     [Fact]

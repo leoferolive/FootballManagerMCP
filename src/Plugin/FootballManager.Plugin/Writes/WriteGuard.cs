@@ -59,9 +59,10 @@ internal static class WriteGuard
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
         {
-            // The binding tree or its roots aren't there yet: the game is still starting or loading a save.
+            // The binding tree or its roots aren't there yet: the game is still starting or loading a save. What the
+            // game said goes in the text, so any other cause of the same exception types isn't passed off as loading.
             return new Check(
-                WriteVerdict.Refuse("The game is still loading (its data isn't up yet); try again once the save is open."),
+                WriteVerdict.Refuse($"The game is still loading (its data isn't up yet: {exception.Message}); try again once the save is open."),
                 SaveLoaded: false, ContinueState: null, LiveMatch: null, Date: null);
         }
     }

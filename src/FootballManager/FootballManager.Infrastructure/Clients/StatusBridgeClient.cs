@@ -62,11 +62,7 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
     {
         var date = TryGetAsync<BridgeGameDateDto>(http, BridgeQuery.FromGame().Props([StatusConstants.GameDate]).ToString(), cancellationToken);
         var flow = TryGetAsync<BridgeContinueDto>(http, ContinueQuery, cancellationToken);
-        var writeCheck = TryReadAsync(
-            http,
-            $"{StatusConstants.WriteCheckEndpoint}?timeoutMs={StatusConstants.GameAnswerTimeoutMs}",
-            (content, token) => content.ReadFromJsonAsync<BridgeWriteCheckDto>(JsonOptions, token),
-            cancellationToken);
+        var writeCheck = ReadWriteCheckAsync(http, cancellationToken);
 
         // The career is read from the human team: while the game may be on another team (a team read couldn't put the
         // user's back), it isn't read at all, so no team or live match is reported (fails closed).
@@ -101,9 +97,9 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
             readings.ContinueState = flowRecord.Values.State;
         }
 
-        if (await writeCheck is { Allowed: { } allowed } check)
+        if (await writeCheck is { } verdict)
         {
-            readings.WriteCheck = new WriteStatus { Allowed = allowed, Reason = allowed ? null : check.Reason };
+            readings.WriteCheck = verdict;
         }
         else
         {
@@ -118,6 +114,41 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
         {
             readings.Team = careerRecord.Values.Team;
             readings.LiveMatch = LiveMatchOf(careerRecord);
+        }
+    }
+
+    // The plugin's verdict on changes. A 404 is a plugin that predates /write-check: that's a verdict of its own (refused,
+    // update the plugin). Any other failure (timeout, a game too busy to answer) is unknown, null, with no advice to
+    // rebuild.
+    private async Task<WriteStatus?> ReadWriteCheckAsync(HttpClient http, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(StatusConstants.ReadTimeoutMs);
+
+        try
+        {
+            using var response = await http.GetAsync(
+                $"{StatusConstants.WriteCheckEndpoint}?timeoutMs={StatusConstants.WriteCheckTimeoutMs}", timeout.Token);
+
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                return new WriteStatus { Allowed = false, Reason = StatusConstants.PluginPredatesWriteCheck };
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogDebug("The plugin answered {Status} to {Path}", (int)response.StatusCode, StatusConstants.WriteCheckEndpoint);
+                return null;
+            }
+
+            var check = await response.Content.ReadFromJsonAsync<BridgeWriteCheckDto>(JsonOptions, timeout.Token);
+            return check is { Allowed: { } allowed } ? new WriteStatus { Allowed = allowed, Reason = allowed ? null : check.Reason } : null;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException
+                                          && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogDebug(exception, "The plugin didn't answer {Path}", StatusConstants.WriteCheckEndpoint);
+            return null;
         }
     }
 

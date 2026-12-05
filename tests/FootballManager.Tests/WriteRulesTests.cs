@@ -27,7 +27,6 @@ public class WriteRulesTests
     [InlineData("AroundTheWorld")]
     [InlineData("ManagerVacancies")]
     [InlineData("YouthSetup")]
-    [InlineData("Portal")]
     public void Idle_career_screens_let_a_change_through(string state)
     {
         Assert.True(WriteRules.Evaluate(true, state, false).Allowed);
@@ -59,12 +58,25 @@ public class WriteRulesTests
     [InlineData("OnHoliday")]
     [InlineData("AddingHumanManager")]
     [InlineData("NeedHumanManager")]
+    [InlineData("Portal")]
     public void Processing_saving_and_match_flow_states_are_refused_with_the_state_named(string state)
     {
         var verdict = WriteRules.Evaluate(true, state, false);
 
         Assert.False(verdict.Allowed);
         Assert.Contains($"'{state}'", verdict.Reason);
+    }
+
+    // Pins the exact list: adding or removing a state is a decision, taken here on purpose.
+    [Fact]
+    public void The_allow_list_is_exactly_this()
+    {
+        Assert.True(WriteRules.AllowedStates.SetEquals(
+        [
+            "CanContinue", "NeedAction", "NextUnreadMessage", "Messages", "Tactics", "TeamNews", "SubmitTeam", "SquadNumbers",
+            "PenaltyTakers", "Training", "Fixtures", "Results", "CompetitionHub", "CompetitionOverview", "TransferHub", "DataHub",
+            "NewsForYou", "NewsAggregator", "AroundTheWorld", "ManagerVacancies", "YouthSetup"
+        ]));
     }
 
     [Fact]

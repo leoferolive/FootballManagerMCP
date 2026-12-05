@@ -158,7 +158,7 @@ public class StatusService(IStatusGameClient gameClient, KnownGameVersions known
         }
 
         return readings.WriteCheck
-               ?? Refused("The plugin didn't say whether changes would be accepted (is it up to date? rebuild it), so they are reported refused.");
+               ?? Refused("The plugin didn't say in time whether changes would be accepted (the game may be busy), so they are reported refused.");
     }
 
     private static WriteStatus Refused(string reason)

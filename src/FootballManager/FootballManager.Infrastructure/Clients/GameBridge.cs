@@ -101,6 +101,8 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
     // it once the game's date differs. A dry run writes nothing, so it is neither checked nor stamped.
     private async Task<string> StampedAsync(string path, CancellationToken cancellationToken)
     {
+        // Defensive only: the services never send dryRun to the plugin (a dry run is planned from reads), so this
+        // branch isn't reached today; it keeps a future dry-run write from being checked or stamped.
         if (path.Contains("dryRun=true", StringComparison.Ordinal))
         {
             return path;
@@ -109,7 +111,8 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
         if (_writeDate is null)
         {
             var check = await GetAsync<BridgeWriteCheckDto>(
-                $"{StatusConstants.WriteCheckEndpoint}?timeoutMs=3000", cancellationToken);
+                $"{StatusConstants.WriteCheckEndpoint}?timeoutMs={StatusConstants.WriteCheckTimeoutMs}", cancellationToken,
+                notFoundMessage: StatusConstants.PluginPredatesWriteCheck);
 
             if (check.Allowed is not true)
             {
@@ -128,7 +131,8 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
     // writes sent any other way).
     private const string WriteHeader = "X-MCPFM-Write";
 
-    private async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken, bool rejectionThrows = false, bool write = false)
+    private async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken, bool rejectionThrows = false, bool write = false,
+        string? notFoundMessage = null)
     {
         var http = httpClientFactory.CreateClient(HttpClientName);
         HttpResponseMessage response;
@@ -163,6 +167,12 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
             // The plugin answers errors in plain text, its first line being the reason (e.g. no save loaded yet).
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
             var reason = body.Split('\n')[0].Trim();
+
+            // An endpoint this plugin doesn't have: the caller says what that means (an old plugin).
+            if (notFoundMessage is not null && response.StatusCode == HttpStatusCode.NotFound)
+            {
+                throw new GameRejectedException(notFoundMessage);
+            }
 
             if (rejectionThrows && response.StatusCode == HttpStatusCode.BadRequest)
             {

@@ -169,6 +169,30 @@ public class StatusBridgeClientTests
         Assert.Null(readings.LiveMatch);
     }
 
+    // 404 means a plugin built before /write-check: that is a refusal that says to update it. A timeout or a 5xx is
+    // only unknown, and gives no advice to rebuild.
+    [Fact]
+    public async Task An_old_plugin_without_write_check_reports_changes_refused_with_the_update_advice()
+    {
+        var career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":null}}";
+        var readings = await ClientFor(path => path.StartsWith("/write-check") ? (HttpStatusCode.NotFound, "Unknown endpoint.") : Answer(path, career)).ReadAsync();
+
+        Assert.False(readings.WriteCheck!.Allowed);
+        Assert.Contains("predates this API", readings.WriteCheck.Reason);
+        Assert.Contains(">= 0.14.0", readings.WriteCheck.Reason);
+        Assert.DoesNotContain("the write check", readings.Unanswered);
+    }
+
+    [Fact]
+    public async Task A_write_check_that_fails_for_another_reason_is_unknown_not_an_old_plugin()
+    {
+        var career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":null}}";
+        var readings = await ClientFor(path => path.StartsWith("/write-check") ? (HttpStatusCode.GatewayTimeout, "busy") : Answer(path, career)).ReadAsync();
+
+        Assert.Null(readings.WriteCheck);
+        Assert.Contains("the write check", readings.Unanswered);
+    }
+
     [Fact]
     public async Task A_record_without_values_is_unanswered_not_a_crash()
     {

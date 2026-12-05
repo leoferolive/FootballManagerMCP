@@ -8,7 +8,9 @@ namespace FootballManager.Plugin.Writes;
 // states listed here let a change through, so a state a game patch adds is refused until someone vets it here.
 internal static class WriteRules
 {
-    // The user is at a screen of the career, with the game idle: nothing runs in the background that a change could
+    // The State is the Continue flow's step, not the screen on show: live, it read "Fixtures" while the button said
+    // "Resposta necessária" (a response needed). So these say what the flow is doing, not what the user sees. The
+    // game is idle in each of them: nothing runs in the background that a change could
     // collide with. The ones near a match stay open on purpose: before the whistle is when the user wants to change the
     // tactic (Tactics, SubmitTeam, SquadNumbers, PenaltyTakers); the match itself is still caught by IsLiveMatch.
     // Allowed:
@@ -20,19 +22,20 @@ internal static class WriteRules
     //   TeamNews             the team news screen before a match.
     //   SubmitTeam           the lineup is still open, not yet submitted.
     //   SquadNumbers, PenaltyTakers, Training, Fixtures, Results, CompetitionHub, CompetitionOverview, TransferHub,
-    //   DataHub, NewsForYou, NewsAggregator, AroundTheWorld, ManagerVacancies, YouthSetup, Portal
-    //                        screens of the continue flow or hubs; the game is idle on them (Fixtures seen live).
+    //   DataHub, NewsForYou, NewsAggregator, AroundTheWorld, ManagerVacancies, YouthSetup
+    //                        steps of the continue flow or hubs (Fixtures seen live).
+    // Portal is left out until seen in game: its meaning is unknown.
     // Everything else is refused, notably: Processing, Saving, NeedHumanManagerAndSaving, Waiting, Disabled (the game
     // works or is blocked), MatchLoading, StepOntoThePitch, WarmUp, TeamTalk (the tactic is being frozen for the
     // match, possibly before IsLiveMatch is true), Match, AttendMatch, SecondHalf, ExtraTime, Penalties,
     // FullTimeTeamTalk, PostMatchReaction, TunnelInterview, PressConference, LeaveMatch, LatestScores,
-    // FullTimeMatchReport (match flow), OnHoliday, AddingHumanManager, NeedHumanManager (no manager acting), and any
-    // state not named above.
+    // FullTimeMatchReport (match flow), OnHoliday, AddingHumanManager, NeedHumanManager (no manager acting), Portal (not
+    // seen in game yet), and any state not named above.
     public static readonly IReadOnlySet<string> AllowedStates = new HashSet<string>(StringComparer.Ordinal)
     {
         "CanContinue", "NeedAction", "NextUnreadMessage", "Messages", "Tactics", "TeamNews", "SubmitTeam", "SquadNumbers",
         "PenaltyTakers", "Training", "Fixtures", "Results", "CompetitionHub", "CompetitionOverview", "TransferHub", "DataHub",
-        "NewsForYou", "NewsAggregator", "AroundTheWorld", "ManagerVacancies", "YouthSetup", "Portal"
+        "NewsForYou", "NewsAggregator", "AroundTheWorld", "ManagerVacancies", "YouthSetup"
     };
 
     /// <param name="saveLoaded">False when the user's manager is a null reference: no career open.</param>
