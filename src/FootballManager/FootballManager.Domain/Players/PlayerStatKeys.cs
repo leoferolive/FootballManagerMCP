@@ -13,10 +13,10 @@ public static class PlayerStatKeys
     public const string DistanceKmPer90 = "DistanceKmPer90";
     private const string UsagePrefix = "usage";
 
-    private static readonly string[] UsageNames = [Minutes, Appearances, DistanceKmPer90];
+    public static IReadOnlyList<string> UsageNames { get; } = [Minutes, Appearances, DistanceKmPer90];
 
     /// <summary>Group to its stats; the infrastructure's catalogue is checked against this in the tests.</summary>
-    public static IReadOnlyDictionary<PlayerStatGroup, string[]> Names { get; } = new Dictionary<PlayerStatGroup, string[]>
+    public static IReadOnlyDictionary<PlayerStatGroup, IReadOnlyList<string>> Names { get; } = new Dictionary<PlayerStatGroup, IReadOnlyList<string>>
     {
         [PlayerStatGroup.Shooting] =
         [
@@ -55,10 +55,10 @@ public static class PlayerStatKeys
     /// <summary>The stat a key names, or null when it names none.</summary>
     public static PlayerStatKey? Resolve(string? key)
     {
-        var text = (key ?? string.Empty).Trim();
+        var text = key ?? string.Empty;
         var dot = text.IndexOf('.', StringComparison.Ordinal);
-        var prefix = dot < 0 ? null : text[..dot];
-        var name = dot < 0 ? text : text[(dot + 1)..];
+        var prefix = dot < 0 ? null : text[..dot].Trim();
+        var name = (dot < 0 ? text : text[(dot + 1)..]).Trim();
 
         if (prefix is null || prefix.Equals(UsagePrefix, StringComparison.OrdinalIgnoreCase))
         {

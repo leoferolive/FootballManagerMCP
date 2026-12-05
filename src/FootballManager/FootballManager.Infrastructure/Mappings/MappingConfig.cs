@@ -311,7 +311,7 @@ public class MappingConfig
             .Map(dest => dest.IsBeingScouted, src => src.IsBeingScouted == true)
             .Map(dest => dest.DaysSinceLastScouted, src => Days(src.DaysSinceLastScouted))
             .Map(dest => dest.Statuses, src => AllStatuses(src.Statuses, src.TeamStatuses))
-            .Map(dest => dest.Attributes, src => AttributeBoundsMapper.ToAttributes(src.AttributeBounds))
+            .Map(dest => dest.Attributes, src => AttributeBoundsMapper.ToAttributes(src.ExtraValues))
             // The season's numbers: not masked by scouting, read for the groups given as StatGroupsParameter.
             .Map(dest => dest.StatGroups, src => PlayerStatGroupsMapper.Read(src, RequestedStatGroups(), StatUsageRequested()))
             // The report's date always comes back when the report was asked for; a player never scouted has a blank one.

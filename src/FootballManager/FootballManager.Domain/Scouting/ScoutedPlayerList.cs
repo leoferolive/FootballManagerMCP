@@ -26,6 +26,12 @@ public class ScoutedPlayerList
     /// </summary>
     public int? Scanned { get; set; }
 
+    /// <summary>The minutes cut-off the players were held to: the one asked for, or the default floor a sort by a rate gets; null without one.</summary>
+    public int? MinMinutes { get; set; }
+
+    /// <summary>For a ranked search: how many of the best moved in the search between the ranking and the full read, and were left out.</summary>
+    public int? Moved { get; set; }
+
     public List<ScoutedPlayer> Players { get; set; } = [];
 
     /// <summary>True when hidden data was asked for but the game masked all of it (no In-Game Editor).</summary>

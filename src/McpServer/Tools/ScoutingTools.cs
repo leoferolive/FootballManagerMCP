@@ -56,7 +56,7 @@ public static class ScoutingTools
                  "statGroups, drop whoever hasn't played enough with minMinutes (900 is a fair floor) and order by a stat " +
                  "with sortBy: e.g. run_player_search for the position and age, then source 'search' with " +
                  "statGroups ['defending', 'pressing'], minMinutes 900, sortBy 'defending.possessionWonPer90', limit 20 " +
-                 "ranks the search's first 1000 results and returns the best 20 in full. The stats are the game's, " +
+                 "ranks the search's first 500 results (scanLimit, up to 1000) and returns the best 20 in full. The stats are the game's, " +
                  "all competitive matches for the club together, and aren't masked by scouting: a player the scouts have " +
                  "never seen has them too (his attributes and values still follow the fog of war). Leagues the game " +
                  "doesn't track in detail show as usage.detailed false with no pressing, passing, physical or defending " +
@@ -99,17 +99,24 @@ public static class ScoutingTools
         List<StatGroup>? statGroups = null,
         [Description("Leave out players with fewer season minutes than this (0-10000; they and players with no " +
                      "minutes at all are dropped). Adds each player's 'usage'. 900 is the usual floor for rates that mean " +
-                     "something. On the search, the cut applies to its first 1000 results; matching says how many passed.")]
+                     "something. 0 keeps players with 0 minutes, but not those the game has no " +
+                     "minutes for. On the search, the cut applies to its first scanLimit results; matching says how many passed.")]
         int? minMinutes = null,
         [Description("Order by a stat, highest first, players without it last (untracked or under 90 minutes): " +
                      "'group.stat' like 'pressing.pressuresAttemptedPer90' or 'passing.progressivePassesPer90', or the stat " +
                      "alone ('possessionWonPer90'; names are unique), or a usage number: 'minutes', 'appearances', " +
-                     "'distanceKmPer90'. The stat's group comes back too. A wrong key is refused with the list. For lower " +
-                     "is better stats (possessionLostPer90, concededPer90, foulsPer90) read the numbers and reverse them. " +
-                     "On the search it ranks its first 1000 results (scanned says how many were read, total how many the " +
-                     "search holds), then reads the best 'limit' (50 by default) in full; slower the more results " +
-                     "it reads. Without it, lists keep their grade order.")]
+                     "'distanceKmPer90'. A leading '-' puts the lowest first, for stats where less is better " +
+                     "('-possessionLostPer90', '-concededPer90'); players without the stat are still last. The stat's group " +
+                     "comes back too. Sorting by a rate or percentage without minMinutes holds players to 450 minutes " +
+                     "(minMinutes comes back as what was applied; pass 0 to lift it). A wrong key is refused with the list. " +
+                     "On the search it ranks its first scanLimit results (scanned says how many were read, total how many " +
+                     "the search holds), then reads the best 'limit' (50 by default) in full; slower the more results " +
+                     "it reads (timings not measured yet). Without it, lists keep their grade order.")]
         string? sortBy = null,
+        [Description("For a ranked search (minMinutes or sortBy), how many of its first results to rank, 1 to 1000 " +
+                     "(500 by default). A search holding more than that is ranked on its first results only: narrow it " +
+                     "with run_player_search or raise this.")]
+        int? scanLimit = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -122,7 +129,8 @@ public static class ScoutingTools
                     $"&includeReport={includeReport.ToString().ToLowerInvariant()}" +
                     (limit is { } max ? $"&limit={max}" : string.Empty) +
                     (minMinutes is { } least ? $"&minMinutes={least}" : string.Empty) +
-                    (string.IsNullOrWhiteSpace(sortBy) ? string.Empty : $"&sortBy={Uri.EscapeDataString(sortBy)}");
+                    (string.IsNullOrWhiteSpace(sortBy) ? string.Empty : $"&sortBy={Uri.EscapeDataString(sortBy)}") +
+                    (scanLimit is { } scan ? $"&scanLimit={scan}" : string.Empty);
 
         foreach (var group in statGroups ?? [])
         {

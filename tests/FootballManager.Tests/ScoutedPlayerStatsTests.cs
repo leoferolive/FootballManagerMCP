@@ -156,12 +156,19 @@ public class ScoutedPlayerStatsTests
         Assert.Equal(new PlayerStatKey(null, name), PlayerStatKeys.Resolve(key));
     }
 
+    [Fact]
+    public void A_key_is_trimmed_around_both_its_parts()
+    {
+        Assert.Equal(new PlayerStatKey(PlayerStatGroup.Pressing, "PressuresAttemptedPer90"), PlayerStatKeys.Resolve(" pressing . pressuresAttemptedPer90 "));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("pressing.progressivePassesPer90")]
     [InlineData("tacklesWonPer90")]
     [InlineData("usage.detailed")]
     [InlineData("2")]
+    [InlineData("pressing.")]
     public void Anything_else_names_no_stat(string key)
     {
         Assert.Null(PlayerStatKeys.Resolve(key));
@@ -179,7 +186,7 @@ public class ScoutedPlayerStatsTests
             Assert.Equal(read.Order(), PlayerStatKeys.Names[group].Order());
         }
 
-        var all = PlayerStatKeys.Names.Values.SelectMany(names => names).ToList();
+        var all = PlayerStatKeys.Names.Values.SelectMany(names => names).Concat(PlayerStatKeys.UsageNames).ToList();
         Assert.Equal(all.Count, all.Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 
@@ -333,15 +340,16 @@ public class ScoutedPlayerStatsTests
             Player("P104", 2500, 7.0, id: 104));
 
         var list = (await service.GetPlayersAsync(
-            ScoutingSource.Search, statGroups: ["pressing"], minMinutes: 900, sortBy: "pressing.pressuresAttemptedPer90", limit: 2)).Value;
+            ScoutingSource.Search, statGroups: ["pressing", "defending"], minMinutes: 900, sortBy: "pressing.pressuresAttemptedPer90", limit: 2)).Value;
 
         await _game.Received(1).ScanSearchAsync(
-            Arg.Is<IReadOnlyCollection<PlayerStatGroup>>(g => g.SequenceEqual(Pressing)), ScoutingService.SearchScanLimit, Arg.Any<CancellationToken>());
+            Arg.Is<IReadOnlyCollection<PlayerStatGroup>>(g => g.SequenceEqual(Pressing)), ScoutingService.DefaultScanLimit, Arg.Any<CancellationToken>());
 
-        // The best two over 900 minutes are at places 2 and 4, read in the list's order and without a page size.
+        // The scan reads only the sort's group; the display groups come with the full read of the best two (places 2 and 4).
         await _game.Received(1).GetPlayersAsync(
             ScoutingSource.Search, null, Arg.Any<FocusPool>(), Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, null,
-            Arg.Any<ScoutedStatsRead>(), Arg.Is<IReadOnlyList<int>>(p => p.SequenceEqual(new[] { 2, 4 })), Arg.Any<CancellationToken>());
+            Arg.Is<ScoutedStatsRead>(r => r.Groups.SequenceEqual(new[] { PlayerStatGroup.Pressing, PlayerStatGroup.Defending })),
+            Arg.Is<IReadOnlyList<ScoutedPlace>>(p => p.SequenceEqual(new[] { new ScoutedPlace(2, 102), new ScoutedPlace(4, 104) })), Arg.Any<CancellationToken>());
 
         Assert.Equal(["P102", "P104"], list.Players.Select(p => p.Name));
         Assert.Equal(4000, list.Total);
@@ -365,6 +373,81 @@ public class ScoutedPlayerStatsTests
     }
 
     [Fact]
+    public async Task A_leading_minus_puts_the_lowest_first_and_the_missing_still_last()
+    {
+        Page(Player("Ana", 1200, 8.1), Player("Bia", 1300, 2.0), Player("Cris", 2000, null), Player("Dani", 1500, 5.0));
+
+        var list = (await Service().GetPlayersAsync(sortBy: "-pressing.pressuresAttemptedPer90")).Value;
+
+        Assert.Equal(["Bia", "Dani", "Ana", "Cris"], list.Players.Select(p => p.Name));
+    }
+
+    [Fact]
+    public async Task Sorting_by_a_rate_holds_players_to_a_floor_unless_a_cut_is_given()
+    {
+        Page(Player("Few", 300, 20.0), Player("Many", 900, 5.0));
+        var service = Service();
+
+        var floored = (await service.GetPlayersAsync(sortBy: "pressing.pressuresAttemptedPer90")).Value;
+        Assert.Equal(["Many"], floored.Players.Select(p => p.Name));
+        Assert.Equal(ScoutingService.DefaultSortFloor, floored.MinMinutes);
+
+        var lifted = (await service.GetPlayersAsync(sortBy: "pressing.pressuresAttemptedPer90", minMinutes: 0)).Value;
+        Assert.Equal(["Few", "Many"], lifted.Players.Select(p => p.Name));
+        Assert.Equal(0, lifted.MinMinutes);
+    }
+
+    [Fact]
+    public async Task Sorting_by_a_usage_number_or_not_sorting_has_no_floor()
+    {
+        Page(Player("Few", 300, 20.0), Player("Many", 900, 5.0));
+        var service = Service();
+
+        var byMinutes = (await service.GetPlayersAsync(sortBy: "minutes")).Value;
+        Assert.Equal(["Many", "Few"], byMinutes.Players.Select(p => p.Name));
+        Assert.Null(byMinutes.MinMinutes);
+
+        Assert.Null((await service.GetPlayersAsync()).Value.MinMinutes);
+    }
+
+    [Fact]
+    public async Task A_cut_of_zero_keeps_players_with_zero_minutes_but_not_those_without_minutes_data()
+    {
+        Page(Player("Zero", 0), Player("Some", 10), Player("Unknown", null));
+
+        var list = (await Service().GetPlayersAsync(minMinutes: 0)).Value;
+
+        Assert.Equal(["Zero", "Some"], list.Players.Select(p => p.Name).Order(StringComparer.Ordinal).Reverse());
+        Assert.DoesNotContain(list.Players, p => p.Name == "Unknown");
+        Assert.Equal(2, list.Matching);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(ScoutingService.MaxScanLimit + 1)]
+    public async Task A_scan_limit_out_of_range_is_refused(int scanLimit)
+    {
+        var result = await Service().GetPlayersAsync(ScoutingSource.Search, minMinutes: 900, scanLimit: scanLimit);
+
+        Assert.Equal("scanLimit", Assert.IsType<ValidationError>(result.Errors.Single()).PropertyName);
+    }
+
+    [Fact]
+    public async Task The_scan_limit_is_passed_to_the_scan_and_the_moved_count_comes_back()
+    {
+        _game.ScanSearchAsync(default!, default, default).ReturnsForAnyArgs(
+            new ScoutedSearchScan { Total = 5000, Rows = [new ScoutedSearchRow(0, 1, Player("a", 1000, 1.0).StatGroups), new ScoutedSearchRow(1, 2, Player("b", 1000, 2.0).StatGroups)] });
+        _game.GetPlayersAsync(default, default, default, default!, default, default, default, default, default, default)
+            .ReturnsForAnyArgs(new ScoutedPlayerPage { Players = [Player("b", 1000, 2.0, id: 2)], Total = 5000, Moved = 1 });
+
+        var list = (await Service().GetPlayersAsync(ScoutingSource.Search, sortBy: "pressing.pressuresAttemptedPer90", scanLimit: 1000)).Value;
+
+        await _game.Received(1).ScanSearchAsync(Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), 1000, Arg.Any<CancellationToken>());
+        Assert.Equal(1, list.Moved);
+        Assert.Equal(["b"], list.Players.Select(p => p.Name));
+    }
+
+    [Fact]
     public async Task A_ranked_search_with_nobody_over_the_cut_still_answers_with_its_total()
     {
         var service = Service();
@@ -379,7 +462,7 @@ public class ScoutedPlayerStatsTests
         Assert.Equal(0, list.Matching);
         await _game.Received(1).GetPlayersAsync(
             ScoutingSource.Search, null, Arg.Any<FocusPool>(), Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, null,
-            Arg.Any<ScoutedStatsRead>(), Arg.Is<IReadOnlyList<int>>(p => p.Count == 0), Arg.Any<CancellationToken>());
+            Arg.Any<ScoutedStatsRead>(), Arg.Is<IReadOnlyList<ScoutedPlace>>(p => p.Count == 0), Arg.Any<CancellationToken>());
     }
 
     // --- The client: pages and places read from the plugin -----------------------------------------------------------
@@ -423,19 +506,63 @@ public class ScoutedPlayerStatsTests
         Assert.Equal(["0:100", "100:100", "200:50"], plugin.Pages);
     }
 
+    private static List<ScoutedPlace> Places(params int[] positions) => positions.Select(p => new ScoutedPlace(p, 1000 + p)).ToList();
+
+    private static Task<ScoutedPlayerPage> ReadPlaces(FakeSearch plugin, List<ScoutedPlace> places)
+    {
+        return Client(plugin).GetPlayersAsync(
+            ScoutingSource.Search, null, FocusPool.Recommended, [], false, false, null, new ScoutedStatsRead(Pressing), places);
+    }
+
     [Fact]
-    public async Task Places_are_read_as_runs_of_neighbours_and_come_back_with_their_season_numbers()
+    public async Task Places_a_few_apart_are_read_as_one_run_and_the_players_between_are_dropped()
     {
         var plugin = new FakeSearch(total: 400);
 
-        var page = await Client(plugin).GetPlayersAsync(
-            ScoutingSource.Search, null, FocusPool.Recommended, [], false, false, null, new ScoutedStatsRead(Pressing), [9, 3, 4, 5, 200]);
+        var page = await ReadPlaces(plugin, Places(9, 3, 4, 5, 200, 12));
 
-        Assert.Equal(["3:3", "9:1", "200:1"], plugin.PlacePages);
-        Assert.Equal([1003, 1004, 1005, 1009, 1200], page.Players.Select(p => p.Id));
+        // 3-5 and 9-12 (gaps of up to 5 places) are one run of 3..12; 200 is far off and read alone.
+        Assert.Equal(["3:10", "200:1"], plugin.PlacePages);
+        Assert.Equal([1003, 1004, 1005, 1009, 1012, 1200], page.Players.Select(p => p.Id));
         Assert.Equal(400, page.Total);
+        Assert.Equal(0, page.Moved);
         Assert.Equal(1000 + 9 * 10, page.Players[3].StatGroups!.Usage.Minutes);
         Assert.Contains(PlayerStatGroup.Pressing, page.Players[3].StatGroups!.Groups.Keys);
+        Assert.Empty(plugin.ById);
+    }
+
+    [Fact]
+    public async Task Places_far_apart_are_read_apart()
+    {
+        var plugin = new FakeSearch(total: 400);
+
+        await ReadPlaces(plugin, Places(3, 20, 40));
+
+        Assert.Equal(["3:1", "20:1", "40:1"], plugin.PlacePages);
+    }
+
+    [Fact]
+    public async Task A_player_who_moved_in_the_search_is_found_by_his_id_or_counted_as_moved()
+    {
+        // The search changed since the ranking: every place now holds the player 2 places further on. 1004 is still in it
+        // (the selector finds him), 1010 is gone.
+        var plugin = new FakeSearch(total: 400, shift: 2, gone: 1010);
+
+        var page = await ReadPlaces(plugin, [new ScoutedPlace(3, 1003), new ScoutedPlace(4, 1004), new ScoutedPlace(10, 1010)]);
+
+        Assert.Equal([1003, 1004], page.Players.Select(p => p.Id));
+        Assert.Equal(1, page.Moved);
+        Assert.Equal([1003, 1004, 1010], plugin.ById);
+    }
+
+    [Fact]
+    public async Task A_read_by_place_does_not_wait_for_the_search_again()
+    {
+        var plugin = new FakeSearch(total: 400);
+
+        await ReadPlaces(plugin, Places(3));
+
+        Assert.Equal(0, plugin.Finishes);
     }
 
     [Fact]
@@ -444,7 +571,7 @@ public class ScoutedPlayerStatsTests
         var plugin = new FakeSearch(total: 400);
 
         var page = await Client(plugin).GetPlayersAsync(
-            ScoutingSource.Search, null, FocusPool.Recommended, [], false, false, null, new ScoutedStatsRead([]), []);
+            ScoutingSource.Search, null, FocusPool.Recommended, [], false, false, null, new ScoutedStatsRead([]), new List<ScoutedPlace>());
 
         Assert.Empty(page.Players);
         Assert.Equal(400, page.Total);
@@ -484,21 +611,24 @@ public class ScoutedPlayerStatsTests
         factory.CreateClient("FootballManagerApi").Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5120") });
 
         await ScoutingTools.GetScoutedPlayers(
-            factory, "search", statGroups: [StatGroup.Pressing, StatGroup.Defending], minMinutes: 900, sortBy: "pressing.pressuresAttemptedPer90", limit: 20);
+            factory, "search", statGroups: [StatGroup.Pressing, StatGroup.Defending], minMinutes: 900, sortBy: "-pressing.pressuresAttemptedPer90", limit: 20, scanLimit: 300);
         await ScoutingTools.GetScoutedPlayers(factory);
 
         var query = handler.Requests[0].Uri!.Query;
         Assert.Contains("&statGroups=pressing&statGroups=defending", query);
         Assert.Contains("&minMinutes=900", query);
-        Assert.Contains("&sortBy=pressing.pressuresAttemptedPer90", query);
+        Assert.Contains("&sortBy=-pressing.pressuresAttemptedPer90", query);
         Assert.Contains("&limit=20", query);
+        Assert.Contains("&scanLimit=300", query);
         Assert.DoesNotContain("statGroups", handler.Requests[1].Uri!.Query);
         Assert.DoesNotContain("sortBy", handler.Requests[1].Uri!.Query);
         Assert.DoesNotContain("minMinutes", handler.Requests[1].Uri!.Query);
     }
 
-    // The plugin with a search of `total` results: player k is 1000+k, with 1000+10k minutes (and the numbers to have been tracked).
-    private sealed class FakeSearch(int total) : HttpMessageHandler
+    // The plugin with a search of `total` results: the player at place k is 1000+k+shift, with 1000+10(k+shift) minutes
+    // (and the numbers to have been tracked). A shifted search is one that changed since it was ranked; ids in `gone`
+    // are not in it any more, which the id selector answers with an error.
+    private sealed class FakeSearch(int total, int shift = 0, params int[] gone) : HttpMessageHandler
     {
         private const string Enums =
             "{\"FM.UI.TacticalStyles\":{\"Balanced\":0},\"FM.UI.TacticMentalities\":{\"Cautious\":1}," +
@@ -507,21 +637,48 @@ public class ScoutedPlayerStatsTests
 
         public List<string> Pages { get; } = [];
         public List<string> PlacePages { get; } = [];
+        public List<int> ById { get; } = [];
+        public int Finishes { get; private set; }
         public List<string>? LastProps { get; private set; }
+
+        private static string Values(int id)
+        {
+            var k = id - 1000;
+            return "{\"UniqueId\":" + id + ",\"Minutes\":{\"PropertyValue\":" + (1000 + 10 * k) + ",\"Count\":10}," +
+                   "\"Appearances\":20,\"DistanceRan\":{\"PropertyValue\":" + (k + 100) + ",\"Count\":10}," +
+                   "\"PossessionLost\":{\"PropertyValue\":50,\"Count\":10},\"PressuresAttempted\":{\"PropertyValue\":" + (k + 1) + ",\"Count\":10}," +
+                   "\"PressuresCompleted\":{\"PropertyValue\":1,\"Count\":10}}";
+        }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.PathAndQuery;
             var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
+            var status = HttpStatusCode.OK;
             string body;
 
             if (path.StartsWith("/enums"))
             {
                 body = Enums;
             }
+            else if (query["base"] is { } selector && selector.Contains("UniqueId="))
+            {
+                var id = int.Parse(selector[(selector.IndexOf("UniqueId=", StringComparison.Ordinal) + 9)..].TrimEnd(']'));
+                ById.Add(id);
+
+                if (gone.Contains(id))
+                {
+                    status = HttpStatusCode.InternalServerError;
+                    body = "{}";
+                }
+                else
+                {
+                    body = "{\"values\":" + Values(id) + "}";
+                }
+            }
             else if (query["list"] is null)
             {
-                body = """{"values":{"SearchStatus":"done"}}""";
+                body = "{\"values\":{\"SearchStatus\":\"done\"}}";
             }
             else
             {
@@ -534,17 +691,17 @@ public class ScoutedPlayerStatsTests
                     LastProps = props;
                     (props.Contains(ScoutingConstants.Grade) ? PlacePages : Pages).Add($"{skip}:{take}");
                 }
+                else
+                {
+                    Finishes++;
+                }
 
                 var count = Math.Max(0, Math.Min(take, total - skip));
-                var items = Enumerable.Range(skip, count).Select(k =>
-                    "{\"values\":{\"UniqueId\":" + (1000 + k) + ",\"Minutes\":{\"PropertyValue\":" + (1000 + 10 * k) + ",\"Count\":10}," +
-                    "\"Appearances\":20,\"DistanceRan\":{\"PropertyValue\":" + (k + 100) + ",\"Count\":10}," +
-                    "\"PossessionLost\":{\"PropertyValue\":50,\"Count\":10},\"PressuresAttempted\":{\"PropertyValue\":" + (k + 1) + ",\"Count\":10}," +
-                    "\"PressuresCompleted\":{\"PropertyValue\":1,\"Count\":10}}}");
-                body = $$"""{"count":{{count}},"total":{{total}},"items":[{{string.Join(',', items)}}]}""";
+                var items = Enumerable.Range(skip, count).Select(k => "{\"values\":" + Values(1000 + k + shift) + "}");
+                body = "{\"count\":" + count + ",\"total\":" + total + ",\"items\":[" + string.Join(',', items) + "]}";
             }
 
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
         }
     }
 }

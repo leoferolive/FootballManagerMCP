@@ -42,13 +42,17 @@ public class ScoutingController(
     /// tracked him in detail) always added; under 90 minutes there's only "usage". Stats aren't masked by scouting.
     /// </param>
     /// <param name="minMinutes">
-    /// Leave out whoever has played fewer season minutes than this (0-10000), and whoever has none. Adds each player's "usage".
+    /// Leave out whoever has played fewer season minutes than this (0-10000), and whoever has no minutes data at all (0 keeps
+    /// players with 0 minutes). Adds each player's "usage".
     /// </param>
     /// <param name="sortBy">
-    /// Order by a stat, best (highest) first, players without it last: "group.stat" such as pressing.pressuresAttemptedPer90,
-    /// or the stat alone (progressivePassesPer90), or a usage number (minutes, appearances, distanceKmPer90). That stat's
-    /// group is added to the answer. For the search this ranks its first 1000 results, then reads the best "limit" in full.
+    /// Order by a stat, highest first, players without it last: "group.stat" such as pressing.pressuresAttemptedPer90,
+    /// or the stat alone (progressivePassesPer90), or a usage number (minutes, appearances, distanceKmPer90); a leading "-"
+    /// puts the lowest first (-possessionLostPer90). That stat's group is added to the answer. Sorting by a rate without
+    /// minMinutes holds players to 450 minutes (minMinutes=0 lifts that). For the search this ranks its first scanLimit
+    /// results, then reads the best "limit" in full.
     /// </param>
+    /// <param name="scanLimit">For a ranked search, how many of its results to rank (1-1000, 500 by default).</param>
     [HttpGet("players")]
     public async Task<Results<Ok<ScoutedPlayerListResponse>, ProblemHttpResult>> GetPlayersAsync(
         [FromQuery] ScoutingSource source = ScoutingSource.Recommendations,
@@ -61,10 +65,11 @@ public class ScoutingController(
         [FromQuery] List<string>? statGroups = null,
         [FromQuery] int? minMinutes = null,
         [FromQuery] string? sortBy = null,
+        [FromQuery] int? scanLimit = null,
         CancellationToken cancellationToken = default)
     {
         var result = await scoutingService.GetPlayersAsync(
-            source, focusId, pool, includeAttributes, includeHidden, includeReport, limit, statGroups, minMinutes, sortBy, cancellationToken);
+            source, focusId, pool, includeAttributes, includeHidden, includeReport, limit, statGroups, minMinutes, sortBy, scanLimit, cancellationToken);
 
         return result.ToGetResult<ScoutedPlayerList, ScoutedPlayerListResponse>(l => l.Adapt<ScoutedPlayerListResponse>());
     }

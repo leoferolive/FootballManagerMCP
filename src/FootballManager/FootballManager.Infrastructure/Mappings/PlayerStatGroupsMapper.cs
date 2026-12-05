@@ -25,7 +25,7 @@ internal static class PlayerStatGroupsMapper
     /// <summary>The same reading for a scouted player, whose numbers all come back as extra paths.</summary>
     public static PlayerSeasonDetail? Read(BridgeScoutedPlayerDto player, IReadOnlyCollection<PlayerStatGroup> requested, bool withUsage)
     {
-        return Read(path => player.AttributeBounds.TryGetValue(path, out var value) ? StatValueJsonConverter.ValueOf(value) : null, requested, withUsage);
+        return Read(path => player.ExtraValues.TryGetValue(path, out var value) ? StatValueJsonConverter.ValueOf(value) : null, requested, withUsage);
     }
 
     // With no group asked for, withUsage still gives the player his usage: the minutes to cut by, the tracking flag.

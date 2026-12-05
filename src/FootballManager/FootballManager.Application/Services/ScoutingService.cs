@@ -19,8 +19,10 @@ public interface IScoutingService
     /// <paramref name="statGroups"/> adds each player's season numbers (usage and these groups, per 90). A
     /// <paramref name="minMinutes"/> cut-off drops whoever has played less (or has no minutes), and
     /// <paramref name="sortBy"/> (a key of <see cref="PlayerStatKeys"/>) orders the players by that stat, best first,
-    /// those without it last; the search is then ranked over its first <see cref="ScoutingService.SearchScanLimit"/>
-    /// results rather than its first <paramref name="limit"/>, and the best <paramref name="limit"/> are read in full.
+    /// those without it last (a leading "-" puts the lowest first); sorting by a rate with no cut-off holds the players
+    /// to <see cref="ScoutingService.DefaultSortFloor"/> minutes. The search is then ranked over its first
+    /// <paramref name="scanLimit"/> results (<see cref="ScoutingService.DefaultScanLimit"/> by default) rather than its first
+    /// <paramref name="limit"/>, and the best <paramref name="limit"/> are read in full.
     /// </summary>
     Task<Result<ScoutedPlayerList>> GetPlayersAsync(
         ScoutingSource source = ScoutingSource.Recommendations,
@@ -33,6 +35,7 @@ public interface IScoutingService
         IReadOnlyCollection<string>? statGroups = null,
         int? minMinutes = null,
         string? sortBy = null,
+        int? scanLimit = null,
         CancellationToken cancellationToken = default);
 }
 
@@ -41,8 +44,14 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
     public const int DefaultSearchLimit = 50;
     public const int MaxLimit = 200;
 
-    /// <summary>The most results of the search a ranking (a minutes cut-off or a sort) reads; the rest stay unranked.</summary>
-    public const int SearchScanLimit = 1000;
+    /// <summary>How many results of the search a ranking (a minutes cut-off or a sort) reads when not told; the rest stay unranked.</summary>
+    public const int DefaultScanLimit = 500;
+
+    /// <summary>The most results of the search a ranking can read.</summary>
+    public const int MaxScanLimit = 1000;
+
+    /// <summary>The minutes a sort by a per-90 stat or percentage holds players to when no cut-off is given: a rate over fewer says little.</summary>
+    public const int DefaultSortFloor = 450;
 
     public const int MaxMinutes = 10000;
 
@@ -69,6 +78,7 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
         IReadOnlyCollection<string>? statGroups = null,
         int? minMinutes = null,
         string? sortBy = null,
+        int? scanLimit = null,
         CancellationToken cancellationToken = default)
     {
         if (source == ScoutingSource.Focus && focusId is null)
@@ -91,6 +101,11 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
             return Fail("minMinutes", $"The minutes cut-off runs 0 to {MaxMinutes}.");
         }
 
+        if (scanLimit is < 1 or > MaxScanLimit)
+        {
+            return Fail("scanLimit", $"The scan limit runs 1 to {MaxScanLimit}.");
+        }
+
         var groups = StatGroupNames.Parse(statGroups);
 
         if (groups.IsFailed)
@@ -99,17 +114,24 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
         }
 
         PlayerStatKey? sortKey = null;
+        var ascending = false;
 
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
-            sortKey = PlayerStatKeys.Resolve(sortBy);
+            // A leading "-" asks for the lowest first (possessionLostPer90, concededPer90, ...).
+            var name = sortBy.Trim();
+            ascending = name.StartsWith('-');
+            sortKey = PlayerStatKeys.Resolve(ascending ? name[1..] : name);
 
             if (sortKey is null)
             {
                 return Fail("sortBy", $"'{sortBy}' isn't a stat to sort by. Use a group and stat like 'pressing.pressuresAttemptedPer90' " +
-                                      $"(or the stat alone, as its name is unique), any of: {string.Join(", ", PlayerStatKeys.AllKeys())}.");
+                                      $"(or the stat alone, as its name is unique; a leading '-' sorts lowest first), any of: {string.Join(", ", PlayerStatKeys.AllKeys())}.");
             }
         }
+
+        // A rate over a handful of minutes says nothing, and sorting by one would put such players on top.
+        minMinutes ??= sortKey?.Group is not null ? DefaultSortFloor : null;
 
         // The group a sort reads comes back too, so the answer shows the number it was ordered by.
         var readGroups = groups.Value.ToList();
@@ -160,26 +182,28 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
 
             var scan = source == ScoutingSource.Search && ranked;
             var scanned = (int?)null;
-            IReadOnlyList<int>? positions = null;
+            IReadOnlyList<ScoutedPlace>? places = null;
             int? total = null;
             int? matching = null;
 
             if (scan)
             {
                 // Rank the search's results on their numbers alone, then read the best in full.
-                var found = await gameClient.ScanSearchAsync(readGroups, SearchScanLimit, cancellationToken);
-                var ranking = Rank(found.Rows, row => row.Detail, minMinutes, sortKey).ToList();
+                // Only what the ranking needs is read for the thousand: the usage and the sort's group.
+                var found = await gameClient.ScanSearchAsync(
+                    sortKey?.Group is { } group ? [group] : [], scanLimit ?? DefaultScanLimit, cancellationToken);
+                var ranking = Rank(found.Rows, row => row.Detail, minMinutes, sortKey, ascending).ToList();
                 var best = ranking.Take(limit ?? DefaultSearchLimit).ToList();
                 scanned = found.Rows.Count;
                 matching = minMinutes is null ? null : ranking.Count;
                 total = found.Total;
-                positions = best.Select(row => row.Position).Order().ToList();
+                places = best.Select(row => new ScoutedPlace(row.Position, row.Id)).OrderBy(place => place.Position).ToList();
             }
 
             // The search is read a page at a time, in its own order; the other lists are short, sorted whole, then cut.
             var take = source == ScoutingSource.Search && !scan ? limit ?? DefaultSearchLimit : (int?)null;
             var page = await gameClient.GetPlayersAsync(
-                source, focusId, pool, attributes, includeHidden, includeReport, take, stats, positions, cancellationToken);
+                source, focusId, pool, attributes, includeHidden, includeReport, take, stats, places, cancellationToken);
 
             if (page.Search is not null)
             {
@@ -188,7 +212,7 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
 
             // The sort is stable: within a grade, players keep the game's own order. A ranking goes by the stat first.
             // Read again in full, the players are cut by the same minutes: a search that moved meanwhile can't leak one in.
-            var kept = Rank(page.Players, p => p.StatGroups, minMinutes, sortKey).ToList();
+            var kept = Rank(page.Players, p => p.StatGroups, minMinutes, sortKey, ascending).ToList();
             matching ??= minMinutes is null ? null : kept.Count;
             var players = (sortKey is null ? kept.OrderByDescending(p => p.Grade ?? -1) : kept.AsEnumerable())
                 .Take(limit ?? (scan ? DefaultSearchLimit : int.MaxValue))
@@ -202,6 +226,8 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
                 Search = page.Search,
                 Total = scan ? total ?? page.Total : page.Total,
                 Matching = matching,
+                MinMinutes = minMinutes,
+                Moved = scan ? page.Moved : (int?)null,
                 Scanned = scanned,
                 Players = players,
                 HiddenDataMasked = includeHidden && players.Count > 0 && !players.Any(p => p.HasHiddenValues)
@@ -215,7 +241,8 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
 
     // The players with the minutes asked for, by the stat the sort names (best first, those without it last); the order
     // they came in settles ties, and is kept when there is no sort.
-    private static IEnumerable<T> Rank<T>(IEnumerable<T> players, Func<T, PlayerSeasonDetail?> detail, int? minMinutes, PlayerStatKey? sortKey)
+    private static IEnumerable<T> Rank<T>(
+        IEnumerable<T> players, Func<T, PlayerSeasonDetail?> detail, int? minMinutes, PlayerStatKey? sortKey, bool ascending)
     {
         var kept = minMinutes is { } least ? players.Where(p => Minutes(detail(p)) >= least) : players;
 
@@ -224,9 +251,11 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
             return kept;
         }
 
-        return kept
-            .OrderBy(p => sortKey.ValueOf(detail(p)) is null)
-            .ThenByDescending(p => sortKey.ValueOf(detail(p)) ?? 0);
+        var missingLast = kept.OrderBy(p => sortKey.ValueOf(detail(p)) is null);
+
+        return ascending
+            ? missingLast.ThenBy(p => sortKey.ValueOf(detail(p)) ?? 0)
+            : missingLast.ThenByDescending(p => sortKey.ValueOf(detail(p)) ?? 0);
     }
 
     private static int Minutes(PlayerSeasonDetail? detail)

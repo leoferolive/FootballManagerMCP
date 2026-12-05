@@ -1,3 +1,5 @@
+using System.Globalization;
+using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Scouting;
@@ -17,6 +19,9 @@ internal sealed class ScoutingBridgeClient(
 {
     private const int SearchSteps = 10;
     private const int ScanPage = 100;
+
+    // Places this close are read as one run: the few players between cost less than another read.
+    private const int RunGap = 5;
     private static readonly TimeSpan SearchStepPause = TimeSpan.FromMilliseconds(300);
 
     public async Task<ScoutingOverview> GetOverviewAsync(CancellationToken cancellationToken = default)
@@ -97,33 +102,31 @@ internal sealed class ScoutingBridgeClient(
         bool includeReport,
         int? take = null,
         ScoutedStatsRead? stats = null,
-        IReadOnlyList<int>? positions = null,
+        IReadOnlyList<ScoutedPlace>? places = null,
         CancellationToken cancellationToken = default)
     {
         var query = List(source, focusId, pool).WithHumanAndTeam().Props(PlayerPaths(attributes, includeAbility, includeReport, stats));
 
-        if (source == ScoutingSource.Search)
+        // A read by place follows a scan, which has seen the search finish.
+        if (source == ScoutingSource.Search && places is null)
         {
             await FinishSearchAsync(cancellationToken);
         }
 
         var keys = vocabulary.KeysAsync(cancellationToken);
         var statusKeys = vocabulary.StatusKeysAsync(cancellationToken);
-        var players = positions is null
-            ? bridge.GetListAsync<BridgeScoutedPlayerDto>(
-                take is { } count ? query.Take(count) : query,
-                cancellationToken,
-                gapsExpected: true)
-            : ReadPositionsAsync(source, focusId, pool, PlayerPaths(attributes, includeAbility, includeReport, stats), positions, cancellationToken);
+        var players = places is null
+            ? WholeAsync(take is { } count ? query.Take(count) : query, cancellationToken)
+            : ReadPlacesAsync(source, focusId, pool, PlayerPaths(attributes, includeAbility, includeReport, stats), places, cancellationToken);
         var search = source == ScoutingSource.Search
             ? SearchStatusAsync(cancellationToken)
             : Task.FromResult<PlayerSearchStatus?>(null);
 
         await Task.WhenAll(keys, statusKeys, players, search);
 
-        var list = await players;
+        var (list, moved) = await players;
 
-        if (source == ScoutingSource.Search && positions is null)
+        if (source == ScoutingSource.Search && places is null)
         {
             // In the game's order: a player's place in the results, for acting on him next.
             searchPositions.Remember(list.Items.Select(player => player.Values.Id).ToList());
@@ -131,6 +134,7 @@ internal sealed class ScoutingBridgeClient(
 
         return new ScoutedPlayerPage
         {
+            Moved = moved,
             Players = list.Items
                 .Select(player => player.Values)
                 .ToList()
@@ -182,44 +186,89 @@ internal sealed class ScoutingBridgeClient(
         return scan;
     }
 
-    // Only the players at these places of the list: each run of neighbours in one read, the answer's total the whole list's.
-    private async Task<BridgeListDto<BridgeScoutedPlayerDto>> ReadPositionsAsync(
-        ScoutingSource source, int? focusId, FocusPool pool, List<string> paths, IReadOnlyList<int> positions, CancellationToken cancellationToken)
+    private async Task<(BridgeListDto<BridgeScoutedPlayerDto> List, int Moved)> WholeAsync(BridgeQuery query, CancellationToken cancellationToken)
     {
-        var runs = new List<(int Start, int Count)>();
+        return (await bridge.GetListAsync<BridgeScoutedPlayerDto>(query, cancellationToken, gapsExpected: true), 0);
+    }
 
-        foreach (var position in positions.Order())
+    // The players expected at these places of the list. Places a few apart are read as one run (the players between
+    // are read and dropped), which costs less than a read each. A player no longer at his place (the search moved
+    // since the ranking saw it) is looked for by his id; one who can't be found is counted as moved.
+    private async Task<(BridgeListDto<BridgeScoutedPlayerDto> List, int Moved)> ReadPlacesAsync(
+        ScoutingSource source, int? focusId, FocusPool pool, List<string> paths, IReadOnlyList<ScoutedPlace> places, CancellationToken cancellationToken)
+    {
+        var runs = new List<(int Start, int End)>();
+
+        foreach (var place in places.OrderBy(place => place.Position))
         {
-            if (runs.Count > 0 && runs[^1].Start + runs[^1].Count == position)
+            if (runs.Count > 0 && place.Position - runs[^1].End <= RunGap + 1)
             {
-                runs[^1] = (runs[^1].Start, runs[^1].Count + 1);
+                runs[^1] = (runs[^1].Start, place.Position);
             }
             else
             {
-                runs.Add((position, 1));
+                runs.Add((place.Position, place.Position));
             }
         }
 
-        BridgeListDto<BridgeScoutedPlayerDto>? read = null;
+        var read = new BridgeListDto<BridgeScoutedPlayerDto>();
+        var at = new Dictionary<int, BridgeRecordDto<BridgeScoutedPlayerDto>>();
 
-        foreach (var (start, count) in runs.Count > 0 ? runs : [(0, 0)])
+        foreach (var (start, end) in runs.Count > 0 ? runs : [(0, -1)])
         {
             var part = await bridge.GetListAsync<BridgeScoutedPlayerDto>(
-                List(source, focusId, pool).WithHumanAndTeam().Props(paths).Skip(start).Take(count),
+                List(source, focusId, pool).WithHumanAndTeam().Props(paths).Skip(start).Take(end - start + 1),
                 cancellationToken,
                 gapsExpected: true);
 
-            if (read is null)
+            read.Total = part.Total ?? part.Count;
+
+            for (var i = 0; i < part.Items.Count; i++)
             {
-                read = part;
-            }
-            else
-            {
-                read.Items.AddRange(part.Items);
+                at[start + i] = part.Items[i];
             }
         }
 
-        return read!;
+        var moved = 0;
+
+        foreach (var place in places.OrderBy(place => place.Position))
+        {
+            if (at.TryGetValue(place.Position, out var item) && item.Values.Id == place.Id)
+            {
+                read.Items.Add(item);
+            }
+            else if (source == ScoutingSource.Search && await FindByIdAsync(paths, place.Id, cancellationToken) is { } found)
+            {
+                read.Items.Add(found);
+            }
+            else
+            {
+                moved++;
+            }
+        }
+
+        read.Count = read.Items.Count;
+        return (read, moved);
+    }
+
+    // The player of this id in the search, through the list's selector by id; null when it no longer holds him.
+    private async Task<BridgeRecordDto<BridgeScoutedPlayerDto>?> FindByIdAsync(List<string> paths, int id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var found = await bridge.GetRecordAsync<BridgeScoutedPlayerDto>(
+                InSearch(BridgeQuery.FromHuman(), ScoutingConstants.PlayerSearch)
+                    .Base($"{ScoutingConstants.PersonSearch}[{GameConstants.UniqueId}={id.ToString(CultureInfo.InvariantCulture)}]")
+                    .WithHumanAndTeam()
+                    .Props(paths),
+                cancellationToken);
+
+            return found.Values.Id == id ? found : null;
+        }
+        catch (GameUnavailableException)
+        {
+            return null;
+        }
     }
 
     // The game runs a search in steps, as its screen reads the results: each read of the list takes it further. Reading

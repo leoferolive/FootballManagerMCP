@@ -13,3 +13,6 @@ public class ScoutedSearchScan
 
 /// <summary>A search result's place in the game's list, who he is and his season numbers (null when he has no minutes).</summary>
 public record ScoutedSearchRow(int Position, int Id, PlayerSeasonDetail? Detail);
+
+/// <summary>A place in the search's results and the player the ranking saw there.</summary>
+public record ScoutedPlace(int Position, int Id);
