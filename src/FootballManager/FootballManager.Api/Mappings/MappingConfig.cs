@@ -8,6 +8,7 @@ using FootballManager.Api.Responses.Messages;
 using FootballManager.Api.Responses.Players;
 using FootballManager.Api.Responses.Scouting;
 using FootballManager.Api.Responses.Status;
+using FootballManager.Api.Responses.Tactics;
 using FootballManager.Api.Responses.Teams;
 using FootballManager.Api.Responses.Trials;
 using FootballManager.Api.Responses.Tactics.Effectiveness;
@@ -34,6 +35,9 @@ public class MappingConfig
     public void Register(TypeAdapterConfig config)
     {
         config.NewConfig<Squad, SquadResponse>();
+
+        config.NewConfig<SlotPosition, SlotPositionResponse>()
+            .Map(dest => dest.PositionInferred, src => src.PositionInferred ? true : (bool?)null);
 
         config.NewConfig<Player, PlayerResponse>()
             .Map(dest => dest.Statuses, src => src.Statuses.Count > 0 ? src.Statuses : null)

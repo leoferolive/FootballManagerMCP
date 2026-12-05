@@ -8,7 +8,8 @@ public static class SquadTools
 {
     [McpServerTool(Name = "get_squad", Title = "Squad", ReadOnly = true, OpenWorld = false)]
     [Description("Get the user's first-team squad from their running Football Manager 27 save, read live from the game. " +
-                 "For each player: FM id, name, age, positions, best role, personality, morale, condition (%, absent " +
+                 "For each player: FM id, name, age, positions (the game's label) with positionCodes (every position as FM's " +
+                 "English codes: GK, DL, WBL, DM, AMC, ST, ...), best role, personality, morale, condition (%, absent " +
                  "while injured), match sharpness (%), injury status, average rating this season, and the statuses the " +
                  "game shows for them (its status icons), each with the game's English key, label and details: " +
                  "injuries and fitness tests, TransferListed, PlayerWaitingOnPromiseForHappiness (with the promise), " +
@@ -17,7 +18,8 @@ public static class SquadTools
                  "too, with trialUntil, the day their trial ends (end_trials lets them go). Optionally each " +
                  "player's visible attributes (1-20), grouped as technical, mental, physical and goalkeeping; a range " +
                  "like '11-14' means scouting is incomplete. Text values (positions, roles, morale, personality) are in " +
-                 "the game's display language. Returns an error when the game isn't running or no save is loaded.")]
+                 "the game's display language; use positionCodes, not positions, to reason about where a player can play. " +
+                 "Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetSquad(
         IHttpClientFactory httpFactory,
         [Description("Include every player's visible attributes. A much larger answer (around 20 KB for a full squad), " +

@@ -37,7 +37,7 @@ public sealed class ApiUnreachableHandler : DelegatingHandler
             return Problem(request, HttpStatusCode.ServiceUnavailable,
                 $"The Football Manager API isn't answering on {request.RequestUri?.GetLeftPart(UriPartial.Authority)}.",
                 "Start it (docker compose up -d in the repository, or dotnet run --project " +
-                "src/FootballManager/FootballManager.Api), then try again. " + exception.Message + writeWarning);
+                "src/FootballManager/FootballManager.Api), or check MCPFM_API_URL, then try again. " + exception.Message + writeWarning);
         }
         catch (OperationCanceledException)
         {

@@ -3,6 +3,7 @@ using System.Text.Json;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Tactics;
+using FootballManager.Domain.Tactics.Editing;
 using FootballManager.Domain.Tactics.Effectiveness;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
@@ -40,6 +41,7 @@ internal sealed class TacticsBridgeClient(
         await Task.WhenAll(keys, team, inPossessionFormation, outOfPossessionFormation, instructions, lineup, slots);
 
         var names = await keys;
+        var lineupPositions = await lineup;
         var withBall = await inPossessionFormation;
         var withoutBall = await outOfPossessionFormation;
         var style = settings.Style is null ? null : Unwrap(settings.Style);
@@ -47,7 +49,7 @@ internal sealed class TacticsBridgeClient(
         return new TeamTactics
         {
             TeamName = (await team).Values.TeamName ?? string.Empty,
-            Slots = await slots,
+            Slots = ResolvePositions(await slots, lineupPositions),
             Active = new ActiveTactic
             {
                 InPossessionFormation = withBall.Name,
@@ -59,9 +61,9 @@ internal sealed class TacticsBridgeClient(
                 Style = style?.DisplayValue,
                 StyleKey = Key(names.Styles, style?.PropertyValue),
                 TeamInstructions = await instructions,
-                Lineup = await lineup
+                Lineup = lineupPositions
             },
-            RecommendedStyles = RecommendedStyles(settings)
+            RecommendedStyles = RecommendedStyles(settings, names.Styles)
         };
     }
 
@@ -159,14 +161,42 @@ internal sealed class TacticsBridgeClient(
             instruction => names.GetValueOrDefault(instruction.Value.ToString(CultureInfo.InvariantCulture)));
     }
 
-    private static List<string> RecommendedStyles(BridgeTacticOverviewDto settings)
+    // The game recommends styles by id; each comes with its English key (what set_tactic takes) and its label. A style
+    // the game doesn't give a key for can't be set, so it isn't listed.
+    internal static List<TacticOption> RecommendedStyles(BridgeTacticOverviewDto settings, IReadOnlyDictionary<long, string> keys)
     {
-        var styles = (settings.StyleOptions ?? [])
+        var labels = (settings.StyleOptions ?? [])
             .Select(Unwrap)
             .Where(style => style.PropertyValue is not null && style.DisplayValue is not null)
+            .DistinctBy(style => style.PropertyValue)
             .ToDictionary(style => style.PropertyValue!.Value, style => style.DisplayValue!);
 
-        return (settings.RecommendedStyles ?? []).Select(id => styles.GetValueOrDefault(id)).OfType<string>().ToList();
+        return (settings.RecommendedStyles ?? [])
+            .Where(keys.ContainsKey)
+            .Select(id => new TacticOption(keys[id], labels.GetValueOrDefault(id)))
+            .ToList();
+    }
+
+    // The game labels every slot's positions in its display language; the active tactic's lineup has them as masks. That
+    // gives the active slot's code outright, and the vocabulary to read the other slots' labels by.
+    private static List<TacticSlot> ResolvePositions(List<TacticSlot> slots, List<LineupPosition> lineup)
+    {
+        var actual = lineup.ToDictionary(position => position.Index, position => position.InPossession.Position);
+        var active = slots.FirstOrDefault(slot => slot.IsActive);
+
+        var decoder = new SlotLabelDecoder(
+            (active?.Lineup ?? []).Select(position => (position.InPossession, actual.GetValueOrDefault(position.Index))));
+
+        foreach (var slot in slots)
+        {
+            foreach (var position in slot.Lineup)
+            {
+                position.Position = slot.IsActive ? actual.GetValueOrDefault(position.Index) : decoder.Decode(position.InPossession);
+                position.PositionInferred = !slot.IsActive && position.Position is not null;
+            }
+        }
+
+        return slots;
     }
 
     private async Task<List<LineupPosition>> LineupAsync(CancellationToken cancellationToken)
