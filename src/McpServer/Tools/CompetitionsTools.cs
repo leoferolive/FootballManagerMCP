@@ -12,11 +12,11 @@ public static class CompetitionsTools
                  "nations of the user's continent, each with its FM id, nation and the game's reputation for it (the " +
                  "higher, the stronger: compare with the user's league to find leagues of a similar level). Names are " +
                  "in the game's display language. This only reads.")]
-    public static async Task<string> GetCompetitions(IHttpClientFactory httpFactory)
+    public static async Task<string> GetCompetitions(IHttpClientFactory httpFactory, CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
-        var response = await http.GetAsync("/api/v1/competitions");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync("/api/v1/competitions", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "get_competition_stats", Title = "Competition player stats", ReadOnly = true, OpenWorld = false)]
@@ -74,7 +74,8 @@ public static class CompetitionsTools
         [Description("Also list the user's own players, to compare them with the league (left out by default).")]
         bool includeOwnPlayers = false,
         [Description("How many players to return, 1 to 50 (25 by default). Each is read in full, about 1 KB.")]
-        int limit = 25)
+        int limit = 25,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
@@ -89,8 +90,8 @@ public static class CompetitionsTools
         Add(query, "includeOwnPlayers", includeOwnPlayers.ToString().ToLowerInvariant());
         Add(query, "limit", limit.ToString());
 
-        var response = await http.GetAsync($"/api/v1/competitions/player-stats?{string.Join('&', query)}");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync($"/api/v1/competitions/player-stats?{string.Join('&', query)}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     private static void Add(List<string> query, string name, string? value)

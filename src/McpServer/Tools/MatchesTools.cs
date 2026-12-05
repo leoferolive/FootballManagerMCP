@@ -18,12 +18,13 @@ public static class MatchesTools
     public static async Task<string> GetMatches(
         IHttpClientFactory httpFactory,
         [Description("Also list friendlies among the matches played. They never count in the record.")]
-        bool includeFriendlies = false)
+        bool includeFriendlies = false,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
-        var response = await http.GetAsync($"/api/v1/matches?includeFriendlies={includeFriendlies.ToString().ToLowerInvariant()}");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync($"/api/v1/matches?includeFriendlies={includeFriendlies.ToString().ToLowerInvariant()}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "get_match", Title = "Match details", ReadOnly = true, OpenWorld = false)]
@@ -54,11 +55,12 @@ public static class MatchesTools
     public static async Task<string> GetMatch(
         IHttpClientFactory httpFactory,
         [Description("The match date as yyyy-MM-dd, as get_matches lists it.")]
-        string date)
+        string date,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
-        var response = await http.GetAsync($"/api/v1/matches/{Uri.EscapeDataString(date)}");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync($"/api/v1/matches/{Uri.EscapeDataString(date)}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 }

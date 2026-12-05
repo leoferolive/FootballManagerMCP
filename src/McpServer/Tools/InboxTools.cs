@@ -24,7 +24,8 @@ public static class InboxTools
         [Description("Skip this many of the newest, to page back through older messages.")]
         int skip = 0,
         [Description("Include the text of the press articles staff forward (about 1 KB each).")]
-        bool includeArticles = false)
+        bool includeArticles = false,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
@@ -33,7 +34,7 @@ public static class InboxTools
                     $"&skip={skip}" +
                     $"&includeArticles={includeArticles.ToString().ToLowerInvariant()}";
 
-        var response = await http.GetAsync($"/api/v1/inbox?{query}");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync($"/api/v1/inbox?{query}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 }
