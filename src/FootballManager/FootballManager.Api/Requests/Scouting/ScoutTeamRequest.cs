@@ -2,7 +2,7 @@ using FootballManager.Domain.Scouting;
 
 namespace FootballManager.Api.Requests.Scouting;
 
-public class ScoutTeamRequest
+public class ScoutTeamRequest : FootballManager.Api.PlanTokens.IPlanCount
 {
     /// <summary>Who watches them, by name as the game writes it; any scout when left out.</summary>
     public string? Scout { get; set; }

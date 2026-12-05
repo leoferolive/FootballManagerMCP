@@ -18,8 +18,13 @@ public interface ITrialsService
     /// Needed to apply: how many players the dry run listed, as the user agreed to it. Nothing is sent when the plan no
     /// longer has that many.
     /// </param>
+    /// <param name="planMatches">
+    /// With a plan token: tells whether the players planned now (their ids) are the ones the dry run showed; when not,
+    /// nothing is sent and the result fails with <see cref="PlanChangedError"/>.
+    /// </param>
     Task<Result<TrialChanges>> OfferAsync(
-        IReadOnlyList<int> playerIds, int weeks, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default);
+        IReadOnlyList<int> playerIds, int weeks, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default,
+        Func<IReadOnlyList<int>, bool>? planMatches = null);
 
     /// <summary>
     /// Ends the trial of each player on trial at the user's club, and withdraws the offer to each player who hasn't
@@ -27,7 +32,8 @@ public interface ITrialsService
     /// </summary>
     /// <param name="expectedPlayers">As for <see cref="OfferAsync"/>.</param>
     Task<Result<TrialChanges>> EndAsync(
-        IReadOnlyList<int> playerIds, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default);
+        IReadOnlyList<int> playerIds, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default,
+        Func<IReadOnlyList<int>, bool>? planMatches = null);
 }
 
 // Trials go through each player's menu: the game builds it for him and offers only what fits where he stands, a trial
@@ -50,21 +56,23 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
     private static readonly TimeSpan RetryPause = TimeSpan.FromSeconds(1);
 
     public Task<Result<TrialChanges>> OfferAsync(
-        IReadOnlyList<int> playerIds, int weeks, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default)
+        IReadOnlyList<int> playerIds, int weeks, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default,
+        Func<IReadOnlyList<int>, bool>? planMatches = null)
     {
         return ChangeAsync(playerIds, weeks, expectedPlayers, apply,
             player => PlanOfferAsync(player, weeks, cancellationToken),
             state => state != TrialState.None,
-            "offered a trial", cancellationToken);
+            "offered a trial", cancellationToken, planMatches);
     }
 
     public Task<Result<TrialChanges>> EndAsync(
-        IReadOnlyList<int> playerIds, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default)
+        IReadOnlyList<int> playerIds, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default,
+        Func<IReadOnlyList<int>, bool>? planMatches = null)
     {
         return ChangeAsync(playerIds, null, expectedPlayers, apply,
             player => PlanEndAsync(player, cancellationToken),
             state => state is TrialState.None or TrialState.Leaving,
-            "released from a trial or an offer", cancellationToken);
+            "released from a trial or an offer", cancellationToken, planMatches);
     }
 
     // Plans every player from his own menu, a few at a time, then sends the changes one at a time.
@@ -76,7 +84,8 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
         Func<ScoutedPlayer, Task<(PlayerMenuAction Action, List<MenuEntry>? Menu, List<int>? Entry, string? Skip, TrialState State)>> plan,
         Func<TrialState, bool> reached,
         string done,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<IReadOnlyList<int>, bool>? planMatches)
     {
         var ids = playerIds.Distinct().ToList();
         var errors = Check(ids, weeks, expectedPlayers, apply);
@@ -130,6 +139,11 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
 
             if (apply)
             {
+                if (planMatches is not null && !planMatches(planned.Select(item => item.Player.Id).ToList()))
+                {
+                    return Result.Fail<TrialChanges>(new PlanChangedError(PlanChangedError.PlayersMessage));
+                }
+
                 if (expectedPlayers != planned.Count)
                 {
                     return Result.Fail<TrialChanges>(new ValidationError("expectedPlayers",

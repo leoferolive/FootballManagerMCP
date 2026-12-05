@@ -159,7 +159,7 @@ public class ScoutingController(
         }
 
         var result = await editingService.ScoutPlayerAsync(playerId, request.Scout, request.Duration, apply, cancellationToken);
-        return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => plan.Stamp(c.Adapt<PlayerScoutingChangeResponse>(), apply));
+        return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => plan.Stamp(c.Adapt<PlayerScoutingChangeResponse>(), apply, !c.ConfirmationIsWarning));
     }
 
     /// <summary>
@@ -181,11 +181,11 @@ public class ScoutingController(
             return problem;
         }
 
-        var result = await editingService.ScoutTeamAsync(teamId, request.Scout, request.Duration, request.ExpectedPlayers ?? plan.Count, apply, cancellationToken);
+        var result = await editingService.ScoutTeamAsync(teamId, request.Scout, request.Duration, plan.Count ?? request.ExpectedPlayers, apply, cancellationToken, plan.PlayersMatch);
         return result.ToGetResult<TeamScoutingChange, TeamScoutingChangeResponse>(c =>
         {
             var response = c.Adapt<TeamScoutingChangeResponse>();
-            return plan.Stamp(response, apply, response.Counts);
+            return plan.Stamp(response, apply, response.Counts, c.Players.Select(player => player.PlayerId));
         });
     }
 
@@ -228,7 +228,7 @@ public class ScoutingController(
         }
 
         var result = await editingService.ShortlistPlayerAsync(playerId, request.Shortlist, request.Duration, apply, cancellationToken);
-        return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => plan.Stamp(c.Adapt<PlayerScoutingChangeResponse>(), apply));
+        return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => plan.Stamp(c.Adapt<PlayerScoutingChangeResponse>(), apply, !c.ConfirmationIsWarning));
     }
 
     /// <summary>Takes a player off the shortlist; only with apply=true.</summary>
@@ -247,6 +247,6 @@ public class ScoutingController(
         }
 
         var result = await editingService.UnshortlistPlayerAsync(playerId, apply, cancellationToken);
-        return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => plan.Stamp(c.Adapt<PlayerScoutingChangeResponse>(), apply));
+        return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => plan.Stamp(c.Adapt<PlayerScoutingChangeResponse>(), apply, !c.ConfirmationIsWarning));
     }
 }

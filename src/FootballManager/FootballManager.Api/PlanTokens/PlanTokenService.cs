@@ -27,7 +27,7 @@ public enum PlanTokenStatus
 }
 
 /// <summary>The verdict on a token; <see cref="Message"/> says what went wrong, for the model reading the 409.</summary>
-public sealed record PlanTokenVerdict(PlanTokenStatus Status, string? Message = null, int? Count = null)
+public sealed record PlanTokenVerdict(PlanTokenStatus Status, string? Message = null, int? Count = null, string? Plan = null)
 {
     public bool Accepted => Status == PlanTokenStatus.Accepted;
 }
@@ -57,7 +57,7 @@ public sealed class PlanTokenService(IOptions<PlanTokenOptions> options, TimePro
 
     public TimeSpan Ttl => TimeSpan.FromMinutes(Math.Max(MinTtlMinutes, options.Value.TtlMinutes));
 
-    public IssuedPlanToken Issue(string tool, string request, PlanState state, int? count)
+    public IssuedPlanToken Issue(string tool, string request, PlanState state, int? count, string? plan = null)
     {
         var expires = clock.GetUtcNow().Add(Ttl);
 
@@ -71,6 +71,7 @@ public sealed class PlanTokenService(IOptions<PlanTokenOptions> options, TimePro
             Detail = state.Detail,
             Label = state.Label,
             Count = count,
+            Plan = plan,
             Exp = expires.ToUnixTimeSeconds()
         };
 
@@ -78,7 +79,8 @@ public sealed class PlanTokenService(IOptions<PlanTokenOptions> options, TimePro
         return new IssuedPlanToken($"{Encode(bytes)}.{Encode(Sign(bytes))}", DateTimeOffset.FromUnixTimeSeconds(payload.Exp));
     }
 
-    public PlanTokenVerdict Redeem(string token, string tool, string request, PlanState state)
+    /// <param name="expectedCount">The apply's own count of players (expectedPlayers), when it sent one: it must be the dry run's.</param>
+    public PlanTokenVerdict Redeem(string token, string tool, string request, PlanState state, int? expectedCount = null)
     {
         if (!TryRead(token, out var payload))
         {
@@ -99,8 +101,9 @@ public sealed class PlanTokenService(IOptions<PlanTokenOptions> options, TimePro
         if (_used.ContainsKey(payload.Id))
         {
             return new PlanTokenVerdict(PlanTokenStatus.AlreadyUsed,
-                "The planToken was already used: a dry run's plan is applied once. Nothing was changed by this call. " +
-                "To change something again, run a new dry run.");
+                "The planToken was already used (by an apply that ran, even if it failed or was cancelled partway): a dry run's " +
+                "plan is applied once. This call changed nothing. Check the game for what the earlier apply did, then run " +
+                "the dry run again and show the user the new plan.");
         }
 
         if (!string.Equals(payload.Tool, tool, StringComparison.Ordinal))
@@ -130,14 +133,23 @@ public sealed class PlanTokenService(IOptions<PlanTokenOptions> options, TimePro
                 "Nothing was changed. Run the dry run again and show the user the new plan.");
         }
 
+        if (expectedCount is { } count && payload.Count is { } planned && count != planned)
+        {
+            return new PlanTokenVerdict(PlanTokenStatus.RequestChanged,
+                $"expectedPlayers ({count}) differs from the {planned} players the dry run showed. Nothing was changed. " +
+                "Leave expectedPlayers out (the planToken carries the count), or run the dry run again.");
+        }
+
         // Last, and atomic: of two applies with the same token, one wins.
         if (!_used.TryAdd(payload.Id, payload.Exp))
         {
             return new PlanTokenVerdict(PlanTokenStatus.AlreadyUsed,
-                "The planToken was already used: a dry run's plan is applied once. Nothing was changed by this call.");
+                "The planToken was already used (by an apply that ran, even if it failed or was cancelled partway): a dry run's " +
+                "plan is applied once. This call changed nothing. Check the game for what the earlier apply did, then run " +
+                "the dry run again and show the user the new plan.");
         }
 
-        return new PlanTokenVerdict(PlanTokenStatus.Accepted, Count: payload.Count);
+        return new PlanTokenVerdict(PlanTokenStatus.Accepted, Count: payload.Count, Plan: payload.Plan);
     }
 
     private bool TryRead(string token, out Payload payload)
@@ -211,6 +223,7 @@ public sealed class PlanTokenService(IOptions<PlanTokenOptions> options, TimePro
         public string? Detail { get; set; }
         public string? Label { get; set; }
         public int? Count { get; set; }
+        public string? Plan { get; set; }
         public long Exp { get; set; }
     }
 }

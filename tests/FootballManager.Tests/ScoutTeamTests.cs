@@ -1,6 +1,7 @@
 using NSubstitute.ExceptionExtensions;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
+using FootballManager.Application.ResultErrors;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Scouting;
 using Microsoft.Extensions.Logging;
@@ -52,6 +53,23 @@ public class ScoutTeamTests
         var result = await _editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: 3, apply: true);
 
         Assert.True(result.IsFailed);
+        await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);
+    }
+
+    [Fact]
+    public async Task Nothing_is_sent_when_the_planned_players_are_not_the_ones_the_dry_run_showed()
+    {
+        _editor.GetTeamPlayersAsync(1, Arg.Any<CancellationToken>()).Returns(new TeamPlayers
+        {
+            TeamId = 1,
+            TeamName = "A team",
+            Players = [new ScoutedPlayer { Id = 10, Name = "One" }]
+        });
+        _editor.GetMenuAsync(Arg.Any<int>(), PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns(AnyScoutMenu());
+
+        var result = await _editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: 1, apply: true, planMatches: ids => ids.SequenceEqual([11]));
+
+        Assert.True(result.HasError<PlanChangedError>());
         await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);
     }
 

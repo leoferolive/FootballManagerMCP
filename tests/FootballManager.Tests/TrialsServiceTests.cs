@@ -1,5 +1,6 @@
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
+using FootballManager.Application.ResultErrors;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Scouting;
 using Microsoft.Extensions.Logging;
@@ -73,6 +74,19 @@ public class TrialsServiceTests
         var result = await _trials.OfferAsync([1], weeks: 2, expectedPlayers: 2, apply: true);
 
         Assert.True(result.IsFailed);
+        await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);
+    }
+
+    [Fact]
+    public async Task Nothing_is_sent_when_the_planned_players_are_not_the_ones_the_dry_run_showed()
+    {
+        Players(1);
+        Offered(1, PlayerMenuAction.OfferTrial);
+        TrialMenu(1);
+
+        var result = await _trials.OfferAsync([1], weeks: 2, expectedPlayers: 1, apply: true, planMatches: ids => ids.SequenceEqual([2]));
+
+        Assert.True(result.HasError<PlanChangedError>());
         await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);
     }
 

@@ -35,12 +35,12 @@ public class TrialsController(ITrialsService trialsService, PlanGuard plans) : C
         }
 
         var result = await trialsService.OfferAsync(
-            request.PlayerIds, request.Weeks, request.ExpectedPlayers ?? plan.Count, apply, cancellationToken);
+            request.PlayerIds, request.Weeks, plan.Count ?? request.ExpectedPlayers, apply, cancellationToken, plan.PlayersMatch);
 
         return result.ToGetResult<TrialChanges, TrialChangesResponse>(c =>
         {
             var response = c.Adapt<TrialChangesResponse>();
-            return plan.Stamp(response, apply, response.Counts);
+            return plan.Stamp(response, apply, response.Counts, c.Players.Select(player => player.PlayerId));
         });
     }
 
@@ -63,12 +63,13 @@ public class TrialsController(ITrialsService trialsService, PlanGuard plans) : C
             return problem;
         }
 
-        var result = await trialsService.EndAsync(request.PlayerIds, request.ExpectedPlayers ?? plan.Count, apply, cancellationToken);
+        var result = await trialsService.EndAsync(
+            request.PlayerIds, plan.Count ?? request.ExpectedPlayers, apply, cancellationToken, plan.PlayersMatch);
 
         return result.ToGetResult<TrialChanges, TrialChangesResponse>(c =>
         {
             var response = c.Adapt<TrialChangesResponse>();
-            return plan.Stamp(response, apply, response.Counts);
+            return plan.Stamp(response, apply, response.Counts, c.Players.Select(player => player.PlayerId));
         });
     }
 }

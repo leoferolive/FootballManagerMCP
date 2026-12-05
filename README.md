@@ -234,13 +234,22 @@ O repositório também traz duas **skills** para o Claude, que conduzem o modelo
   `expectedPlayers` ficam de fora) e o estado do jogo na hora da simulação: a **data do jogo** em todas as ferramentas,
   mais um retrato da **tática em edição** (slot ativo, estilo, mentalidade, instruções, formações, escalação, banco e
   elenco) no `set_tactic` e do **treino** (agenda das sessões e o treino individual de cada jogador, sem notas nem
-  carga) no `set_training`. O token vale 10 minutos (`PlanTokens__TtlMinutes`), uma única vez, e morre quando a API
+  carga; a intensidade automática também fica de fora, porque o jogo a recalcula) no `set_training`. As instruções
+  individuais de cada jogador do `set_tactic` não entram no retrato. O token vale 10 minutos (`PlanTokens__TtlMinutes`), uma única vez, e morre quando a API
   reinicia. Sem token a API responde 400 (`planToken`: rode a simulação primeiro); com o pedido ou o estado diferente,
   token vencido, já usado ou de outra ferramenta, responde 409 com o motivo e nada é escrito (o token não é gasto num
-  pedido diferente: o plano mostrado ainda pode ser aplicado). O token prova que o que foi aplicado é o que foi
+  pedido ou estado diferente: o plano mostrado ainda pode ser aplicado se tudo voltar a ser igual). O 409 **não
+  devolve o plano novo**: refazer a simulação dentro do erro entregaria à IA um plano e um token que o usuário nunca
+  viu, e ela poderia aplicá-lo na hora; a IA precisa rodar a simulação de novo e mostrar o plano novo a você. O token
+  é gasto no começo do apply, antes da escrita: se o apply falhar ou for cancelado no meio, reusar o token dá 409 ("já
+  usado, mesmo que tenha falhado ou sido cancelado"), e o caminho é conferir o jogo e simular de novo. O token prova que o que foi aplicado é o que foi
   mostrado; **não é o seu consentimento**, que continua sendo só seu. Ele complementa a data da escrita
-  (`expectDate`, abaixo) e substitui o `expectedPlayers` do `scout_team`, `offer_trials` e `end_trials`: a contagem da
-  simulação viaja no token e, se o `expectedPlayers` ainda for enviado, tem que bater. Para voltar ao comportamento
+  (`expectDate`, abaixo) e substitui o `expectedPlayers` do `scout_team`, `offer_trials` e `end_trials`: a contagem e
+  uma impressão dos ids dos jogadores planejados, tirados da simulação, viajam no token. Quem vale é o token: um
+  `expectedPlayers` enviado que difira da contagem do token dá 409 (antes de gastá-lo), e se os jogadores que o jogo
+  planeja no apply não forem os da simulação, nada é enviado e a resposta é 409. `scout_player`, `shortlist_player`,
+  `create_shortlist`, `create_recruitment_focus`, `remove_recruitment_focus` e `run_player_search` dependem só da data
+  mais o pedido (o alvo está fixo no pedido, e os serviços já pulam o que está feito). Para voltar ao comportamento
   anterior (aplicar sem token, só com `expectedPlayers` nas três ferramentas acima), use `PlanTokens__Required=false`;
   um token enviado continua sendo conferido.
 - **As ferramentas declaram o que fazem ao cliente.** Cada ferramenta leva anotações MCP, então um cliente pode liberar

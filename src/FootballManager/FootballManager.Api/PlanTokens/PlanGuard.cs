@@ -24,6 +24,12 @@ public static class PlanTools
     public const string EndTrials = "end_trials";
 }
 
+/// <summary>A request that may state the dry run's count of players (expectedPlayers); with a token it must agree with it.</summary>
+public interface IPlanCount
+{
+    int? ExpectedPlayers { get; }
+}
+
 /// <summary>What else, besides the date, a tool's plan depends on and so its token fingerprints.</summary>
 public enum PlanScope
 {
@@ -78,10 +84,12 @@ public sealed class PlanGuard(
         {
             state = await ReadStateAsync(scope, cancellationToken);
         }
-        catch (GameUnavailableException exception)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
+            // Whatever went wrong reading (the game gone, an answer that isn't what it should be): a dry run goes without
+            // a token, and an apply is refused below, so nothing is written on a state that wasn't checked.
             state = null;
-            logger.LogDebug(exception, "The game state for a {Tool} plan token couldn't be read", tool);
+            logger.LogWarning(exception, "The game state for a {Tool} plan token couldn't be read", tool);
         }
 
         if (!apply)
@@ -95,7 +103,7 @@ public sealed class PlanGuard(
             return PlanOpening.Refused(Problem.Unreadable());
         }
 
-        var verdict = tokens.Redeem(planToken!, tool, request, state);
+        var verdict = tokens.Redeem(planToken!, tool, request, state, (body as IPlanCount)?.ExpectedPlayers);
 
         if (!verdict.Accepted)
         {
@@ -103,7 +111,7 @@ public sealed class PlanGuard(
             return PlanOpening.Refused(Problem.FromVerdict(verdict));
         }
 
-        return new PlanOpening(tokens, tool, request, state, verdict.Count);
+        return new PlanOpening(tokens, tool, request, state, verdict.Count, verdict.Plan);
     }
 
     private async Task<PlanState?> ReadStateAsync(PlanScope scope, CancellationToken cancellationToken)
@@ -143,7 +151,8 @@ public sealed class PlanGuard(
                 player.OutOfPossessionRole,
                 player.FollowsMatchRole,
                 Focus = player.Focus?.Id,
-                Intensity = player.Intensity?.Id,
+                // The game picks an automatic intensity itself and may recompute it: it isn't the user's set-up.
+                Intensity = player.IntensityIsAutomatic ? null : player.Intensity?.Id,
                 player.IntensityIsAutomatic,
                 player.RestDays
             })
@@ -159,8 +168,11 @@ public sealed class PlanOpening
     private readonly string _request = string.Empty;
     private readonly PlanState? _state;
 
-    internal PlanOpening(PlanTokenService tokens, string tool, string request, PlanState? state, int? count)
+    private readonly string? _plan;
+
+    internal PlanOpening(PlanTokenService tokens, string tool, string request, PlanState? state, int? count, string? plan = null)
     {
+        _plan = plan;
         _tokens = tokens;
         _tool = tool;
         _request = request;
@@ -181,11 +193,20 @@ public sealed class PlanOpening
     /// <summary>For tools that count players: the count the dry run's plan had, which the apply agrees to.</summary>
     public int? Count { get; }
 
+    /// <summary>A key for the players a plan covers (their ids, in any order), kept in the token.</summary>
+    public static string KeyOf(IEnumerable<int> playerIds) => PlanRequest.HashOf(playerIds.Order().ToList());
+
+    /// <summary>
+    /// For the apply of a plan that covers players: whether the ones planned now are the ones the dry run showed. True
+    /// when the token carries no such key (a token-less apply, or a tool that doesn't cover a list of players).
+    /// </summary>
+    public bool PlayersMatch(IReadOnlyList<int> playerIds) => _plan is null || _plan == KeyOf(playerIds);
+
     /// <summary>
     /// Adds the token to a dry run's answer, when there's something to apply: nothing is added to an apply, a plan that
     /// can't be applied (<paramref name="applicable"/> false) or a game that couldn't be fingerprinted.
     /// </summary>
-    public T Stamp<T>(T response, bool apply, bool applicable = true, int? count = null)
+    public T Stamp<T>(T response, bool apply, bool applicable = true, int? count = null, IEnumerable<int>? playerIds = null)
         where T : PlannedWriteResponse
     {
         if (apply || !applicable || _tokens is null || _state is null)
@@ -193,17 +214,17 @@ public sealed class PlanOpening
             return response;
         }
 
-        var issued = _tokens.Issue(_tool, _request, _state, count);
+        var issued = _tokens.Issue(_tool, _request, _state, count, playerIds is null ? null : KeyOf(playerIds));
         response.PlanToken = issued.Token;
         response.PlanTokenExpiresAt = issued.ExpiresAt;
         return response;
     }
 
     /// <summary>For answers that count their steps: a token only when something is planned and nothing can't be done.</summary>
-    public T Stamp<T>(T response, bool apply, StepCountsResponse counts)
+    public T Stamp<T>(T response, bool apply, StepCountsResponse counts, IEnumerable<int>? playerIds = null)
         where T : PlannedWriteResponse
     {
-        return Stamp(response, apply, counts is { Planned: > 0, Failed: 0 }, counts.Planned);
+        return Stamp(response, apply, counts is { Planned: > 0, Failed: 0 }, counts.Planned, playerIds);
     }
 }
 
