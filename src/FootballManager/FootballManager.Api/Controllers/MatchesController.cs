@@ -19,12 +19,22 @@ public class MatchesController(IMatchesService matchesService) : ControllerBase
     /// and away), every match played and the next few.
     /// </summary>
     /// <param name="includeFriendlies">List friendlies among the matches played (they never count in the record).</param>
+    /// <param name="last">Only the N most recent of the matches played (after the other filters).</param>
+    /// <param name="competition">Only matches of this competition, by the name the game writes (accents and case ignored; a unique part will do).</param>
+    /// <param name="from">Only matches on or after this date, yyyy-MM-dd.</param>
+    /// <param name="to">Only matches on or before this date, yyyy-MM-dd.</param>
+    /// <param name="includeUpcoming">False leaves the next fixtures out.</param>
     [HttpGet]
     public async Task<Results<Ok<SeasonMatchesResponse>, ProblemHttpResult>> GetAsync(
         [FromQuery] bool includeFriendlies = false,
+        [FromQuery] int? last = null,
+        [FromQuery] string? competition = null,
+        [FromQuery] string? from = null,
+        [FromQuery] string? to = null,
+        [FromQuery] bool includeUpcoming = true,
         CancellationToken cancellationToken = default)
     {
-        var result = await matchesService.GetMatchesAsync(includeFriendlies, cancellationToken);
+        var result = await matchesService.GetMatchesAsync(includeFriendlies, last, competition, from, to, includeUpcoming, cancellationToken);
         return result.ToGetResult<SeasonMatches, SeasonMatchesResponse>(m => m.Adapt<SeasonMatchesResponse>());
     }
 

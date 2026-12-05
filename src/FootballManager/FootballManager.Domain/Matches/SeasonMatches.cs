@@ -10,6 +10,12 @@ public class SeasonMatches
     public required MatchRecord Home { get; set; }
     public required MatchRecord Away { get; set; }
 
+    /// <summary>
+    /// The record over the competitive matches among <see cref="Played"/> once a filter (last, competition, from, to)
+    /// narrowed them; null when none did, as then it is <see cref="Overall"/>.
+    /// </summary>
+    public MatchRecord? FilteredRecord { get; set; }
+
     public List<MatchSummary> Played { get; set; } = [];
     public List<MatchSummary> Upcoming { get; set; } = [];
 }

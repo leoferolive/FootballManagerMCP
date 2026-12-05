@@ -8,7 +8,8 @@ namespace FootballManager.Application.Services;
 
 public interface ITacticsService
 {
-    Task<Result<TeamTactics>> GetTacticsAsync(CancellationToken cancellationToken = default);
+    Task<Result<TeamTactics>> GetTacticsAsync(
+        int? slot = null, bool includeRoleOptions = true, CancellationToken cancellationToken = default);
 
     Task<Result<RoleFit>> GetRoleFitAsync(
         string position, bool inPossession, int top = TacticsService.DefaultPlayersPerRole, CancellationToken cancellationToken = default);
@@ -18,23 +19,36 @@ public class TacticsService(ITacticsGameClient gameClient) : ITacticsService
 {
     public const int DefaultPlayersPerRole = 5;
     public const int MaxPlayersPerRole = 40;
+    public const int SlotCount = 3;
 
-    public async Task<Result<TeamTactics>> GetTacticsAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<TeamTactics>> GetTacticsAsync(
+        int? slot = null, bool includeRoleOptions = true, CancellationToken cancellationToken = default)
     {
+        if (slot is < 1 or > SlotCount)
+        {
+            return Result.Fail<TeamTactics>(new ValidationError(nameof(slot), [$"Must be a tactic slot, 1 to {SlotCount}."]));
+        }
+
         TeamTactics tactics;
 
         try
         {
-            tactics = await gameClient.GetTacticsAsync(cancellationToken);
+            tactics = await gameClient.GetTacticsAsync(slot, cancellationToken);
         }
         catch (GameUnavailableException exception)
         {
             return Result.Fail<TeamTactics>(new GameUnavailableError(exception.Message));
         }
 
-        foreach (var assignment in tactics.Active.Lineup.SelectMany(p => new[] { p.InPossession, p.OutOfPossession }))
+        if (slot is not null && tactics.Slots.Count == 0)
         {
-            assignment.RoleOptions = BestFirst(assignment.RoleOptions, r => r.Rating).ToList();
+            return Result.Fail<TeamTactics>(new ValidationError(nameof(slot), [$"Tactic slot {slot} isn't set up in the game."]));
+        }
+
+        // The role tables are read for the roles' names either way; what's dropped is each position's rating in every other role.
+        foreach (var assignment in (tactics.Active?.Lineup ?? []).SelectMany(p => new[] { p.InPossession, p.OutOfPossession }))
+        {
+            assignment.RoleOptions = includeRoleOptions ? BestFirst(assignment.RoleOptions, r => r.Rating).ToList() : [];
         }
 
         return Result.Ok(tactics);

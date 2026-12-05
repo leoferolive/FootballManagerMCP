@@ -23,8 +23,9 @@ public static class SquadTools
                  "Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetSquad(
         IHttpClientFactory httpFactory,
-        [Description("Include every player's visible attributes. A much larger answer (around 20 KB for a full squad), " +
-                     "so only ask for it when attributes matter, e.g. picking a lineup or judging a player.")]
+        [Description("Include every player's visible attributes. A much larger answer (about 0.9 KB more per player: " +
+                     "around 33 KB more for a squad of 38), so only ask for it when attributes matter, e.g. picking a " +
+                     "lineup or judging a player; playerIds and positions cut it to the players that matter.")]
         bool includeAttributes = false,
         [Description("Include hidden data: personality attributes (professionalism, ambition, loyalty, pressure, " +
                      "temperament, ...) and current/potential ability. FM keeps these hidden on purpose and seeing them " +
@@ -58,6 +59,14 @@ public static class SquadTools
                      "still misleads. Adds about 0.15 KB per player per group (all eight: about 40 KB for a squad of " +
                      "40-46), so ask only for the groups the question needs. Leave empty for none.")]
         List<StatGroup>? statGroups = null,
+        [Description("Only these players, by FM id (the ids get_squad gives). Ids that aren't in the squad are left out " +
+                     "with a warning in the answer, not an error. Cuts the answer to the players asked for: a squad " +
+                     "player is about 0.35 KB, 1.2 KB with attributes, 1.5 KB with stats too.")]
+        List<int>? playerIds = null,
+        [Description("Only players who can play one of these positions (several allowed), by FM's English codes: GK, SW, " +
+                     "DR, DL, DC, WBR, WBL, DM, MR, ML, MC, AMR, AML, AMC, ST. A player counts if any of his positionCodes " +
+                     "is listed. Combined with playerIds, both must hold.")]
+        List<string>? positions = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -69,6 +78,16 @@ public static class SquadTools
         foreach (var group in statGroups ?? [])
         {
             query += $"&statGroups={group.ToString().ToLowerInvariant()}";
+        }
+
+        foreach (var id in playerIds ?? [])
+        {
+            query += $"&playerIds={id}";
+        }
+
+        foreach (var position in positions ?? [])
+        {
+            query += $"&positions={Uri.EscapeDataString(position)}";
         }
 
         var response = await http.GetAsync($"/api/v1/squad?{query}", cancellationToken);
