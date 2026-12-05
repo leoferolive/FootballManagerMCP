@@ -11,35 +11,40 @@ public class OneGameRequestAtATimeTests
         return new DefaultHttpContext { Request = { Path = path } };
     }
 
-    // The gate is shared by every request of the process: tests that send API requests through it run one at a
-    // time (the GameGate collection), or this one's "free" check could meet another test holding it.
+    // Each middleware instance has its own gate, so the instances below stand for one pipeline: they share it through
+    // the same instance, with a different "next" per request.
     [Fact]
     public async Task The_status_doesnt_queue_behind_a_request_using_the_game()
     {
         var release = new TaskCompletionSource();
         var started = new TaskCompletionSource();
-        var stuck = new OneGameRequestAtATime(async _ =>
+        var statusRan = false;
+        var step = 0;
+        var gate = new OneGameRequestAtATime(async _ =>
         {
-            started.SetResult();
-            await release.Task;
+            switch (Interlocked.Increment(ref step))
+            {
+                case 1:
+                    started.SetResult();
+                    await release.Task;
+                    break;
+                case 2:
+                    statusRan = true;
+                    break;
+            }
         });
 
-        var running = stuck.InvokeAsync(Request("/api/v1/squad"));
+        var running = gate.InvokeAsync(Request("/api/v1/squad"));
         await started.Task;
 
-        var statusRan = false;
         var status = Request("/api/v1/status");
-        await new OneGameRequestAtATime(_ =>
-        {
-            statusRan = true;
-            return Task.CompletedTask;
-        }).InvokeAsync(status).WaitAsync(TimeSpan.FromSeconds(5));
+        await gate.InvokeAsync(status).WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.True(statusRan);
         Assert.True(status.Items.ContainsKey(OneGameRequestAtATime.GameBusyKey));
 
         // Another request still waits its turn.
-        var waiting = new OneGameRequestAtATime(_ => Task.CompletedTask).InvokeAsync(Request("/api/v1/inbox"));
+        var waiting = gate.InvokeAsync(Request("/api/v1/inbox"));
         await Task.Delay(100);
         Assert.False(waiting.IsCompleted);
 
@@ -49,7 +54,7 @@ public class OneGameRequestAtATimeTests
 
         // With the game free, the status takes the gate like any request and isn't marked busy.
         var free = Request("/api/v1/status");
-        await new OneGameRequestAtATime(_ => Task.CompletedTask).InvokeAsync(free);
+        await gate.InvokeAsync(free);
         Assert.False(free.Items.ContainsKey(OneGameRequestAtATime.GameBusyKey));
     }
 }

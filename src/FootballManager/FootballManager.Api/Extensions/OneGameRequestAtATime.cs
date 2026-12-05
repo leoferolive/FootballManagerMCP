@@ -20,7 +20,9 @@ public sealed class OneGameRequestAtATime(RequestDelegate next)
     // api/v1/status, whatever the version.
     private static readonly Regex StatusPath = new(@"^/api/v[^/]+/status/?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private static readonly SemaphoreSlim Gate = new(1, 1);
+    // One per middleware instance, i.e. per API pipeline: the process runs one, so it is one gate for the game, and test
+    // hosts running side by side each get their own instead of contending for a process-wide lock.
+    private readonly SemaphoreSlim _gate = new(1, 1);
 
     public async Task InvokeAsync(HttpContext context)
     {
@@ -37,11 +39,11 @@ public sealed class OneGameRequestAtATime(RequestDelegate next)
             // The status doesn't take its turn: busy means it answers without reading the game.
             if (IsStatus(context.Request.Path))
             {
-                busy = !await Gate.WaitAsync(0, context.RequestAborted);
+                busy = !await _gate.WaitAsync(0, context.RequestAborted);
             }
             else
             {
-                await Gate.WaitAsync(context.RequestAborted);
+                await _gate.WaitAsync(context.RequestAborted);
             }
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
@@ -63,7 +65,7 @@ public sealed class OneGameRequestAtATime(RequestDelegate next)
         }
         finally
         {
-            Gate.Release();
+            _gate.Release();
         }
     }
 
