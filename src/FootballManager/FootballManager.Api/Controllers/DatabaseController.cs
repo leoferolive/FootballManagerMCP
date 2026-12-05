@@ -19,7 +19,7 @@ public class DatabaseController(IDatabaseSearchService searchService) : Controll
     /// <param name="kinds">Only these kinds of results; all kinds when none are given.</param>
     /// <param name="limit">At most this many results (1-50, 10 by default).</param>
     [HttpGet("search")]
-    public async Task<Results<Ok<DatabaseSearchResponse>, BadRequest, NotFound, ProblemHttpResult>> SearchAsync(
+    public async Task<Results<Ok<DatabaseSearchResponse>, ProblemHttpResult>> SearchAsync(
         [FromQuery] string? query,
         [FromQuery] List<DatabaseRecordKind>? kinds = null,
         [FromQuery] int? limit = null,

@@ -20,7 +20,7 @@ public class TrainingController(ITrainingService trainingService) : ControllerBa
     /// and each player's own training (position and role, additional focus, intensity, rating, workload).
     /// </summary>
     [HttpGet]
-    public async Task<Results<Ok<TrainingResponse>, BadRequest, NotFound, ProblemHttpResult>> GetAsync(CancellationToken cancellationToken = default)
+    public async Task<Results<Ok<TrainingResponse>, ProblemHttpResult>> GetAsync(CancellationToken cancellationToken = default)
     {
         var result = await trainingService.GetTrainingAsync(cancellationToken);
         return result.ToGetResult<TrainingOverview, TrainingResponse>(training => training.Adapt<TrainingResponse>());
@@ -31,7 +31,7 @@ public class TrainingController(ITrainingService trainingService) : ControllerBa
     /// game's training screens do; a dry run unless apply=true, each change read back once sent.
     /// </summary>
     [HttpPost]
-    public async Task<Results<Ok<TrainingChangesResponse>, BadRequest, NotFound, ProblemHttpResult>> SetAsync(
+    public async Task<Results<Ok<TrainingChangesResponse>, ProblemHttpResult>> SetAsync(
         [FromBody] SetTrainingRequest request,
         [FromQuery] bool apply = false,
         CancellationToken cancellationToken = default)
