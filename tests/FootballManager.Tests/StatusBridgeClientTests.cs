@@ -13,6 +13,13 @@ public class StatusBridgeClientTests
         "bridge: MCPFM Bridge 0.13.1\nproduct: Football Manager 27 27.1.1.2511875\nunity: 6000.3.18f1-custom\n" +
         "scene: b592\nfocused: False, runInBackground: True\nframe: 12\nuiDocuments: 7\n";
 
+    // What /status?format=json answers (an indented body, with the real plugin's CRLF).
+    private const string StatusJson =
+        "{\r\n  \"bridge\": { \"name\": \"MCPFM Bridge\", \"version\": \"0.14.0\" },\r\n" +
+        "  \"product\": { \"name\": \"Football Manager 27\", \"version\": \"27.1.1.2511875\" },\r\n" +
+        "  \"unity\": \"6000.3.18f1-custom\",\r\n  \"scene\": \"b592\",\r\n  \"focused\": true,\r\n" +
+        "  \"runInBackground\": true,\r\n  \"frame\": 12,\r\n  \"uiDocuments\": 7\r\n}";
+
     private const string LoadedSession =
         "{\"loaded\":true,\"loadedSave\":\"Ituano - FM27\",\"isInvestigationSave\":false,\"loading\":false,\"warning\":null}";
 
@@ -254,6 +261,73 @@ public class StatusBridgeClientTests
         Assert.Equal("27.1.1.2511875", game.Version);
         Assert.Equal("6000.3.18f1-custom", game.Unity);
         Assert.False(game.Focused);
+    }
+
+    [Fact]
+    public void The_status_json_reads_names_versions_and_focus()
+    {
+        var (plugin, game) = StatusText.Parse(StatusJson);
+
+        Assert.True(plugin.Reachable);
+        Assert.Equal(("MCPFM Bridge", "0.14.0"), (plugin.Name, plugin.Version));
+        Assert.Equal(("Football Manager 27", "27.1.1.2511875", "6000.3.18f1-custom"), (game.Product, game.Version, game.Unity));
+        Assert.True(game.Focused);
+    }
+
+    [Fact]
+    public void A_status_json_with_a_byte_order_mark_still_reads_as_json()
+    {
+        var (plugin, game) = StatusText.Parse("﻿" + StatusJson);
+
+        Assert.Equal(("MCPFM Bridge", "0.14.0"), (plugin.Name, plugin.Version));
+        Assert.True(game.Focused);
+    }
+
+    [Fact]
+    public void A_status_json_missing_fields_leaves_them_out()
+    {
+        var (plugin, game) = StatusText.Parse("{\"bridge\":{\"name\":\"MCPFM Bridge\"}}");
+
+        Assert.Equal(("MCPFM Bridge", null), (plugin.Name, plugin.Version));
+        Assert.Null(game.Product);
+        Assert.Null(game.Focused);
+    }
+
+    [Fact]
+    public void A_body_that_looks_like_json_but_is_broken_falls_back_to_the_text_parser()
+    {
+        var (plugin, _) = StatusText.Parse("{ not json\nbridge: MCPFM Bridge 0.13.1\n");
+
+        Assert.Equal(("MCPFM Bridge", "0.13.1"), (plugin.Name, plugin.Version));
+    }
+
+    [Fact]
+    public async Task The_client_asks_for_json_and_uses_it()
+    {
+        var asked = new List<string>();
+
+        var readings = await ClientFor(path =>
+        {
+            asked.Add(path);
+            return path.StartsWith("/status") ? Ok(StatusJson) : path.StartsWith("/session") ? Ok("{\"loaded\":false}") : Answer(path, "{}");
+        }).ReadAsync();
+
+        Assert.Contains("/status?format=json", asked);
+        Assert.Equal("0.14.0", readings.Plugin.Version);
+        Assert.True(readings.Game!.Focused);
+    }
+
+    // A plugin older than the parameter ignores it and answers the text (CRLF) with a 200.
+    [Fact]
+    public async Task An_older_plugin_answering_text_to_the_json_request_still_reads()
+    {
+        var readings = await ClientFor(path => path.StartsWith("/status")
+            ? Ok(StatusBody.Replace("\n", "\r\n"))
+            : path.StartsWith("/session") ? Ok("{\"loaded\":false}") : Answer(path, "{}")).ReadAsync();
+
+        Assert.Equal(("MCPFM Bridge", "0.13.1"), (readings.Plugin.Name, readings.Plugin.Version));
+        Assert.Equal("27.1.1.2511875", readings.Game!.Version);
+        Assert.False(readings.Game.Focused);
     }
 
     private sealed class Plugin(Func<string, (HttpStatusCode Status, string Body)> answer) : HttpMessageHandler

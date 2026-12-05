@@ -126,7 +126,7 @@ internal sealed class GameIds(GameBridge bridge, ResolvedIdsCache cache, ILogger
 
     private async Task<(ResolvedIds Ids, bool Reachable)> ResolveAsync(CancellationToken caller, CancellationToken bounded, bool force)
     {
-        var status = await TryAsync(token => bridge.GetTextAsync("/status", token), caller, bounded);
+        var status = await TryAsync(token => bridge.GetTextAsync(StatusConstants.StatusEndpoint + StatusText.Query, token), caller, bounded);
 
         if (status is null)
         {
