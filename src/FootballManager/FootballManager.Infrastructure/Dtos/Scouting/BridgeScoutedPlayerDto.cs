@@ -28,6 +28,18 @@ internal sealed class BridgeScoutedPlayerDto
     [JsonPropertyName(ScoutingConstants.NationName)]
     public string? Nation { get; set; }
 
+    [JsonPropertyName(GameConstants.PreferredFoot)]
+    public int? PreferredFoot { get; set; }
+
+    [JsonPropertyName(GameConstants.PreferredFootLabel)]
+    public string? PreferredFootLabel { get; set; }
+
+    [JsonPropertyName(GameConstants.LeftFoot)]
+    public int? LeftFoot { get; set; }
+
+    [JsonPropertyName(GameConstants.RightFoot)]
+    public int? RightFoot { get; set; }
+
     [JsonPropertyName(ScoutingConstants.Recommendation)]
     public string? Recommendation { get; set; }
 

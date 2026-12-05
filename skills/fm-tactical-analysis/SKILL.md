@@ -71,6 +71,15 @@ passes, chances created, xA) and ask the user what they see in him.
 - Judge a slot's potential by its shape and roles, and by who in the squad could fill them.
 - Don't judge it by the effectiveness of today's eleven alone.
 
+**Preferred foot**
+- `foot` in `get_squad`, in `get_team`'s squad, in `get_scouted_players` and in `get_competition_stats` gives
+  `preferred` (`LeftOnly`, `Left`, `RightOnly`, `Right`, `Either`) and `left`/`right`, how well he uses each foot (1-20;
+  left out when the game doesn't tell, and `foot` itself is left out when unknown). Use it for the side and the
+  shape of a role: an inverted winger or inverted full-back or wing-back is usually one whose stronger foot is the
+  opposite one (a right-footed player on the left), a classic winger or full-back plays on his own side so he
+  crosses with his stronger foot, and a left-footed centre-back on the left of a back line helps build-up. Back this
+  up with the position and the role, never with the foot alone.
+
 **Keys, labels and position codes**
 - Settings and roles come as keys, the game's English identifiers whatever language it runs in (`CentreForward`,
   `Positive`, `4231DMWide`), next to the game's labels in its display language. Keys are what `set_tactic` takes.

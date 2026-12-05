@@ -21,6 +21,15 @@ internal static class GameConstants
     // The same positions as a bit mask (see PositionMasks), which reads the same in every display language.
     public const string PositionMask = "PositionCombined";
 
+    // Footedness is a record of its own and only answers with the full path. The preferred foot is 0-4 (left only, left,
+    // right only, right, either); each foot's strength is 1-20.
+    public const string PreferredFoot = "Footedness.PreferredFoot";
+    public const string PreferredFootLabel = "Footedness.PreferredFootShortString";
+    public const string LeftFoot = "Footedness.LeftFootedness";
+    public const string RightFoot = "Footedness.RightFootedness";
+
+    public static readonly string[] Foot = [PreferredFoot, PreferredFootLabel, LeftFoot, RightFoot];
+
     public const string BestRole = "BestRole";
     public const string Personality = "Personality";
     public const string Morale = "MoraleString";
@@ -44,7 +53,7 @@ internal static class GameConstants
     public static readonly string[] PlayerBasics =
     [
         UniqueId, Name, Age, Positions, PositionMask, BestRole, Personality, Morale, Condition, Sharpness, IsInjured,
-        AverageRating, Statuses, TeamStatuses
+        AverageRating, Statuses, TeamStatuses, .. Foot
     ];
 
     // This season's numbers, all competitive matches for the club together.

@@ -42,7 +42,7 @@ public static class ScoutingTools
                  "filters on (quick filters, interest type and level, and the rules switched on with the game's labels; " +
                  "otherConditions counts conditions added in the game's filter editor that aren't listed), and total, " +
                  "the number of players it found. For each: FM id, name, age, club, " +
-                 "nation, positions, the scouts' best position and role in and out of possession (the game's English " +
+                 "nation, positions, preferred foot (foot: LeftOnly, Left, RightOnly, Right or Either, with each foot's strength, 1-20, left out when the game doesn't tell), the scouts' best position and role in and out of possession (the game's English " +
                  "role keys, as get_role_fit and set_tactic use them), grade (0 'needs watching' to 12 'priority', " +
                  "with the game's label) and verdict, current and potential ability stars (0-20 scale, 20 = five " +
                  "stars, relative to the user's squad; a range like '17-20' while knowledge is partial), knowledge " +

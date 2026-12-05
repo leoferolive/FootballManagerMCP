@@ -17,7 +17,7 @@ public static class TeamsTools
                  "lower, the harder it presses), tackles, headers won and fouls; how it lines up: its shapes in and out " +
                  "of possession with how often each was used, and its regular starters with their usual position and " +
                  "role keys in both phases; its squad, as far as the user's scouting knows it, " +
-                 "with positionCodes (FM's English position codes); every competitive match " +
+                 "with positionCodes (FM's English position codes) and foot (preferred foot with each foot's strength, 1-20); every competitive match " +
                  "from its side with the shapes it played; and its next fixtures. Use it to scout an opponent before " +
                  "setting up a tactic. Some results the game only simulated have no numbers, so averages can cover " +
                  "fewer matches than the record. Team and player names are in the game's display language. Reading a " +

@@ -19,6 +19,9 @@ public class Player
     /// <summary>Every position he can play as FM's English codes, whatever language the game runs in. Null when the mask wasn't read.</summary>
     public List<PitchPosition>? PositionCodes { get; set; }
 
+    /// <summary>The foot he favours and how well he uses each. Null when it wasn't read or the game doesn't tell.</summary>
+    public PlayerFoot? Foot { get; set; }
+
     public string? BestRole { get; set; }
     public string? Personality { get; set; }
     public string? Morale { get; set; }

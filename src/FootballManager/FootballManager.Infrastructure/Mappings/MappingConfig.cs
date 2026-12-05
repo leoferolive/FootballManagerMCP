@@ -57,6 +57,7 @@ public class MappingConfig
             .Map(dest => dest.PositionCodes, src => src.PositionMask == null
                 ? null
                 : PositionMasks.All(src.PositionMask.Value))
+            .Map(dest => dest.Foot, src => Foot(src.PreferredFoot, src.PreferredFootLabel, src.LeftFoot, src.RightFoot))
             .Map(dest => dest.Condition, src => src.Condition >= 0 ? src.Condition : null)
             .Map(dest => dest.IsInjured, src => src.IsInjured ?? false)
             // The game sends 0 for a player without appearances.
@@ -169,6 +170,24 @@ public class MappingConfig
             .Map(dest => dest.CanEdit, src => src.CanEdit == true);
     }
 
+    // The game's footedness record. The preferred foot is 0-4 (anything else, or no answer, is no foot); each foot's
+    // strength is 1-20 and the game sends 0 for a strength it masks, so that reads as unknown rather than as a weak foot.
+    private static PlayerFoot? Foot(int? preferred, string? label, int? left, int? right)
+    {
+        if (preferred is not { } value || !Enum.IsDefined(typeof(PreferredFoot), value))
+        {
+            return null;
+        }
+
+        return new PlayerFoot
+        {
+            Preferred = (PreferredFoot)value,
+            Label = Text(label),
+            Left = left > 0 ? left : null,
+            Right = right > 0 ? right : null
+        };
+    }
+
     private static string? PositionCode(ulong? mask)
     {
         return mask is { } position ? PositionMasks.ToPosition(position)?.Code : null;
@@ -242,6 +261,7 @@ public class MappingConfig
             .Map(dest => dest.Name, src => src.Name ?? string.Empty)
             .Map(dest => dest.Club, src => Text(src.Club))
             .Map(dest => dest.Nation, src => Text(src.Nation))
+            .Map(dest => dest.Foot, src => Foot(src.PreferredFoot, src.PreferredFootLabel, src.LeftFoot, src.RightFoot))
             .Map(dest => dest.Recommendation, src => Text(src.Recommendation))
             .Map(dest => dest.GradeLabel, src => Text(src.GradeLabel))
             .Map(dest => dest.BestPosition, src => src.BestPosition == null ? null : PositionMasks.ToPosition(src.BestPosition.Value))
