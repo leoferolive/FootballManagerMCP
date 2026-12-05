@@ -2,6 +2,9 @@ using FootballManager.Domain.Players;
 
 namespace FootballManager.Infrastructure.Constants;
 
+// The stats are named in the Domain's PlayerStatKeys (once, for the answer, the sort and the percentiles); this maps each
+// of those names to the player property it is read from.
+//
 // The player properties behind each stat group, read the same way for the user's squad and for any other team's. Each
 // answers the season, all competitive matches for the club together, as a value or a record of the value and how many
 // matches it covers.
@@ -26,9 +29,9 @@ internal static class PlayerStatConstants
     public const string PressuresAttempted = "PressuresAttempted";
     public const string PressuresCompleted = "PressuresCompleted";
 
-    // Worked out from two totals, so they're not in the per-group lists.
-    public const string NonPenaltyExpectedGoalsPlusExpectedAssistsPer90 = "NonPenaltyExpectedGoalsPlusExpectedAssistsPer90";
-    public const string PressureSuccessPercentage = "PressureSuccessPercentage";
+    // Worked out from two totals, so they're not in the per-group lists. Their names are the Domain's, as every stat's is.
+    public const string NonPenaltyExpectedGoalsPlusExpectedAssistsPer90 = PlayerStatKeys.Shooting.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90;
+    public const string PressureSuccessPercentage = PlayerStatKeys.Pressing.PressureSuccessPercentage;
 
     /// <summary>
     /// The groups whose numbers come from the game's possession and running tracking, which it doesn't do for every
@@ -43,71 +46,71 @@ internal static class PlayerStatConstants
     {
         [PlayerStatGroup.Shooting] =
         [
-            new("GoalsPer90", "Goals", PerNinety: true),
-            new("ExpectedGoalsPer90", "ExpectedGoals", PerNinety: true),
-            new("NonPenaltyExpectedGoalsPer90", "NonPenaltyExpectedGoals", PerNinety: true),
-            new("ShotsPer90", GameConstants.ShotsPer90),
-            new("ShotsOnTargetPer90", "ShotsOnTarget", PerNinety: true),
-            new("ShotsOutsideBoxPer90", "ShotsOutsideBoxPer90")
+            new(PlayerStatKeys.Shooting.GoalsPer90, "Goals", PerNinety: true),
+            new(PlayerStatKeys.Shooting.ExpectedGoalsPer90, "ExpectedGoals", PerNinety: true),
+            new(PlayerStatKeys.Shooting.NonPenaltyExpectedGoalsPer90, "NonPenaltyExpectedGoals", PerNinety: true),
+            new(PlayerStatKeys.Shooting.ShotsPer90, GameConstants.ShotsPer90),
+            new(PlayerStatKeys.Shooting.ShotsOnTargetPer90, "ShotsOnTarget", PerNinety: true),
+            new(PlayerStatKeys.Shooting.ShotsOutsideBoxPer90, "ShotsOutsideBoxPer90")
         ],
         [PlayerStatGroup.Creating] =
         [
-            new("AssistsPer90", "Assists", PerNinety: true),
-            new("ExpectedAssistsPer90", "ExpectedAssists", PerNinety: true),
-            new("OpenPlayKeyPassesPer90", "OpenPlayKeyPasses", PerNinety: true),
-            new("ChancesCreatedPer90", "ChancesCreated", PerNinety: true),
-            new("DribblesMadePer90", "DribblesMade", PerNinety: true),
-            new("CrossAttemptsPer90", "CrossAttempts", PerNinety: true),
-            new("CrossesCompletedPer90", "CrossesCompleted", PerNinety: true),
-            new("OpenPlayCrossCompletionPercentage", "OpenPlayCrossCompletionPercentage"),
-            new("FoulsAgainstPer90", "FoulsAgainst", PerNinety: true)
+            new(PlayerStatKeys.Creating.AssistsPer90, "Assists", PerNinety: true),
+            new(PlayerStatKeys.Creating.ExpectedAssistsPer90, "ExpectedAssists", PerNinety: true),
+            new(PlayerStatKeys.Creating.OpenPlayKeyPassesPer90, "OpenPlayKeyPasses", PerNinety: true),
+            new(PlayerStatKeys.Creating.ChancesCreatedPer90, "ChancesCreated", PerNinety: true),
+            new(PlayerStatKeys.Creating.DribblesMadePer90, "DribblesMade", PerNinety: true),
+            new(PlayerStatKeys.Creating.CrossAttemptsPer90, "CrossAttempts", PerNinety: true),
+            new(PlayerStatKeys.Creating.CrossesCompletedPer90, "CrossesCompleted", PerNinety: true),
+            new(PlayerStatKeys.Creating.OpenPlayCrossCompletionPercentage, "OpenPlayCrossCompletionPercentage"),
+            new(PlayerStatKeys.Creating.FoulsAgainstPer90, "FoulsAgainst", PerNinety: true)
         ],
-        [PlayerStatGroup.Passing] = [new("ProgressivePassesPer90", "ProgressivePasses", PerNinety: true)],
+        [PlayerStatGroup.Passing] = [new(PlayerStatKeys.Passing.ProgressivePassesPer90, "ProgressivePasses", PerNinety: true)],
         [PlayerStatGroup.Defending] =
         [
-            new("TacklesCompletedPer90", "TackleCompleted", PerNinety: true),
-            new("TackleCompletionPercentage", "TackleCompletionPercentage"),
-            new("KeyTacklesPer90", "KeyTackles", PerNinety: true),
-            new("InterceptionsPer90", "Interceptions", PerNinety: true),
-            new("BlocksPer90", "Blocks", PerNinety: true),
-            new("ShotsBlockedDefendingPer90", "ShotsBlockedDefending", PerNinety: true),
-            new("ClearancesPer90", "ClearancesPer90"),
-            new("PossessionWonPer90", "PossessionWon", PerNinety: true),
-            new("PossessionLostPer90", PossessionLost, PerNinety: true),
-            new("GoalMistakes", "GoalMistakes"),
-            new("GoalMistakesPer90", "GoalMistakes", PerNinety: true),
-            new("FoulsPer90", "FoulsMade", PerNinety: true)
+            new(PlayerStatKeys.Defending.TacklesCompletedPer90, "TackleCompleted", PerNinety: true),
+            new(PlayerStatKeys.Defending.TackleCompletionPercentage, "TackleCompletionPercentage"),
+            new(PlayerStatKeys.Defending.KeyTacklesPer90, "KeyTackles", PerNinety: true),
+            new(PlayerStatKeys.Defending.InterceptionsPer90, "Interceptions", PerNinety: true),
+            new(PlayerStatKeys.Defending.BlocksPer90, "Blocks", PerNinety: true),
+            new(PlayerStatKeys.Defending.ShotsBlockedDefendingPer90, "ShotsBlockedDefending", PerNinety: true),
+            new(PlayerStatKeys.Defending.ClearancesPer90, "ClearancesPer90"),
+            new(PlayerStatKeys.Defending.PossessionWonPer90, "PossessionWon", PerNinety: true),
+            new(PlayerStatKeys.Defending.PossessionLostPer90, PossessionLost, PerNinety: true),
+            new(PlayerStatKeys.Defending.GoalMistakes, "GoalMistakes"),
+            new(PlayerStatKeys.Defending.GoalMistakesPer90, "GoalMistakes", PerNinety: true),
+            new(PlayerStatKeys.Defending.FoulsPer90, "FoulsMade", PerNinety: true)
         ],
         [PlayerStatGroup.Pressing] =
         [
-            new("PressuresAttemptedPer90", PressuresAttempted, PerNinety: true),
-            new("PressuresCompletedPer90", PressuresCompleted, PerNinety: true)
+            new(PlayerStatKeys.Pressing.PressuresAttemptedPer90, PressuresAttempted, PerNinety: true),
+            new(PlayerStatKeys.Pressing.PressuresCompletedPer90, PressuresCompleted, PerNinety: true)
         ],
         [PlayerStatGroup.Aerial] =
         [
-            new("HeaderAttemptsPer90", "HeaderAttempts", PerNinety: true),
-            new("HeadersCompletedPer90", "HeaderCompleted", PerNinety: true),
-            new("HeaderCompletionPercentage", "HeaderCompletionPercentage"),
-            new("KeyHeaders", "KeyHeaders")
+            new(PlayerStatKeys.Aerial.HeaderAttemptsPer90, "HeaderAttempts", PerNinety: true),
+            new(PlayerStatKeys.Aerial.HeadersCompletedPer90, "HeaderCompleted", PerNinety: true),
+            new(PlayerStatKeys.Aerial.HeaderCompletionPercentage, "HeaderCompletionPercentage"),
+            new(PlayerStatKeys.Aerial.KeyHeaders, "KeyHeaders")
         ],
         [PlayerStatGroup.Physical] =
         [
-            new("DistanceRanPer90", DistanceRan, PerNinety: true),
-            new("SprintsPer90", "SprintsPer90")
+            new(PlayerStatKeys.Physical.DistanceRanPer90, DistanceRan, PerNinety: true),
+            new(PlayerStatKeys.Physical.SprintsPer90, "SprintsPer90")
         ],
         [PlayerStatGroup.Goalkeeping] =
         [
-            new("Saves", TotalSaves),
-            new("SavesPer90", TotalSaves, PerNinety: true),
-            new("SavesHeld", "SavesHeld"),
-            new("SavesParried", "SavesParried"),
-            new("SavesTipped", "SavesTipped"),
-            new("SavePercentage", "TotalSavePercentage"),
-            new("ExpectedSavePercentage", "TotalExpectedSavePercentage"),
-            new("ExpectedGoalsPrevented", "ExpectedGoalsPrevented"),
-            new("ExpectedGoalsPreventedPer90", "ExpectedGoalsPrevented", PerNinety: true),
-            new("CleanSheets", CleanSheets),
-            new("ConcededPer90", Conceded, PerNinety: true)
+            new(PlayerStatKeys.Goalkeeping.Saves, TotalSaves),
+            new(PlayerStatKeys.Goalkeeping.SavesPer90, TotalSaves, PerNinety: true),
+            new(PlayerStatKeys.Goalkeeping.SavesHeld, "SavesHeld"),
+            new(PlayerStatKeys.Goalkeeping.SavesParried, "SavesParried"),
+            new(PlayerStatKeys.Goalkeeping.SavesTipped, "SavesTipped"),
+            new(PlayerStatKeys.Goalkeeping.SavePercentage, "TotalSavePercentage"),
+            new(PlayerStatKeys.Goalkeeping.ExpectedSavePercentage, "TotalExpectedSavePercentage"),
+            new(PlayerStatKeys.Goalkeeping.ExpectedGoalsPrevented, "ExpectedGoalsPrevented"),
+            new(PlayerStatKeys.Goalkeeping.ExpectedGoalsPreventedPer90, "ExpectedGoalsPrevented", PerNinety: true),
+            new(PlayerStatKeys.Goalkeeping.CleanSheets, CleanSheets),
+            new(PlayerStatKeys.Goalkeeping.ConcededPer90, Conceded, PerNinety: true)
         ]
     };
 

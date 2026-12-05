@@ -236,6 +236,57 @@ public class PlayerStatGroupsTests
         Assert.Equal([PlayerStatGroup.Aerial], detail.Groups.Keys);
     }
 
+    // Pins the whole statGroups JSON (every group's names, camelCase keys, rounding, order) for the fixtures above, so the
+    // names can be moved around in the code without the answer changing. After an intended change, review the diff and
+    // rewrite the fixture with MCPFM_UPDATE_SNAPSHOTS=1.
+    [Fact]
+    public void The_full_stat_groups_json_matches_the_checked_in_snapshot()
+    {
+        var actual = new System.Text.Json.Nodes.JsonObject();
+
+        foreach (var (name, json) in new[] { ("leftBack", LeftBack), ("goalkeeper", Goalkeeper), ("reserve", Reserve), ("secondGoalkeeper", SecondGoalkeeper) })
+        {
+            var response = Read(json).BuildAdapter(_config)
+                .AddParameters(MappingConfig.StatGroupsParameter, (IReadOnlyCollection<PlayerStatGroup>)AllGroups)
+                .AdaptToType<Player>().Adapt<PlayerResponse>(_config);
+            actual[name] = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(response.StatGroups));
+        }
+
+        var text = actual.ToJsonString(new JsonSerializerOptions { WriteIndented = true }).ReplaceLineEndings("\n") + "\n";
+        var path = Path.Combine(Path.GetDirectoryName(SourcePath())!, "Fixtures", "stat-groups.json");
+
+        if (Environment.GetEnvironmentVariable("MCPFM_UPDATE_SNAPSHOTS") == "1")
+        {
+            File.WriteAllText(path, text);
+        }
+
+        Assert.True(File.ReadAllText(path).ReplaceLineEndings("\n") == text,
+            $"statGroups JSON changed. If intended, rerun with MCPFM_UPDATE_SNAPSHOTS=1 to rewrite {path}.{Environment.NewLine}{text}");
+    }
+
+    // The Domain names every stat; the infrastructure only says where each is read from. So every name the Domain gives
+    // has a mapping (or is one of the two worked out from totals), and the lower-is-better stats are names of its own.
+    [Fact]
+    public void Every_stat_name_of_the_domain_is_mapped_to_a_path_or_worked_out_from_totals()
+    {
+        var derived = new[] { PlayerStatConstants.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90, PlayerStatConstants.PressureSuccessPercentage };
+
+        foreach (var (group, names) in PlayerStatKeys.Names)
+        {
+            var mapped = PlayerStatConstants.Groups[group].Select(stat => stat.Name).Concat(derived.Where(d => names.Contains(d)));
+            Assert.Equal(names.Order(), mapped.Order());
+        }
+
+        var all = PlayerStatKeys.Names.Values.SelectMany(names => names).ToList();
+        Assert.Equal(all.Count, all.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.All(PlayerStatKeys.LowerIsBetter, name => Assert.Contains(name, all));
+    }
+
+    private static string SourcePath([System.Runtime.CompilerServices.CallerFilePath] string path = "")
+    {
+        return path;
+    }
+
     [Fact]
     public void The_response_names_groups_and_stats_in_camel_case_with_three_decimals_and_two_for_percentages()
     {

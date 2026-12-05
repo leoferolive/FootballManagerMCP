@@ -1,0 +1,165 @@
+{
+  "leftBack": {
+    "usage": {
+      "Appearances": 32,
+      "Minutes": 2098,
+      "Detailed": true,
+      "DistanceKmPer90": 13.38
+    },
+    "shooting": {
+      "goalsPer90": 0.257,
+      "expectedGoalsPer90": 0.184,
+      "nonPenaltyExpectedGoalsPer90": 0.184,
+      "shotsPer90": 1.93,
+      "shotsOnTargetPer90": 0.987,
+      "shotsOutsideBoxPer90": 0.686,
+      "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90": 0.59
+    },
+    "creating": {
+      "assistsPer90": 0.472,
+      "expectedAssistsPer90": 0.405,
+      "openPlayKeyPassesPer90": 3.475,
+      "chancesCreatedPer90": 1.03,
+      "dribblesMadePer90": 3.26,
+      "crossAttemptsPer90": 10.51,
+      "crossesCompletedPer90": 2.574,
+      "openPlayCrossCompletionPercentage": 27,
+      "foulsAgainstPer90": 0.944
+    },
+    "passing": {
+      "progressivePassesPer90": 9.952
+    },
+    "defending": {
+      "tacklesCompletedPer90": 1.33,
+      "tackleCompletionPercentage": 79,
+      "keyTacklesPer90": 0.043,
+      "interceptionsPer90": 4.075,
+      "blocksPer90": 0.515,
+      "shotsBlockedDefendingPer90": 0.343,
+      "possessionWonPer90": 10.724,
+      "possessionLostPer90": 15.529,
+      "goalMistakes": 1,
+      "goalMistakesPer90": 0.043,
+      "foulsPer90": 0.901
+    },
+    "pressing": {
+      "pressuresAttemptedPer90": 7.765,
+      "pressuresCompletedPer90": 2.316,
+      "pressureSuccessPercentage": 29.83
+    },
+    "aerial": {
+      "headerAttemptsPer90": 3.046,
+      "headersCompletedPer90": 1.93,
+      "headerCompletionPercentage": 63,
+      "keyHeaders": 6
+    },
+    "physical": {
+      "distanceRanPer90": 13.384,
+      "sprintsPer90": 23.551
+    }
+  },
+  "goalkeeper": {
+    "usage": {
+      "Appearances": 15,
+      "Minutes": 1350,
+      "Detailed": true,
+      "DistanceKmPer90": 5.81
+    },
+    "shooting": {
+      "goalsPer90": 0,
+      "expectedGoalsPer90": 0,
+      "nonPenaltyExpectedGoalsPer90": 0,
+      "shotsPer90": 0,
+      "shotsOnTargetPer90": 0,
+      "shotsOutsideBoxPer90": 0,
+      "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90": 0
+    },
+    "creating": {
+      "assistsPer90": 0,
+      "expectedAssistsPer90": 0,
+      "openPlayKeyPassesPer90": 0,
+      "chancesCreatedPer90": 0,
+      "dribblesMadePer90": 0,
+      "crossAttemptsPer90": 0,
+      "crossesCompletedPer90": 0,
+      "openPlayCrossCompletionPercentage": 0,
+      "foulsAgainstPer90": 0
+    },
+    "passing": {
+      "progressivePassesPer90": 0.267
+    },
+    "defending": {
+      "tacklesCompletedPer90": 0,
+      "tackleCompletionPercentage": 0,
+      "keyTacklesPer90": 0,
+      "interceptionsPer90": 0.667,
+      "blocksPer90": 0,
+      "shotsBlockedDefendingPer90": 0,
+      "possessionWonPer90": 8.867,
+      "possessionLostPer90": 1.4,
+      "goalMistakes": 0,
+      "goalMistakesPer90": 0,
+      "foulsPer90": 0
+    },
+    "pressing": {
+      "pressuresAttemptedPer90": 0,
+      "pressuresCompletedPer90": 0
+    },
+    "aerial": {
+      "headerAttemptsPer90": 0,
+      "headersCompletedPer90": 0,
+      "headerCompletionPercentage": 0,
+      "keyHeaders": 0
+    },
+    "physical": {
+      "distanceRanPer90": 5.813,
+      "sprintsPer90": 0.133
+    },
+    "goalkeeping": {
+      "saves": 36,
+      "savesPer90": 2.4,
+      "savesHeld": 20,
+      "savesParried": 8,
+      "savesTipped": 8,
+      "savePercentage": 76,
+      "expectedSavePercentage": 85,
+      "expectedGoalsPrevented": -0.22,
+      "expectedGoalsPreventedPer90": -0.015,
+      "cleanSheets": 6,
+      "concededPer90": 0.867
+    }
+  },
+  "reserve": {
+    "usage": {
+      "Appearances": 1,
+      "Minutes": 60,
+      "Detailed": null,
+      "DistanceKmPer90": null
+    }
+  },
+  "secondGoalkeeper": {
+    "usage": {
+      "Appearances": 25,
+      "Minutes": 2250,
+      "Detailed": true,
+      "DistanceKmPer90": 6.54
+    },
+    "shooting": {},
+    "creating": {},
+    "passing": {},
+    "defending": {
+      "clearancesPer90": 0.52,
+      "possessionLostPer90": 0.4
+    },
+    "pressing": {},
+    "aerial": {},
+    "physical": {
+      "distanceRanPer90": 6.544
+    },
+    "goalkeeping": {
+      "saves": 64,
+      "savesPer90": 2.56,
+      "concededPer90": 1.2
+    }
+  }
+}
