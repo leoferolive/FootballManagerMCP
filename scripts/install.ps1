@@ -22,6 +22,7 @@
   -Uninstall reverses it: removes the plugin folder, the 'football-manager' registrations and the published
   McpServer/Api folders. BepInEx, the .NET SDK and the NuGet source are left alone.
 
+  Exit code 1 when items are pending (a step could not run), 0 otherwise and always for -WhatIf.
   Supports -WhatIf: detection and diagnosis still run (they only read); nothing is built, copied, added or registered.
   Returns an object with what was found and done.
 
@@ -99,33 +100,49 @@ function Get-DotnetSdk {
 }
 
 # `--format Short` prints 'E <url>' / 'D <url>' (enabled/disabled) and is not localized, unlike the default output.
+# Runs from the repo root so the NuGet.config hierarchy is the one the build sees. NuGet itself may create the default
+# user NuGet.Config when listing sources.
 function Get-NuGetSource {
-    $lines = @(& dotnet nuget list source --format Short)
+    Push-Location (Get-RepoRoot)
+    try { $lines = @(& dotnet nuget list source --format Short) }
+    finally { Pop-Location }
     return @($lines | Where-Object { $_ -match '^[ED]\s+\S' } | ForEach-Object {
         [PSCustomObject]@{ Enabled = ($_ -match '^E'); Url = ($_ -replace '^[ED]\s+', '').Trim() }
     })
 }
 
+# Needs an ENABLED nuget.org source (the plugin build restores Microsoft.NETCore.App.Ref from it). A disabled one is
+# enabled; otherwise it is added; when enabling fails it is added. Returns $true when the source is in place,
+# $false when it is missing and nothing was changed (-WhatIf).
 function Confirm-NuGetSource {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param([switch]$Force)
 
     $sources = @(Get-NuGetSource)
-    $enabled = @($sources | Where-Object Enabled)
-    if ($enabled.Count -gt 0) { Write-Host "NuGet: $($enabled.Count) enabled source(s) ($($enabled[0].Url))"; return $true }
+    $official = @($sources | Where-Object { $_.Url -match 'api\.nuget\.org' })
+    $enabled = @($official | Where-Object Enabled)
+    if ($enabled.Count -gt 0) { Write-Host "NuGet: nuget.org enabled ($($enabled[0].Url))"; return $true }
 
-    $why = if ($sources.Count -gt 0) { 'all NuGet sources are disabled' } else { 'no NuGet source is configured' }
+    $disabled = $official.Count -gt 0
+    $why = if ($disabled) { 'the nuget.org source is disabled' } elseif ($sources.Count -gt 0) { 'no nuget.org source is configured' } else { 'no NuGet source is configured' }
     $manual = "dotnet nuget add source $script:NuGetUrl -n nuget.org"
-    Write-Warning "NuGet: $why, so the build fails with NU1100."
-    if (-not $PSCmdlet.ShouldProcess('NuGet user config', "Add source nuget.org ($script:NuGetUrl)")) { return $false }
+    Write-Warning "NuGet: $why, so the plugin build can fail with NU1100."
+    $action = if ($disabled) { 'Enable source nuget.org' } else { "Add source nuget.org ($script:NuGetUrl)" }
+    if (-not $PSCmdlet.ShouldProcess('NuGet user config', $action)) { return $false }
     if (-not $Force) {
         $ok = $false
-        try { $ok = $PSCmdlet.ShouldContinue("Add the official NuGet source ($script:NuGetUrl)?", 'NuGet') } catch { $ok = $false }
-        if (-not $ok) { throw "Add the NuGet source and run again (or pass -Force):`n  $manual" }
+        try { $ok = $PSCmdlet.ShouldContinue("$action ($script:NuGetUrl)?", 'NuGet') } catch { $ok = $false }
+        if (-not $ok) { throw "Configure the NuGet source and run again (or pass -Force):`n  $manual" }
     }
-    if ($sources.Count -gt 0) { & dotnet nuget enable source nuget.org | Out-Host }
-    else { & dotnet nuget add source $script:NuGetUrl -n nuget.org | Out-Host }
-    if ($LASTEXITCODE -ne 0) { throw "Could not configure the NuGet source (exit code $LASTEXITCODE). Run: $manual" }
+    $done = $false
+    if ($disabled) {
+        & dotnet nuget enable source nuget.org | Out-Host
+        $done = ($LASTEXITCODE -eq 0)
+    }
+    if (-not $done) {
+        & dotnet nuget add source $script:NuGetUrl -n nuget.org | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "Could not configure the NuGet source (exit code $LASTEXITCODE). Run: $manual" }
+    }
     return $true
 }
 
@@ -184,7 +201,7 @@ function Find-GameDir {
                 ForEach-Object { $candidates.Add([PSCustomObject]@{ Path = $_.FullName; Source = 'Epic Games' }) }
         }
     }
-    return $candidates | Where-Object { Test-Path -LiteralPath (Join-Path $_.Path 'fm.exe') } | Sort-Object Path -Descending | Select-Object -First 1
+    return $candidates | Where-Object { Test-Path -LiteralPath (Join-Path $_.Path 'fm.exe') } | Sort-Object @{ e = { if ($_.Source -like 'Steam*') { 0 } else { 1 } } }, @{ e = { Split-Path -Leaf $_.Path }; Descending = $true } | Select-Object -First 1
 }
 
 # Checks the BepInEx files the plugin build and the loader need. Version comes from the first line of LogOutput.log.
@@ -227,6 +244,23 @@ function Get-GameProcess {
         Where-Object { -not $_.Path -or $_.Path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
 }
 
+# publish.ps1 has a param block: dot-sourcing it sets $Destination/$Register/$ApiUrl in the CALLING scope, so it is
+# only ever dot-sourced inside small functions like this one. It brings Get-ClaudeDesktopConfigPaths.
+function Get-DesktopConfigPath {
+    . (Join-Path $PSScriptRoot 'publish.ps1')
+    return @(Get-ClaudeDesktopConfigPaths)
+}
+
+# GET only; never throws.
+function Test-Endpoint {
+    param([Parameter(Mandatory)][string]$Url)
+    try {
+        $r = Invoke-WebRequest -Uri $Url -Method Get -UseBasicParsing -TimeoutSec 3
+        return [PSCustomObject]@{ Url = $Url; Ok = ($r.StatusCode -eq 200); Detail = "HTTP $($r.StatusCode)" }
+    }
+    catch { return [PSCustomObject]@{ Url = $Url; Ok = $false; Detail = $_.Exception.Message } }
+}
+
 # ---------------------------------------------------------------- file operations
 
 function Test-Administrator {
@@ -235,7 +269,9 @@ function Test-Administrator {
 }
 
 # Runs Copy/Remove on the game folder as the current user; only when that is denied, repeats just that operation in
-# an elevated PowerShell (UAC prompt). Paths travel inside an -EncodedCommand, never as extra arguments.
+# an elevated PowerShell (UAC prompt). Paths travel inside an -EncodedCommand, never as extra arguments; the elevated
+# body writes its error to a log file that is shown here. Copy is atomic: <file>.new, hash check, then move over the
+# target, so a failed copy never leaves a half-written plugin.
 function Invoke-GameFileOperation {
     param(
         [Parameter(Mandatory)][ValidateSet('Copy', 'Remove')][string]$Operation,
@@ -246,7 +282,14 @@ function Invoke-GameFileOperation {
         param($op, $p, $d)
         if ($op -eq 'Copy') {
             New-Item -ItemType Directory -Force -Path $d | Out-Null
-            Copy-Item -LiteralPath $p -Destination $d -Force -ErrorAction Stop
+            $leaf = Split-Path -Leaf $p
+            $tmp = Join-Path $d "$leaf.new"
+            try {
+                Copy-Item -LiteralPath $p -Destination $tmp -Force -ErrorAction Stop
+                if ((Get-FileHash -LiteralPath $p).Hash -ne (Get-FileHash -LiteralPath $tmp).Hash) { throw "Copy of $leaf is corrupt (hash mismatch)." }
+                Move-Item -LiteralPath $tmp -Destination (Join-Path $d $leaf) -Force -ErrorAction Stop
+            }
+            finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } }
         }
         elseif (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction Stop }
     }
@@ -259,11 +302,18 @@ function Invoke-GameFileOperation {
     if (Test-Administrator) { throw "Access denied writing to the game folder even as administrator: is the game or an antivirus holding the file? ($Path)" }
     Write-Warning 'The game folder needs administrator rights: approve the UAC prompt (only the file operation is elevated).'
     $q = { param($s) "'" + ($s -replace "'", "''") + "'" }
-    $body = "`$ErrorActionPreference='Stop'; `$op='$Operation'; `$p=$(& $q $Path); `$d=$(& $q $Destination); & {$do} `$op `$p `$d"
+    $log = Join-Path ([IO.Path]::GetTempPath()) ("mcpfm-elevated-" + [guid]::NewGuid().ToString('N') + '.log')
+    $body = "`$ErrorActionPreference='Stop'; `$log=$(& $q $log); try { `$op='$Operation'; `$p=$(& $q $Path); `$d=$(& $q $Destination); & {$do} `$op `$p `$d } catch { (`$_ | Out-String) | Set-Content -LiteralPath `$log; exit 1 }"
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($body))
-    $proc = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
-        -ArgumentList @('-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded)
-    if ($proc.ExitCode -ne 0) { throw "The elevated $Operation failed (exit code $($proc.ExitCode))." }
+    try {
+        $proc = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
+            -ArgumentList @('-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded)
+        if ($proc.ExitCode -ne 0) {
+            $reason = if (Test-Path -LiteralPath $log) { (Get-Content -LiteralPath $log -Raw).Trim() } else { 'no error details (was the UAC prompt cancelled?)' }
+            throw "The elevated $Operation failed (exit code $($proc.ExitCode)): $reason"
+        }
+    }
+    finally { if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue } }
 }
 
 # ---------------------------------------------------------------- plugin
@@ -324,20 +374,23 @@ function Remove-ClaudeDesktopEntry {
     Write-Host "  Updated: $Path"
 }
 
+# Returns @{ Pending } (items it could not do). Honours -SkipPlugin / -SkipServer / -NoRegister.
 function Invoke-Uninstall {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param([string]$GameRoot, [Parameter(Mandatory)][string]$InstallDir)
 
-    # publish.ps1 has a param block: dot-sourcing it here sets $Destination/$Register/$ApiUrl in THIS function's
-    # scope, which is why this function uses other names. It brings Get-ClaudeDesktopConfigPaths.
-    . (Join-Path $PSScriptRoot 'publish.ps1')
+    $pending = New-Object System.Collections.Generic.List[string]
 
     Write-Step 'Plugin'
-    if ($GameRoot) {
+    if ($SkipPlugin) { Write-Host 'Skipped (-SkipPlugin).' }
+    elseif ($GameRoot) {
         $plugin = Join-Path $GameRoot 'BepInEx\plugins\MCPFM'
         if (Test-Path -LiteralPath $plugin) {
-            if ((Get-GameProcess -GameDir $GameRoot).Count -gt 0) { throw 'The game is running with the plugin loaded: close Football Manager and run again.' }
-            if ($PSCmdlet.ShouldProcess($plugin, 'Remove the plugin folder')) {
+            if ((Get-GameProcess -GameDir $GameRoot).Count -gt 0) {
+                Write-Warning 'Football Manager is running with the plugin loaded (the game locks it): the plugin folder is NOT removed. Close the game and run -Uninstall again.'
+                $pending.Add('Plugin: close the game and run -Uninstall again.')
+            }
+            elseif ($PSCmdlet.ShouldProcess($plugin, 'Remove the plugin folder')) {
                 Invoke-GameFileOperation -Operation Remove -Path $plugin
                 Write-Host "Removed $plugin"
             }
@@ -347,44 +400,80 @@ function Invoke-Uninstall {
     else { Write-Host 'Game folder not found; plugin skipped.' }
 
     Write-Step 'Claude registrations'
-    if (Get-Command claude -ErrorAction SilentlyContinue) {
-        if ($PSCmdlet.ShouldProcess('Claude Code (user scope)', "Remove '$script:ServerName'")) {
-            $eap = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue'   # 'remove' of a missing name writes to stderr
-            try { & claude mcp remove $script:ServerName --scope user 2>&1 | Out-Host }
-            finally { $ErrorActionPreference = $eap }
+    if ($NoRegister) { Write-Host 'Skipped (-NoRegister).' }
+    else {
+        if (Get-Command claude -ErrorAction SilentlyContinue) {
+            if ($PSCmdlet.ShouldProcess('Claude Code (user scope)', "Remove '$script:ServerName'")) {
+                $eap = $ErrorActionPreference
+                $ErrorActionPreference = 'Continue'   # 'remove' of a missing name writes to stderr
+                try { & claude mcp remove $script:ServerName --scope user 2>&1 | Out-Null }
+                finally { $ErrorActionPreference = $eap }
+                if ($LASTEXITCODE -eq 0) { Write-Host "Removed '$script:ServerName' from Claude Code." }
+                else { Write-Host "'$script:ServerName' was not registered in Claude Code (claude exit code $LASTEXITCODE)." }
+            }
         }
-    }
-    else { Write-Warning "The 'claude' CLI was not found; skipping Claude Code." }
-    foreach ($config in @(Get-ClaudeDesktopConfigPaths)) {
-        Write-Host "Claude Desktop: $config"
-        Remove-ClaudeDesktopEntry -Path $config -ServerName $script:ServerName -WhatIf:$WhatIfPreference
+        else { Write-Warning "The 'claude' CLI was not found; skipping Claude Code." }
+        foreach ($config in @(Get-DesktopConfigPath)) {
+            Write-Host "Claude Desktop: $config"
+            Remove-ClaudeDesktopEntry -Path $config -ServerName $script:ServerName -WhatIf:$WhatIfPreference
+        }
     }
 
     Write-Step 'Published files'
-    foreach ($sub in @(@('McpServer', 'McpServer'), @('Api', 'FootballManager.Api'))) {
-        $dir = Join-Path $InstallDir $sub[0]
-        if (-not (Test-Path -LiteralPath $dir)) { Write-Host "Not published ($dir)."; continue }
-        $running = @(Get-Process -Name $sub[1] -ErrorAction SilentlyContinue |
-            Where-Object { $_.Path -and $_.Path.StartsWith($dir + '\', [StringComparison]::OrdinalIgnoreCase) })
-        if ($running.Count -gt 0) { throw "$($sub[1]).exe is running from $dir (PID $($running.Id -join ', ')). Stop it and run again." }
-        if ($PSCmdlet.ShouldProcess($dir, 'Remove')) { Remove-Item -LiteralPath $dir -Recurse -Force; Write-Host "Removed $dir" }
-    }
-    if ((Test-Path -LiteralPath $InstallDir) -and -not (Get-ChildItem -LiteralPath $InstallDir -Force) -and $PSCmdlet.ShouldProcess($InstallDir, 'Remove the empty folder')) {
-        Remove-Item -LiteralPath $InstallDir -Force
+    if ($SkipServer) { Write-Host 'Skipped (-SkipServer).' }
+    else {
+        foreach ($sub in @(@('McpServer', 'McpServer'), @('Api', 'FootballManager.Api'))) {
+            $dir = Join-Path $InstallDir $sub[0]
+            if (-not (Test-Path -LiteralPath $dir)) { Write-Host "Not published ($dir)."; continue }
+            $running = @(Get-Process -Name $sub[1] -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -and $_.Path.StartsWith($dir + '\', [StringComparison]::OrdinalIgnoreCase) })
+            if ($running.Count -gt 0) {
+                Write-Warning "$($sub[1]).exe is running from $dir (PID $($running.Id -join ', ')); not removed. Stop it and run -Uninstall again."
+                $pending.Add("$($sub[1]).exe is running: stop it and run -Uninstall again.")
+                continue
+            }
+            if ($PSCmdlet.ShouldProcess($dir, 'Remove')) { Remove-Item -LiteralPath $dir -Recurse -Force; Write-Host "Removed $dir" }
+        }
+        # Folders an interrupted publish.ps1 run left behind (<name>.new-<guid> / <name>.old-<guid>).
+        if (Test-Path -LiteralPath $InstallDir) {
+            Get-ChildItem -LiteralPath $InstallDir -Directory -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -match '^(McpServer|Api)\.(new|old)-[0-9a-f]{32}$' } | ForEach-Object {
+                    if ($PSCmdlet.ShouldProcess($_.FullName, 'Remove leftover')) { Remove-Item -LiteralPath $_.FullName -Recurse -Force; Write-Host "Removed leftover $($_.FullName)" }
+                }
+        }
+        if ((Test-Path -LiteralPath $InstallDir) -and -not (Get-ChildItem -LiteralPath $InstallDir -Force) -and $PSCmdlet.ShouldProcess($InstallDir, 'Remove the empty folder')) {
+            Remove-Item -LiteralPath $InstallDir -Force
+        }
     }
     Write-Host ''
-    Write-Host 'Done. BepInEx, the .NET SDK and the NuGet source were left in place. Fully quit Claude Desktop (tray icon) and reopen it.'
+    Write-Host 'BepInEx, the .NET SDK and the NuGet source are left in place. Fully quit Claude Desktop (tray icon) and reopen it.'
+    if ($pending.Count -gt 0) { $pending | ForEach-Object { Write-Warning "Pending: $_" } }
+    [PSCustomObject]@{ Pending = @($pending) }
 }
 
 # ---------------------------------------------------------------- main
+
+function Test-ClaudeRegistration {
+    $code = $false
+    if (Get-Command claude -ErrorAction SilentlyContinue) {
+        $eap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try { & claude mcp get $script:ServerName 2>&1 | Out-Null; $code = ($LASTEXITCODE -eq 0) }
+        finally { $ErrorActionPreference = $eap }
+    }
+    $desktop = @(Get-DesktopConfigPath | Where-Object {
+        (Test-Path -LiteralPath $_) -and ((Get-Content -LiteralPath $_ -Raw -Encoding UTF8) -match [regex]::Escape("`"$script:ServerName`""))
+    })
+    [PSCustomObject]@{ ClaudeCode = $code; ClaudeDesktop = ($desktop.Count -gt 0) }
+}
 
 function Invoke-Install {
     $dest = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($Destination)
     $pending = New-Object System.Collections.Generic.List[string]
     $result = [ordered]@{
         GameDir = $null; GameSource = $null; BepInExVersion = $null; BepInExReady = $false
-        PluginInstalled = $false; ServerPublished = $false; Registered = $false; Pending = @()
+        PluginInstalled = $false; ServerPublished = $false; RegisteredClaudeCode = $false; RegisteredClaudeDesktop = $false
+        ApiHealth = $null; PluginStatus = $null; Pending = @()
     }
 
     Write-Step 'Prerequisites'
@@ -393,11 +482,12 @@ function Invoke-Install {
         throw ".NET 10 SDK not found (installed: $(if ($sdks) { $sdks -join ', ' } else { 'none' })). Install it: https://dotnet.microsoft.com/download/dotnet/10.0"
     }
     Write-Host ".NET SDK: $(($sdks | Where-Object { $_ -match '^10\.' } | Select-Object -Last 1))"
-    Confirm-NuGetSource -Force:$Force -WhatIf:$WhatIfPreference | Out-Null
+    if (-not (Confirm-NuGetSource -Force:$Force -WhatIf:$WhatIfPreference)) {
+        $pending.Add("NuGet: add the nuget.org source ($script:NuGetUrl); the plugin build needs it.")
+    }
 
-    $needGame = -not $SkipPlugin
     $game = $null
-    if ($needGame) {
+    if (-not $SkipPlugin) {
         Write-Step 'Football Manager 27'
         if ($GameDir) {
             $full = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($GameDir).TrimEnd('\')
@@ -432,7 +522,13 @@ function Invoke-Install {
                 Write-Warning "Football Manager is running (fm.exe PID $($running.Id -join ', ')): the game locks the plugin, so it will not be built or copied. Close the game (save first) and run this script again."
                 $pending.Add('Plugin: close the game and run again.')
             }
-            else { $result.PluginInstalled = [bool](Install-Plugin -GameDir $game.Path -WhatIf:$WhatIfPreference) }
+            else {
+                try { $result.PluginInstalled = [bool](Install-Plugin -GameDir $game.Path -WhatIf:$WhatIfPreference) }
+                catch {
+                    Write-Warning "Plugin step failed: $($_.Exception.Message)"
+                    $pending.Add("Plugin: $($_.Exception.Message)")
+                }
+            }
         }
     }
 
@@ -443,28 +539,41 @@ function Invoke-Install {
         $published = & (Join-Path $PSScriptRoot 'publish.ps1') @publishArgs
         if ($published) {
             $result.ServerPublished = -not $WhatIfPreference
-            $result.Registered = (-not $NoRegister) -and (-not $WhatIfPreference)
             $result['Publish'] = $published
+        }
+        if (-not $WhatIfPreference -and -not $NoRegister) {
+            $reg = Test-ClaudeRegistration
+            $result.RegisteredClaudeCode = $reg.ClaudeCode; $result.RegisteredClaudeDesktop = $reg.ClaudeDesktop
+            if (-not ($reg.ClaudeCode -or $reg.ClaudeDesktop)) { $pending.Add("Register the MCP server by hand: claude mcp add --scope user $script:ServerName -- `"$($published.McpServerExe)`"") }
         }
     }
 
     Write-Step 'Summary'
+    $api = Test-Endpoint -Url 'http://localhost:5120/health'
+    $plug = Test-Endpoint -Url 'http://localhost:5121/status'
+    $result.ApiHealth = $api; $result.PluginStatus = $plug
+    Write-Host ("API    {0}: {1}{2}" -f $api.Url, $(if ($api.Ok) { 'up' } else { 'not responding' }), $(if ($api.Ok) { '' } else { " ($($api.Detail))" }))
+    Write-Host ("Plugin {0}: {1}{2}" -f $plug.Url, $(if ($plug.Ok) { 'up' } else { 'not responding' }), $(if ($plug.Ok) { '' } else { " ($($plug.Detail); expected until the game runs with a save loaded)" }))
     $result.Pending = @($pending)
-    if ($WhatIfPreference) { Write-Host 'Dry run (-WhatIf): nothing was changed.' }
+    if ($WhatIfPreference) {
+        Write-Host 'Dry run (-WhatIf): nothing was installed or registered. (Listing NuGet sources can create the default NuGet.Config; that is NuGet behaviour.)'
+    }
     if ($pending.Count -gt 0) { $pending | ForEach-Object { Write-Warning "Pending: $_" } }
     else { Write-Host 'Everything requested is in place.' }
-    Write-Host 'Next: start the game and load a save (plugin on http://localhost:5121/status), run Iniciar-API.cmd, then ask Claude about your squad.'
+    Write-Host 'Next: start the game and load a save, run Iniciar-API.cmd, then ask Claude about your squad.'
     [PSCustomObject]$result
 }
 
-# Dot-sourcing the file (e.g. to test the functions) only loads them.
+# Dot-sourcing the file (e.g. to test the functions) only loads them. Exit code 1 when items are pending (never for -WhatIf).
 if ($MyInvocation.InvocationName -ne '.') {
     if ($Uninstall) {
         $installDir = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($Destination)
         $root = $null
         if ($GameDir) { $root = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($GameDir).TrimEnd('\') }
         else { $found = Find-GameDir; if ($found) { $root = $found.Path } }
-        Invoke-Uninstall -GameRoot $root -InstallDir $installDir -WhatIf:$WhatIfPreference
+        $outcome = Invoke-Uninstall -GameRoot $root -InstallDir $installDir -WhatIf:$WhatIfPreference
     }
-    else { Invoke-Install }
+    else { $outcome = Invoke-Install }
+    $outcome
+    if (-not $WhatIfPreference -and @($outcome.Pending).Count -gt 0) { exit 1 }
 }

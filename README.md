@@ -242,6 +242,11 @@ o SDK e a fonte do NuGet ficam). Ambos aceitam `-WhatIf`. Se o PowerShell bloque
 `powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1`. Depois, siga do [passo 5](#5-abrir-o-jogo-e-verificar-o-plugin).
 Os passos abaixo são o mesmo processo feito à mão.
 
+O `install.ps1` sai com código 1 se algo ficou pendente (por exemplo, jogo aberto) e lista o que falta. As mensagens do
+script são em inglês, como as do `publish.ps1`. Fora do escopo do script, por enquanto: copiar a skill de análise tática
+(passo 8), o trecho de TOML para o Codex, iniciar a API junto com o Windows (#4), instalação por winget e testes Pester
+do leitor de `libraryfolders.vdf`.
+
 Os comandos são para o PowerShell. Os exemplos assumem a pasta padrão da Steam,
 `C:\Program Files (x86)\Steam\steamapps\common\Football Manager 27`. Para achar a sua: na Steam, clique com o botão
 direito em Football Manager 27 > **Gerenciar** > **Ver arquivos locais**.
@@ -455,6 +460,10 @@ Com o jogo aberto, o seu save carregado e a API iniciada, peça ao seu assistent
 ## Atualização
 
 **Depois de baixar código novo (`git pull`):**
+
+**Atalho:** com o jogo fechado, rode `.\scripts\install.ps1` de novo. Ele recompila o plugin, republica a API e o servidor
+MCP e refaz o registro nos clientes (pare a API e feche o Claude Desktop e as sessões do Claude Code antes, como abaixo).
+Ainda precisa de passo manual: reconectar o servidor MCP no cliente (`/mcp`).
 
 1. Feche o jogo e compile o plugin de novo (passo 4).
 2. Reinicie a API: pare e rode o `dotnet run` de novo, ou rode de novo `docker compose up -d --build footballmanager-api`.
