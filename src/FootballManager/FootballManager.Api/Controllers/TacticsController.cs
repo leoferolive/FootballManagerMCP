@@ -22,7 +22,7 @@ public class TacticsController(ITacticsService tacticsService, ITacticEditingSer
     /// read live from the running game.
     /// </summary>
     [HttpGet]
-    public async Task<Results<Ok<TeamTacticsResponse>, BadRequest, NotFound, ProblemHttpResult>> GetAsync(
+    public async Task<Results<Ok<TeamTacticsResponse>, ProblemHttpResult>> GetAsync(
         CancellationToken cancellationToken = default)
     {
         var result = await tacticsService.GetTacticsAsync(cancellationToken);
@@ -34,7 +34,7 @@ public class TacticsController(ITacticsService tacticsService, ITacticEditingSer
     /// <param name="inPossession">The in-possession roles, or the out-of-possession ones.</param>
     /// <param name="top">How many players to list per role, best first.</param>
     [HttpGet("role-fit")]
-    public async Task<Results<Ok<RoleFitResponse>, BadRequest, NotFound, ProblemHttpResult>> GetRoleFitAsync(
+    public async Task<Results<Ok<RoleFitResponse>, ProblemHttpResult>> GetRoleFitAsync(
         [FromQuery] string position,
         [FromQuery] bool inPossession = true,
         [FromQuery] int top = TacticsService.DefaultPlayersPerRole,
@@ -50,7 +50,7 @@ public class TacticsController(ITacticsService tacticsService, ITacticEditingSer
     /// groups and role keys.
     /// </summary>
     [HttpGet("options")]
-    public async Task<Results<Ok<TacticOptionsResponse>, BadRequest, NotFound, ProblemHttpResult>> GetOptionsAsync(
+    public async Task<Results<Ok<TacticOptionsResponse>, ProblemHttpResult>> GetOptionsAsync(
         CancellationToken cancellationToken = default)
     {
         var result = await tacticEditingService.GetOptionsAsync(cancellationToken);
@@ -64,7 +64,7 @@ public class TacticsController(ITacticsService tacticsService, ITacticEditingSer
     /// <param name="request">What to change, by key; anything left out stays as it is.</param>
     /// <param name="apply">False (the default) changes nothing in the game; true writes, once the user has agreed.</param>
     [HttpPost]
-    public async Task<Results<Ok<TacticEditResponse>, BadRequest, NotFound, ProblemHttpResult>> SetAsync(
+    public async Task<Results<Ok<TacticEditResponse>, ProblemHttpResult>> SetAsync(
         [FromBody] SetTacticRequest request,
         [FromQuery] bool apply = false,
         CancellationToken cancellationToken = default)

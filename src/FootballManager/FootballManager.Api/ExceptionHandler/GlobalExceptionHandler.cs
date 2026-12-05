@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using FootballManager.Api.Resources;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -22,7 +23,8 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
 
         httpContext.Response.StatusCode = problemDetails.Status.Value;
 
-        await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
+        await httpContext.Response.WriteAsJsonAsync(
+            problemDetails, (JsonSerializerOptions?)null, "application/problem+json", cancellationToken);
 
         return true;
     }
