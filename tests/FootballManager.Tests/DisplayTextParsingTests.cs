@@ -50,8 +50,11 @@ public class DisplayTextParsingTests
     [InlineData("1.234 jogadores", 1234)]
     [InlineData("1,234 players", 1234)]
     [InlineData("1 234 joueurs", 1234)]
-    [InlineData("1 234 joueurs", 1234)]
-    [InlineData("1 234 joueurs", 1234)]
+    [InlineData("1\u00A0234 joueurs", 1234)]
+    [InlineData("1\u202F234 joueurs", 1234)]
+    [InlineData("1\u2009234 joueurs", 1234)]
+    [InlineData("1'234 jogadores", 1234)] // Swiss
+    [InlineData("1\u2019234 jogadores", 1234)]
     [InlineData("12.345.678 jogadores", 12345678)]
     [InlineData("1234 players", 1234)]
     [InlineData("1.5 jogadores", 1)] // a decimal is not a thousands group: only exactly three digits after the separator are
