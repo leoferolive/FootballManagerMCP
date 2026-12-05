@@ -24,7 +24,7 @@ public class SquadServiceTests
 
     private void Returns(params Player[] players)
     {
-        _game.GetSquadAsync(default!, default, default, default)
+        _game.GetSquadAsync(default!, default, default, default!, default)
             .ReturnsForAnyArgs(_ => new Squad { TeamName = "Ituano", Players = [.. players] });
     }
 
@@ -40,7 +40,7 @@ public class SquadServiceTests
         await _service.GetSquadAsync();
 
         await _game.Received(1).GetSquadAsync(
-            Arg.Is<IReadOnlyCollection<AttributeDefinition>>(a => a.Count == 0), false, false, Arg.Any<CancellationToken>());
+            Arg.Is<IReadOnlyCollection<AttributeDefinition>>(a => a.Count == 0), false, false, Arg.Is<IReadOnlyCollection<PlayerStatGroup>>(g => g.Count == 0), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class SquadServiceTests
 
         await _game.Received(1).GetSquadAsync(
             Arg.Is<IReadOnlyCollection<AttributeDefinition>>(a => a.Count == PlayerAttributes.Visible.Count && a.All(d => !d.IsHidden)),
-            false, true, Arg.Any<CancellationToken>());
+            false, true, Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class SquadServiceTests
 
         await _game.Received(1).GetSquadAsync(
             Arg.Is<IReadOnlyCollection<AttributeDefinition>>(a => a.Count == PlayerAttributes.Hidden.Count && a.All(d => d.IsHidden)),
-            true, false, Arg.Any<CancellationToken>());
+            true, false, Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class SquadServiceTests
     [Fact]
     public async Task A_game_that_is_down_is_reported_as_unavailable()
     {
-        _game.GetSquadAsync(default!, default, default, default).ThrowsAsyncForAnyArgs(new GameUnavailableException("down"));
+        _game.GetSquadAsync(default!, default, default, default!, default).ThrowsAsyncForAnyArgs(new GameUnavailableException("down"));
 
         Assert.IsType<GameUnavailableError>((await _service.GetSquadAsync()).Errors.Single());
     }

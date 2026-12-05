@@ -28,7 +28,12 @@ wants, write a tactic into the game with `set_tactic`. Every tool reads the live
 5. Call `get_squad` with `includeStats: true` when finishing or creativity is in question (xG overperformance, xG per
    shot, key passes), and with `includeAttributes: true` when a point hinges on attributes, such as pace behind a high
    line, stamina for heavy pressing, or a role's key attributes. Never set `includeHidden` unless the user has
-   explicitly agreed in this conversation.
+   explicitly agreed in this conversation. For defending, pressing or goalkeeping questions (who wins the ball, who
+   presses, is the keeper saving what the shots were worth) pass `statGroups` (`defending`, `pressing`,
+   `goalkeeping`, ...) to `get_squad`, or to `get_team` for an opponent's squad; ask only for the groups the question
+   needs, read each rate against the `usage` minutes (under 90 minutes there is only `usage`, under ~900 a rate
+   misleads), and take a zero as a real zero but a group that is absent (`usage.detailed: false`) as "not tracked". An
+   outfield player under ~9 km in `usage.distanceKmPer90` was only partly tracked.
 
 ## 2. Read the data
 
