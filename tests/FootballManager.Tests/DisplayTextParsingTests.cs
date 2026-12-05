@@ -45,7 +45,7 @@ public class DisplayTextParsingTests
     [InlineData("14 players", 14)]
     [InlineData("14 joueurs", 14)]
     [InlineData("0 jogadores", 0)]
-    [InlineData("Jogadores: 7", 7)]
+    [InlineData("Jogadores: 7", 7)] // synthetic: not a text seen from the game, only the digits-after-words edge
     public void A_shortlists_size_is_the_first_number_in_its_text(string count, int expected)
     {
         Assert.Equal(expected, Shortlist(count).Players);
@@ -63,9 +63,9 @@ public class DisplayTextParsingTests
     [Fact]
     public void A_shortlist_keeps_its_name_and_whether_it_is_the_default()
     {
-        var shortlist = new BridgeShortlistDto { DisplayString = "Predefinida", CountString = "63 jogadores", IsDefault = true }.Adapt<Shortlist>(_config);
+        var shortlist = new BridgeShortlistDto { DisplayString = "(Predefinida)", CountString = "63 jogadores", IsDefault = true }.Adapt<Shortlist>(_config);
 
-        Assert.Equal("Predefinida", shortlist.Name);
+        Assert.Equal("(Predefinida)", shortlist.Name);
         Assert.True(shortlist.IsDefault);
         Assert.False(new BridgeShortlistDto { DisplayString = "Laterais", CountString = "2 jogadores" }.Adapt<Shortlist>(_config).IsDefault);
     }
@@ -94,7 +94,8 @@ public class DisplayTextParsingTests
         Assert.Equal(expected, filters.Adapt<PlayerSearchFilters>(_config).OtherConditions);
     }
 
-    private BridgeShortlistDto Dto(string? count) => new() { DisplayString = "L", CountString = count };
-
-    private Shortlist Shortlist(string? count) => Dto(count).Adapt<Shortlist>(_config);
+    private Shortlist Shortlist(string? count)
+    {
+        return new BridgeShortlistDto { DisplayString = "L", CountString = count }.Adapt<Shortlist>(_config);
+    }
 }

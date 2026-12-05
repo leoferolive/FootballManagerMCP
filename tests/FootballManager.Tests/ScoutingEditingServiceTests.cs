@@ -101,6 +101,7 @@ public class ScoutingEditingServiceTests
         Assert.Contains("Give the focus a name", Messages(await _editing.CreateFocusAsync(Brief(b => b.Name = "  "), apply: false)));
         Assert.Contains("at most 120", Messages(await _editing.CreateFocusAsync(Brief(b => b.Name = new string('x', 121)), apply: false)));
         Assert.Contains("already has a focus called 'LATERAIS'", Messages(await _editing.CreateFocusAsync(Brief(b => b.Name = " LATERAIS "), apply: false)));
+        Assert.Contains("already has a focus called 'Lateráis'", Messages(await _editing.CreateFocusAsync(Brief(b => b.Name = "Lateráis"), apply: false)));
 
         var trimmed = (await _editing.CreateFocusAsync(Brief(b => b.Name = "  Meias  "), apply: false)).Value;
         Assert.Equal("Meias", trimmed.Draft.Name);
@@ -437,7 +438,8 @@ public class ScoutingEditingServiceTests
         var several = Messages(await _editing.ScoutPlayerAsync(PlayerId, "an", ScoutingDuration.OneWeek, apply: false));
         var none = Messages(await _editing.ScoutPlayerAsync(PlayerId, "Zeca", ScoutingDuration.OneWeek, apply: false));
 
-        Assert.Contains("matches", several + none);
+        Assert.Contains("'an' matches Ana Silva (Olheiro), Antonio Silva (Olheiro)", several);
+        Assert.Contains("No one called 'Zeca'", none);
         Assert.Contains("Ana Silva (Olheiro)", none);
         Assert.Contains("Bruno Costa (Olheiro)", none);
 
