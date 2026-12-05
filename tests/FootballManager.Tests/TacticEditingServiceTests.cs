@@ -429,6 +429,21 @@ public class TacticEditingServiceTests
         Assert.Equal("1 Planned, 1 Failed", edit.Summary);
     }
 
+    [Fact]
+    public async Task A_dry_run_skips_the_steps_after_one_it_finds_impossible()
+    {
+        // The positions fail as above; the bench comes after the lineup, so the plan can't reach it.
+        var edit = await Dry(Changes(c =>
+        {
+            c.Lineup = [Player(2, "DL", outPosition: "DL")];
+            c.Bench = [12];
+        }));
+
+        Assert.Equal([("Positions", EditStepStatus.Failed), ("Bench", EditStepStatus.Skipped)],
+            edit.Steps.Select(s => (s.Action, s.Status)));
+        Assert.Equal("1 Failed, 1 Skipped", edit.Summary);
+    }
+
     // ---- lineups
 
     [Fact]

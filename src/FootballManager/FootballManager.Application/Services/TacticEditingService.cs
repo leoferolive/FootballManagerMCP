@@ -69,7 +69,7 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
             {
                 await new EditRun(game, options, roles, edit, apply, cancellationToken).RunAsync(changes, tactic);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && edit.AnyDone)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && edit.AnyWritten)
             {
                 // The client cancelled after the first write: a half-written tactic is worse than a stopped one, so
                 // report what was applied instead of throwing it away. (Before the first write, it just propagates.)
@@ -92,9 +92,9 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
                 });
             }
 
-            if (cancellationToken.IsCancellationRequested && edit.AnyDone)
+            if (cancellationToken.IsCancellationRequested && edit.AnyWritten)
             {
-                CancelledWrites.Log(logger, "set_tactic",
+                CancelledWrites.Log(logger, "set_tactic", edit.Summary,
                     edit.Steps.Select(step => $"{step.Action} {step.Subject} {step.To}: {step.Status}"), edit.Notes);
             }
 
@@ -920,7 +920,7 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
                 if (apply && !_stopped && cancellationToken.IsCancellationRequested)
                 {
                     // Nothing written yet: cancel as any request would. Otherwise stop here and report.
-                    if (!edit.AnyDone)
+                    if (!edit.AnyWritten)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                     }

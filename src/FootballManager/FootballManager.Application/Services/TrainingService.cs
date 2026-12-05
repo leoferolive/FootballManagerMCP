@@ -95,9 +95,9 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
                     }
                 }
 
-                if (cancellationToken.IsCancellationRequested && sent > 0)
+                if (cancellationToken.IsCancellationRequested && changes.Counts.AnyWritten)
                 {
-                    CancelledWrites.Log(logger, "set_training", [$"{sent} of {total} changes sent"], changes.Notes);
+                    CancelledWrites.Log(logger, "set_training", changes.Summary, [$"{sent} of {total} changes sent"], changes.Notes);
                 }
             }
 
@@ -340,6 +340,13 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
             }
             catch (GameUnavailableException exception)
             {
+                // Sent but never seen: whether they took isn't known. (A cancelled read is another matter: the client
+                // gave up on the answer, and what was sent counts as done.)
+                foreach (var change in changes.Changes().Where(change => change.Sent && change.Done is null))
+                {
+                    change.Unconfirmed = true;
+                }
+
                 changes.Notes.Add($"The changes couldn't be read back ({exception.Message}): check them with get_training.");
                 return;
             }

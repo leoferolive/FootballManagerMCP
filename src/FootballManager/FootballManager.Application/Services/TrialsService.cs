@@ -325,9 +325,10 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
 
         // Whatever ended the run (the last player finishing included), a client that cancelled never sees what was
         // written: log it.
-        if (cancellationToken.IsCancellationRequested && changes.Players.Any(p => p.Applied))
+        if (cancellationToken.IsCancellationRequested && changes.Counts.AnyWritten)
         {
-            CancelledWrites.Log(logger, "trials", changes.Players.Where(p => p.Applied).Select(p => $"{p.PlayerName}: {p.Action}"), changes.Notes);
+            CancelledWrites.Log(logger, "trials", changes.Summary,
+                changes.Players.Where(p => p.Applied).Select(p => $"{p.PlayerName}: {p.Action}{(p.Unconfirmed ? " (unconfirmed)" : "")}"), changes.Notes);
         }
     }
 

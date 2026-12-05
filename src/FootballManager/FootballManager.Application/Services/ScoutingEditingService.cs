@@ -299,9 +299,9 @@ public class ScoutingEditingService(
 
         // Whatever ended the run (the last player finishing included), a client that cancelled never sees what was
         // written: log it.
-        if (cancellationToken.IsCancellationRequested && change.Players.Any(p => p.Applied))
+        if (cancellationToken.IsCancellationRequested && change.Counts.AnyWritten)
         {
-            CancelledWrites.Log(logger, "scout_team", change.Players.Where(p => p.Applied).Select(p => $"{p.PlayerName}: scouted"), change.Notes);
+            CancelledWrites.Log(logger, "scout_team", change.Summary, change.Players.Where(p => p.Applied).Select(p => $"{p.PlayerName}: scouted"), change.Notes);
         }
     }
 

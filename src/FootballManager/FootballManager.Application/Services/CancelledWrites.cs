@@ -8,9 +8,10 @@ namespace FootballManager.Application.Services;
 /// </summary>
 internal static class CancelledWrites
 {
-    public static void Log(ILogger? logger, string tool, IEnumerable<string> applied, IEnumerable<string> notes)
+    /// <summary>Called when anything reached the game: a step done, or one sent that it didn't confirm (unknown).</summary>
+    public static void Log(ILogger? logger, string tool, string summary, IEnumerable<string> applied, IEnumerable<string> notes)
     {
-        logger?.LogWarning("{Tool} was cancelled by the client after writing to the game. Applied: [{Applied}]. Notes: [{Notes}]",
-            tool, string.Join("; ", applied), string.Join(" ", notes));
+        logger?.LogWarning("{Tool} was cancelled by the client after writing to the game. Summary: {Summary}. Applied: [{Applied}]. Notes: [{Notes}]",
+            tool, summary, string.Join("; ", applied), string.Join(" ", notes));
     }
 }

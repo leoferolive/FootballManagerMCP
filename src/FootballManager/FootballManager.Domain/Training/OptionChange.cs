@@ -17,4 +17,7 @@ public class OptionChange
 
     /// <summary>Set while applying: the game stopped answering to the write, which ends the run. Whether it took isn't known.</summary>
     public bool Unanswered { get; set; }
+
+    /// <summary>Set while applying: the game took the write, but stopped answering before it could be read back. Whether it shows isn't known.</summary>
+    public bool Unconfirmed { get; set; }
 }

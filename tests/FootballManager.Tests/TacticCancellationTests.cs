@@ -1,3 +1,4 @@
+using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Tactics.Editing;
@@ -57,6 +58,22 @@ public class TacticCancellationTests
             edit.Steps.Select(step => (step.Action, step.Status)));
         Assert.Contains(edit.Notes, note => note.Contains("cancelled") && note.Contains("get_tactics"));
         await _game.DidNotReceiveWithAnyArgs().SetMentalityAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task Cancelled_during_a_write_the_game_didnt_answer_the_run_is_logged()
+    {
+        var logger = new RecordingLogger<TacticEditingService>();
+        _game.SetStyleAsync("Gegenpress", Arg.Any<CancellationToken>()).Returns<WriteOutcome>(_ =>
+        {
+            _client.Cancel();
+            throw new GameUnavailableException("timeout");
+        });
+
+        var edit = (await new TacticEditingService(_game, logger).SetTacticAsync(StyleThenMentality(), apply: true, _client.Token)).Value;
+
+        Assert.Equal("1 Unknown, 1 Skipped", edit.Summary);
+        Assert.Contains(logger.Entries, entry => entry.Message.Contains("set_tactic") && entry.Message.Contains("1 Unknown, 1 Skipped"));
     }
 
     [Fact]

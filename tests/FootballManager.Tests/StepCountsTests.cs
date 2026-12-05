@@ -2,6 +2,9 @@ using FootballManager.Domain.Tactics.Editing;
 using FootballManager.Domain.Writes;
 using Mapster;
 using FootballManager.Api.Responses.Tactics.Editing;
+using FootballManager.Api.Responses.Scouting;
+using FootballManager.Api.Responses.Trials;
+using FootballManager.Domain.Scouting;
 
 namespace FootballManager.Tests;
 
@@ -54,5 +57,31 @@ public class StepCountsTests
         Assert.Equal("1 Done, 1 Failed, 1 Skipped", response.Summary);
         Assert.Equal((0, 1, 1, 1), (response.Counts.Planned, response.Counts.Done, response.Counts.Failed, response.Counts.Skipped));
         Assert.Equal(3, response.Steps.Count);
+    }
+
+    [Theory]
+    [InlineData(new[] { EditStepStatus.Failed, EditStepStatus.Skipped }, false)]
+    [InlineData(new[] { EditStepStatus.Planned }, false)]
+    [InlineData(new[] { EditStepStatus.Done, EditStepStatus.Skipped }, true)]
+    [InlineData(new[] { EditStepStatus.Unknown, EditStepStatus.Skipped }, true)]
+    public void A_write_reached_the_game_when_a_step_is_done_or_unknown(EditStepStatus[] statuses, bool written)
+    {
+        Assert.Equal(written, StepCounts.Of(statuses).AnyWritten);
+    }
+
+    [Fact]
+    public void A_player_whose_change_is_unconfirmed_says_so_and_the_others_leave_it_out()
+    {
+        var config = new TypeAdapterConfig();
+        new Api.Mappings.MappingConfig().Register(config);
+        var unconfirmed = new PlayerScoutingChange { Applied = true, Unconfirmed = true, PlayerId = 1, PlayerName = "One", Choice = "x" };
+        var confirmed = new PlayerScoutingChange { Applied = true, PlayerId = 2, PlayerName = "Two", Choice = "x" };
+
+        Assert.True(unconfirmed.Adapt<PlayerScoutingChangeResponse>(config).Unconfirmed);
+        Assert.Null(confirmed.Adapt<PlayerScoutingChangeResponse>(config).Unconfirmed);
+        Assert.True(unconfirmed.Adapt<TeamScoutedPlayerResponse>(config).Unconfirmed);
+        Assert.Null(confirmed.Adapt<TeamScoutedPlayerResponse>(config).Unconfirmed);
+        Assert.True(unconfirmed.Adapt<TrialPlayerResponse>(config).Unconfirmed);
+        Assert.Null(confirmed.Adapt<TrialPlayerResponse>(config).Unconfirmed);
     }
 }

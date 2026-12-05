@@ -20,6 +20,6 @@ public class TacticEdit
     /// <summary>The counts in one line, e.g. "3 Done, 1 Failed, 5 Skipped".</summary>
     public string Summary => Counts.Describe();
 
-    /// <summary>Whether any step has been written to the game.</summary>
-    public bool AnyDone => Steps.Any(step => step.Status == EditStepStatus.Done);
+    /// <summary>Whether any step has reached the game: done, or sent without an answer (unknown).</summary>
+    public bool AnyWritten => Counts.AnyWritten;
 }

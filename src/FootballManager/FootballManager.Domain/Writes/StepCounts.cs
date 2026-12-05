@@ -21,6 +21,9 @@ public class StepCounts
     /// <summary>For team-wide changes (a player is a step): the players not tried after the one the run stopped at.</summary>
     public int NotSent { get; set; }
 
+    /// <summary>Whether anything reached the game: a step done, or one that may have been (unknown).</summary>
+    public bool AnyWritten => Done + Unknown > 0;
+
     public static StepCounts Of(IEnumerable<EditStepStatus> statuses)
     {
         var counts = new StepCounts();

@@ -98,6 +98,7 @@ public class StepSummaryEndpointTests
         var root = await PostAsync(services => services.AddScoped(_ => service), "/api/v1/scouting/teams/1/scout?apply=true", new { });
 
         AssertSummary(root, "1 Done, 1 Failed, 3 NotSent", done: 1, failed: 1, unknown: 0, skipped: 0, notSent: 3);
+        Assert.False(root.GetProperty("players")[0].TryGetProperty("unconfirmed", out _));
     }
 
     [Fact]
@@ -113,5 +114,6 @@ public class StepSummaryEndpointTests
         var root = await PostAsync(services => services.AddScoped(_ => service), "/api/v1/trials?apply=true", new { playerIds = new[] { 10 }, weeks = 1 });
 
         AssertSummary(root, "1 Unknown", done: 0, failed: 0, unknown: 1, skipped: 0, notSent: 0);
+        Assert.True(root.GetProperty("players")[0].GetProperty("unconfirmed").GetBoolean());
     }
 }

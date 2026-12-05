@@ -228,6 +228,38 @@ public class TrainingServiceTests
         var changes = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Keeper, Focus = 31 }]), apply: true, client.Token)).Value;
 
         Assert.Contains(changes.Notes, note => note.Contains("all 1 changes were sent"));
+        Assert.Equal("1 Done", changes.Summary);
+    }
+
+    [Fact]
+    public async Task A_change_sent_whose_read_back_finds_the_game_gone_is_unknown_not_done()
+    {
+        _game.GetTrainingAsync(Arg.Any<CancellationToken>()).Returns(
+            _ => Training(),
+            _ => throw new GameUnavailableException("timeout"));
+
+        var changes = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Keeper, Focus = 31 }]), apply: true)).Value;
+
+        Assert.Equal("1 Unknown", changes.Summary);
+        Assert.Contains(changes.Notes, note => note.Contains("couldn't be read back"));
+    }
+
+    [Fact]
+    public async Task Cancelled_after_a_change_the_game_didnt_answer_the_run_is_logged()
+    {
+        using var client = new CancellationTokenSource();
+        var logger = new RecordingLogger<TrainingService>();
+        _game.SetFocusAsync(Keeper, 31, Arg.Any<CancellationToken>()).Returns<Task>(_ =>
+        {
+            client.Cancel();
+            throw new GameUnavailableException("timeout");
+        });
+
+        var changes = (await new TrainingService(_game, logger).SetTrainingAsync(
+            Edits([new() { PlayerId = Keeper, Focus = 31 }]), apply: true, client.Token)).Value;
+
+        Assert.Equal("1 Unknown", changes.Summary);
+        Assert.Contains(logger.Entries, entry => entry.Message.Contains("set_training") && entry.Message.Contains("1 Unknown"));
     }
 
     [Fact]
