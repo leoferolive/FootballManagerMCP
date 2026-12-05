@@ -192,8 +192,10 @@ When the user asks for a tactic to be built or changed in the game:
    - A new style resets the mentality and every team instruction to the style's own.
    - A formation change reshuffles players across slots and resets roles: give the full lineup in the same call.
    - Bringing players in changes the team's selection, which every slot shares.
-6. **Apply** with `apply: true` once the user agrees. Each step comes back Done, Failed or Skipped; the first failure
-   stops the rest. Fix the cause and send only what's left.
+6. **Apply** with `apply: true` once the user agrees. Each step comes back Done, Failed or Skipped, with a `summary` line
+   ("3 Done, 1 Failed, 5 Skipped") first; the first failure stops the rest. When some steps were written and one failed,
+   the text starts with "Partially applied:": the Done steps are in the game, so fix the cause and send only what's
+   left. When nothing was written the call returns an error with the full report.
 7. **Check** with `get_tactics` (the game's effectiveness rating of the new slot is a useful verdict), and ask the user
    to confirm on screen.
 

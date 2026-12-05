@@ -258,7 +258,8 @@ public static class ScoutingTools
                  "refuses and says so, " +
                  "keeping the ones already sent. A squad takes about a second per player. Refused while a match is being " +
                  "played. This isn't the game's team report (a pre-match report on the team as a whole, which the staff " +
-                 "request before each match): it watches the players one by one.")]
+                 "request before each match): it watches the players one by one. " +
+                 WriteReports.ResultNote)]
     public static async Task<string> ScoutTeam(
         IHttpClientFactory httpFactory,
         [Description("The team's FM id: from get_team, get_matches or search_database.")]
@@ -281,7 +282,7 @@ public static class ScoutingTools
             $"/api/v1/scouting/teams/{teamId}/scout?apply={apply.ToString().ToLowerInvariant()}",
             new { scout, duration, expectedPlayers }, cancellationToken);
 
-        return await response.ReadContentOrError(cancellationToken);
+        return await response.ReadWriteReportOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "shortlist_player", Title = "Shortlist player", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]

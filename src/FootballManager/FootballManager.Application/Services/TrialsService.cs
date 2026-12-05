@@ -274,6 +274,7 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
 
                 changes.Notes.Add($"The request was cancelled after {i} of {planned.Count} players; the rest weren't " +
                                   $"{done}: check the players' trial status before trying again.");
+                changes.NotSent = changes.Players.Count - i;
                 changes.Players.RemoveRange(i, changes.Players.Count - i);
                 break;
             }
@@ -297,6 +298,8 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
                 changes.Notes.Add($"The game {why} for {player.Name}: {exception.Message} The run stopped there; " +
                                   $"{changes.Players.Count - i} players weren't {done}" +
                                   (exception is GameUnavailableException ? $", and whether {player.Name} was isn't known." : "."));
+                changes.Failed = 1;
+                changes.NotSent = changes.Players.Count - i - 1;
                 changes.Players.RemoveRange(i, changes.Players.Count - i);
                 break;
             }

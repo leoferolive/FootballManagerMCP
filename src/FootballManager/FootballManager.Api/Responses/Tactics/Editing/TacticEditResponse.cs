@@ -1,7 +1,14 @@
+using FootballManager.Api.Responses.Writes;
+
 namespace FootballManager.Api.Responses.Tactics.Editing;
 
 public class TacticEditResponse
 {
+    /// <summary>The steps by state in one line, e.g. "3 Done, 1 Failed, 5 Skipped": read it before the details.</summary>
+    public required string Summary { get; set; }
+
+    public required StepCountsResponse Counts { get; set; }
+
     public int Slot { get; set; }
 
     /// <summary>False for a dry run: nothing was written.</summary>

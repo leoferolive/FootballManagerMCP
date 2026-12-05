@@ -39,7 +39,8 @@ public static class TrainingTools
                  "plan, and only call again with apply=true once they have agreed. Applying sends the changes one by " +
                  "one and reads each back (done: true when the game shows it); the first one the game doesn't take " +
                  "stops the rest, with a note. Training positions and roles, out-of-possession roles, match " +
-                 "preparation and sending players on holiday can't be set yet. Refused while a match is being played.")]
+                 "preparation and sending players on holiday can't be set yet. Refused while a match is being played. " +
+                 WriteReports.ResultNote)]
     public static async Task<string> SetTraining(
         IHttpClientFactory httpFactory,
         [Description("Players whose own training changes (at most 50).")]
@@ -56,6 +57,6 @@ public static class TrainingTools
             $"/api/v1/training?apply={apply.ToString().ToLowerInvariant()}",
             new { players, sessions }, cancellationToken);
 
-        return await response.ReadContentOrError(cancellationToken);
+        return await response.ReadWriteReportOrError(cancellationToken);
     }
 }

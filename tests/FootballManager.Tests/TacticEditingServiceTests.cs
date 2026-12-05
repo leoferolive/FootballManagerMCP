@@ -365,6 +365,8 @@ public class TacticEditingServiceTests
 
         Assert.Equal([EditStepStatus.Failed, EditStepStatus.Skipped], edit.Steps.Select(s => s.Status));
         Assert.Equal("The game holds Cautious instead.", edit.Steps[0].Detail);
+        Assert.Equal("1 Failed, 1 Skipped", edit.Summary);
+        Assert.Equal(0, edit.Counts.Done);
         Assert.Equal(["mentality:Positive"], _game.Writes);
     }
 
@@ -396,6 +398,7 @@ public class TacticEditingServiceTests
         }));
 
         Assert.Equal(EditStepStatus.Done, edit.Steps.Single().Status);
+        Assert.Equal("1 Done", edit.Summary);
         Assert.Contains(edit.Notes, n => n.Contains("The game stopped answering partway") && n.Contains("check get_tactics"));
     }
 

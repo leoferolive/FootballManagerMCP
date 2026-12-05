@@ -1,3 +1,5 @@
+using FootballManager.Domain.Writes;
+
 namespace FootballManager.Domain.Tactics.Editing;
 
 /// <summary>A tactic edit: the steps it takes, in order, and what they did or would do.</summary>
@@ -14,5 +16,10 @@ public class TacticEdit
     public List<string> Notes { get; set; } = [];
 
     /// <summary>Whether any step has been written to the game.</summary>
+    public StepCounts Counts => StepCounts.Of(Steps.Select(step => step.Status));
+
+    /// <summary>The counts in one line, e.g. "3 Done, 1 Failed, 5 Skipped".</summary>
+    public string Summary => Counts.Describe();
+
     public bool AnyDone => Steps.Any(step => step.Status == EditStepStatus.Done);
 }

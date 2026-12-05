@@ -8,4 +8,10 @@ public class OptionChange
 
     /// <summary>Set once applied: the setting read back from the game equals To.</summary>
     public bool? Done { get; set; }
+
+    /// <summary>Set while applying: the game took the write.</summary>
+    public bool Sent { get; set; }
+
+    /// <summary>Set while applying: the game refused the write or stopped answering, which ends the run.</summary>
+    public bool Refused { get; set; }
 }

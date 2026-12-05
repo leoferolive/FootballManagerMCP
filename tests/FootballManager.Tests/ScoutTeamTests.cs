@@ -104,6 +104,7 @@ public class ScoutTeamTests
 
         Assert.Equal(10, Assert.Single(change.Players).PlayerId);
         Assert.Contains("cancelled after 1 of 2", Assert.Single(change.Notes));
+        Assert.Equal("1 Done, 1 Skipped", change.Summary);
         await _editor.DidNotReceive().RunMenuEntryAsync(11, Arg.Any<PlayerMenuAction>(), Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>());
         await _editor.Received(1).RunMenuEntryAsync(10, PlayerMenuAction.AssignScout, Arg.Any<IReadOnlyList<int>>(), Arg.Is<CancellationToken>(token => !token.CanBeCanceled));
     }

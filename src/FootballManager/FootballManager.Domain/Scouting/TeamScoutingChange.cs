@@ -1,3 +1,5 @@
+using FootballManager.Domain.Writes;
+
 namespace FootballManager.Domain.Scouting;
 
 /// <summary>Scouts sent to watch a team's players, one assignment each, or planned by a dry run.</summary>
@@ -20,4 +22,22 @@ public class TeamScoutingChange
 
     /// <summary>What stopped the run before the end, when something did.</summary>
     public List<string> Notes { get; set; } = [];
+
+    /// <summary>When the run stopped on a player the game refused (or stopped answering for): 1, else 0. He isn't in Players.</summary>
+    public int Failed { get; set; }
+
+    /// <summary>The players after that one (or after a cancel), who weren't tried. They aren't in Players either.</summary>
+    public int NotSent { get; set; }
+
+    /// <summary>The players by how they ended: sent (or, in a dry run, planned), failed, not tried.</summary>
+    public StepCounts Counts => new()
+    {
+        Planned = Applied ? 0 : Players.Count,
+        Done = Players.Count(player => player.Applied),
+        Failed = Failed,
+        Skipped = NotSent
+    };
+
+    /// <summary>The counts in one line, e.g. "3 Done, 1 Failed, 5 Skipped".</summary>
+    public string Summary => Counts.Describe();
 }

@@ -98,6 +98,7 @@ public class TrialsServiceTests
 
         Assert.Equal(1, Assert.Single(trials.Players).PlayerId);
         Assert.Contains("stopped answering", Assert.Single(trials.Notes));
+        Assert.Equal("1 Done, 1 Failed", trials.Summary);
     }
 
     [Fact]

@@ -600,6 +600,20 @@ get_matches.`. Se uma chamada passar do limite (3 minutos para leituras, 10 para
 pode ter sido aplicada em parte: confira o estado com `get_tactics`, `get_training` ou `get_scouting` (depois de
 escritas longas de olheiros) antes de repetir.
 
+**Escritas em vários passos com falha parcial**
+`set_tactic`, `set_training`, `scout_team`, `offer_trials` e `end_trials` aplicam vários passos e param no primeiro que o
+jogo recusa. A API continua respondendo 200 com o relatório completo, que agora começa com `summary` (por exemplo
+`"3 Done, 1 Failed, 5 Skipped"`) e `counts` (`planned`, `done`, `failed`, `skipped`); nas simulações, os passos contam
+como `Planned`. Em `scout_team`, `offer_trials` e `end_trials`, cada jogador é um passo: o que o jogo recusou conta como
+`Failed` e os que vinham depois, como `Skipped`. O servidor MCP decide o resultado pelos números:
+
+- sem `Failed`: o relatório volta como está;
+- com `Failed` e ao menos um `Done`: continua sendo um resultado de sucesso (o que ficou `Done` está gravado no jogo e um
+  `isError` faria o cliente tratar a escrita como se nada tivesse mudado), mas o texto começa com a linha
+  `Partially applied: 1 Done, 1 Failed, 1 Skipped. ...` antes do relatório;
+- com `Failed` e nenhum `Done`: nada mudou no jogo, então é um erro (`isError: true`) com `Nothing was applied: ...` e o
+  relatório completo na mensagem.
+
 ### Cancelamento
 
 Cancelar uma chamada no cliente repassa o cancelamento até a API e o jogo (o servidor MCP passa o `CancellationToken`
