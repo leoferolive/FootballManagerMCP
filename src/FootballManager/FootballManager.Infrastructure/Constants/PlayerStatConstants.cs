@@ -8,8 +8,9 @@ namespace FootballManager.Infrastructure.Constants;
 //
 // The game's "Per90" properties are exactly total ÷ minutes × 90, but it answers 0 for them below 72 season minutes
 // (and for distance below 90), and rounds or truncates some (TotalSavesPer90 is truncated to a whole number: 36 saves in
-// 15 matches reads 2). So every rate whose total the player has is worked out from the total; only three exist as
-// per-90 alone (ShotsPer90, ShotsOutsideBoxPer90, SprintsPer90), and they're read as they come. A
+// 15 matches reads 2). So every rate whose total the player has is worked out from the total; only four are
+// read as they come: ShotsPer90, ShotsOutsideBoxPer90 and SprintsPer90, which have no total, and ClearancesPer90,
+// whose total is 0 for a goalkeeper (Clearances 0, ClearancesPer90 0.52) though the game counts his clearances. A
 // "Percentage" runs 0-100.
 //
 // Names the stats screens use that the player never answers in FM27 27.1.1 (pending, even in the user's own squad):
@@ -70,7 +71,7 @@ internal static class PlayerStatConstants
             new("InterceptionsPer90", "Interceptions", PerNinety: true),
             new("BlocksPer90", "Blocks", PerNinety: true),
             new("ShotsBlockedDefendingPer90", "ShotsBlockedDefending", PerNinety: true),
-            new("ClearancesPer90", "Clearances", PerNinety: true),
+            new("ClearancesPer90", "ClearancesPer90"),
             new("PossessionWonPer90", "PossessionWon", PerNinety: true),
             new("PossessionLostPer90", PossessionLost, PerNinety: true),
             new("GoalMistakes", "GoalMistakes"),

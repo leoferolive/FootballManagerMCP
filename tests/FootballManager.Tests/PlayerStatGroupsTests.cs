@@ -34,6 +34,12 @@ public class PlayerStatGroupsTests
         {"Name":"Werton","Appearances":1,"Assists":0,"Blocks":{"PropertyValue":1,"Count":1},"ChancesCreated":{"PropertyValue":0,"Count":1},"CleanSheets":{"PropertyValue":0,"Count":0},"Clearances":{"PropertyValue":0,"Count":1},"Conceded":{"PropertyValue":0,"Count":0},"CrossAttempts":{"PropertyValue":8,"Count":1},"CrossesCompleted":{"PropertyValue":0,"Count":1},"DistanceRan":{"PropertyValue":7.300000190734863,"Count":1},"DribblesMade":{"PropertyValue":1,"Count":1},"ExpectedAssists":{"PropertyValue":0,"Count":1},"ExpectedGoals":{"PropertyValue":0.09,"Count":1},"ExpectedGoalsPrevented":{"PropertyValue":0,"Count":0},"FoulsAgainst":{"PropertyValue":0,"Count":1},"FoulsMade":{"PropertyValue":3,"Count":1},"GoalMistakes":{"PropertyValue":0,"Count":1},"Goals":0,"HeaderAttempts":{"PropertyValue":1,"Count":1},"HeaderCompleted":{"PropertyValue":0,"Count":1},"HeaderCompletionPercentage":{"PropertyValue":0,"Count":1},"Interceptions":{"PropertyValue":0,"Count":1},"KeyHeaders":{"PropertyValue":0,"Count":1},"KeyTackles":{"PropertyValue":0,"Count":1},"Minutes":{"PropertyValue":60,"Count":1},"NonPenaltyExpectedGoals":{"PropertyValue":0.09,"Count":1},"OpenPlayCrossCompletionPercentage":{"PropertyValue":0,"Count":1},"OpenPlayKeyPasses":{"PropertyValue":0,"Count":1},"PossessionLost":{"PropertyValue":14,"Count":1},"PossessionWon":{"PropertyValue":0,"Count":1},"PressuresAttempted":{"PropertyValue":3,"Count":1},"PressuresCompleted":{"PropertyValue":1,"Count":1},"ProgressivePasses":{"PropertyValue":4,"Count":1},"SavesHeld":{"PropertyValue":0,"Count":0},"SavesParried":{"PropertyValue":0,"Count":0},"SavesTipped":{"PropertyValue":0,"Count":0},"ShotsBlockedDefending":{"PropertyValue":0,"Count":1},"ShotsOnTarget":{"PropertyValue":2,"Count":1},"ShotsOutsideBoxPer90":{"PropertyValue":0,"Count":0},"ShotsPer90":{"PropertyValue":0,"Count":0},"SprintsPer90":{"PropertyValue":0,"Count":0},"TackleCompleted":{"PropertyValue":0,"Count":0},"TackleCompletionPercentage":{"PropertyValue":0,"Count":0},"TotalExpectedSavePercentage":{"PropertyValue":0,"Count":0},"TotalSavePercentage":{"PropertyValue":0,"Count":0},"TotalSaves":{"PropertyValue":0,"Count":0}}
         """;
 
+    // Saulo, the other goalkeeper: his Clearances total is 0 while the game's ClearancesPer90 is 0.52 (the paths below
+    // are the ones his defending group and its tracking check read).
+    private const string SecondGoalkeeper = """
+        {"Name":"Saulo","Appearances":25,"Minutes":{"PropertyValue":2250,"Count":25},"DistanceRan":{"PropertyValue":163.60000610351562,"Count":25},"PossessionLost":{"PropertyValue":10,"Count":25},"Clearances":{"PropertyValue":0,"Count":25},"ClearancesPer90":{"PropertyValue":0.52,"Count":1},"TotalSaves":{"PropertyValue":64,"Count":25},"Conceded":{"PropertyValue":30,"Count":25}}
+        """;
+
     private static readonly PlayerStatGroup[] AllGroups = Enum.GetValues<PlayerStatGroup>();
 
     private readonly TypeAdapterConfig _config = new();
@@ -150,6 +156,15 @@ public class PlayerStatGroupsTests
         // The game truncates its own saves per 90 to 2; 36 saves in 1350 minutes is 2.4.
         Assert.Equal(2.4, goalkeeping["SavesPer90"], 9);
         Assert.Equal(13.0 / 1350 * 90, goalkeeping["ConcededPer90"], 9);
+    }
+
+    [Fact]
+    public void A_goalkeepers_clearances_are_the_games_own_rate_since_its_total_is_zero_for_him()
+    {
+        var detail = Detail(SecondGoalkeeper, PlayerStatGroup.Defending);
+
+        Assert.Equal(0.52, detail.Groups[PlayerStatGroup.Defending]["ClearancesPer90"], 2);
+        Assert.DoesNotContain("Clearances", PlayerStatConstants.PathsFor([PlayerStatGroup.Defending]));
     }
 
     [Fact]
