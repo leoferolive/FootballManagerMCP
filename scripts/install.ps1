@@ -329,7 +329,7 @@ function Invoke-GameFileOperation {
     $body = "`$ErrorActionPreference='Stop'; `$log=$(& $q $log); try { `$op='$Operation'; `$p=$(& $q $Path); `$d=$(& $q $Destination); & {$do} `$op `$p `$d } catch { (`$_ | Out-String) | Set-Content -LiteralPath `$log; exit 1 }"
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($body))
     try {
-        $proc = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
+        $proc = Start-Process -FilePath (Get-PowerShellExe) -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
             -ArgumentList @('-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded)
         if ($proc.ExitCode -ne 0) {
             $reason = if (Test-Path -LiteralPath $log) { (Get-Content -LiteralPath $log -Raw).Trim() } else { 'no error details (was the UAC prompt cancelled?)' }
@@ -337,6 +337,16 @@ function Invoke-GameFileOperation {
         }
     }
     finally { if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue } }
+}
+
+# The PowerShell executable for the elevated child: the one of the running edition ($PSHOME has powershell.exe in
+# Windows PowerShell, pwsh.exe in PowerShell 7), falling back to the Windows PowerShell that ships with Windows.
+function Get-PowerShellExe {
+    foreach ($name in 'powershell.exe', 'pwsh.exe') {
+        $candidate = Join-Path $PSHOME $name
+        if (Test-Path -LiteralPath $candidate) { return $candidate }
+    }
+    return Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 }
 
 # ---------------------------------------------------------------- plugin
