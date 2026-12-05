@@ -124,7 +124,7 @@ inclusive `usage` ou um número, dá 400 com a lista dos oito) que acrescenta, e
 números da temporada atual (todas as competições oficiais do clube juntas), em chaves inglesas:
 `{ "usage": { "appearances": 32, "minutes": 2098, "detailed": true, "distanceKmPer90": 13.38 },
 "defending": { "tacklesCompletedPer90": 1.33, "interceptionsPer90": 4.075, "possessionWonPer90": 10.724, ... },
-"pressing": { "pressuresAttemptedPer90": 7.765, "pressureSuccessPercentage": 29.83 } }`.
+"pressing": { "pressuresAttemptedPer90": 7.765, "pressureSuccessPercentage": 29.83 } }`. A skill `fm-moneyball-recruitment` guia o uso: quais grupos pedir por posição, o corte de minutos e a comparação com os pares.
 
 - **Taxas exatas.** O jogo zera as suas taxas por 90 até 71 minutos na temporada (e a distância até 89), então o MCPFM
   calcula cada taxa a partir do total do jogo (`total / minutos x 90`, a mesma fórmula do jogo), e só lê como vêm as três

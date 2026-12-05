@@ -1,130 +1,164 @@
 ---
 name: fm-moneyball-recruitment
-description: Find, compare and judge players by their numbers ("Moneyball") in Football Manager 27, using the football-manager MCP tools (get_competition_stats, get_squad, get_team, run_player_search, get_scouted_players, scout_player, shortlist_player, search_database). Use when the user asks who to sign for a position or role, for a replacement for a starter, whether a player is worth what he costs, who in their squad is under- or over-performing, whether to sell or keep someone, or to build a shortlist from per-90 stats, xG, pressing, tackles, passing or similar numbers rather than attributes.
+description: Find, compare and judge players by their numbers ("Moneyball") in Football Manager 27, using the football-manager MCP tools (get_competitions, get_competition_stats, get_squad, get_team, run_player_search, get_scouted_players, get_scouting, scout_player, shortlist_player, create_shortlist, search_database, plus get_tactics and get_role_fit for the role). Use when the user asks who to sign for a position or role, for a replacement for a starter, whether a player is worth what he costs, who in their squad is under- or over-performing, whether to sell or keep someone, or to build a shortlist from per-90 stats, xG, pressing, tackles, passing or similar numbers rather than attributes.
 ---
 
 # FM Moneyball recruitment
 
-Turn the game's season numbers into a ranked shortlist, with the reasoning, and only then spend scouting effort. Every
-read tool is read-only. `run_player_search`, `scout_player` and `shortlist_player` change the game: call them without
-`apply` first (a dry run) and with `apply: true` only once the user has agreed. Never set `includeHidden` unless the
-user has explicitly agreed in this conversation.
+Turn the game's season numbers into a ranked shortlist, with the reasoning, and only then spend scouting effort. The
+read tools only read. `run_player_search`, `scout_player`, `shortlist_player` and `create_shortlist` change the game:
+call them without `apply` first (a dry run) and with `apply: true` only once the user has agreed. Never set
+`includeHidden` unless the user has explicitly agreed in this conversation.
 
 For the tactical side (does a role fit the system, who plays where) use the `fm-tactical-analysis` skill; this one
 decides who to look at, that one decides where he plays.
 
 ## 1. Define the need
 
-Ask, or infer from the request, before calling anything:
-- **Function, not just position**: a ball-winning DM, a progressive passer, a pressing striker. If the user has a
-  tactic, `get_tactics` and `get_role_fit` (fm-tactical-analysis) name the role the slot asks for.
-- **Position codes** (FM's English codes: GK, DR, DC, DL, WBR, WBL, DM, MR, MC, ML, AMR, AMC, AML, ST), age range and
-  budget (fee and wage). A user may write labels in pt-PT ("MD" = DM in a squad's `positions`; see the
-  fm-tactical-analysis table). Reason from codes.
+Settle these before calling anything, asking the user for what is missing:
+- **Function, not just position**: a ball-winning DM, a progressive passer, a pressing striker. With a tactic in
+  place, `get_tactics` and `get_role_fit` (see fm-tactical-analysis) name the role the slot asks for.
+- **Position codes** (FM's English codes: GK, DR, DC, DL, WBR, WBL, DM, MR, MC, ML, AMR, AMC, AML, ST), age range, and
+  budget (fee and wage). The game's labels vary by language; in pt-PT a squad's "MD" is DM (see the table in
+  fm-tactical-analysis). Reason from the codes.
 - **Who he replaces**, if anyone: that player's own numbers are the benchmark (step 4).
 
 ## 2. Build the universe
 
-1. **League leaders**: `get_competition_stats` with `stats` (1 to 10 keys), `sortBy`, `positions`, `minAge`/`maxAge`,
-   `minMinutes`, `competition` (name or id from `get_competitions`; pick leagues of similar reputation) and
-   `includeOwnPlayers: true` to see the user's players in the same table. Always sort by a per-90 or percentage
-   stat (`TacklesWonPer90`, `PassCompletionPercentage`, ...) with `minMinutes` set (see step 3). Each row also carries
-   foot, scouting knowledge (age, club, ability stars, value and wage ranges) and the contract (end date, wage, value,
-   asking price, transfer status, amateur/monthly terms that can be approached without a fee).
-2. **Whole database**: `run_player_search` (dry run, then apply) with `positions`, `minAge`/`maxAge`, `quickFilters`
-   (`OutOfContract`, `ContractExpiring`, `TransferListed`, ...), then `get_scouted_players` with `source: "search"` and
-   `limit`. It replaces the user's search filters: say what the screen held before.
-3. **Scouts' own lists**: `get_scouted_players` with `source: "recommendations"`, `"shortlist"` or `"focus"` (`focusId`
-   from `get_scouting`). Search results and lists carry fog-of-war scouting data (value, wage and ability ranges,
-   foot, positions) but not the season's performance numbers; performance comes from steps 2.1 and 4.
+1. **League leaders: `get_competition_stats`.** Parameters: `stats` (1 to 10 keys), `sortBy`, `competition` (name or
+   id from `get_competitions`), `positions`, `minAge`, `maxAge`, `minMinutes`, `includeOwnPlayers: true` (the user's
+   players in the same table), `limit` (1-50). Each row also has his club's team id, foot, what scouting knows
+   (age, club, stars, value and wage ranges) and his contract (end date, wage, value, asking price, transfer
+   status; amateurs on monthly terms can be approached without a fee).
+   **Mind the order of the filters.** The game keeps only each stat's top 100; the call takes the top 100 of
+   `sortBy` first and only then applies `positions`, `minMinutes` and age. A narrow filter on a stat the role
+   doesn't live on can leave a handful of rows. So make 2 to 4 calls, each with a different `sortBy` among the role's
+   key metrics, and merge the players. If few candidates remain, complete the list with `get_team` of the league's
+   clubs (step 3).
+2. **Whole database: `run_player_search`** (dry run, then apply) with `positions`, `minAge`, `maxAge`, `quickFilters`
+   (`OutOfContract`, `ContractExpiring`, `TransferListed`, `HighKnowledge`, ...), then `get_scouted_players` with
+   `source: "search"` and `limit`. It replaces the filters the user's search screen holds: say what it held. These
+   rows have scouting data (value and wage ranges, foot, grade) but no performance numbers; performance comes from
+   steps 2.1 and 3.
+3. **The scouts' lists: `get_scouted_players`** with `source: "recommendations"`, `"shortlist"` or `"focus"`
+   (`focusId` from `get_scouting`). Same: scouting data, no performance.
 
-Candidates found by name: `search_database` gives the FM id. A player from another club's squad: `get_team` (the
-team's name or id) lists its players with the season's numbers.
+By name: `search_database` gives a player's FM id.
 
-## 3. Pull per-90 numbers, with a minutes cut
+## 3. Pull per-90 numbers
 
-- `get_squad` and `get_team` take `statGroups`: any of `shooting`, `creating`, `passing`, `defending`, `pressing`,
-  `aerial`, `physical`, `goalkeeping`. Ask only for the groups the function needs (about 0.15 KB per player per group).
-  Available once the per-90 groups ship (#57); until then `includeStats: true` on `get_squad` gives the shorter
-  line (minutes, goals, assists, xG, npxG, xG overperformance, xG per shot, xA, shots per 90, key passes, pass %).
-- Each player gets a `usage` block first: `appearances`, `minutes`, `detailed` (did the game track his running and
-  possession) and `distanceKmPer90`. Rates are exact (total / minutes x 90), percentages run 0-100, and **a zero is a
-  real zero**. A missing group means the game did not track it for that player or it was not asked for.
-- **Minimum minutes**: the community rule is 900 (about ten full games) to 1,200. Under 90 minutes only `usage`
-  comes back. Below about 900 a rate still misleads: show it, but do not rank on it. Use `minMinutes` in
-  `get_competition_stats`.
-- For competition tables, the same stat has a total and a per-90 key (`TacklesWon`, `TacklesWonPer90`); the per-90 is
-  the game's own. `PressuresAttempted` and `PressuresCompleted` have no per-90 key there, so divide by minutes yourself
-  and say so.
+**Primary path: `statGroups`** on `get_squad` (the user's squad) and `get_team` (any club; give the **team id** from a
+`get_competition_stats` row, because a name only resolves for the user's own competitions). Groups: `shooting`,
+`creating`, `passing`, `defending`, `pressing`, `aerial`, `physical`, `goalkeeping`. Ask only for the groups the role
+needs (about 0.15 KB per player per group).
+- Each player gets `usage` first: `appearances`, `minutes`, `detailed` (the game tracked his running and possession)
+  and `distanceKmPer90`. Then one block per group. Rates are exactly total / minutes x 90; percentages run 0-100.
+- **A zero is a real zero.** A group that is missing was not tracked (with `detailed: false`, `pressing`, `passing`,
+  `physical` and `defending` are dropped) or was not asked for. Under 90 minutes only `usage` comes.
+- Three numbers are not in any group: `expectedGoalsOverperformance`, `expectedGoalsPerShot` and
+  `passCompletionPercentage`. Get them from `includeStats: true` on `get_squad`, or `seasonStats` in `get_team`, and
+  use those only for what the groups lack.
+
+**Minimum minutes.** The community uses 900 (about ten full games) to 1,200. Below about 900 a rate misleads: show
+it, don't rank on it. Early in the season nobody has that: take 40 to 50% of the minutes available (rounds played x
+90) and say so. Right after the season rolls over the tables are empty or shallow; say that too rather than ranking on
+a few matches.
 
 ## 4. Compare
 
-- **Against the user's own squad**: `get_squad` with the same `statGroups`, same position codes. A signing should beat
-  the incumbent on the function's metrics, not just match him. Audit the other way too: a player whose numbers are
-  close to a younger, cheaper candidate is a sell-or-keep question; put it to the user, do not decide it.
-- **Against peers**: percentiles by position (`get_player_percentiles`, #59) are not available yet. Until then,
-  compare within the returned set: rank each candidate on each metric in the table you pulled, and call a number
-  good only relative to the others in it. Do not compare a DC with a ST, or a top division with a lower one.
-- **Sustainability** (attackers): goals minus xG (`xG overperformance`) and xG per shot. Well above zero over a small
-  sample is luck; judge by npxG and shots. Season history (#61) is not available yet; say that one season is all
-  the data there is.
-- **Context**: a side that dominates possession inflates attacking numbers and deflates defensive ones. Note the club
-  (`get_team` for its style) before crediting or blaming the player.
+- **Against the user's squad**: `get_squad` with the same groups and the same positions. A signing should beat the
+  incumbent on the role's metrics. The other direction is an audit: an incumbent who is close to a younger or cheaper
+  candidate is a sell-or-keep question to put to the user, not a decision.
+- **Against peers**: percentiles by position (`get_player_percentiles`, #59) don't exist yet. Until then, compare
+  within the set you pulled: rank each candidate on each metric among the returned players of the same position, and
+  call a number good only relative to them. Never compare a DC with a ST.
+- **Across leagues**: weigh by `get_competitions` reputation and say so. Optionally adjust defensive actions for
+  possession (multiply by 50 / (100 - the team's possession %)); say that it is an adjustment.
+- **Sustainability**: luck cuts both ways. Goals below xG with a high xG (and shots) is a buy-low; goals far above xG
+  is a sell-high or a warning. A small, steady overperformance can be real (Finishing, Composure): check them in the
+  attributes. A goalkeeper's xG prevented is noisy under about 15 games. One season is all the data there is (#61,
+  history, is not available yet).
+- **Context**: a possession-dominant side inflates attacking numbers and deflates defensive ones. Check the club
+  (`get_team`, its style) before crediting or blaming the player.
 
 ## 5. Metrics by function
 
-A starting point the user can change, not a formula. Pick 4 to 8 per function. "Key" is the tool's stat name where it
-differs.
+A starting point, not a formula; pick 4 to 8 and let the user change them. Keys: `statGroups` keys are camelCase
+(`tacklesCompletedPer90`) and sit in the group named; `get_competition_stats` keys are PascalCase. A dash means that
+side has no equivalent.
 
-| Function | Metrics (per 90 unless noted) |
-|---|---|
-| GK | xG prevented (`ExpectedGoalsPreventedPer90`), save % against the save % the shots were worth (`SavePercentage` vs `ExpectedSavePercentage`), clean sheets, goals conceded per 90, goal mistakes |
-| DC | headers won and header % (`HeadersWonPer90`, `HeaderWinPercentage`), interceptions, tackles won and tackle %, clearances, blocks, pass % and progressive passes, errors (`Errors`, `ErrorsLeadingToGoal`) |
-| DR / DL / WB | crosses completed and cross %, xA, progressive passes, tackles won, pressures, dribbles, key passes |
-| DM | possession won, tackles won, interceptions, pressures completed, pass %, progressive passes |
-| MC | progressive passes, pass %, possession won and lost, tackles, key passes, distance and sprints |
-| AMC / AM / MR / ML | xA and key passes, chances created, progressive passes, dribbles, shots, npxG+xA |
-| AMR / AML (wingers) | xA, dribbles, crosses, key passes, npxG, shots on target, fouls won |
-| ST | npxG per 90, xG per shot, goals minus xG, shots and shots on target, headers won, pressures, key passes |
+| Metric | `statGroups` key (group) | `get_competition_stats` key |
+|---|---|---|
+| Tackles won / success % | `tacklesCompletedPer90`, `tackleCompletionPercentage` (defending) | `TacklesWonPer90`, `TackleSuccessPercentage` |
+| Interceptions, blocks, clearances | `interceptionsPer90`, `blocksPer90`, `clearancesPer90` (defending) | `InterceptionsPer90`, `BlocksPer90`, `ClearancesPer90` |
+| Possession won / lost | `possessionWonPer90`, `possessionLostPer90` (defending) | `PossessionWonPer90`, `PossessionLostPer90` |
+| Mistakes | `goalMistakes` (defending, needs tracking) | `Errors`, `ErrorsLeadingToGoal` |
+| Headers won / % | `headersCompletedPer90`, `headerCompletionPercentage` (aerial) | `HeadersWonPer90`, `HeaderWinPercentage` |
+| Pressures | `pressuresAttemptedPer90`, `pressuresCompletedPer90`, `pressureSuccessPercentage` (pressing) | totals only: `PressuresAttempted`, `PressuresCompleted` |
+| Progressive passes | `progressivePassesPer90` (passing) | `ProgressivePassesPer90` |
+| Pass completion % | not in a group: `passCompletionPercentage` (includeStats / `seasonStats`) | `PassCompletionPercentage` |
+| xA, key passes, chances | `expectedAssistsPer90`, `openPlayKeyPassesPer90`, `chancesCreatedPer90` (creating) | `ExpectedAssistsPer90`, `OpenPlayKeyPassesPer90`, `ChancesCreatedPer90` |
+| Dribbles | `dribblesMadePer90` (creating) | `DribblesPer90` |
+| Crosses | `crossesCompletedPer90`, `openPlayCrossCompletionPercentage` (creating) | `CrossesCompletedPer90`, `CrossCompletionPercentage` |
+| Fouls won | `foulsAgainstPer90` (creating) | `FoulsWonPer90` |
+| npxG, xG, shots | `nonPenaltyExpectedGoalsPer90`, `expectedGoalsPer90`, `shotsPer90`, `shotsOnTargetPer90` (shooting) | `NonPenaltyExpectedGoalsPer90`, `ExpectedGoalsPer90`, `ShotsPer90`, `ShotsOnTargetPer90` |
+| npxG + xA | `nonPenaltyExpectedGoalsPlusExpectedAssistsPer90` (shooting) | - |
+| xG per shot, goals minus xG | `expectedGoalsPerShot`, `expectedGoalsOverperformance` (`seasonStats`) | `ExpectedGoalsPerShot`, `ExpectedGoalsOverperformance` |
+| Distance, sprints | `distanceRanPer90`, `sprintsPer90` (physical) | `DistanceCoveredPer90`, `SprintsPer90` |
+| GK | `expectedGoalsPreventedPer90`, `savePercentage`, `expectedSavePercentage` (goalkeeping) | `ExpectedGoalsPreventedPer90`, `SavePercentage`, `ExpectedSavePercentage` |
 
-Composite ideas from the community, if the user wants them: an effort index (pressures + tackles + interceptions +
-sprints, per 90) and an entertainment index (dribbles + shots + key passes + fouls won, per 90). Build them from the
-columns you pulled and show the formula.
+Which metrics, and which groups to request, by function:
+
+| Function | Metrics | Groups to request |
+|---|---|---|
+| GK | xG prevented per 90, save % against expected save %, `goalMistakes` | goalkeeping, defending |
+| DC | headers won and %, interceptions, tackles and %, clearances, blocks, progressive passes, pass %, mistakes | defending, aerial, passing |
+| DR / DL / WBR / WBL | crosses and %, xA, progressive passes, tackles, pressures, dribbles | creating, defending, pressing, passing |
+| DM | possession won, tackles, interceptions, pressures completed, progressive passes, pass % | defending, pressing, passing |
+| MC | progressive passes, pass %, possession lost, tackles, key passes, distance and sprints | passing, defending, creating, physical |
+| AMC | xA, key passes, chances created, progressive passes, dribbles, npxG+xA | creating, passing, shooting |
+| MR / ML / AMR / AML (wingers) | xA, dribbles, crosses, key passes, npxG, shots on target, fouls won | creating, shooting |
+| ST | npxG per 90, xG per shot, goals minus xG, shots on target, headers won, pressures | shooting, aerial, pressing, creating |
+
+Clean sheets and goals conceded are team context: don't rank a goalkeeper or defender by them. Composite ideas from
+the community: an effort index (pressures + tackles + interceptions + sprints, per 90) and an entertainment index
+(dribbles + shots + key passes + fouls won, per 90). Build them from the columns you pulled and show the formula.
 
 ## 6. Red flags
 
-- **Low minutes** (under about 900, or one hot streak), or a player used off-position.
-- **`detailed: false`, or `distanceKmPer90` under about 9 for an outfield player**: the game tracked him only in
-  part (leagues not simulated in full). Pressing, passing, physical and defending numbers are then missing or
-  understated; a missing group is not a bad player. Do not rank him on those metrics.
-- A top-100 table that does not list a player does not mean he is bad: only each stat's top 100 players are kept.
-- Attributes that contradict the numbers (infiltration attributes, few touches in the box): `get_squad` and
-  `get_scouted_players` with `includeAttributes: true`, only for the shortlist; ranges like "11-14" mean incomplete
-  scouting.
-- Contract and foot: `foot` (`preferred`, `left`/`right` 1-20) for the side he plays; contract end, wage, asking
-  price and transfer status from `get_competition_stats` rows; value and wage ranges and the scouts' grade from
-  `get_scouted_players`. Finance and contract tools (#19, #20) and the cost-benefit view (#60) are not available yet:
-  when budget matters, ask the user for the wage budget and transfer budget.
+- **Low minutes**, or one hot streak, or a player used off-position.
+- **`detailed: false`, or `distanceKmPer90` under about 9 for an outfield player**: the game tracked him only in part
+  (leagues not simulated in full). Pressing, passing, physical and defending numbers are then missing or low; a
+  missing group is not a bad player. Don't rank him on those.
+- **Not in a top-100 table is not bad**: only each stat's top 100 are kept, this season only.
+- **Attributes against numbers**: high Off the Ball or Anticipation but low `shotsPer90` or
+  `nonPenaltyExpectedGoalsPer90`. Read attributes (`includeAttributes: true`) only for the shortlist; a range like
+  "11-14" means incomplete scouting.
+- **Fit and cost**: `foot` (`preferred`, `left` / `right` 1-20) for the side he plays; contract end, wage, value and
+  asking price from the `get_competition_stats` rows; value and wage ranges and the scouts' grade from
+  `get_scouted_players`. Finance and contract tools (#19, #20) and the cost-benefit view (#60) don't exist yet: when
+  the budget matters, ask the user for the transfer and wage budget.
 
 ## 7. Observe and shortlist
 
-Only for the top few. `scout_player` (dry run first) returns the scouting budget and the game's message; show it, and
-apply once the user agrees (`duration`, optional `scout`). Then `get_scouted_players` with `includeReport: true`
-reads the scout's view, likely fee and wage, and interest. `shortlist_player` (dry run, then apply) adds him to a list
-(`create_shortlist` for a new one). Never write without the user's agreement.
+Only for the top few, in this order, each a dry run first and applied once the user agrees:
+1. `shortlist_player` (`playerId`, `shortlist` name once the user has several, `duration`); `create_shortlist` first for a new list, and
+   only while the game's shortlist screen is open (ask the user to open it).
+2. `scout_player` (`playerId`, optional `scout`, `duration`). The player must be on one of the scouting lists or
+   found with `search_database`. The dry run shows the scouting budget and the game's message; show both.
+3. `get_scouted_players` with `source: "shortlist"` and `includeReport: true`: the scout's view, likely fee and wage,
+   and interest.
 
 ## 8. Report
 
-Answer in the user's language, quoting the game's labels as it writes them (pt-PT included). Structure:
+Answer in the user's language, quoting the game's labels as it writes them (pt-PT included).
+1. **The need**: function, positions, age, budget, in a line.
+2. **Ranked shortlist**: a short table. Name, age, club, minutes, 4 to 6 metrics with the incumbent's alongside,
+   foot, contract end, value or asking price and wage, one-line verdict.
+3. **Reasoning** for the top picks and why others dropped (minutes, tracking, sustainability, cost).
+4. **Honesty notes**: fog of war (ranges, no stars until scouted); partial tracking; the top-100 limit and this
+   season only; the early-season sample; leagues not fully simulated; that function weights are opinion.
+5. **Next steps**: whom to shortlist or scout, and what the user could change (age, league, budget).
 
-1. **The need**, in one line: function, positions, age, budget.
-2. **Ranked shortlist**: a short table per candidate. Columns: name, age, club, minutes, 4 to 6 metrics (with the
-   incumbent's alongside), foot, contract end, value or asking price and wage, one-line verdict.
-3. **Reasoning** for the top picks and why others were dropped (minutes, tracking, sustainability, cost).
-4. **Honesty notes**: what is estimated (fog of war: ranges, no stars until scouted), the leagues or players with
-   partial tracking, that the universe is top-100 per stat and this season only, and that function weights are
-   opinion.
-5. **Next steps**: whom to scout or shortlist, and what the user could change (age, league, budget).
-
-Do not run more tools unprompted once the report is delivered. Never invent a number, a rating or a percentile: if a
-metric was not returned, say so.
+Don't run more tools unprompted after the report. Never invent a number, a rating or a percentile: if a metric was
+not returned, say so.
