@@ -1,9 +1,8 @@
 using FootballManager.Application.Interfaces;
 using FootballManager.Infrastructure.Clients;
-using FootballManager.Infrastructure.Mappings;
 using FootballManager.Infrastructure.Settings;
-using Mapster;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FootballManager.Infrastructure;
 
@@ -32,6 +31,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<SearchPositions>();
         services.AddSingleton<SearchedRecords>();
         services.AddSingleton<CompetitionPlaces>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<ResolvedIdsCache>();
+        services.AddScoped<GameIds>();
+        services.AddScoped<IGameIdsClient>(provider => provider.GetRequiredService<GameIds>());
         services.AddScoped<GameVocabulary>();
         services.AddScoped<TeamInstructionReader>();
         services.AddScoped<ISquadGameClient, SquadBridgeClient>();
@@ -50,8 +53,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<DatabaseSearchBridgeClient>();
         services.AddScoped<IDatabaseSearchGameClient>(provider => provider.GetRequiredService<DatabaseSearchBridgeClient>());
 
-        var mappingConfig = new MappingConfig();
-        mappingConfig.Register(TypeAdapterConfig.GlobalSettings);
+        Mappings.MapsterSetup.Ensure();
 
         return services;
     }

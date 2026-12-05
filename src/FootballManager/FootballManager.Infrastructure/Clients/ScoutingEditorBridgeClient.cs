@@ -23,7 +23,8 @@ internal sealed class ScoutingEditorBridgeClient(
     SearchPositions searchPositions,
     DatabaseSearchBridgeClient databaseSearch,
     TeamsBridgeClient teams,
-    CompetitionPlaces competitionPlaces)
+    CompetitionPlaces competitionPlaces,
+    GameIds gameIds)
     : IScoutingEditorGameClient
 {
     // The game shows a change a frame or more after its event.
@@ -344,16 +345,18 @@ internal sealed class ScoutingEditorBridgeClient(
     public async Task<HashSet<PlayerMenuAction>> GetOfferedActionsAsync(int playerId, CancellationToken cancellationToken = default)
     {
         var offered = await OfferedAsync(await PlaceAsync(playerId, cancellationToken), cancellationToken);
+        var ids = await gameIds.GetAsync(cancellationToken);
 
         return Enum.GetValues<PlayerMenuAction>()
-            .Where(action => offered.Contains(ActionKey(ScoutingConstants.ActionIdOf(action))))
+            .Where(action => offered.Contains(ActionKey(ids.ActionId(action))))
             .ToHashSet();
     }
 
     public async Task<List<MenuEntry>?> GetMenuAsync(int playerId, PlayerMenuAction action, CancellationToken cancellationToken = default)
     {
         var player = await PlaceAsync(playerId, cancellationToken);
-        var actionId = ScoutingConstants.ActionIdOf(action);
+        var ids = await gameIds.GetAsync(cancellationToken);
+        var actionId = ids.ActionId(action);
 
         if (!(await OfferedAsync(player, cancellationToken)).Contains(ActionKey(actionId)))
         {
@@ -361,7 +364,10 @@ internal sealed class ScoutingEditorBridgeClient(
         }
 
         var menu = await bridge.GetRecordAsync<BridgeMenuDto>(OnAction(player, actionId).Props([ScoutingConstants.MenuItems]), cancellationToken);
-        return menu.Values.Items.Adapt<List<MenuEntry>>();
+
+        return menu.Values.Items.BuildAdapter()
+            .AddParameters(MappingConfig.DoActionEventParameter, ids.DoActionEvent)
+            .AdaptToType<List<MenuEntry>>();
     }
 
     // The menu actions the game offers for the player now, keyed as the game lists them ("#<action id>").
@@ -397,8 +403,10 @@ internal sealed class ScoutingEditorBridgeClient(
                       + string.Concat(entry.Skip(1).Select(index => $".ChildList.{Format(index)}"))
                       + (entry.Count > 1 ? ".RowData.ActionData" : ".ActionData");
 
+        var actionId = (await gameIds.GetForWriteAsync(WriteFeature.PlayerMenu, cancellationToken)).ActionId(action);
+
         await bridge.WriteAsync<JsonElement>(
-            OnAction(player, ScoutingConstants.ActionIdOf(action)).ToWrite("/native",
+            OnAction(player, actionId).ToWrite("/native",
                 ("event", ScoutingConstants.DoActionEvent), ("field", $"Data:{payload}"), ("template", "none")),
             cancellationToken);
 

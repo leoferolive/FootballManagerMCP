@@ -1,0 +1,157 @@
+using FootballManager.Plugin.Writes;
+
+namespace FootballManager.Tests;
+
+// The plugin's write rule: the decision table the guard and /write-check share (the file is compiled into this project).
+public class WriteRulesTests
+{
+    [Theory]
+    [InlineData("CanContinue")]
+    [InlineData("NeedAction")]
+    [InlineData("NextUnreadMessage")]
+    [InlineData("Messages")]
+    [InlineData("Tactics")]
+    [InlineData("TeamNews")]
+    [InlineData("SubmitTeam")]
+    [InlineData("SquadNumbers")]
+    [InlineData("PenaltyTakers")]
+    [InlineData("Training")]
+    [InlineData("Fixtures")]
+    [InlineData("Results")]
+    [InlineData("CompetitionHub")]
+    [InlineData("CompetitionOverview")]
+    [InlineData("TransferHub")]
+    [InlineData("DataHub")]
+    [InlineData("NewsForYou")]
+    [InlineData("NewsAggregator")]
+    [InlineData("AroundTheWorld")]
+    [InlineData("ManagerVacancies")]
+    [InlineData("YouthSetup")]
+    public void Idle_career_screens_let_a_change_through(string state)
+    {
+        Assert.True(WriteRules.Evaluate(true, state, false).Allowed);
+    }
+
+    // Every other value of the game's ContinueFlowState (FM 27.1.1).
+    [Theory]
+    [InlineData("Processing")]
+    [InlineData("Saving")]
+    [InlineData("NeedHumanManagerAndSaving")]
+    [InlineData("Waiting")]
+    [InlineData("Disabled")]
+    [InlineData("MatchLoading")]
+    [InlineData("StepOntoThePitch")]
+    [InlineData("WarmUp")]
+    [InlineData("TeamTalk")]
+    [InlineData("Match")]
+    [InlineData("AttendMatch")]
+    [InlineData("SecondHalf")]
+    [InlineData("ExtraTime")]
+    [InlineData("Penalties")]
+    [InlineData("FullTimeTeamTalk")]
+    [InlineData("PostMatchReaction")]
+    [InlineData("TunnelInterview")]
+    [InlineData("PressConference")]
+    [InlineData("LeaveMatch")]
+    [InlineData("LatestScores")]
+    [InlineData("FullTimeMatchReport")]
+    [InlineData("OnHoliday")]
+    [InlineData("AddingHumanManager")]
+    [InlineData("NeedHumanManager")]
+    [InlineData("Portal")]
+    public void Processing_saving_and_match_flow_states_are_refused_with_the_state_named(string state)
+    {
+        var verdict = WriteRules.Evaluate(true, state, false);
+
+        Assert.False(verdict.Allowed);
+        Assert.Contains($"'{state}'", verdict.Reason);
+    }
+
+    // Pins the exact list: adding or removing a state is a decision, taken here on purpose.
+    [Fact]
+    public void The_allow_list_is_exactly_this()
+    {
+        Assert.True(WriteRules.AllowedStates.SetEquals(
+        [
+            "CanContinue", "NeedAction", "NextUnreadMessage", "Messages", "Tactics", "TeamNews", "SubmitTeam", "SquadNumbers",
+            "PenaltyTakers", "Training", "Fixtures", "Results", "CompetitionHub", "CompetitionOverview", "TransferHub", "DataHub",
+            "NewsForYou", "NewsAggregator", "AroundTheWorld", "ManagerVacancies", "YouthSetup"
+        ]));
+    }
+
+    [Fact]
+    public void A_state_a_patch_adds_is_refused_by_default()
+    {
+        var verdict = WriteRules.Evaluate(true, "SomethingNewInFM28", false);
+
+        Assert.False(verdict.Allowed);
+        Assert.Contains("SomethingNewInFM28", verdict.Reason);
+    }
+
+    [Fact]
+    public void The_allow_list_is_case_sensitive()
+    {
+        Assert.False(WriteRules.Evaluate(true, "cancontinue", false).Allowed);
+    }
+
+    [Fact]
+    public void No_save_has_its_own_message_whatever_else_was_read()
+    {
+        var verdict = WriteRules.Evaluate(false, "CanContinue", false);
+
+        Assert.False(verdict.Allowed);
+        Assert.Contains("No save is loaded", verdict.Reason);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void An_unanswered_state_fails_closed(string? state)
+    {
+        var verdict = WriteRules.Evaluate(true, state, false);
+
+        Assert.False(verdict.Allowed);
+        Assert.Contains("didn't say what it is doing", verdict.Reason);
+    }
+
+    [Fact]
+    public void A_live_match_still_refuses_in_an_allowed_state()
+    {
+        var verdict = WriteRules.Evaluate(true, "CanContinue", true);
+
+        Assert.False(verdict.Allowed);
+        Assert.Contains("A match is being played", verdict.Reason);
+    }
+
+    [Fact]
+    public void An_unknown_live_match_fails_closed()
+    {
+        var verdict = WriteRules.Evaluate(true, "CanContinue", null);
+
+        Assert.False(verdict.Allowed);
+        Assert.Contains("didn't say whether a match", verdict.Reason);
+    }
+
+    [Fact]
+    public void An_unchanged_date_or_no_expected_date_is_fine()
+    {
+        Assert.Null(WriteRules.DateChange("2028-07-11", "2028-07-11"));
+        Assert.Null(WriteRules.DateChange(null, "2028-07-12"));
+        Assert.Null(WriteRules.DateChange("", null));
+    }
+
+    [Fact]
+    public void A_changed_date_stops_the_write_naming_both_days()
+    {
+        var reason = WriteRules.DateChange("2028-07-11", "2028-07-12");
+
+        Assert.Contains("2028-07-11", reason);
+        Assert.Contains("2028-07-12", reason);
+    }
+
+    [Fact]
+    public void An_expected_date_with_no_current_date_fails_closed()
+    {
+        Assert.NotNull(WriteRules.DateChange("2028-07-11", null));
+    }
+}
