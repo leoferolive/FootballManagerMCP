@@ -21,6 +21,15 @@ public static class ResultExtensions
             return CreateBadRequestResult(validationErrors);
         }
 
+        // The plan the dry run showed is not what would be written now: the caller must dry-run again.
+        if (serviceResult.HasError<PlanChangedError>(out var changed))
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "The plan no longer matches what was shown.",
+                detail: changed.First().Message);
+        }
+
         // Say what is missing, so the caller knows what to ask for instead of getting a bare 404.
         if (serviceResult.HasError<EntityDoesNotExistError>(out var missing))
         {

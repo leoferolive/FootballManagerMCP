@@ -16,6 +16,7 @@
       "minAge": "integer|null",
       "minPotentialStars": "integer|null",
       "name": "string",
+      "planToken": "string|null",
       "positions": "array|null"
     },
     "required": [
@@ -33,7 +34,8 @@
     },
     "properties": {
       "apply": "boolean",
-      "name": "string"
+      "name": "string",
+      "planToken": "string|null"
     },
     "required": [
       "name"
@@ -51,6 +53,7 @@
     "properties": {
       "apply": "boolean",
       "expectedPlayers": "integer|null",
+      "planToken": "string|null",
       "playerIds": "array"
     },
     "required": [
@@ -290,6 +293,7 @@
     "properties": {
       "apply": "boolean",
       "expectedPlayers": "integer|null",
+      "planToken": "string|null",
       "playerIds": "array",
       "weeks": "integer"
     },
@@ -309,7 +313,8 @@
     },
     "properties": {
       "apply": "boolean",
-      "focusId": "integer"
+      "focusId": "integer",
+      "planToken": "string|null"
     },
     "required": [
       "focusId"
@@ -331,6 +336,7 @@
       "maxAge": "integer|null",
       "minAge": "integer|null",
       "minScoutingGrade": "string|null",
+      "planToken": "string|null",
       "positionFamiliarity": "string|null",
       "positions": "array|null",
       "quickFilters": "array|null"
@@ -349,6 +355,7 @@
     "properties": {
       "apply": "boolean",
       "duration": "string",
+      "planToken": "string|null",
       "playerId": "integer",
       "scout": "string|null"
     },
@@ -369,6 +376,7 @@
       "apply": "boolean",
       "duration": "string",
       "expectedPlayers": "integer|null",
+      "planToken": "string|null",
       "scout": "string|null",
       "teamId": "integer"
     },
@@ -407,6 +415,7 @@
       "formation": "object|null",
       "lineup": "array|null",
       "mentality": "string|null",
+      "planToken": "string|null",
       "slot": "integer",
       "style": "string|null",
       "teamInstructions": "object|null"
@@ -426,6 +435,7 @@
     },
     "properties": {
       "apply": "boolean",
+      "planToken": "string|null",
       "players": "array|null",
       "sessions": "array|null"
     },
@@ -443,6 +453,7 @@
     "properties": {
       "apply": "boolean",
       "duration": "string",
+      "planToken": "string|null",
       "playerId": "integer",
       "remove": "boolean",
       "shortlist": "string|null"

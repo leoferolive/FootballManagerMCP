@@ -18,7 +18,12 @@ public class StepSummaryEndpointTests
 {
     private static async Task<JsonElement> PostAsync(Action<IServiceCollection> fake, string url, object body)
     {
-        await using var factory = new ApiFactory().WithWebHostBuilder(builder => builder.ConfigureTestServices(fake));
+        // These applies carry no plan token: the token's own tests are in PlanTokenEndpointTests.
+        await using var factory = new ApiFactory().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("PlanTokens:Required", "false");
+            builder.ConfigureTestServices(fake);
+        });
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add(RequireMcpClientForWrites.HeaderName, RequireMcpClientForWrites.HeaderValue);
 

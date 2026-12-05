@@ -296,6 +296,34 @@ O repositório também traz duas **skills** para o Claude, que conduzem o modelo
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
   `create_shortlist`, `offer_trials`, `end_trials`, `set_training`) apenas verificam e descrevem a alteração, a menos
   que sejam chamadas com `apply: true`. As descrições delas instruem a IA a pedir a sua confirmação antes de aplicar.
+- **Aplicar exige o `planToken` da simulação mostrada.** Toda simulação (`apply` ausente) de uma ferramenta de escrita
+  devolve um `planToken` (e `planTokenExpiresAt`) quando há algo a aplicar, e `apply: true` só vale com esse token e os
+  mesmos argumentos. É a API que confere, por isso vale igual para o Claude Code e o Claude Desktop, cada um com o seu
+  processo MCP. O token é assinado (HMAC-SHA256) com uma chave gerada quando a API inicia e cobre: a ferramenta, o
+  pedido normalizado (argumentos e ids da rota, com chaves em ordem e sem campos nulos; `apply`, `planToken` e
+  `expectedPlayers` ficam de fora) e o estado do jogo na hora da simulação: a **carreira carregada** (nome do save, se é o save de investigação, e o
+  time) e a **data do jogo** em todas as ferramentas,
+  mais um retrato da **tática em edição** (slot ativo, estilo, mentalidade, instruções, formações, escalação, banco e
+  elenco) no `set_tactic` e do **treino** (agenda das sessões e o treino individual de cada jogador, sem notas nem
+  carga; a intensidade automática também fica de fora, porque o jogo a recalcula) no `set_training`. As instruções
+  individuais de cada jogador do `set_tactic` não entram no retrato. O token vale 10 minutos (`PlanTokens__TtlMinutes`), uma única vez, e morre quando a API
+  reinicia. Sem token a API responde 400 (`planToken`: rode a simulação primeiro); com o pedido ou o estado diferente,
+  token vencido, já usado ou de outra ferramenta, responde 409 com o motivo e nada é escrito (o token não é gasto num
+  pedido ou estado diferente: o plano mostrado ainda pode ser aplicado se tudo voltar a ser igual). O 409 **não
+  devolve o plano novo**: refazer a simulação dentro do erro entregaria à IA um plano e um token que o usuário nunca
+  viu, e ela poderia aplicá-lo na hora; a IA precisa rodar a simulação de novo e mostrar o plano novo a você. O token
+  é gasto no começo do apply, antes da escrita: se o apply falhar ou for cancelado no meio, reusar o token dá 409 ("já
+  usado, mesmo que tenha falhado ou sido cancelado"), e o caminho é conferir o jogo e simular de novo. O token prova que o que foi aplicado é o que foi
+  mostrado; **não é o seu consentimento**, que continua sendo só seu. Ele complementa a data da escrita
+  (`expectDate`, abaixo) e substitui o `expectedPlayers` do `scout_team`, `offer_trials` e `end_trials`: a contagem e
+  uma impressão dos jogadores planejados e da ação planejada para cada um (oferecer teste, retirar a oferta, encerrar o
+  teste, mandar observar), tirados da simulação, viajam no token. Quem vale é o token: um
+  `expectedPlayers` enviado que difira da contagem do token dá 409 (antes de gastá-lo), e se os jogadores que o jogo
+  planeja no apply, ou a ação para algum deles, não forem os da simulação, nada é enviado e a resposta é 409. `scout_player`, `shortlist_player`,
+  `create_shortlist`, `create_recruitment_focus`, `remove_recruitment_focus` e `run_player_search` dependem só da data
+  mais o pedido (o alvo está fixo no pedido, e os serviços já pulam o que está feito). Para voltar ao comportamento
+  anterior (aplicar sem token, só com `expectedPlayers` nas três ferramentas acima), use `PlanTokens__Required=false`;
+  um token enviado continua sendo conferido.
 - **As ferramentas declaram o que fazem ao cliente.** Cada ferramenta leva anotações MCP, então um cliente pode liberar
   sozinho as leituras e pedir a sua confirmação nas alterações. São *dicas*: o cliente pode ignorá-las, então elas não
   substituem a regra de confirmar antes de `apply: true`. A anotação vale para a ferramenta inteira, não para cada
@@ -317,8 +345,8 @@ O repositório também traz duas **skills** para o Claude, que conduzem o modelo
 - **A observação mostra o custo antes.** A observação não tem preço antecipado: ela custa viagens e despesas conforme o
   olheiro trabalha. As simulações de `scout_player` e `scout_team` mostram o orçamento de observação da temporada
   (gasto e restante) e a mensagem de confirmação do próprio jogo, e os avisos do jogo bloqueiam a alteração.
-  `scout_team`, `offer_trials` e `end_trials` só aplicam com o número de jogadores que você aprovou: se o plano mudou
-  desde a simulação, nada é enviado.
+  `scout_team`, `offer_trials` e `end_trials` só aplicam com o número de jogadores da simulação (agora levado pelo
+  `planToken`): se o plano mudou desde então, nada é enviado.
 - **Sem alterações enquanto o jogo processa, salva ou está no fluxo de partida.** O plugin só aceita uma alteração com o
   jogo parado numa tela da carreira: lê o estado do botão Continuar e libera só uma lista de estados seguros
   (`CanContinue`, `NeedAction`, `NextUnreadMessage`, `Messages`, `Tactics`, `TeamNews`, `SubmitTeam`, `SquadNumbers`,
@@ -697,6 +725,8 @@ ambiente:
 |---|---|---|
 | `InfrastructureSettings__GameBridgeBaseUrl` | `http://localhost:5121` | Onde o plugin responde. Mude a porta aqui se você mudou a do plugin |
 | `InfrastructureSettings__TimeoutSeconds` | `60` | Quanto tempo a API espera por uma resposta do jogo |
+| `PlanTokens__Required` | `true` | Se `apply: true` exige o `planToken` da simulação (veja [Segurança](#segurança)). `false` volta ao comportamento anterior, sem token (o `scout_team`, o `offer_trials` e o `end_trials` voltam a exigir `expectedPlayers`); um token enviado ainda é conferido |
+| `PlanTokens__TtlMinutes` | `10` | Quantos minutos um `planToken` vale (mínimo 1) |
 | `AllowedHosts` | `localhost;127.0.0.1;[::1]` | Os nomes (sem a porta) a que a API responde; qualquer outro `Host` recebe 400. Só mude se precisar chamá-la por outro nome, e então de uma máquina em que você confie |
 | `KnownGameVersions` | (vazio) | Versões do jogo que você testou, para o `get_game_status` reconhecê-las. Uma lista (veja o exemplo abaixo). Soma-se à tabela embutida e, se a versão já estiver nela, a sua entrada vence. `Version` é obrigatória (sem espaços), `ReadsTested` e `WritesTested` valem `false` se omitidos, `WritesTested` exige `ReadsTested` e `Note` é opcional. **Atenção:** `WritesTested: true` faz a IA deixar de avisar antes de alterações nessa versão. Só marque se você mesmo conferiu que as alterações funcionam, por sua conta e risco (faça backup do save). Uma entrada inválida (inclusive versão repetida, que descarta as duas) é ignorada e aparece como aviso no `get_game_status` e no log, e a API continua iniciando |
 | `Swagger__Enabled` | `false` | Liga a página do Swagger em <http://localhost:5120/swagger>. Ela documenta a API inteira, então fica desligada a menos que você a peça |

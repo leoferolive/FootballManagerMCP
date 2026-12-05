@@ -1,6 +1,6 @@
 namespace FootballManager.Api.Requests.Trials;
 
-public class OfferTrialsRequest
+public class OfferTrialsRequest : FootballManager.Api.PlanTokens.IPlanCount
 {
     /// <summary>The players' FM ids, as the scouting lists, the player search or the database search give them.</summary>
     public List<int> PlayerIds { get; set; } = [];

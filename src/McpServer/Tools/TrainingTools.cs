@@ -40,7 +40,7 @@ public static class TrainingTools
                  "one and reads each back (done: true when the game shows it); the first one the game doesn't take " +
                  "stops the rest, with a note. Training positions and roles, out-of-possession roles, match " +
                  "preparation and sending players on holiday can't be set yet. Refused while a match is being played. " +
-                 WriteReports.ResultNote)]
+                 WriteReports.ResultNote + PlanTokenQuery.ApplyNote)]
     public static async Task<string> SetTraining(
         IHttpClientFactory httpFactory,
         [Description("Players whose own training changes (at most 50).")]
@@ -49,12 +49,14 @@ public static class TrainingTools
         List<TrainingSessionArgument>? sessions = null,
         [Description("False (the default) only checks. True makes the changes: only once the user has agreed.")]
         bool apply = false,
+        [Description(PlanTokenQuery.ArgumentDescription)]
+        string? planToken = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
-            $"/api/v1/training?apply={apply.ToString().ToLowerInvariant()}",
+            $"/api/v1/training?{PlanTokenQuery.Of(apply, planToken)}",
             new { players, sessions }, cancellationToken);
 
         return await response.ReadWriteReportOrError("get_training", cancellationToken);

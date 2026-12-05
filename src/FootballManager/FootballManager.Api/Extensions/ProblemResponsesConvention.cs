@@ -7,7 +7,7 @@ namespace FootballManager.Api.Extensions;
 
 /// <summary>
 /// Documents, in the OpenAPI doc, the error answers that <see cref="ResultExtensions.ToGetResult{TDomainModel,TResponseModel}"/>
-/// really sends: a <see cref="ProblemDetails"/> body for 400, 404, 500 and 503. The actions' return type only names
+/// really sends: a <see cref="ProblemDetails"/> body for 400, 404, 409 (a write's plan token no longer matches), 500 and 503. The actions' return type only names
 /// <c>ProblemHttpResult</c>, which carries no status of its own, so without this the doc would list no error responses at all.
 /// 403 (<c>RequireMcpClientForWrites</c>) and 415 are answered by middleware and the framework, not by these actions,
 /// so they are intentionally left out.
@@ -20,6 +20,7 @@ public sealed class ProblemResponsesConvention : IActionModelConvention
     [
         StatusCodes.Status400BadRequest,
         StatusCodes.Status404NotFound,
+        StatusCodes.Status409Conflict,
         StatusCodes.Status500InternalServerError,
         StatusCodes.Status503ServiceUnavailable
     ];

@@ -119,7 +119,7 @@ public static class TacticsTools
                  "shared by all slots, so bringing players in changes it whichever tactic is played. A dry run can't " +
                  "see a slot's settings until it's active, nor positions after a formation change: those steps are " +
                  "planned at apply time. Refused while a match is being played. " +
-                 WriteReports.ResultNote)]
+                 WriteReports.ResultNote + PlanTokenQuery.ApplyNote)]
     public static async Task<string> SetTactic(
         IHttpClientFactory httpFactory,
         [Description("The slot to write, 1 to 3. Use slot 2 unless the user asked for another; if slot 2 holds no " +
@@ -148,12 +148,14 @@ public static class TacticsTools
         [Description("False (the default) only checks and plans. True writes to the game: only once the user has " +
                      "agreed to the plan.")]
         bool apply = false,
+        [Description(PlanTokenQuery.ArgumentDescription)]
+        string? planToken = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
-            $"/api/v1/tactics?apply={apply.ToString().ToLowerInvariant()}",
+            $"/api/v1/tactics?{PlanTokenQuery.Of(apply, planToken)}",
             new { slot, style, mentality, teamInstructions, formation, lineup, bench }, cancellationToken);
 
         return await response.ReadWriteReportOrError("get_tactics", cancellationToken);

@@ -21,12 +21,11 @@ public static class TrialsTools
                  "waiting for his answer, on trial at another club), as are those it warns against; ids no list holds " +
                  "come back as notFound. By default a dry run that lists the players, the menu entry it would pick and " +
                  "the game's confirmation, in the game's language. Show the user how many players it covers and ask. " +
-                 "To apply, call again with apply=true and expectedPlayers set to the dry run's count: if the plan has " +
-                 "changed since, nothing is sent. Each player's trial state is read back after sending: OfferWaiting " +
+                 "If the plan has changed by the apply (the count of players differs), nothing is sent. Each player's trial state is read back after sending: OfferWaiting " +
                  "(waiting for the answer) or OnTrial (accepted at once). Applying stops at the first player the game " +
                  "refuses and says so, keeping the ones already sent. About a second per player. Refused while a " +
                  "match is being played. " +
-                 WriteReports.ResultNote)]
+                 WriteReports.ResultNote + PlanTokenQuery.ApplyNote)]
     public static async Task<string> OfferTrials(
         IHttpClientFactory httpFactory,
         [Description("The players' FM ids (at most 50).")]
@@ -35,14 +34,16 @@ public static class TrialsTools
         int weeks,
         [Description("False (the default) only checks. True sends the offers: only once the user has agreed.")]
         bool apply = false,
-        [Description("Needed with apply=true: the number of players the dry run listed (its count), as the user agreed to it.")]
+        [Description(PlanTokenQuery.ArgumentDescription)]
+        string? planToken = null,
+        [Description("Optional with the planToken: the number of players the dry run listed (its count); the apply is refused if it differs.")]
         int? expectedPlayers = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
-            $"/api/v1/trials?apply={apply.ToString().ToLowerInvariant()}",
+            $"/api/v1/trials?{PlanTokenQuery.Of(apply, planToken)}",
             new { playerIds, weeks, expectedPlayers }, cancellationToken);
 
         return await response.ReadWriteReportOrError("get_squad or get_scouted_players", cancellationToken);
@@ -58,28 +59,29 @@ public static class TrialsTools
                  "trial nor waiting on an offer are skipped with the reason. By default a dry run that lists each " +
                  "player, the menu entry it would pick (ending the trial, or withdrawing the offer: check it's the " +
                  "trial's, since the game words a transfer offer's withdrawal the same way) and the game's " +
-                 "confirmation, in the game's language. Show the user who goes and ask. To apply, call again with " +
-                 "apply=true and expectedPlayers set to the dry run's count: if the plan has changed since, nothing is " +
-                 "sent. Each player's trial state is read back after sending: Leaving once the game has taken the end " +
+                 "confirmation, in the game's language. Show the user who goes and ask. If the plan has " +
+                 "changed by the apply (the count of players differs), nothing is sent. Each player's trial state is read back after sending: Leaving once the game has taken the end " +
                  "of his trial (he stays listed, on trial, until the game's next day; ending it again is skipped), None " +
                  "once a waiting offer is withdrawn. Applying stops at the first player the " +
                  "game refuses and says so, keeping the ones already done. About a second per player. Refused while a " +
                  "match is being played. " +
-                 WriteReports.ResultNote)]
+                 WriteReports.ResultNote + PlanTokenQuery.ApplyNote)]
     public static async Task<string> EndTrials(
         IHttpClientFactory httpFactory,
         [Description("The players' FM ids (at most 50).")]
         List<int> playerIds,
         [Description("False (the default) only checks. True lets them go: only once the user has agreed.")]
         bool apply = false,
-        [Description("Needed with apply=true: the number of players the dry run listed (its count), as the user agreed to it.")]
+        [Description(PlanTokenQuery.ArgumentDescription)]
+        string? planToken = null,
+        [Description("Optional with the planToken: the number of players the dry run listed (its count); the apply is refused if it differs.")]
         int? expectedPlayers = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
-            $"/api/v1/trials/end?apply={apply.ToString().ToLowerInvariant()}",
+            $"/api/v1/trials/end?{PlanTokenQuery.Of(apply, planToken)}",
             new { playerIds, expectedPlayers }, cancellationToken);
 
         return await response.ReadWriteReportOrError("get_squad or get_scouted_players", cancellationToken);

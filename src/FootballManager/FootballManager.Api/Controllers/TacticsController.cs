@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using FootballManager.Api.Extensions;
+using FootballManager.Api.PlanTokens;
 using FootballManager.Api.Requests.Tactics.Editing;
 using FootballManager.Api.Responses.Tactics;
 using FootballManager.Api.Responses.Tactics.Editing;
@@ -15,7 +16,7 @@ namespace FootballManager.Api.Controllers;
 [ApiController]
 [ApiVersion(Versions.V1)]
 [Route("api/v{version:apiVersion}/[controller]")]
-public class TacticsController(ITacticsService tacticsService, ITacticEditingService tacticEditingService) : ControllerBase
+public class TacticsController(ITacticsService tacticsService, ITacticEditingService tacticEditingService, PlanGuard plans) : ControllerBase
 {
     /// <summary>
     /// The user's three tactic slots with the game's tactical effectiveness ratings, and the active tactic in full,
@@ -67,13 +68,26 @@ public class TacticsController(ITacticsService tacticsService, ITacticEditingSer
     /// </summary>
     /// <param name="request">What to change, by key; anything left out stays as it is.</param>
     /// <param name="apply">False (the default) changes nothing in the game; true writes, once the user has agreed.</param>
+    /// <param name="planToken">With apply: the token of the dry run that showed this plan (409 when the request or the tactic changed since).</param>
     [HttpPost]
     public async Task<Results<Ok<TacticEditResponse>, ProblemHttpResult>> SetAsync(
         [FromBody] SetTacticRequest request,
         [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
         CancellationToken cancellationToken = default)
     {
+        var plan = await plans.OpenAsync(PlanTools.SetTactic, PlanScope.Tactic, apply, planToken, request, cancellationToken);
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
         var result = await tacticEditingService.SetTacticAsync(request.Adapt<TacticChanges>(), apply, cancellationToken);
-        return result.ToGetResult<TacticEdit, TacticEditResponse>(e => e.Adapt<TacticEditResponse>());
+        return result.ToGetResult<TacticEdit, TacticEditResponse>(e =>
+        {
+            var response = e.Adapt<TacticEditResponse>();
+            return plan.Stamp(response, apply, response.Counts);
+        });
     }
 }

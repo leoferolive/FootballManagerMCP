@@ -1,6 +1,6 @@
 namespace FootballManager.Api.Requests.Trials;
 
-public class EndTrialsRequest
+public class EndTrialsRequest : FootballManager.Api.PlanTokens.IPlanCount
 {
     /// <summary>The players' FM ids: trialists from the squad, or players whose trial offer is still waiting.</summary>
     public List<int> PlayerIds { get; set; } = [];

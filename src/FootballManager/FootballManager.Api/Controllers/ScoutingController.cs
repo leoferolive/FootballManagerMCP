@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using FootballManager.Api.Extensions;
+using FootballManager.Api.PlanTokens;
 using FootballManager.Api.Requests.Scouting;
 using FootballManager.Api.Responses.Scouting;
 using FootballManager.Application.Services;
@@ -14,7 +15,7 @@ namespace FootballManager.Api.Controllers;
 [ApiVersion(Versions.V1)]
 [Route("api/v{version:apiVersion}/[controller]")]
 public class ScoutingController(
-    IScoutingService scoutingService, IScoutingEditingService editingService, IPlayerSearchService searchService) : ControllerBase
+    IScoutingService scoutingService, IScoutingEditingService editingService, IPlayerSearchService searchService, PlanGuard plans) : ControllerBase
 {
     /// <summary>
     /// The club's scouting, read live from the running game: the scouting centre's counts, the scouts with their
@@ -83,10 +84,18 @@ public class ScoutingController(
     public async Task<Results<Ok<PlayerSearchChangeResponse>, ProblemHttpResult>> RunSearchAsync(
         [FromBody] RunPlayerSearchRequest request,
         [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
         CancellationToken cancellationToken = default)
     {
+        var plan = await plans.OpenAsync(PlanTools.RunPlayerSearch, PlanScope.Date, apply, planToken, request, cancellationToken);
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
         var result = await searchService.RunAsync(request.Adapt<PlayerSearchCriteria>(), apply, cancellationToken);
-        return result.ToGetResult<PlayerSearchChange, PlayerSearchChangeResponse>(c => c.Adapt<PlayerSearchChangeResponse>());
+        return result.ToGetResult<PlayerSearchChange, PlayerSearchChangeResponse>(c => plan.Stamp(c.Adapt<PlayerSearchChangeResponse>(), apply));
     }
 
     /// <summary>
@@ -97,10 +106,18 @@ public class ScoutingController(
     public async Task<Results<Ok<FocusCreationResponse>, ProblemHttpResult>> CreateFocusAsync(
         [FromBody] CreateFocusRequest request,
         [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
         CancellationToken cancellationToken = default)
     {
+        var plan = await plans.OpenAsync(PlanTools.CreateFocus, PlanScope.Date, apply, planToken, request, cancellationToken);
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
         var result = await editingService.CreateFocusAsync(request.Adapt<FocusBrief>(), apply, cancellationToken);
-        return result.ToGetResult<FocusCreation, FocusCreationResponse>(c => c.Adapt<FocusCreationResponse>());
+        return result.ToGetResult<FocusCreation, FocusCreationResponse>(c => plan.Stamp(c.Adapt<FocusCreationResponse>(), apply));
     }
 
     /// <summary>Removes a recruitment focus; only with apply=true.</summary>
@@ -108,10 +125,18 @@ public class ScoutingController(
     public async Task<Results<Ok<FocusRemovalResponse>, ProblemHttpResult>> RemoveFocusAsync(
         int focusId,
         [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
         CancellationToken cancellationToken = default)
     {
+        var plan = await plans.OpenAsync(PlanTools.RemoveFocus, PlanScope.Date, apply, planToken, null, cancellationToken, ("focusId", focusId));
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
         var result = await editingService.RemoveFocusAsync(focusId, apply, cancellationToken);
-        return result.ToGetResult<FocusRemoval, FocusRemovalResponse>(r => r.Adapt<FocusRemovalResponse>());
+        return result.ToGetResult<FocusRemoval, FocusRemovalResponse>(r => plan.Stamp(r.Adapt<FocusRemovalResponse>(), apply));
     }
 
     /// <summary>
@@ -123,10 +148,18 @@ public class ScoutingController(
         int playerId,
         [FromBody] ScoutPlayerRequest request,
         [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
         CancellationToken cancellationToken = default)
     {
+        var plan = await plans.OpenAsync(PlanTools.ScoutPlayer, PlanScope.Date, apply, planToken, request, cancellationToken, ("playerId", playerId));
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
         var result = await editingService.ScoutPlayerAsync(playerId, request.Scout, request.Duration, apply, cancellationToken);
-        return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => c.Adapt<PlayerScoutingChangeResponse>());
+        return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => plan.Stamp(c.Adapt<PlayerScoutingChangeResponse>(), apply, !c.ConfirmationIsWarning));
     }
 
     /// <summary>
@@ -138,10 +171,22 @@ public class ScoutingController(
         int teamId,
         [FromBody] ScoutTeamRequest request,
         [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await editingService.ScoutTeamAsync(teamId, request.Scout, request.Duration, request.ExpectedPlayers, apply, cancellationToken);
-        return result.ToGetResult<TeamScoutingChange, TeamScoutingChangeResponse>(c => c.Adapt<TeamScoutingChangeResponse>());
+        var plan = await plans.OpenAsync(PlanTools.ScoutTeam, PlanScope.Date, apply, planToken, request, cancellationToken, ("teamId", teamId));
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
+        var result = await editingService.ScoutTeamAsync(teamId, request.Scout, request.Duration, plan.Count ?? request.ExpectedPlayers, apply, cancellationToken, plan.PlayersMatch);
+        return result.ToGetResult<TeamScoutingChange, TeamScoutingChangeResponse>(c =>
+        {
+            var response = c.Adapt<TeamScoutingChangeResponse>();
+            return plan.Stamp(response, apply, response.Counts, c.Players.Select(player => new PlannedPlayer(player.PlayerId, player.Action)));
+        });
     }
 
     /// <summary>Makes a new shortlist by name; only with apply=true.</summary>
@@ -149,10 +194,18 @@ public class ScoutingController(
     public async Task<Results<Ok<ShortlistCreationResponse>, ProblemHttpResult>> CreateShortlistAsync(
         [FromBody] CreateShortlistRequest request,
         [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
         CancellationToken cancellationToken = default)
     {
+        var plan = await plans.OpenAsync(PlanTools.CreateShortlist, PlanScope.Date, apply, planToken, request, cancellationToken);
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
         var result = await editingService.CreateShortlistAsync(request.Name, apply, cancellationToken);
-        return result.ToGetResult<ShortlistCreation, ShortlistCreationResponse>(c => c.Adapt<ShortlistCreationResponse>());
+        return result.ToGetResult<ShortlistCreation, ShortlistCreationResponse>(c => plan.Stamp(c.Adapt<ShortlistCreationResponse>(), apply));
     }
 
     /// <summary>
@@ -164,10 +217,18 @@ public class ScoutingController(
         int playerId,
         [FromBody] ShortlistPlayerRequest request,
         [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
         CancellationToken cancellationToken = default)
     {
+        var plan = await plans.OpenAsync(PlanTools.ShortlistPlayer, PlanScope.Date, apply, planToken, request, cancellationToken, ("playerId", playerId));
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
         var result = await editingService.ShortlistPlayerAsync(playerId, request.Shortlist, request.Duration, apply, cancellationToken);
-        return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => c.Adapt<PlayerScoutingChangeResponse>());
+        return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => plan.Stamp(c.Adapt<PlayerScoutingChangeResponse>(), apply, !c.ConfirmationIsWarning));
     }
 
     /// <summary>Takes a player off the shortlist; only with apply=true.</summary>
@@ -175,9 +236,17 @@ public class ScoutingController(
     public async Task<Results<Ok<PlayerScoutingChangeResponse>, ProblemHttpResult>> UnshortlistPlayerAsync(
         int playerId,
         [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
         CancellationToken cancellationToken = default)
     {
+        var plan = await plans.OpenAsync(PlanTools.UnshortlistPlayer, PlanScope.Date, apply, planToken, null, cancellationToken, ("playerId", playerId));
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
         var result = await editingService.UnshortlistPlayerAsync(playerId, apply, cancellationToken);
-        return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => c.Adapt<PlayerScoutingChangeResponse>());
+        return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => plan.Stamp(c.Adapt<PlayerScoutingChangeResponse>(), apply, !c.ConfirmationIsWarning));
     }
 }

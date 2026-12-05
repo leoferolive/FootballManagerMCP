@@ -2,7 +2,7 @@ using FootballManager.Api.Responses.Writes;
 
 namespace FootballManager.Api.Responses.Scouting;
 
-public class TeamScoutingChangeResponse
+public class TeamScoutingChangeResponse : PlannedWriteResponse
 {
     /// <summary>The players by state in one line, e.g. "3 Done, 1 Failed, 5 Skipped": read it before the details.</summary>
     public required string Summary { get; set; }
