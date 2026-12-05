@@ -170,6 +170,40 @@ retrospecto das partidas oficiais listadas em `played` (amistosos nunca contam).
 0,5 KB, mais 0,9 KB com `includeAttributes` e 0,3 KB com `includeStats`. O filtro de `get_squad` reduz o que volta, não o
 que o jogo lê (o plugin lê o elenco inteiro numa chamada).
 
+**Recrutamento por números (listas de observação).** `get_scouted_players` aceita os mesmos `statGroups` (recomendações,
+lista de observação, focos e resultados da busca) e mais dois parâmetros, todos opcionais, de modo que a resposta padrão
+não muda:
+
+- `minMinutes` (0 a 10000): tira quem jogou menos minutos na temporada, e quem não tem dados de minutos. `0` mantém
+  quem tem 0 minutos. Traz o `usage` de cada jogador. O padrão sugerido nas descrições é 900. A resposta ganha `matching`
+  (quantos passaram do corte) e `minMinutes` (o corte aplicado).
+- `sortBy`: ordena por uma estatística, da maior para a menor, e quem não a tem (grupo não rastreado, menos de 90
+  minutos, sem minutos) vai por último. A chave é `grupo.estatistica` na grafia da resposta
+  (`pressing.pressuresAttemptedPer90`, `passing.progressivePassesPer90`), só a estatística (`possessionWonPer90`, os
+  nomes são únicos) ou um número de uso (`minutes`, `appearances`, `distanceKmPer90`). Um `-` na frente inverte, do
+  menor para o maior, para as estatísticas em que menos é melhor (`-possessionLostPer90`, `-concededPer90`,
+  `-foulsPer90`); quem não tem a estatística continua por último. Uma chave inválida dá 400 com a lista. O grupo da chave
+  volta na resposta, mesmo sem constar em `statGroups`. Sem `sortBy` a ordem continua a da nota do olheiro.
+- **Piso de minutos.** Ordenar por uma taxa ou percentual sem `minMinutes` aplica um piso de 450 minutos (a taxa de quem
+  jogou 20 minutos lidera qualquer ranking); `minMinutes: 0` tira o piso. O corte aplicado volta em `minMinutes`.
+  Ordenar por número de uso (`minutes`, ...) ou por um total (`saves`, `cleanSheets`, `expectedGoalsPrevented`,
+  `goalMistakes`, `keyHeaders`, ...) não tem piso.
+- Na **busca** (`source: "search"`), `minMinutes` ou `sortBy` ranqueiam os primeiros `scanLimit` resultados (500 por
+  padrão, até 1000), não só os 50 do padrão: o MCPFM lê esses resultados em páginas de 100 com apenas o id, os minutos e o
+  grupo do `sortBy` (sem `sortBy`, a nota do olheiro, para trazer os mais bem avaliados acima do corte), ordena e só então lê por completo os melhores `limit` (50 por padrão, até 200), com todos os
+  `statGroups` pedidos. Cada um é lido pela posição em que o ranking o viu; posições próximas (até 5 posições entre elas) viram
+  uma leitura só, e se a busca mudou e o jogador saiu do lugar ele é procurado pelo id (no máximo 10 buscas por id; os demais fora do lugar contam
+  direto em `moved`). Quem não é achado fica de fora e conta em `moved`. `scanned` diz quantos resultados foram lidos para o ranking e `total` quantos a busca tem; se `scanned`
+  é menor que `total`, o ranking não vê o resto (afine a busca com `run_player_search` ou aumente `scanLimit`). Os tempos
+  dessa leitura ainda não foram medidos no jogo: serão medidos depois, e o teto de 1000 pode mudar com isso.
+- **Névoa de guerra.** As estatísticas da temporada não são mascaradas pela observação: jogadores com conhecimento 0
+  trazem os números como qualquer outro (o que o olheiro esconde, como atributos e faixas de valor, continua escondido).
+  Ligas sem dados detalhados aparecem com `usage.detailed: false` e sem os grupos de rastreamento: dado ausente, não zero.
+- **Peso.** Só quem pede recebe: cada grupo custa uns 0,15 KB por jogador, como no elenco. Combine com `limit`.
+
+Exemplo: `get_scouted_players(source: "search", statGroups: ["defending","pressing"], minMinutes: 900,
+sortBy: "defending.possessionWonPer90", limit: 20)` devolve os 20 melhores da busca (entre os primeiros 500 resultados).
+
 Todas as ferramentas declaram *anotações MCP* (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) e
 um título, que o `tools/list` devolve ao cliente. Veja a classificação em [Segurança](#segurança).
 
