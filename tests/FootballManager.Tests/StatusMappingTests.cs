@@ -31,7 +31,7 @@ public class StatusMappingTests
 
         Assert.False(string.IsNullOrWhiteSpace(response.Api.Version));
         Assert.DoesNotContain('+', response.Api.Version);
-        Assert.Equal("0.13.1-br.1", response.Api.Version);
+        Assert.Equal(VersionTests.ExpectedVersion(), response.Api.Version);
         Assert.Equal("0.13.1", response.Plugin.Version);
         Assert.Equal(new DateOnly(2028, 7, 11), response.Career!.Date);
         Assert.False(response.Flow!.LiveMatch);

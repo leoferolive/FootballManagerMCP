@@ -94,7 +94,7 @@ jobs:
 
       # Built only, never pushed.
       - name: Build the API's Docker image
-        run: docker build --file src/FootballManager/FootballManager.Api/Dockerfile --tag mcpfm-api:ci src
+        run: docker build --file src/FootballManager/FootballManager.Api/Dockerfile --tag mcpfm-api:ci .
 
   publish:
     # On main, on manual runs and for releases: the binaries Windows users run, as workflow artifacts.
@@ -122,8 +122,13 @@ jobs:
           if [ -n "$INPUT_VERSION" ]; then
             version="$INPUT_VERSION"
           else
-            prefix=$(grep -oP '<VersionPrefix>\K[^<]+' Directory.Build.props)
-            version="$prefix-ci.$GITHUB_RUN_NUMBER"
+            prefix=$(grep -oP '<VersionPrefix>\K[^<]+' Directory.Build.props | head -n1 || true)
+            suffix=$(grep -oP '<VersionSuffix>\K[^<]+' Directory.Build.props | head -n1 || true)
+            if [ -z "$prefix" ]; then
+              echo "::error::VersionPrefix not found in Directory.Build.props."
+              exit 1
+            fi
+            version="$prefix${suffix:+-$suffix}-ci.$GITHUB_RUN_NUMBER"
           fi
           # Tags and dispatch inputs are free text: only what a NuGet/semver version can hold goes further.
           if [[ ! "$version" =~ ^[0-9A-Za-z.+-]+$ ]]; then

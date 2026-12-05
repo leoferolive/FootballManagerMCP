@@ -6,6 +6,15 @@ namespace FootballManager.Tests;
 
 public class VersionTests
 {
+    // What Directory.Build.props stamps on the binaries: VersionPrefix plus an optional -VersionSuffix.
+    public static string ExpectedVersion()
+    {
+        var props = XDocument.Load(RepoFile("Directory.Build.props"));
+        var prefix = props.Descendants("VersionPrefix").Single().Value;
+        var suffix = props.Descendants("VersionSuffix").SingleOrDefault()?.Value;
+        return string.IsNullOrEmpty(suffix) ? prefix : $"{prefix}-{suffix}";
+    }
+
     private static string RepoFile(params string[] parts)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -33,7 +42,7 @@ public class VersionTests
     public void The_mcp_servers_version_is_the_clean_release_version()
     {
         Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$", BuildInfo.Version);
-        Assert.Equal("0.13.1-br.1", BuildInfo.Version);
+        Assert.Equal(ExpectedVersion(), BuildInfo.Version);
     }
 
     [Theory]
