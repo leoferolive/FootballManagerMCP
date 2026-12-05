@@ -1,0 +1,403 @@
+using System.Globalization;
+using FluentResults;
+using FootballManager.Application.Exceptions;
+using FootballManager.Application.Interfaces;
+using FootballManager.Application.ResultErrors;
+using FootballManager.Application.Text;
+using FootballManager.Domain.Percentiles;
+using FootballManager.Domain.Players;
+using FootballManager.Domain.Teams;
+
+namespace FootballManager.Application.Services;
+
+public interface IPercentilesService
+{
+    /// <summary>Players ranked against the players of their position group in a competition.</summary>
+    Task<Result<PercentileReport>> GetPercentilesAsync(PercentilesQuery query, CancellationToken cancellationToken = default);
+}
+
+/// <param name="Players">FM ids of the players to rank (1 to <see cref="PercentilesService.MaxPlayers"/>).</param>
+/// <param name="Competition">The competition whose clubs are the peers, as get_team names it; null for the user's league.</param>
+/// <param name="PositionGroup">The group to rank in; null for the default of the groups each player can play (see PositionGroups.Default).</param>
+/// <param name="MinMinutes">Peers (and the player) need this many season minutes; null for <see cref="PercentilesService.DefaultMinMinutes"/>.</param>
+/// <param name="Metrics">Stat keys and composites to rank; null for the group's defaults.</param>
+/// <param name="Composites">Add the group's composites to the default stats.</param>
+/// <param name="Refresh">Read the clubs again even when they were read on this game date.</param>
+public sealed record PercentilesQuery(
+    IReadOnlyList<int> Players,
+    string? Competition = null,
+    string? PositionGroup = null,
+    int? MinMinutes = null,
+    IReadOnlyList<string>? Metrics = null,
+    bool Composites = false,
+    bool Refresh = false);
+
+// The peers are the players of a competition's clubs: each squad is one read (all stat groups, so any stat can be ranked
+// from one pool), the clubs read a few at a time, and each squad is kept for the game date (a club that failed is read
+// again by the next request, the others aren't). A player's percentile in a stat is the share of the players of his
+// position group (those who can play it, with the minutes) that he beats, ties counting half.
+public class PercentilesService(ITeamsGameClient gameClient, PeerPoolCache cache) : IPercentilesService
+{
+    public const int MaxPlayers = 10;
+    public const int MaxMetrics = 30;
+    public const int DefaultMinMinutes = 900;
+    public const int MaxMinMinutes = 5000;
+
+    /// <summary>More clubs than any league has; a cup or continental competition's team list can run past it.</summary>
+    public const int MaxTeams = 40;
+
+    /// <summary>Under this many values of a stat (the player's own included), a percentile isn't given.</summary>
+    public const int MinPeers = 5;
+
+    private const int SmallGroup = 10;
+    private const int ReadsAtOnce = 4;
+
+    private static readonly PositionGroup[] Groups = Enum.GetValues<PositionGroup>();
+
+    public async Task<Result<PercentileReport>> GetPercentilesAsync(PercentilesQuery query, CancellationToken cancellationToken = default)
+    {
+        var checkedQuery = Check(query);
+
+        if (checkedQuery.IsFailed)
+        {
+            return checkedQuery.ToResult<PercentileReport>();
+        }
+
+        var (group, minutes, metrics) = checkedQuery.Value;
+
+        try
+        {
+            var competitions = await gameClient.GetCompetitionTeamsAsync(cancellationToken);
+            var competition = Find(query.Competition, competitions);
+
+            if (competition.IsFailed)
+            {
+                return competition.ToResult<PercentileReport>();
+            }
+
+            var found = competition.Value;
+
+            if (found.Teams.Count > MaxTeams)
+            {
+                return Result.Fail<PercentileReport>(new ValidationError(
+                    "competition",
+                    [$"{found.Name} has {found.Teams.Count} teams, more than the {MaxTeams} that can be read in one request. Ask for a league."]));
+            }
+
+            var date = await gameClient.GetGameDateAsync(cancellationToken);
+
+            if (query.Refresh)
+            {
+                cache.Clear();
+            }
+
+            var read = await ReadAsync(found.Teams, date, cancellationToken);
+
+            if (read.Players.Count == 0 && read.Failed.Count > 0)
+            {
+                throw new GameUnavailableException(
+                    $"None of the {found.Teams.Count} clubs of {found.Name} could be read ({read.Failed[0].Reason}). Try again.");
+            }
+
+            return Result.Ok(Report(query, new PeerPool(found.Name, date, found.Teams.Count, read.Players), read, group, minutes, metrics));
+        }
+        catch (GameUnavailableException exception)
+        {
+            return Result.Fail<PercentileReport>(new GameUnavailableError(exception.Message));
+        }
+    }
+
+    private static Result<(PositionGroup? Group, int Minutes, List<MetricSpec>? Metrics)> Check(PercentilesQuery query)
+    {
+        var errors = new List<ValidationError>();
+        PositionGroup? group = null;
+        List<MetricSpec>? metrics = null;
+
+        if (query.Players.Count is 0 or > MaxPlayers || query.Players.Any(id => id <= 0) || query.Players.Distinct().Count() != query.Players.Count)
+        {
+            errors.Add(new ValidationError("players", [$"Give 1 to {MaxPlayers} different FM player ids."]));
+        }
+
+        var minutes = query.MinMinutes ?? DefaultMinMinutes;
+
+        if (minutes is < 0 or > MaxMinMinutes)
+        {
+            errors.Add(new ValidationError("minMinutes", [$"minMinutes runs from 0 to {MaxMinMinutes}."]));
+        }
+
+        if (query.PositionGroup is { } text)
+        {
+            if (Groups.Select(g => (PositionGroup?)g).FirstOrDefault(g => g.ToString()!.Equals(text.Trim(), StringComparison.OrdinalIgnoreCase)) is { } found)
+            {
+                group = found;
+            }
+            else
+            {
+                errors.Add(new ValidationError("positionGroup", [$"'{text}' isn't a position group. Use any of: {string.Join(", ", Groups)}."]));
+            }
+        }
+
+        if (query.Metrics is { Count: > 0 } keys)
+        {
+            var unknown = keys.Where(key => PercentileMetrics.Resolve(key) is null).ToList();
+            var totals = unknown.Where(PercentileMetrics.IsTotal).ToList();
+
+            if (keys.Count > MaxMetrics)
+            {
+                errors.Add(new ValidationError("metrics", [$"Ask for at most {MaxMetrics} metrics."]));
+            }
+            else if (totals.Count > 0)
+            {
+                errors.Add(new ValidationError(
+                    "metrics",
+                    [$"{string.Join(", ", totals)}: a season total or a usage number, which grows with the minutes played, so it can't be " +
+                     "ranked. Use its per-90 form where there is one (goalMistakesPer90, savesPer90, expectedGoalsPreventedPer90, ...)."]));
+            }
+            else if (unknown.Count > 0)
+            {
+                errors.Add(new ValidationError(
+                    "metrics",
+                    [$"Unknown metric(s): {string.Join(", ", unknown)}. Use a per-group stat key such as 'pressuresCompletedPer90' or " +
+                     $"'defending.interceptionsPer90', or a composite: {string.Join(", ", PercentileMetrics.CompositeNames)}."]));
+            }
+            else
+            {
+                metrics = keys.Select(key => PercentileMetrics.Resolve(key)!).DistinctBy(m => m.Key).ToList();
+            }
+        }
+
+        return errors.Count > 0
+            ? Result.Fail<(PositionGroup?, int, List<MetricSpec>?)>(errors)
+            : Result.Ok((group, minutes, metrics));
+    }
+
+    // By name (ignoring case and accents), or by a name that contains the one given; the user's league when none is given.
+    internal static Result<CompetitionTeams> Find(string? competition, List<CompetitionTeams> known)
+    {
+        if (known.Count == 0)
+        {
+            return Fail("The game lists no teams to rank against.");
+        }
+
+        if (string.IsNullOrWhiteSpace(competition))
+        {
+            return Result.Ok(known[0]);
+        }
+
+        var wanted = GameNames.Normalise(competition);
+        var matches = known.Where(c => GameNames.Normalise(c.Name) == wanted).ToList();
+
+        if (matches.Count == 0)
+        {
+            matches = known.Where(c => GameNames.Normalise(c.Name).Contains(wanted)).ToList();
+        }
+
+        return matches.Count switch
+        {
+            1 => Result.Ok(matches[0]),
+            0 => Fail($"No competition called '{competition}' among the user's league and competitions (peers are read from their " +
+                      $"clubs' squads). Use one of: {Describe(known)}."),
+            _ => Fail($"'{competition}' matches several competitions: {Describe(matches)}. Use the full name.")
+        };
+    }
+
+    private static string Describe(IEnumerable<CompetitionTeams> competitions)
+    {
+        return string.Join(", ", competitions.Select(c => $"{c.Name} ({c.Teams.Count.ToString(CultureInfo.InvariantCulture)} teams)"));
+    }
+
+    private static Result<CompetitionTeams> Fail(string message)
+    {
+        return Result.Fail<CompetitionTeams>(new ValidationError("competition", [message]));
+    }
+
+    private sealed record ClubsRead(List<PeerPlayer> Players, int Read, int FromCache, List<(string Club, string Reason)> Failed);
+
+    // Each club's squad from the cache, or read now a few clubs at a time; a club the game can't answer for is left out
+    // (and read again next time) rather than losing the others.
+    private async Task<ClubsRead> ReadAsync(List<KnownTeam> clubs, DateOnly? date, CancellationToken cancellationToken)
+    {
+        var squads = new Dictionary<int, List<PeerPlayer>>();
+        var failed = new List<(string, string)>();
+        var cached = 0;
+        var missing = new List<KnownTeam>();
+
+        foreach (var club in clubs)
+        {
+            if (date is { } day && cache.Get(day, club.Id) is { } kept)
+            {
+                squads[club.Id] = kept;
+                cached++;
+            }
+            else
+            {
+                missing.Add(club);
+            }
+        }
+
+        foreach (var batch in missing.Chunk(ReadsAtOnce))
+        {
+            var reads = await Task.WhenAll(batch.Select(club => ReadClubAsync(club, cancellationToken)));
+
+            foreach (var (club, players, reason) in reads)
+            {
+                if (players is null)
+                {
+                    failed.Add((club.Name, reason!));
+                    continue;
+                }
+
+                squads[club.Id] = players;
+
+                if (date is { } today)
+                {
+                    cache.Set(today, club.Id, players);
+                }
+            }
+        }
+
+        var all = clubs.Where(club => squads.ContainsKey(club.Id)).SelectMany(club => squads[club.Id]).DistinctBy(p => p.Id).ToList();
+        return new ClubsRead(all, missing.Count - failed.Count, cached, failed);
+    }
+
+    private async Task<(KnownTeam Club, List<PeerPlayer>? Players, string? Reason)> ReadClubAsync(
+        KnownTeam club, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var squad = await gameClient.GetSquadAsync(club.Id, cancellationToken);
+
+            return (club, squad.Select(player => new PeerPlayer(
+                player.Id,
+                player.Name,
+                club.Id,
+                club.Name,
+                PositionGroups.Of(player),
+                PositionGroups.Default(player),
+                player.StatGroups?.Usage.Minutes ?? 0,
+                player.StatGroups)).ToList(), null);
+        }
+        catch (GameUnavailableException exception)
+        {
+            return (club, null, exception.Message);
+        }
+    }
+
+    private static PercentileReport Report(
+        PercentilesQuery query, PeerPool pool, ClubsRead read, PositionGroup? forced, int minMinutes, List<MetricSpec>? named)
+    {
+        var report = new PercentileReport
+        {
+            Competition = pool.Competition,
+            Date = pool.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            FromCache = read.Read == 0 && read.Failed.Count == 0,
+            Teams = pool.Teams,
+            PlayersRead = pool.Players.Count,
+            MinMinutes = minMinutes
+        };
+
+        if (read.Failed.Count > 0)
+        {
+            report.Warnings.Add(
+                $"{pool.Teams - read.Failed.Count} of {pool.Teams} clubs read; the game didn't answer for {string.Join(", ", read.Failed.Select(f => f.Club))}. " +
+                "Their players are not among the peers: ask again to read them (the others are kept).");
+        }
+
+        // How much anyone has played: a cut above half of the most minutes in the pool leaves the early season's groups small.
+        var most = pool.Players.Count == 0 ? 0 : pool.Players.Max(p => p.Minutes);
+
+        if (minMinutes > 0 && minMinutes > most * 0.5)
+        {
+            report.Warnings.Add(
+                $"The most minutes anyone has this season is {most}, so {minMinutes} leaves few peers: early in the season the groups " +
+                $"are small and a rate is noisy. Lower minMinutes (about {Math.Max(90, most / 2)}) and read the percentiles as rough.");
+        }
+
+        foreach (var id in query.Players)
+        {
+            if (pool.Players.FirstOrDefault(p => p.Id == id) is not { } player)
+            {
+                report.NotFound.Add(id);
+                continue;
+            }
+
+            report.Players.Add(Rank(player, pool, forced, minMinutes, named, query.Composites));
+        }
+
+        if (report.NotFound.Count > 0)
+        {
+            report.Warnings.Add(
+                $"Not in the clubs of {pool.Competition}: {string.Join(", ", report.NotFound)}. Peers come from the clubs of one " +
+                "competition the user's league or competitions list; ask for the competition the player plays in.");
+        }
+
+        return report;
+    }
+
+    private static PlayerPercentiles Rank(
+        PeerPlayer player, PeerPool pool, PositionGroup? forced, int minMinutes, List<MetricSpec>? named, bool composites)
+    {
+        var group = forced ?? player.DefaultGroup;
+        var result = new PlayerPercentiles
+        {
+            PlayerId = player.Id,
+            Name = player.Name,
+            Team = player.TeamName,
+            PositionGroup = group,
+            PositionGroups = player.Groups,
+            Minutes = player.Minutes,
+            Detailed = player.Detail?.Usage.Detailed
+        };
+
+        if (group is not { } peersGroup)
+        {
+            result.Excluded = "The game gave no positions for him: ask for a positionGroup.";
+            return result;
+        }
+
+        if (player.Minutes < minMinutes || player.Minutes == 0)
+        {
+            result.Excluded = $"{player.Minutes} minutes this season, under the {minMinutes} asked for.";
+            return result;
+        }
+
+        var peers = pool.Players.Where(p => p.Groups.Contains(peersGroup) && p.Minutes >= minMinutes && p.Minutes > 0 && p.Id != player.Id).ToList();
+        result.Peers = peers.Count + 1;
+
+        if (result.Peers < SmallGroup)
+        {
+            result.Note = $"Only {result.Peers} players who can play {peersGroup} have {minMinutes}+ minutes: read the percentiles as rough, " +
+                          "or lower minMinutes.";
+        }
+
+        var specs = named ?? PercentileMetrics.DefaultsFor(peersGroup)
+            .Concat(composites ? PercentileMetrics.CompositesFor(peersGroup) : [])
+            .Select(key => PercentileMetrics.Resolve(key)!)
+            .ToList();
+
+        foreach (var spec in specs)
+        {
+            if (spec.Value(player, pool) is not { } value)
+            {
+                result.Unavailable.Add(spec.Key);
+                continue;
+            }
+
+            var values = peers.Select(p => spec.Value(p, pool)).OfType<double>().Append(value).ToList();
+
+            result.Metrics.Add(new PercentileMetric
+            {
+                Key = spec.Key,
+                Group = spec.Group,
+                Value = value,
+                Percentile = values.Count >= MinPeers ? PercentileMath.Rank(values, value, spec.LowerIsBetter) : null,
+                Median = PercentileMath.Median(values),
+                N = values.Count,
+                LowerIsBetter = spec.LowerIsBetter,
+                Rough = values.Count < SmallGroup
+            });
+        }
+
+        return result;
+    }
+}

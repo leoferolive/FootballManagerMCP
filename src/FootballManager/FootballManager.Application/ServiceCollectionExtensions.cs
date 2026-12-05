@@ -17,6 +17,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITacticEditingService, TacticEditingService>();
         services.AddScoped<IMatchesService, MatchesService>();
         services.AddScoped<ITeamsService, TeamsService>();
+        services.AddSingleton<PeerPoolCache>();
+        services.AddScoped<IPercentilesService, PercentilesService>();
         services.AddScoped<IScoutingService, ScoutingService>();
         services.AddScoped<IScoutingEditingService, ScoutingEditingService>();
         services.AddScoped<IPlayerSearchService, PlayerSearchService>();

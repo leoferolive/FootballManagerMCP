@@ -5,6 +5,7 @@ using FootballManager.Api.Requests.Training;
 using FootballManager.Api.Responses.Database;
 using FootballManager.Api.Responses.Matches;
 using FootballManager.Api.Responses.Messages;
+using FootballManager.Api.Responses.Percentiles;
 using FootballManager.Api.Responses.Players;
 using FootballManager.Api.Responses.Scouting;
 using FootballManager.Api.Responses.Status;
@@ -16,6 +17,7 @@ using FootballManager.Api.Responses.Training;
 using FootballManager.Domain.Competitions;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Matches;
+using FootballManager.Domain.Percentiles;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Scouting;
@@ -44,6 +46,21 @@ public class MappingConfig
             .Map(dest => dest.StatGroups, src => NameStatGroups(src.StatGroups));
 
         Rounded(config.NewConfig<PlayerSeasonStats, PlayerSeasonStatsResponse>());
+
+        config.NewConfig<PercentileReport, PercentileReportResponse>()
+            .Map(dest => dest.NotFound, src => src.NotFound.Count > 0 ? src.NotFound : null)
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
+        config.NewConfig<PlayerPercentiles, PlayerPercentilesResponse>()
+            .Map(dest => dest.Metrics, src => src.Metrics.Count > 0 ? src.Metrics : null)
+            .Map(dest => dest.Unavailable, src => src.Unavailable.Count > 0 ? src.Unavailable : null);
+
+        config.NewConfig<PercentileMetric, PercentileMetricResponse>()
+            .Map(dest => dest.Value, src => Math.Round(src.Value, 3))
+            .Map(dest => dest.Median, src => Math.Round(src.Median, 3))
+            .Map(dest => dest.Percentile, src => src.Percentile == null ? null : (double?)Math.Round(src.Percentile.Value, 1))
+            .Map(dest => dest.LowerIsBetter, src => src.LowerIsBetter ? true : (bool?)null)
+            .Map(dest => dest.Rough, src => src.Rough ? true : (bool?)null);
 
         // Scores and positions as FM writes them: "17" or "15-17", "DCL". Mapster inlines these, null sources included.
         config.NewConfig<Rating, string?>()
