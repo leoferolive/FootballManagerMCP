@@ -52,6 +52,26 @@ public class FocusDatesTests
         Assert.Null(FocusDates.Parse("8/7/2028", "From 8 Jul to 9 Aug 2028"));
     }
 
+    [Theory]
+    [InlineData("8/7/2028", "Started 7 days ago")]
+    [InlineData("8/7/2028", "Started on 8 Jul 2027")]
+    [InlineData("8/7/2028", "Started on 8 Jul 2028, 9 weeks ago")]
+    [InlineData("2028/07/08", "Started on 9 Jul 2028")]
+    [InlineData("20/6/2028", "Started on 19 Jun 2028")]
+    [InlineData("٨/٧/٢٠٢٨", "Started on 8 Jul 2028")]
+    [InlineData("8/7/20281234567890123456789", null)]
+    [InlineData("99999999999/7/2028", null)]
+    public void Text_that_contradicts_or_cannot_be_read_is_null_and_never_throws(string shortText, string? longText)
+    {
+        Assert.Null(FocusDates.Parse(shortText, longText));
+    }
+
+    [Fact]
+    public void A_year_first_date_agreeing_with_the_long_text_is_read()
+    {
+        Assert.Equal(new DateOnly(2028, 7, 8), FocusDates.Parse("2028/07/08", "Started on 8 Jul 2028"));
+    }
+
     [Fact]
     public void A_year_first_date_is_year_month_day()
     {
