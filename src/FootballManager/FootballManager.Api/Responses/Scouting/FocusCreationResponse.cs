@@ -1,6 +1,8 @@
+using FootballManager.Api.Responses.Writes;
+
 namespace FootballManager.Api.Responses.Scouting;
 
-public class FocusCreationResponse
+public class FocusCreationResponse : PlannedWriteResponse
 {
     public bool Applied { get; set; }
     public required FocusDraftResponse Planned { get; set; }

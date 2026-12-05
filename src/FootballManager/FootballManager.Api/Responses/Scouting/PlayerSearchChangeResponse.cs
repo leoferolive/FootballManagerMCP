@@ -1,6 +1,8 @@
+using FootballManager.Api.Responses.Writes;
+
 namespace FootballManager.Api.Responses.Scouting;
 
-public class PlayerSearchChangeResponse
+public class PlayerSearchChangeResponse : PlannedWriteResponse
 {
     public bool Applied { get; set; }
 

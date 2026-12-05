@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using FootballManager.Api.Extensions;
+using FootballManager.Api.PlanTokens;
 using FootballManager.Api.Requests.Training;
 using FootballManager.Api.Responses.Training;
 using FootballManager.Application.Services;
@@ -13,7 +14,7 @@ namespace FootballManager.Api.Controllers;
 [ApiController]
 [ApiVersion(Versions.V1)]
 [Route("api/v{version:apiVersion}/[controller]")]
-public class TrainingController(ITrainingService trainingService) : ControllerBase
+public class TrainingController(ITrainingService trainingService, PlanGuard plans) : ControllerBase
 {
     /// <summary>
     /// The team's training, read live from the running game: this week's and next week's sessions, the session types,
@@ -28,15 +29,28 @@ public class TrainingController(ITrainingService trainingService) : ControllerBa
 
     /// <summary>
     /// Changes players' additional focus and intensity, and sessions of this week's or next week's schedule, as the
-    /// game's training screens do; a dry run unless apply=true, each change read back once sent.
+    /// game's training screens do; a dry run unless apply=true (then with the planToken the dry run returned), each
+    /// change read back once sent.
     /// </summary>
     [HttpPost]
     public async Task<Results<Ok<TrainingChangesResponse>, ProblemHttpResult>> SetAsync(
         [FromBody] SetTrainingRequest request,
         [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
         CancellationToken cancellationToken = default)
     {
+        var plan = await plans.OpenAsync(PlanTools.SetTraining, PlanScope.Training, apply, planToken, request, cancellationToken);
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
         var result = await trainingService.SetTrainingAsync(request.Adapt<TrainingEdits>(), apply, cancellationToken);
-        return result.ToGetResult<TrainingChanges, TrainingChangesResponse>(changes => changes.Adapt<TrainingChangesResponse>());
+        return result.ToGetResult<TrainingChanges, TrainingChangesResponse>(changes =>
+        {
+            var response = changes.Adapt<TrainingChangesResponse>();
+            return plan.Stamp(response, apply, response.Counts);
+        });
     }
 }
