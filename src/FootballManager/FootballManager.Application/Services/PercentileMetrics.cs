@@ -7,7 +7,8 @@ internal sealed record MetricSpec(string Key, string Group, bool LowerIsBetter, 
 
 /// <summary>
 /// What can be ranked: the stats of <see cref="PlayerStatKeys"/> (not the usage numbers) and a handful of composites with
-/// fixed formulas, the sets each position group is ranked in by default, and the stats where less is better.
+/// fixed formulas, and the sets each position group is ranked in by default. Which stats have less as better is
+/// <see cref="PlayerStatKeys.LowerIsBetter"/>.
 /// </summary>
 internal static class PercentileMetrics
 {
@@ -16,12 +17,6 @@ internal static class PercentileMetrics
     public const string RelativeDefensiveActions = "relativeDefensiveActions";
     public const string EffortPer90 = "effortPer90";
     public const string GoalsMinusExpectedGoalsPer90 = "goalsMinusExpectedGoalsPer90";
-
-    /// <summary>The stats where a lower number is the better one: they're flipped so a high percentile is always good.</summary>
-    public static readonly IReadOnlySet<string> LowerIsBetter = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        "PossessionLostPer90", "FoulsPer90", "GoalMistakesPer90", "ConcededPer90"
-    };
 
     public static IReadOnlyList<string> CompositeNames { get; } =
         [DefensiveActionsPer90, RelativeDefensiveActions, EffortPer90, GoalsMinusExpectedGoalsPer90];
@@ -130,7 +125,7 @@ internal static class PercentileMetrics
         return new MetricSpec(
             Camel(stat.Name),
             Camel(stat.Group.ToString()!),
-            LowerIsBetter.Contains(stat.Name),
+            stat.LowerIsBetter,
             (player, _) => stat.ValueOf(player.Detail));
     }
 
@@ -145,15 +140,18 @@ internal static class PercentileMetrics
                     ? actions / team
                     : null),
             EffortPer90 => new(name, CompositeGroup, false, (player, _) => Sum(
-                player, "PressuresAttemptedPer90", "TacklesCompletedPer90", "InterceptionsPer90", "SprintsPer90")),
-            _ => new(name, CompositeGroup, false, (player, _) => Value(player, "GoalsPer90") - Value(player, "ExpectedGoalsPer90"))
+                player, PlayerStatKeys.Pressing.PressuresAttemptedPer90, PlayerStatKeys.Defending.TacklesCompletedPer90,
+                PlayerStatKeys.Defending.InterceptionsPer90, PlayerStatKeys.Physical.SprintsPer90)),
+            _ => new(name, CompositeGroup, false, (player, _) => Value(player, PlayerStatKeys.Shooting.GoalsPer90) - Value(player, PlayerStatKeys.Shooting.ExpectedGoalsPer90))
         };
     }
 
     /// <summary>Tackles won + interceptions + blocks + clearances per 90.</summary>
     public static double? DefensiveActions(PeerPlayer player)
     {
-        return Sum(player, "TacklesCompletedPer90", "InterceptionsPer90", "BlocksPer90", "ClearancesPer90");
+        return Sum(
+            player, PlayerStatKeys.Defending.TacklesCompletedPer90, PlayerStatKeys.Defending.InterceptionsPer90,
+            PlayerStatKeys.Defending.BlocksPer90, PlayerStatKeys.Defending.ClearancesPer90);
     }
 
     private static double? Sum(PeerPlayer player, params string[] names)
