@@ -125,6 +125,8 @@ números da temporada atual (todas as competições oficiais do clube juntas), e
 `{ "usage": { "appearances": 32, "minutes": 2098, "detailed": true, "distanceKmPer90": 13.38 },
 "defending": { "tacklesCompletedPer90": 1.33, "interceptionsPer90": 4.075, "possessionWonPer90": 10.724, ... },
 "pressing": { "pressuresAttemptedPer90": 7.765, "pressureSuccessPercentage": 29.83 } }`.
+A skill `fm-moneyball-recruitment` guia o uso: quais grupos pedir por posição,
+o corte de minutos e a comparação com os pares.
 
 - **Taxas exatas.** O jogo zera as suas taxas por 90 até 71 minutos na temporada (e a distância até 89), então o MCPFM
   calcula cada taxa a partir do total do jogo (`total / minutos x 90`, a mesma fórmula do jogo), e só lê como vêm as três
@@ -151,9 +153,10 @@ números da temporada atual (todas as competições oficiais do clube juntas), e
 Todas as ferramentas declaram *anotações MCP* (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) e
 um título, que o `tools/list` devolve ao cliente. Veja a classificação em [Segurança](#segurança).
 
-O repositório também traz uma **skill** para o Claude, `skills/fm-tactical-analysis`, que conduz o modelo por uma
-análise tática completa e um plano de jogo com essas ferramentas (veja o
-[passo 8](#8-opcional-instalar-a-skill-de-análise-tática)).
+O repositório também traz duas **skills** para o Claude, que conduzem o modelo por um roteiro com essas ferramentas:
+`skills/fm-tactical-analysis` (análise tática completa e plano de jogo) e `skills/fm-moneyball-recruitment`
+(recrutamento e avaliação de jogadores por números: por 90, corte de minutos, comparação com o elenco; veja o
+[passo 8](#8-opcional-instalar-as-skills)).
 
 ## Segurança
 
@@ -301,7 +304,7 @@ o SDK e a fonte do NuGet ficam). Ambos aceitam `-WhatIf`. Se o PowerShell bloque
 Os passos abaixo são o mesmo processo feito à mão.
 
 O `install.ps1` sai com código 1 se algo ficou pendente (por exemplo, jogo aberto) e lista o que falta. As mensagens do
-script são em inglês, como as do `publish.ps1`. Fora do escopo do script, por enquanto: copiar a skill de análise tática
+script são em inglês, como as do `publish.ps1`. Fora do escopo do script, por enquanto: copiar as skills
 (passo 8), o trecho de TOML para o Codex, iniciar a API junto com o Windows (#4), instalação por winget e testes Pester
 do leitor de `libraryfolders.vdf`.
 
@@ -497,16 +500,18 @@ tempo uma chamada de ferramenta pode durar, permita pelo menos três minutos.
 `http://localhost:5120/api/v1/status`): `plugin.reachable` deve vir `true`, e `save.loaded` também com a carreira
 aberta. Com o jogo fechado, a mesma chamada responde 200 com `plugin.reachable: false` e um aviso.
 
-### 8. Opcional: instalar a skill de análise tática
+### 8. Opcional: instalar as skills
 
-No Claude Code, copie a skill para a sua pasta pessoal de skills:
+No Claude Code, copie as skills para a sua pasta pessoal de skills:
 
 ```powershell
 Copy-Item -Recurse C:\Code\MCPFM\skills\fm-tactical-analysis $HOME\.claude\skills\
+Copy-Item -Recurse C:\Code\MCPFM\skills\fm-moneyball-recruitment $HOME\.claude\skills\
 ```
 
 **Verificação:** numa nova sessão do Claude Code, pedir "analise as minhas táticas" faz o Claude usar a skill
-`fm-tactical-analysis`.
+`fm-tactical-analysis`, e pedir "ache um volante até 25 anos que ganhe muitas posses, pelos números" usa a
+`fm-moneyball-recruitment`.
 
 ### 9. Primeira conversa
 
