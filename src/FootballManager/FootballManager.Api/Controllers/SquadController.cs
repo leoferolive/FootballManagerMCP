@@ -23,15 +23,20 @@ public class SquadController(ISquadService squadService) : ControllerBase
     /// pressing, aerial, physical, goalkeeping. Per 90 minutes, with "usage" (appearances, minutes, whether the game
     /// tracked him in detail) always added; under 90 minutes there's only "usage".
     /// </param>
+    /// <param name="playerIds">Only these players, by FM id (repeat the parameter); ids not in the squad come back as a warning.</param>
+    /// <param name="positions">Only players who can play one of these positions, by FM's English codes (repeat the parameter).</param>
     [HttpGet]
     public async Task<Results<Ok<SquadResponse>, ProblemHttpResult>> GetAsync(
         [FromQuery] bool includeAttributes = false,
         [FromQuery] bool includeHidden = false,
         [FromQuery] bool includeStats = false,
         [FromQuery] List<string>? statGroups = null,
+        [FromQuery] List<int>? playerIds = null,
+        [FromQuery] List<string>? positions = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await squadService.GetSquadAsync(includeAttributes, includeHidden, includeStats, statGroups, cancellationToken);
+        var result = await squadService.GetSquadAsync(
+            includeAttributes, includeHidden, includeStats, statGroups, playerIds, positions, cancellationToken);
         return result.ToGetResult<Squad, SquadResponse>(s => s.Adapt<SquadResponse>());
     }
 }

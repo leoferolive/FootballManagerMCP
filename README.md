@@ -80,12 +80,12 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Área | Ferramenta | O que faz |
 |---|---|---|
 | Estado | `get_game_status` | O estado do jogo e da ponte, sem alterar nada: se o plugin responde, versões do jogo e do plugin, o save aberto, a data e o time da carreira, o estado do Continuar, se há partida ao vivo, se as alterações seriam aceitas e se esta versão do jogo foi testada. Nunca falha: com o jogo fechado ou sem save, devolve o que souber |
-| Elenco | `get_squad` | O seu time principal: posições, condição física, moral, números da temporada; atributos se pedir |
-| Táticas | `get_tactics` | Os seus três slots de tática com as avaliações de eficácia do jogo, e a tática ativa completa |
+| Elenco | `get_squad` | O seu time principal: posições, condição física, moral, números da temporada; atributos se pedir; só alguns jogadores (`playerIds`, `positions`) |
+| Táticas | `get_tactics` | Os seus três slots de tática com as avaliações de eficácia do jogo, e a tática ativa completa; um slot só (`slot`) ou sem as notas em outras funções (`includeRoleOptions`) |
 | | `get_role_fit` | Todas as funções de uma posição, e como cada um dos seus jogadores se sai em cada uma |
 | | `get_tactic_options` | Todos os estilos, mentalidades, formações e instruções que uma tática pode ter |
 | | `set_tactic` | Cria ou altera uma tática num slot: formação, funções, escalação, instruções |
-| Partidas | `get_matches` | A sua temporada até agora, jogo a jogo, com a formação usada |
+| Partidas | `get_matches` | A sua temporada até agora, jogo a jogo, com a formação usada; filtros `last`, `competition`, `from`, `to`, `includeUpcoming` |
 | | `get_match` | Uma partida em detalhe: os números dos dois times, gols, cartões vermelhos, disputas de pênaltis, substituições, a posição, função e estatísticas de cada jogador, e a análise pós-jogo do jogo |
 | Adversários | `get_team` | Um relatório de observação de qualquer time: campanha, estilo em casa e fora, formações e titulares habituais, elenco |
 | Observação | `get_scouting` | A sua estrutura de recrutamento: olheiros, focos, orçamento |
@@ -149,6 +149,26 @@ o corte de minutos e a comparação com os pares.
   `includeStats` continua dando os totais da temporada (gols, xG, xA, passes-chave), sem repetição aqui.
 - **Fora.** Os números que a tela de estatísticas tem mas o jogo não entrega por jogador (`TacklesWonPer90`,
   `ClearCutChances`, `FinalThirdPasses`, `PlayerOfTheMatchAwards`).
+
+**Respostas menores (filtros opcionais).** As respostas entram inteiras no contexto do modelo, então três ferramentas
+aceitam filtros. Todos são opcionais e, sem eles, a resposta é a de sempre. Pesos medidos num save real (Ituano, 38
+jogadores, 44 partidas):
+
+| Ferramenta | Parâmetro | Efeito |
+|---|---|---|
+| `get_matches` | `last` | só as N partidas jogadas mais recentes (cerca de 0,4 KB cada; a lista toda tinha 16 KB) |
+| | `competition` | só essa competição, pelo nome que o jogo escreve (sem distinguir maiúsculas e acentos; um trecho único serve). Nome desconhecido ou ambíguo dá 400 com as competições que têm partidas |
+| | `from`, `to` | datas `yyyy-MM-dd`, inclusivas; `from` depois de `to` dá 400 |
+| | `includeUpcoming` | `false` tira os próximos jogos |
+| `get_tactics` | `slot` | 1 a 3: só esse slot é avaliado e listado (cerca de 3 KB em vez de 9 KB, e o jogo não calcula a eficácia dos outros dois). A tática ativa vem completa só se o slot pedido for o ativo; senão `active` é omitido. Slot fora de 1-3 ou que o jogo não tem dá 400 |
+| | `includeRoleOptions` | `false` esvazia `roleOptions` (a nota em cada outra função da posição, cerca de 14 KB dos 23 KB). A função e a nota da posição ficam; para comparar funções use `get_role_fit` |
+| `get_squad` | `playerIds` | só esses jogadores (ids do próprio `get_squad`); ids que não estão no elenco saem em `warnings`, sem erro |
+| | `positions` | só quem joga em alguma dessas posições (códigos FM, como `DL`, `WBL`, `ST`), pelo `positionCodes`; código desconhecido dá 400. Com `playerIds`, as duas condições valem |
+
+Com filtro, `get_matches` mantém `overall`, `home` e `away` sobre a temporada toda e acrescenta `filteredRecord`, o
+retrospecto das partidas oficiais listadas em `played` (amistosos nunca contam). No `get_squad`, o jogador custa cerca de
+0,5 KB, mais 0,9 KB com `includeAttributes` e 0,3 KB com `includeStats`. O filtro de `get_squad` reduz o que volta, não o
+que o jogo lê (o plugin lê o elenco inteiro numa chamada).
 
 **Recrutamento por números (listas de observação).** `get_scouted_players` aceita os mesmos `statGroups` (recomendações,
 lista de observação, focos e resultados da busca) e mais dois parâmetros, todos opcionais, de modo que a resposta padrão

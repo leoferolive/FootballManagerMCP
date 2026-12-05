@@ -3,6 +3,7 @@ using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
 using FootballManager.Domain.Players;
+using FootballManager.Domain.Tactics;
 
 namespace FootballManager.Application.Services;
 
@@ -13,6 +14,8 @@ public interface ISquadService
         bool includeHidden = false,
         bool includeStats = false,
         IReadOnlyCollection<string>? statGroups = null,
+        IReadOnlyCollection<int>? playerIds = null,
+        IReadOnlyCollection<string>? positions = null,
         CancellationToken cancellationToken = default);
 }
 
@@ -23,6 +26,8 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         bool includeHidden = false,
         bool includeStats = false,
         IReadOnlyCollection<string>? statGroups = null,
+        IReadOnlyCollection<int>? playerIds = null,
+        IReadOnlyCollection<string>? positions = null,
         CancellationToken cancellationToken = default)
     {
         // Hidden values are never fetched unless asked for, so they can't leak into an answer by accident.
@@ -45,6 +50,13 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
             return groups.ToResult<Squad>();
         }
 
+        var wanted = ParsePositions(positions);
+
+        if (wanted.IsFailed)
+        {
+            return wanted.ToResult<Squad>();
+        }
+
         Squad squad;
 
         try
@@ -56,7 +68,58 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
             return Result.Fail<Squad>(new GameUnavailableError(exception.Message));
         }
 
+        // Hidden values are judged on the whole squad: a few players picked out must not look like a masked game.
         squad.HiddenDataMasked = includeHidden && !squad.Players.Any(p => p.HasHiddenValues);
+
+        // The game's squad list has no filter of its own, so these narrow what is returned, not what is read.
+        if (playerIds is { Count: > 0 })
+        {
+            var known = squad.Players.Select(p => p.Id).ToHashSet();
+            var unknown = playerIds.Distinct().Where(id => !known.Contains(id)).ToList();
+
+            squad.Players = squad.Players.Where(p => playerIds.Contains(p.Id)).ToList();
+
+            if (unknown.Count > 0)
+            {
+                squad.Warnings = [$"No player with id {string.Join(", ", unknown)} is in the squad, so they're left out. Ids come from get_squad."];
+            }
+        }
+
+        if (wanted.Value.Count > 0)
+        {
+            var unread = squad.Players.Where(p => p.PositionCodes is null).Select(p => p.Name).ToList();
+
+            squad.Players = squad.Players.Where(p => p.PositionCodes?.Intersect(wanted.Value).Any() == true).ToList();
+
+            if (unread.Count > 0)
+            {
+                squad.Warnings = [.. squad.Warnings ?? [], $"Position not read for {string.Join(", ", unread)}, so they're left out of the positions filter."];
+            }
+        }
+
         return Result.Ok(squad);
+    }
+
+    private static Result<List<PitchPosition>> ParsePositions(IEnumerable<string>? names)
+    {
+        var parsed = new List<PitchPosition>();
+        var errors = new List<string>();
+
+        foreach (var name in (names ?? []).Select(n => n.Trim()))
+        {
+            // Matched by name: Enum.TryParse would also take a number ("3") or a list ("DL,DR").
+            if (Enum.GetNames<PitchPosition>().FirstOrDefault(n => n.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } known)
+            {
+                parsed.Add(Enum.Parse<PitchPosition>(known));
+            }
+            else
+            {
+                errors.Add($"Unknown position '{name}'. Use any of: {string.Join(", ", Enum.GetNames<PitchPosition>())}.");
+            }
+        }
+
+        return errors.Count > 0
+            ? Result.Fail<List<PitchPosition>>(new ValidationError("positions", errors))
+            : Result.Ok(parsed.Distinct().ToList());
     }
 }
