@@ -1,6 +1,6 @@
 using System.Collections;
-using System.Reflection;
 using System.Net.Http.Json;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -185,6 +185,7 @@ public class OutputSchemaContractTests(ApiFactory factory) : IClassFixture<ApiFa
             return;
         }
 
+        // Only children that declare a "type" are handled; a $ref or anyOf child is skipped.
         if (childInfo.ReadState == NullabilityState.Nullable && childSchema["type"] is { } type)
         {
             var types = type is JsonArray array ? array.Select(t => t!.GetValue<string>()).ToList() : [type.GetValue<string>()];
@@ -199,7 +200,7 @@ public class OutputSchemaContractTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     // A value for every property, one element in every list, so each part of the type is serialized once.
-    private static object? Populate(Type type, int depth)
+    private static object? Populate(Type type, int depth, NullabilityInfo? info = null)
     {
         var underlying = Nullable.GetUnderlyingType(type) ?? type;
         if (underlying == typeof(string))
@@ -242,9 +243,9 @@ public class OutputSchemaContractTests(ApiFactory factory) : IClassFixture<ApiFa
             {
                 var dictionary = (IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(arguments))!;
                 dictionary.Add(Populate(arguments[0], depth + 1)!, Populate(arguments[1], depth + 1));
-                if (arguments[0] == typeof(string) && arguments[1] == typeof(string))
+                if (arguments[1] == typeof(string) && info?.GenericTypeArguments is { Length: 2 } nullability && nullability[1].ReadState == NullabilityState.Nullable)
                 {
-                    // A string value may be null (an attribute the game masks): the schema has to allow it.
+                    // A nullable string value (an attribute the game masks): the schema has to allow null.
                     dictionary.Add("masked", null);
                 }
 
@@ -264,7 +265,7 @@ public class OutputSchemaContractTests(ApiFactory factory) : IClassFixture<ApiFa
 
         foreach (var property in underlying.GetProperties().Where(p => p is { CanWrite: true, SetMethod.IsPublic: true } && p.GetIndexParameters().Length == 0))
         {
-            property.SetValue(instance, Populate(property.PropertyType, depth + 1));
+            property.SetValue(instance, Populate(property.PropertyType, depth + 1, new NullabilityInfoContext().Create(property)));
         }
 
         return instance;
