@@ -34,6 +34,14 @@ public class PlayerResponse
     /// <summary>This season, all competitive matches for the club together.</summary>
     public PlayerSeasonStatsResponse? SeasonStats { get; set; }
 
+    /// <summary>
+    /// The stat groups asked for (statGroups): "usage" (appearances, minutes, whether the game tracked him in detail,
+    /// kilometres run per 90), then each group as stat to number. Per-90 figures are the season's, all competitive
+    /// matches for the club together; percentages run 0-100. A zero is a real zero; a group missing is one the game
+    /// didn't track for him (or he's not a goalkeeper), and under 90 minutes there's only "usage".
+    /// </summary>
+    public Dictionary<string, object>? StatGroups { get; set; }
+
     public int? CurrentAbility { get; set; }
     public int? PotentialAbility { get; set; }
 }

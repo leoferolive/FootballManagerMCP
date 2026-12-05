@@ -41,6 +41,9 @@ public class MappingConfig
     /// <summary>The Mapster parameter giving the game's number for EventFmxDoAction (GameIds); a menu entry runs when it sends that event.</summary>
     public const string DoActionEventParameter = "doActionEvent";
 
+    /// <summary>The Mapster parameter naming the stat groups asked for (a <see cref="IReadOnlyCollection{PlayerStatGroup}"/>), which decides what a player's season is read in.</summary>
+    public const string StatGroupsParameter = "statGroups";
+
     /// <summary>The Mapster parameter saying whether the user's team was at home, for which side a match incident was.</summary>
     public const string IsHomeParameter = "isHome";
 
@@ -68,7 +71,9 @@ public class MappingConfig
             // Status keys need the game's names for the flags, passed as StatusKeysParameter.
             .Map(dest => dest.Statuses, src => AllStatuses(src.Statuses, src.TeamStatuses))
             .Map(dest => dest.TrialUntil, src => src.TrialIsValid == true ? src.TrialEndDate : null)
-            .Map(dest => dest.Attributes, src => AttributeBoundsMapper.ToAttributes(src.AttributeBounds))
+            .Map(dest => dest.Attributes, src => AttributeBoundsMapper.ToAttributes(src.ExtraPaths))
+            // The groups asked for, given as StatGroupsParameter (none when it isn't).
+            .Map(dest => dest.StatGroups, src => PlayerStatGroupsMapper.Read(src, RequestedStatGroups()))
             // Appearances always comes back when the season's numbers were asked for.
             .Map(dest => dest.SeasonStats, src => src.Appearances == null ? null : src);
 
@@ -740,6 +745,14 @@ public class MappingConfig
             .Where(status => status.StatusFlag is >= 0)
             .DistinctBy(status => status.StatusFlag)
             .ToList();
+    }
+
+    private static IReadOnlyCollection<PlayerStatGroup> RequestedStatGroups()
+    {
+        return MapContext.Current?.Parameters.TryGetValue(StatGroupsParameter, out var groups) == true
+               && groups is IReadOnlyCollection<PlayerStatGroup> requested
+            ? requested
+            : [];
     }
 
     // A status flag by the game's English name, given as StatusKeysParameter.

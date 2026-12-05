@@ -1,0 +1,112 @@
+using FootballManager.Domain.Players;
+using FootballManager.Infrastructure.Constants;
+using FootballManager.Infrastructure.Dtos.Players;
+using FootballManager.Infrastructure.Serialization;
+
+namespace FootballManager.Infrastructure.Mappings;
+
+// Turns a player's stat paths into the groups asked for. A rate is worked out from the game's total and the minutes
+// wherever there is a total, because the game zeroes its own per-90 figures for a player with few minutes. A zero is
+// then a real zero: the game measured it. What the game didn't track at all is left out instead, as a group.
+internal static class PlayerStatGroupsMapper
+{
+    /// <summary>
+    /// Under this many season minutes a per-90 figure says nothing (the game itself zeroes them below 72, and the
+    /// distance below 90): the player gets his usage and no stat.
+    /// </summary>
+    public const int MinimumMinutes = 90;
+
+    public static PlayerSeasonDetail? Read(BridgePlayerDto player, IReadOnlyCollection<PlayerStatGroup> requested)
+    {
+        if (requested.Count == 0 || player.Minutes is not { } minutes)
+        {
+            return null;
+        }
+
+        var usage = new PlayerUsage { Appearances = player.Appearances is { } games ? (int)games : null, Minutes = (int)minutes };
+        var detail = new PlayerSeasonDetail { Usage = usage };
+
+        if (minutes < MinimumMinutes)
+        {
+            return detail;
+        }
+
+        // The game tracks possession and running match by match; a player with neither has no detailed data at all.
+        var distance = Raw(player, PlayerStatConstants.DistanceRan);
+        var tracked = distance > 0 || Raw(player, PlayerStatConstants.PossessionLost) > 0;
+        usage.Detailed = tracked;
+        usage.DistanceKmPer90 = distance > 0 ? Per90(distance.Value, minutes) : null;
+
+        foreach (var group in requested.Distinct().Where(PlayerStatConstants.Groups.ContainsKey))
+        {
+            if ((!tracked && PlayerStatConstants.TrackingDependent.Contains(group))
+                || (group == PlayerStatGroup.Goalkeeping && !FacedShots(player)))
+            {
+                continue;
+            }
+
+            var stats = new Dictionary<string, double>();
+
+            foreach (var stat in PlayerStatConstants.Groups[group])
+            {
+                if (Raw(player, stat.Path) is { } value)
+                {
+                    stats[stat.Name] = stat.PerNinety ? Per90(value, minutes) : value;
+                }
+            }
+
+            AddFromTwoTotals(stats, group, player, minutes);
+            detail.Groups[group] = stats;
+        }
+
+        return detail;
+    }
+
+    // The two rates that need two totals: non-penalty xG plus xA, and the share of pressures that came off.
+    private static void AddFromTwoTotals(Dictionary<string, double> stats, PlayerStatGroup group, BridgePlayerDto player, double minutes)
+    {
+        if (group == PlayerStatGroup.Shooting && player.NonPenaltyExpectedGoals is { } npxg && player.ExpectedAssists is { } xa)
+        {
+            stats[PlayerStatConstants.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90] = Per90(npxg + xa, minutes);
+        }
+
+        if (group == PlayerStatGroup.Pressing
+            && Raw(player, PlayerStatConstants.PressuresAttempted) is > 0 and var attempted
+            && Raw(player, PlayerStatConstants.PressuresCompleted) is { } completed)
+        {
+            stats[PlayerStatConstants.PressureSuccessPercentage] = completed / attempted * 100;
+        }
+    }
+
+    // A goalkeeper is whoever has faced a shot this season; the others' goalkeeping numbers would all be zeroes.
+    private static bool FacedShots(BridgePlayerDto player)
+    {
+        return Raw(player, PlayerStatConstants.TotalSaves) > 0
+            || Raw(player, PlayerStatConstants.Conceded) > 0
+            || Raw(player, PlayerStatConstants.CleanSheets) > 0;
+    }
+
+    private static double Per90(double total, double minutes)
+    {
+        return total / minutes * 90;
+    }
+
+    // The season's numbers the player has as properties of their own, and the rest, read as extra paths.
+    private static double? Raw(BridgePlayerDto player, string path)
+    {
+        return path switch
+        {
+            GameConstants.Appearances => player.Appearances,
+            GameConstants.Minutes => player.Minutes,
+            GameConstants.Goals => player.Goals,
+            GameConstants.Assists => player.Assists,
+            GameConstants.ExpectedGoals => player.ExpectedGoals,
+            GameConstants.NonPenaltyExpectedGoals => player.NonPenaltyExpectedGoals,
+            GameConstants.ExpectedAssists => player.ExpectedAssists,
+            GameConstants.ShotsPer90 => player.ShotsPer90,
+            GameConstants.ShotsOnTarget => player.ShotsOnTarget,
+            GameConstants.ChancesCreated => player.ChancesCreated,
+            _ => player.ExtraPaths.TryGetValue(path, out var value) ? StatValueJsonConverter.ValueOf(value) : null
+        };
+    }
+}

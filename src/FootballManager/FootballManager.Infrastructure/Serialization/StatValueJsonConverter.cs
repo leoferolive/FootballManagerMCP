@@ -28,6 +28,18 @@ internal sealed class StatValueJsonConverter : JsonConverter<double?>
         }
     }
 
+    /// <summary>The same reading for a value already parsed, e.g. one of a player's extra paths.</summary>
+    public static double? ValueOf(JsonElement element)
+    {
+        return element.ValueKind switch
+        {
+            JsonValueKind.Number => element.GetDouble(),
+            JsonValueKind.Object when element.TryGetProperty(ValueField, out var value) && value.ValueKind == JsonValueKind.Number
+                => value.GetDouble(),
+            _ => null
+        };
+    }
+
     public override void Write(Utf8JsonWriter writer, double? value, JsonSerializerOptions options)
     {
         if (value is null)
