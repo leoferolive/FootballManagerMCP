@@ -52,7 +52,15 @@ public static class ScoutingTools
                  "the game's English key, label and details: FutureTransfer (a transfer agreed, with the club and " +
                  "date he joins), TransferListed and ListedForLoan (with the asking price), Wanted (the clubs watching " +
                  "him), injured, free agent, work permit, and so on. Text values are in the game's display language. " +
-                 "Returns an error when the game isn't running or no save is loaded.")]
+                 "For recruitment by the numbers (Moneyball), add this season's per-90 stats to each player with " +
+                 "statGroups, drop whoever hasn't played enough with minMinutes (900 is a fair floor) and order by a stat " +
+                 "with sortBy: e.g. run_player_search for the position and age, then source 'search' with " +
+                 "statGroups ['defending', 'pressing'], minMinutes 900, sortBy 'defending.possessionWonPer90', limit 20 " +
+                 "ranks the search's first 1000 results and returns the best 20 in full. The stats are the game's, " +
+                 "all competitive matches for the club together, and aren't masked by scouting: a player the scouts have " +
+                 "never seen has them too (his attributes and values still follow the fog of war). Leagues the game " +
+                 "doesn't track in detail show as usage.detailed false with no pressing, passing, physical or defending " +
+                 "numbers: that's missing data, not zero. Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetScoutedPlayers(
         IHttpClientFactory httpFactory,
         [Description("Which list: 'recommendations' (the scouting centre's, across every focus), 'shortlist' (the " +
@@ -80,6 +88,28 @@ public static class ScoutingTools
         [Description("At most this many players (1-200). The search reads its first 50 by default (about a second " +
                      "per 30 players); the other lists are short and come whole unless this is set.")]
         int? limit = null,
+        [Description("Per-90 stat groups to add to every player, any of: shooting, creating, passing, defending, " +
+                     "pressing, aerial, physical, goalkeeping (several allowed; the same ones get_squad takes). Each " +
+                     "player gets a statGroups block: 'usage' (appearances, minutes, detailed: whether the game tracked " +
+                     "his running and possession, distanceKmPer90) then each group by name, with exact rates (total / " +
+                     "minutes x 90, 3 decimals; percentages run 0-100). A zero is a real zero; a group that's missing means " +
+                     "the game didn't track it (usage.detailed false drops pressing, passing, physical and defending) or " +
+                     "wasn't asked for. Under 90 minutes only 'usage' comes. About 0.15 KB per player per group, so ask " +
+                     "only for the groups the question needs. Leave empty for none.")]
+        List<StatGroup>? statGroups = null,
+        [Description("Leave out players with fewer season minutes than this (0-10000; they and players with no " +
+                     "minutes at all are dropped). Adds each player's 'usage'. 900 is the usual floor for rates that mean " +
+                     "something. On the search, the cut applies to its first 1000 results; matching says how many passed.")]
+        int? minMinutes = null,
+        [Description("Order by a stat, highest first, players without it last (untracked or under 90 minutes): " +
+                     "'group.stat' like 'pressing.pressuresAttemptedPer90' or 'passing.progressivePassesPer90', or the stat " +
+                     "alone ('possessionWonPer90'; names are unique), or a usage number: 'minutes', 'appearances', " +
+                     "'distanceKmPer90'. The stat's group comes back too. A wrong key is refused with the list. For lower " +
+                     "is better stats (possessionLostPer90, concededPer90, foulsPer90) read the numbers and reverse them. " +
+                     "On the search it ranks its first 1000 results (scanned says how many were read, total how many the " +
+                     "search holds), then reads the best 'limit' (50 by default) in full; slower the more results " +
+                     "it reads. Without it, lists keep their grade order.")]
+        string? sortBy = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -90,7 +120,14 @@ public static class ScoutingTools
                     $"&includeAttributes={includeAttributes.ToString().ToLowerInvariant()}" +
                     $"&includeHidden={includeHidden.ToString().ToLowerInvariant()}" +
                     $"&includeReport={includeReport.ToString().ToLowerInvariant()}" +
-                    (limit is { } max ? $"&limit={max}" : string.Empty);
+                    (limit is { } max ? $"&limit={max}" : string.Empty) +
+                    (minMinutes is { } least ? $"&minMinutes={least}" : string.Empty) +
+                    (string.IsNullOrWhiteSpace(sortBy) ? string.Empty : $"&sortBy={Uri.EscapeDataString(sortBy)}");
+
+        foreach (var group in statGroups ?? [])
+        {
+            query += $"&statGroups={group.ToString().ToLowerInvariant()}";
+        }
 
         var response = await http.GetAsync($"/api/v1/scouting/players?{query}", cancellationToken);
         return await response.ReadContentOrError(cancellationToken);

@@ -28,6 +28,8 @@ public interface IScoutingGameClient
     /// given <paramref name="attributes"/>, current and potential ability when <paramref name="includeAbility"/> is set,
     /// and the latest report when <paramref name="includeReport"/> is. Only what is asked for is fetched, and only the
     /// list's first <paramref name="take"/> players when that is given (in the game's order), with the list's size.
+    /// With <paramref name="stats"/> each player also comes with his season numbers. With <paramref name="positions"/>
+    /// (places in the list, from 0) only the players there are read, in the list's order.
     /// </summary>
     Task<ScoutedPlayerPage> GetPlayersAsync(
         ScoutingSource source,
@@ -37,5 +39,14 @@ public interface IScoutingGameClient
         bool includeAbility,
         bool includeReport,
         int? take = null,
+        ScoutedStatsRead? stats = null,
+        IReadOnlyList<int>? positions = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The first <paramref name="limit"/> results of the game's player search with only their season numbers for
+    /// <paramref name="groups"/> (and usage), read in pages: cheap enough to rank hundreds of players.
+    /// </summary>
+    Task<ScoutedSearchScan> ScanSearchAsync(
+        IReadOnlyCollection<PlayerStatGroup> groups, int limit, CancellationToken cancellationToken = default);
 }

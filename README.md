@@ -148,6 +148,33 @@ números da temporada atual (todas as competições oficiais do clube juntas), e
 - **Fora.** Os números que a tela de estatísticas tem mas o jogo não entrega por jogador (`TacklesWonPer90`,
   `ClearCutChances`, `FinalThirdPasses`, `PlayerOfTheMatchAwards`).
 
+**Recrutamento por números (listas de observação).** `get_scouted_players` aceita os mesmos `statGroups` (recomendações,
+lista de observação, focos e resultados da busca) e mais dois parâmetros, todos opcionais, de modo que a resposta padrão
+não muda:
+
+- `minMinutes` (0 a 10000): tira quem jogou menos minutos na temporada, e quem não tem nenhum. Traz o `usage` de cada
+  jogador. O padrão sugerido nas descrições é 900. A resposta ganha `matching`, quantos passaram do corte.
+- `sortBy`: ordena por uma estatística, da maior para a menor, e quem não a tem (grupo não rastreado, menos de 90
+  minutos, sem minutos) vai por último. A chave é `grupo.estatistica` na grafia da resposta
+  (`pressing.pressuresAttemptedPer90`, `passing.progressivePassesPer90`), só a estatística (`possessionWonPer90`, os
+  nomes são únicos) ou um número de uso (`minutes`, `appearances`, `distanceKmPer90`). Uma chave inválida dá 400 com a
+  lista. O grupo da chave volta na resposta, mesmo sem constar em `statGroups`. Estatísticas em que menos é melhor
+  (`possessionLostPer90`, `concededPer90`, `foulsPer90`) saem do maior para o menor: leia os números e inverta. Sem
+  `sortBy` a ordem continua a da nota do olheiro.
+- Na **busca** (`source: "search"`), `minMinutes` ou `sortBy` ranqueiam os primeiros 1000 resultados (`SearchScanLimit`),
+  não só os 50 do padrão: o MCPFM lê esses resultados em páginas de 100 com apenas o id e os números da temporada, ordena e
+  só então lê por completo os melhores `limit` (50 por padrão, até 200). `scanned` diz quantos resultados foram lidos para
+  o ranking e `total` quantos a busca tem; se `scanned` é menor que `total`, o ranking não vê o resto (afine a busca no
+  jogo com `run_player_search`). O custo cresce com os resultados lidos (uma leitura por página de 100, mais uma por trecho de
+  vizinhos entre os melhores), por isso o teto de 1000.
+- **Névoa de guerra.** As estatísticas da temporada não são mascaradas pela observação: jogadores com conhecimento 0
+  trazem os números como qualquer outro (o que o olheiro esconde, como atributos e faixas de valor, continua escondido).
+  Ligas sem dados detalhados aparecem com `usage.detailed: false` e sem os grupos de rastreamento: dado ausente, não zero.
+- **Peso.** Só quem pede recebe: cada grupo custa uns 0,15 KB por jogador, como no elenco. Combine com `limit`.
+
+Exemplo: `get_scouted_players(source: "search", statGroups: ["defending","pressing"], minMinutes: 900,
+sortBy: "defending.possessionWonPer90", limit: 20)` devolve os 20 melhores da busca (entre os primeiros 1000 resultados).
+
 Todas as ferramentas declaram *anotações MCP* (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) e
 um título, que o `tools/list` devolve ao cliente. Veja a classificação em [Segurança](#segurança).
 

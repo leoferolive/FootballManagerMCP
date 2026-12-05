@@ -154,7 +154,8 @@ public class MappingConfig
             .Map(dest => dest.IsShortlisted, src => src.IsShortlisted ? true : (bool?)null)
             .Map(dest => dest.IsBeingScouted, src => src.IsBeingScouted ? true : (bool?)null)
             .Map(dest => dest.Statuses, src => src.Statuses.Count > 0 ? src.Statuses : null)
-            .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes));
+            .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes))
+            .Map(dest => dest.StatGroups, src => NameStatGroups(src.StatGroups));
 
         config.NewConfig<ScoutReport, ScoutReportResponse>()
             .Map(dest => dest.Pros, src => src.Pros.Count > 0 ? src.Pros : null)
