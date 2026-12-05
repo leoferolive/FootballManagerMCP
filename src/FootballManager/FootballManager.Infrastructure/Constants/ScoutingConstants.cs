@@ -92,6 +92,7 @@ internal static class ScoutingConstants
     public const string FocusScouts = "RecruitmentFocusScoutsListString";
     public const string FocusCreatedBy = "RecruitmentFocusCreatedByString";
     public const string FocusCreated = "RecruitmentFocusCreationDateShortString";
+    public const string FocusCreatedLong = "RecruitmentFocusCreationDateString";
     public const string FocusMinAge = "MinAgeValue";
     public const string FocusMaxAge = "MaxAgeValue";
     public const string FocusMinAbility = "PlayerCurrentAbility";
@@ -104,7 +105,7 @@ internal static class ScoutingConstants
     public static readonly string[] FocusProperties =
     [
         GameConstants.UniqueId, GameConstants.Name, FocusStatus, FocusComplete, FocusStruggling, FocusAdvice, FocusAreas,
-        FocusScouts, FocusCreatedBy, FocusCreated, FocusMinAge, FocusMaxAge, FocusMinAbility, FocusMinPotential,
+        FocusScouts, FocusCreatedBy, FocusCreated, FocusCreatedLong, FocusMinAge, FocusMaxAge, FocusMinAbility, FocusMinPotential,
         FocusPositions, RecommendedCount, CurrentCount, NearMissCount
     ];
 

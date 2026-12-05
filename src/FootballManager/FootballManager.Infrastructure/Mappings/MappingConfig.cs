@@ -277,6 +277,8 @@ public class MappingConfig
             .Map(dest => dest.Advice, src => Text(src.Advice))
             .Map(dest => dest.Areas, src => Text(src.Areas))
             .Map(dest => dest.Scouts, src => Text(src.Scouts))
+            .Map(dest => dest.Created, src => FocusDates.Parse(src.Created, src.CreatedLong))
+            .Map(dest => dest.CreatedText, src => Text(src.Created))
             .Map(dest => dest.MinAge, src => src.MinAge == null ? null : (int?)src.MinAge.PropertyValue)
             .Map(dest => dest.MaxAge, src => src.MaxAge == null ? null : (int?)src.MaxAge.PropertyValue)
             .Map(dest => dest.MinAbilityStars, src => src.MinAbility)
