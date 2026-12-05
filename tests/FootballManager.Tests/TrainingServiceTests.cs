@@ -35,6 +35,16 @@ public class TrainingServiceTests
     }
 
     [Fact]
+    public async Task A_dry_run_fails_like_applying_when_the_game_lacks_an_id()
+    {
+        _game.EnsureWritableAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new GameIncompatibleException("The game has no \"X\"."));
+
+        await Assert.ThrowsAsync<GameIncompatibleException>(() =>
+            _training.SetTrainingAsync(Edits([new() { PlayerId = Keeper, Focus = 31 }]), apply: false));
+        await _game.DidNotReceiveWithAnyArgs().GetTrainingAsync(default);
+    }
+
+    [Fact]
     public async Task A_player_named_twice_is_refused()
     {
         var result = await _training.SetTrainingAsync(Edits(players: [new() { PlayerId = Keeper, Focus = 31 }, new() { PlayerId = Keeper, Intensity = 0 }]), apply: false);
