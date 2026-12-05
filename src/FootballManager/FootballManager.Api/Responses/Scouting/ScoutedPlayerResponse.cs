@@ -50,6 +50,13 @@ public class ScoutedPlayerResponse
     /// <summary>Category ("technical", "mental", ...) to attribute name to value: "12", "11-14" or null if masked.</summary>
     public Dictionary<string, Dictionary<string, string?>>? Attributes { get; set; }
 
+    /// <summary>
+    /// This season's numbers, only when statGroups, minMinutes or sortBy was given: "usage" (appearances, minutes,
+    /// detailed) then each group by its camelCase name. Not masked by scouting: they show for a player the scouts have
+    /// never seen. A group the game didn't track for him (detailed false) is absent, never a zero.
+    /// </summary>
+    public Dictionary<string, object>? StatGroups { get; set; }
+
     public ScoutReportResponse? Report { get; set; }
 
     public int? CurrentAbility { get; set; }

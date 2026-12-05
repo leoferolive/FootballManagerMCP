@@ -95,7 +95,7 @@ public class GameIdsTests
 
         Assert.Same(first, second);
         Assert.Equal(3, _paths.Count);
-        Assert.Equal("/status", _paths[0]);
+        Assert.Equal("/status?format=json", _paths[0]);
         var enums = _paths.Single(path => path.StartsWith("/enums", StringComparison.Ordinal));
         Assert.Contains("FM.GamePlugin.ActionID", Uri.UnescapeDataString(enums));
         Assert.Contains("FM.GamePlugin.InteropEventIDs", Uri.UnescapeDataString(enums));
@@ -320,7 +320,7 @@ public class GameIdsTests
 
         await Ids(Today, cache).GetAsync(default);
 
-        Assert.Equal(["/status"], _paths);
+        Assert.Equal(["/status?format=json"], _paths);
     }
 
     [Fact]
@@ -366,7 +366,7 @@ public class GameIdsTests
 
         _time.Advance(TimeSpan.FromMinutes(1));
         await Ids(NoIdsEndpoint, cache).GetAsync(default);
-        Assert.Equal(["/status"], _paths);
+        Assert.Equal(["/status?format=json"], _paths);
 
         _time.Advance(GameIds.PartialRetry);
         _paths.Clear();
