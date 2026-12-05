@@ -30,12 +30,13 @@
   </ItemGroup>
 
   <!-- McpServer is an exe: referencing it copies its dll but not its package dependencies. The protocol snapshot tests
-       run it as a process, so take its complete build output (same configuration) into a subfolder. -->
+       run it as a process, so take its complete build output (same configuration) into a subfolder. The folder is not
+       named McpServer: on Linux the referenced project's apphost, a file called McpServer, already sits in OutDir. -->
   <Target Name="CopyMcpServerForSnapshotTests" AfterTargets="Build">
     <ItemGroup>
       <McpServerOutput Include="..\..\src\McpServer\bin\$(Configuration)\net10.0\**" />
     </ItemGroup>
-    <Copy SourceFiles="@(McpServerOutput)" DestinationFiles="@(McpServerOutput->'$(OutDir)McpServer\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(McpServerOutput)" DestinationFiles="@(McpServerOutput->'$(OutDir)mcp-server\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 
 </Project>

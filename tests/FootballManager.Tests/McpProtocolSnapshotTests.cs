@@ -124,7 +124,7 @@ public class McpProtocolSnapshotTests
         {
             // Run the framework-dependent dll through the dotnet host rather than the apphost, so the test does not depend
             // on the platform's apphost name or on the executable bit surviving the copy into the test output.
-            var dll = Path.Combine(AppContext.BaseDirectory, "McpServer", "McpServer.dll");
+            var dll = Path.Combine(AppContext.BaseDirectory, "mcp-server", "McpServer.dll");
             var info = new ProcessStartInfo(DotnetHost())
             {
                 ArgumentList = { dll },
