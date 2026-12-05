@@ -156,4 +156,57 @@ public class StatusServiceTests
 
         Assert.Contains("The investigation save is loaded.", status.Warnings);
     }
+
+    [Fact]
+    public async Task A_reachable_plugin_with_an_unreadable_version_claims_nothing_tested()
+    {
+        var readings = Running();
+        readings.Game!.Version = null;
+
+        var status = await StatusOf(readings);
+
+        Assert.False(status.Compatibility!.GameVersionKnown);
+        Assert.False(status.Compatibility.WritesTested);
+        Assert.Equal("version unreadable", status.Compatibility.Note);
+        Assert.Contains(status.Warnings, warning => warning.Contains("version couldn't be read"));
+    }
+
+    // Stricter than the plugin's WriteGuard today, which doesn't look at the Continue state yet (#17).
+    [Fact]
+    public async Task Changes_are_refused_while_the_game_is_processing()
+    {
+        var readings = Running();
+        readings.ContinueState = "Processing";
+
+        var status = await StatusOf(readings);
+
+        Assert.False(status.Writes.Allowed);
+        Assert.Equal("The game is processing; wait for it to finish.", status.Writes.Reason);
+    }
+
+    [Fact]
+    public async Task A_save_session_that_couldnt_be_read_is_not_reported_as_no_save()
+    {
+        var readings = Running();
+        readings.Save = null;
+        readings.Unanswered.Add("the save session");
+
+        var status = await StatusOf(readings);
+
+        Assert.False(status.Writes.Allowed);
+        Assert.Equal("The save session couldn't be read.", status.Writes.Reason);
+    }
+
+    [Fact]
+    public void A_busy_game_is_answered_without_reading_it()
+    {
+        var status = _service.BusyStatus();
+
+        Assert.Null(status.Plugin.Reachable);
+        Assert.Null(status.Career);
+        Assert.Null(status.Flow);
+        Assert.False(status.Writes.Allowed);
+        Assert.Equal("Another request to the game is in progress; try again shortly.", Assert.Single(status.Warnings));
+        _client.DidNotReceiveWithAnyArgs().ReadAsync(default);
+    }
 }

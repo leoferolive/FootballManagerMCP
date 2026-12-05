@@ -121,6 +121,40 @@ public class StatusBridgeClientTests
         Assert.False(readings.LiveMatch);
     }
 
+    // The errored live match is unknown even when the fixture says there's none.
+    [Fact]
+    public async Task A_live_match_the_game_rejected_is_unknown()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture\":null},\"errors\":{\"Team.NextFixture.IsLiveMatch\":\"rejected\"}}";
+
+        var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
+
+        Assert.Null(readings.LiveMatch);
+    }
+
+    // An errored fixture is no proof that there is none, though its value comes back null.
+    [Fact]
+    public async Task A_fixture_the_game_rejected_is_not_taken_for_no_fixture()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture\":null},\"pending\":[\"Team.NextFixture.IsLiveMatch\"],\"errors\":{\"Team.NextFixture\":\"rejected\"}}";
+
+        var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
+
+        Assert.Null(readings.LiveMatch);
+    }
+
+    [Fact]
+    public async Task A_record_without_values_is_unanswered_not_a_crash()
+    {
+        var readings = await ClientFor(path => path.Contains("root=game") ? Ok("{\"values\":null}") : Answer(path, "{\"values\":null}")).ReadAsync();
+
+        Assert.Null(readings.Date);
+        Assert.Null(readings.Team);
+        Assert.Null(readings.LiveMatch);
+        Assert.Contains("the game date", readings.Unanswered);
+        Assert.Contains("the team and live match", readings.Unanswered);
+    }
+
     [Fact]
     public async Task A_read_that_fails_leaves_the_rest_standing()
     {
@@ -158,6 +192,18 @@ public class StatusBridgeClientTests
 
         Assert.Equal(("MCPFM Bridge", "0.13.1"), (plugin.Name, plugin.Version));
         Assert.Equal(("Football Manager 27", "27.1.1.2511875", "6000.3.18f1-custom"), (game.Product, game.Version, game.Unity));
+    }
+
+    // The real plugin ends its lines with CRLF.
+    [Fact]
+    public void The_status_text_with_CRLF_lines_parses_the_same()
+    {
+        var (plugin, game) = StatusText.Parse(StatusBody.Replace("\n", "\r\n"));
+
+        Assert.Equal(("MCPFM Bridge", "0.13.1"), (plugin.Name, plugin.Version));
+        Assert.Equal("27.1.1.2511875", game.Version);
+        Assert.Equal("6000.3.18f1-custom", game.Unity);
+        Assert.False(game.Focused);
     }
 
     private sealed class Plugin(Func<string, (HttpStatusCode Status, string Body)> answer) : HttpMessageHandler

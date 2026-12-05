@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using FootballManager.Api.Extensions;
 using FootballManager.Api.Responses.Status;
 using FootballManager.Application.Services;
 using Mapster;
@@ -20,7 +21,11 @@ public class StatusController(IStatusService statusService) : ControllerBase
     [HttpGet]
     public async Task<ActionResult<GameStatusResponse>> GetAsync(CancellationToken cancellationToken = default)
     {
-        var status = await statusService.GetStatusAsync(cancellationToken);
+        // The gate found the game busy: answer at once, without reading it (see OneGameRequestAtATime).
+        var status = HttpContext.Items.ContainsKey(OneGameRequestAtATime.GameBusyKey)
+            ? statusService.BusyStatus()
+            : await statusService.GetStatusAsync(cancellationToken);
+
         return Ok(status.Adapt<GameStatusResponse>());
     }
 }

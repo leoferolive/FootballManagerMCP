@@ -6,7 +6,7 @@ namespace FootballManager.Domain.Status;
 /// </summary>
 public class GameReadings
 {
-    public PluginStatus Plugin { get; set; } = new();
+    public PluginStatus Plugin { get; set; } = new() { Reachable = false };
     public GameInfo? Game { get; set; }
     public SaveStatus? Save { get; set; }
 

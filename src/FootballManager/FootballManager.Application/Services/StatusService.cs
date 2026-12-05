@@ -8,28 +8,46 @@ public interface IStatusService
 {
     /// <summary>Where the game and the bridge stand. Never fails: what can't be read is left out, with a warning.</summary>
     Task<GameStatus> GetStatusAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The status for when another request is using the game: nothing is read, and changes are refused for now. The
+    /// status doesn't wait its turn, as it could wait on a request stuck on a game that doesn't answer.
+    /// </summary>
+    GameStatus BusyStatus();
 }
 
 public class StatusService(IStatusGameClient gameClient) : IStatusService
 {
+    // The Continue button's state while the game works through the days.
+    private const string ProcessingState = "Processing";
+
+    public GameStatus BusyStatus()
+    {
+        return new GameStatus
+        {
+            Writes = Refused("Another request to the game is in progress."),
+            Warnings = ["Another request to the game is in progress; try again shortly."]
+        };
+    }
+
     public async Task<GameStatus> GetStatusAsync(CancellationToken cancellationToken = default)
     {
         var readings = await gameClient.ReadAsync(cancellationToken);
         var warnings = new List<string>();
 
-        if (!readings.Plugin.Reachable)
+        if (readings.Plugin.Reachable is not true)
         {
             warnings.Add("The plugin isn't answering: is Football Manager running with the MCPFM plugin installed?");
         }
 
         var loaded = readings.Save is { Loaded: true, Loading: false };
 
-        if (readings.Plugin.Reachable)
+        if (readings.Plugin.Reachable is true)
         {
             warnings.AddRange(SaveWarnings(readings));
         }
 
-        var compatibility = readings.Game?.Version is null ? null : CompatibilityOf(readings.Game.Version, warnings);
+        var compatibility = CompatibilityOf(readings, warnings);
 
         if (readings.Unanswered.Count > 0)
         {
@@ -67,8 +85,22 @@ public class StatusService(IStatusGameClient gameClient) : IStatusService
         }
     }
 
-    private static CompatibilityStatus CompatibilityOf(string version, List<string> warnings)
+    private static CompatibilityStatus? CompatibilityOf(GameReadings readings, List<string> warnings)
     {
+        if (readings.Plugin.Reachable is not true)
+        {
+            return null;
+        }
+
+        var version = readings.Game?.Version;
+
+        if (version is null)
+        {
+            warnings.Add("The game's version couldn't be read, so what has been tested on it is unknown.");
+
+            return new CompatibilityStatus { GameVersionKnown = false, Note = "version unreadable" };
+        }
+
         var known = KnownGameVersions.Find(version);
 
         if (known is null)
@@ -99,16 +131,29 @@ public class StatusService(IStatusGameClient gameClient) : IStatusService
     // The plugin's WriteGuard refuses a change while a match is being played, and also when the game doesn't say
     // whether one is (it fails closed). This applies the same rule to the answers read here; the guard itself runs on
     // the game's main thread and only when a change is made, so it can't be asked without writing.
+    //
+    // It's stricter in one case: while the game is processing (the Continue button's state), changes are refused too,
+    // though the guard doesn't look at that yet. #17 moves the rule into the plugin, where it belongs.
     private static WriteStatus WritesOf(GameReadings readings, bool loaded)
     {
-        if (!readings.Plugin.Reachable)
+        if (readings.Plugin.Reachable is not true)
         {
             return Refused("The game isn't answering.");
         }
 
         if (!loaded)
         {
-            return Refused(readings.Save is { Loading: true } ? "A save is loading." : "No save is loaded.");
+            return Refused(readings.Save switch
+            {
+                null => "The save session couldn't be read.",
+                { Loading: true } => "A save is loading.",
+                _ => "No save is loaded."
+            });
+        }
+
+        if (readings.ContinueState == ProcessingState)
+        {
+            return Refused("The game is processing; wait for it to finish.");
         }
 
         return readings.LiveMatch switch

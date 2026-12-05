@@ -68,9 +68,10 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
 
         await Task.WhenAll(date, flow, career);
 
-        var dateRecord = await date;
-        var flowRecord = await flow;
-        var careerRecord = await career;
+        // A record without values is an answer the plugin shouldn't give: it counts as unanswered.
+        var dateRecord = (await date)?.Values is null ? null : await date;
+        var flowRecord = (await flow)?.Values is null ? null : await flow;
+        var careerRecord = (await career)?.Values is null ? null : await career;
 
         if (dateRecord is null)
         {
@@ -102,18 +103,30 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
     }
 
     // The game answers the next fixture's IsLiveMatch with true during its match and null otherwise (not false), so
-    // answered-but-null means no match. A team without a next fixture never answers it, but its fixture comes back as
-    // null or the game's null reference. Anything else unanswered is unknown, like the plugin's WriteGuard reads it.
+    // answered-but-null means no match, as the plugin's WriteGuard reads it. A team without a next fixture never
+    // answers it, but its fixture comes back as null or the game's null reference. Anything else (unanswered, or
+    // rejected by the game) is unknown: the status fails closed.
+    //
+    // The plugin's /get gives up after a short quiet period and reports a path as pending, while the WriteGuard
+    // waits up to its whole timeout. So the status can say "unknown" where a change would have gone through: the
+    // difference is on the safe side.
     private static bool? LiveMatchOf(BridgeRecordDto<BridgeCareerDto> record)
     {
         var pending = record.Pending ?? [];
+        var errors = record.Errors ?? [];
+
+        if (errors.ContainsKey(StatusConstants.LiveMatch))
+        {
+            return null;
+        }
 
         if (!pending.Contains(StatusConstants.LiveMatch))
         {
             return record.Values.LiveMatch is true;
         }
 
-        return !pending.Contains(StatusConstants.NextFixture) && NoFixture(record.Values.NextFixture) ? false : null;
+        var fixtureAnswered = !pending.Contains(StatusConstants.NextFixture) && !errors.ContainsKey(StatusConstants.NextFixture);
+        return fixtureAnswered && NoFixture(record.Values.NextFixture) ? false : null;
     }
 
     private static bool NoFixture(JsonElement? fixture)

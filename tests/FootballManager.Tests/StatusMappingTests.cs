@@ -44,7 +44,7 @@ public class StatusMappingTests
     {
         var response = new GameStatus().Adapt<GameStatusResponse>(_config);
 
-        Assert.False(response.Plugin.Reachable);
+        Assert.Null(response.Plugin.Reachable);
         Assert.Null(response.Game);
         Assert.Null(response.Save);
         Assert.Null(response.Career);
