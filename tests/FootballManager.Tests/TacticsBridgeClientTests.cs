@@ -28,7 +28,7 @@ public class TacticsBridgeClientTests
 
     static TacticsBridgeClientTests()
     {
-        new MappingConfig().Register(TypeAdapterConfig.GlobalSettings);
+        FootballManager.Api.Mappings.MapsterSetup.Ensure();
     }
 
     [Fact]

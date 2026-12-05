@@ -11,11 +11,11 @@ namespace FootballManager.Plugin.Session;
 // continue reference's State (root "continue") and the game's date.
 internal static class ContinueButton
 {
-    public static async Task<string> PressAsync(bool confirmed, bool dryRun, TimeSpan timeout)
+    public static async Task<string> PressAsync(bool confirmed, bool dryRun, TimeSpan timeout, string? expectDate = null)
     {
         if (!dryRun)
         {
-            await WriteGuard.EnsureAllowedAsync(confirmed, timeout);
+            await WriteGuard.EnsureAllowedAsync(confirmed, timeout, expectDate);
         }
 
         await MainThreadDispatcher.RunAsync(() =>

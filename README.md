@@ -164,6 +164,21 @@ análise tática completa e um plano de jogo com essas ferramentas (veja o
   atualizada junto com as notas de teste deste README; você também pode marcar a sua versão como testada sem recompilar
   (veja `KnownGameVersions` em [Configuração](#configuração)). Se `plugin.reachable` vier `null`, o jogo estava ocupado com
   outra requisição e não foi consultado: a IA deve chamar de novo em instantes.
+- **Os números que o MCPFM manda ao jogo são conferidos pelo nome.** Os ids das ações do menu de um jogador
+  (observar, lista de interesse, período de testes), o evento nativo `EventFmxDoAction`, os ids dos campos `Date` e
+  `IndividualTrainingType` (treino) e os nomes dos eventos e propriedades das escritas de treino são procurados pelo
+  nome no jogo (`/enums` e `/ids` do plugin). O resultado vale enquanto a versão do jogo e a do plugin forem as
+  mesmas, e é refeito quando mudam ou quando o jogo fecha; se o plugin não tem `/ids` (ou só uma das duas consultas
+  respondeu), o resultado só é reaproveitado por 5 minutos. `GET /api/v1/compatibility` consulta o jogo de novo a cada
+  chamada e atualiza o que a API guardou. Se o jogo numera um id diferente do que está no código, vale o número do
+  jogo e a API registra um aviso no log (`Different`); se o plugin não responde, vale o número do código, sem
+  verificação (`NotChecked`). Se o jogo responde e **não tem** o nome (`NotFound`, inclusive um nome que dois ids
+  compartilham), as alterações que dependem dele (menu do jogador e treino) são recusadas com 422, pedindo para rodar
+  o relatório: o número do código não é confiável. O resumo aparece em `compatibility.ids` do `get_game_status`
+  (`ok`, `divergent` ou `unverified`, com `compatibility.idProblems` e um aviso; consultado em até 5 segundos, como as
+  outras leituras do status) e o detalhe, id por id, em `GET /api/v1/compatibility` (somente leitura). Ids que o jogo
+  não nomeia (ids das estatísticas de competição, `DragDropExtraData3`, `Holidays`, o evento `1001` do calendário de
+  treino e as contagens de instruções) aparecem como `Unverifiable`. O endpoint `/ids` precisa do plugin atualizado.
 - **Leituras não alteram o seu jogo.** Duas pequenas exceções: o `search_database` digita o texto na caixa de busca do
   jogo, e o `get_team` torna por um instante o time que ele lê o time atual do jogo, e depois volta para o seu. A API
   atende uma requisição por vez, então nada mais lê ou escreve enquanto outro time é o atual. Se a volta falhar, a
@@ -196,8 +211,21 @@ análise tática completa e um plano de jogo com essas ferramentas (veja o
   (gasto e restante) e a mensagem de confirmação do próprio jogo, e os avisos do jogo bloqueiam a alteração.
   `scout_team`, `offer_trials` e `end_trials` só aplicam com o número de jogadores que você aprovou: se o plano mudou
   desde a simulação, nada é enviado.
-- **Nenhuma alteração durante uma partida.** O plugin recusa qualquer alteração enquanto uma partida está sendo jogada,
-  e também quando não consegue saber se há uma.
+- **Sem alterações enquanto o jogo processa, salva ou está no fluxo de partida.** O plugin só aceita uma alteração com o
+  jogo parado numa tela da carreira: lê o estado do botão Continuar e libera só uma lista de estados seguros
+  (`CanContinue`, `NeedAction`, `NextUnreadMessage`, `Messages`, `Tactics`, `TeamNews`, `SubmitTeam`, `SquadNumbers`,
+  `PenaltyTakers`, `Training`, `Fixtures`, `Results`, `CompetitionHub`, `CompetitionOverview`, `TransferHub`, `DataHub`,
+  `NewsForYou`, `NewsAggregator`, `AroundTheWorld`, `ManagerVacancies`, `YouthSetup`; a lista (o `Portal` fica de fora até ser visto no jogo) está em
+  `WriteRules.cs`). Qualquer outro estado é recusado, com o nome dele na mensagem: `Processing`, `Saving`, `TeamTalk`,
+  `MatchLoading`, `WarmUp`, `Match` e o resto do fluxo de partida, e também estados que um patch do jogo venha a criar.
+  O pré-jogo (`Tactics`, `SubmitTeam`) continua liberado para você ajustar a tática; a partida em si é recusada por
+  outra checagem (a partida ao vivo), mantida. Sem save aberto ou com o jogo ainda carregando, a recusa diz isso, em vez
+  de um erro; e se o plugin não souber o estado ou se há partida, recusa também. Em alterações longas (`set_tactic`,
+  `set_training`, trials), a API lê a data do jogo antes do primeiro passo e a envia (`expectDate`) em cada escrita: se
+  você clicar em Continuar no meio e a data mudar, o plugin recusa o resto, que aparece como `Skipped`/falha no
+  relatório, sem apagar o que já foi feito. O `get_game_status` (`writes.allowed`) repete o veredito do plugin, lido do
+  endpoint `GET /write-check` (somente leitura), então há uma única regra. Um plugin antigo, sem esse endpoint, faz as
+  alterações serem recusadas, com a mensagem de que o plugin é anterior à API (versão 0.14.0 ou mais nova é necessária): recompile o plugin e feche e abra o jogo de novo. Isso vale também para `search_database` e `run_player_search`, que digitam no jogo por `/set` e `/native` e passam pelo mesmo guard.
 - **Páginas da web não conseguem alterar o seu jogo.** O plugin só aceita uma alteração como POST com um cabeçalho
   próprio, que uma página aberta no seu navegador não consegue enviar a ele. A API, que fica entre o navegador e o
   plugin, tem as próprias travas: só responde a requisições endereçadas a `localhost`, `127.0.0.1` ou `[::1]` (uma
@@ -505,7 +533,9 @@ Ainda precisa de passo manual: reconectar o servidor MCP no cliente (`/mcp`).
 
 **Depois de uma atualização do jogo:** o BepInEx gera de novo os assemblies de interop na próxima abertura, o que leva
 alguns minutos outra vez. Depois feche o jogo e compile o plugin de novo (passo 4). Uma atualização do jogo pode mudar
-o que o jogo expõe, então algumas ferramentas podem parar de funcionar até o MCPFM ser atualizado.
+o que o jogo expõe, então algumas ferramentas podem parar de funcionar até o MCPFM ser atualizado. **Primeiro passo
+depois de cada atualização do jogo:** abra `http://localhost:5120/api/v1/compatibility` (ou chame `get_game_status`)
+e confira que `ids.summary` é `ok` e que a versão do jogo está em `testedVersions`, antes de qualquer alteração.
 
 ## Configuração
 
