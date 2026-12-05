@@ -48,7 +48,7 @@
        of the referenced project itself (GetTargetPath, same configuration and properties), so it is right wherever that
        project builds: bin\<Configuration>, or the artifacts path (UseArtifactsOutput). A fixed relative path would copy
        nothing, or binaries from an earlier build elsewhere. The copy comes from the output the build just produced. -->
-  <Target Name="CopyMcpServerForSnapshotTests" AfterTargets="Build">
+  <Target Name="CopyMcpServerForSnapshotTests" AfterTargets="CopyFilesToOutputDirectory">
     <MSBuild Projects="..\..\src\McpServer\McpServer.csproj" Targets="GetTargetPath">
       <Output TaskParameter="TargetOutputs" PropertyName="McpServerTargetPath" />
     </MSBuild>
@@ -60,7 +60,7 @@
     <ItemGroup>
       <!-- Exclude: with -o the referenced project's output folder is also this project's, and holds mcp-server/ already. -->
       <McpServerOutput Include="$(McpServerOutDir)\**" Exclude="$(McpServerOutDir)\mcp-server\**" />
-      <!-- So dotnet clean removes the copy too. -->
+      <!-- So dotnet clean removes the copy too (hence before IncrementalClean, which records FileWrites). -->
       <FileWrites Include="@(McpServerOutput->'$(OutDir)mcp-server\%(RecursiveDir)%(Filename)%(Extension)')" />
     </ItemGroup>
     <Copy SourceFiles="@(McpServerOutput)" DestinationFiles="@(McpServerOutput->'$(OutDir)mcp-server\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
