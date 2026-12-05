@@ -125,8 +125,9 @@ análise tática completa e um plano de jogo com essas ferramentas (veja o
 - **`get_game_status` diz se a IA deve mexer.** As instruções dela mandam chamá-lo no início da conversa e antes de
   qualquer alteração: `writes.allowed: false` (partida ao vivo, jogo processando, jogo fechado, sem save, ou outra
   requisição em andamento no jogo) significa não propor alterações, e `compatibility.writesTested: false` (hoje, a 27.1.1.2511875) significa avisar você antes. A lista de
-  versões testadas fica em `KnownGameVersions` (`src/FootballManager/FootballManager.Application/Status`) e deve ser
-  atualizada junto com as notas de teste deste README. Se `plugin.reachable` vier `null`, o jogo estava ocupado com
+  versões testadas embutida fica em `KnownGameVersions` (`src/FootballManager/FootballManager.Application/Status`) e deve ser
+  atualizada junto com as notas de teste deste README; você também pode marcar a sua versão como testada sem recompilar
+  (veja `KnownGameVersions` em [Configuração](#configuração)). Se `plugin.reachable` vier `null`, o jogo estava ocupado com
   outra requisição e não foi consultado: a IA deve chamar de novo em instantes.
 - **Leituras não alteram o seu jogo.** Duas pequenas exceções: o `search_database` digita o texto na caixa de busca do
   jogo, e o `get_team` torna por um instante o time que ele lê o time atual do jogo, e depois volta para o seu. A API
@@ -402,8 +403,31 @@ abertura:
 | `InfrastructureSettings__GameBridgeBaseUrl` | `http://localhost:5121` | Onde o plugin responde. Mude a porta aqui se você mudou a do plugin |
 | `InfrastructureSettings__TimeoutSeconds` | `60` | Quanto tempo a API espera por uma resposta do jogo |
 | `AllowedHosts` | `localhost;127.0.0.1;[::1]` | Os nomes (sem a porta) a que a API responde; qualquer outro `Host` recebe 400. Só mude se precisar chamá-la por outro nome, e então de uma máquina em que você confie |
+| `KnownGameVersions` | (vazio) | Versões do jogo que você testou, para o `get_game_status` reconhecê-las. Uma lista (veja o exemplo abaixo). Soma-se à tabela embutida e, se a versão já estiver nela, a sua entrada vence. `Version` é obrigatória (sem espaços), `ReadsTested` e `WritesTested` valem `false` se omitidos, `WritesTested` exige `ReadsTested` e `Note` é opcional. **Atenção:** `WritesTested: true` faz a IA deixar de avisar antes de alterações nessa versão. Só marque se você mesmo conferiu que as alterações funcionam, por sua conta e risco (faça backup do save). Uma entrada inválida (inclusive versão repetida, que descarta as duas) é ignorada e aparece como aviso no `get_game_status` e no log, e a API continua iniciando |
 | `Swagger__Enabled` | `false` | Liga a página do Swagger em <http://localhost:5120/swagger>. Ela documenta a API inteira, então fica desligada a menos que você a peça |
 | `Seq__ServerUrl` | _(vazio)_ | Para onde enviar os logs, se houver um servidor Seq rodando. Sem ele, os logs só vão para o console e nenhuma conexão ao Seq é tentada. O Seq do arquivo compose responde em `http://localhost:5342` (o contêiner da API já aponta para ele) |
+
+Exemplo de `KnownGameVersions`, na raiz do `appsettings.json`, ao lado de `InfrastructureSettings`:
+
+```json
+"KnownGameVersions": [
+  { "Version": "27.2.0.2520000", "ReadsTested": true, "WritesTested": false, "Note": "Leituras conferidas por mim." }
+]
+```
+
+Atualizar a API pelo zip de uma nova versão sobrescreve o `appsettings.json`, então ponha a sua configuração onde ela
+sobrevive:
+
+- **Release (`Iniciar-API.cmd`):** um `appsettings.Production.json` ao lado do executável da API, com a mesma seção. O zip
+  não traz esse arquivo, então ele não é sobrescrito.
+- **A partir do código-fonte (`dotnet run`):** um `appsettings.Development.json`, porque os perfis de launch usam o
+  ambiente Development.
+- **Docker:** as variáveis `KnownGameVersions__0__Version`, `KnownGameVersions__0__ReadsTested`,
+  `KnownGameVersions__0__WritesTested` e `KnownGameVersions__0__Note` em `environment:` no `docker-compose.yml` (os
+  arquivos de configuração ficam dentro da imagem).
+
+As variáveis de ambiente são mescladas por posição com o arquivo: `KnownGameVersions__0__Note` altera só a nota do
+primeiro item da lista que está no arquivo.
 
 A API escuta na porta 5120.
 
