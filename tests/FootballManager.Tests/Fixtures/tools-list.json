@@ -172,8 +172,12 @@
       "includeHidden": "boolean",
       "includeReport": "boolean",
       "limit": "integer|null",
+      "minMinutes": "integer|null",
       "pool": "string",
-      "source": "string"
+      "scanLimit": "integer|null",
+      "sortBy": "string|null",
+      "source": "string",
+      "statGroups": "array|null"
     },
     "required": []
   },

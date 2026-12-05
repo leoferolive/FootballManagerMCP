@@ -27,7 +27,7 @@ public class PlayerSearchServiceTests
             Grades = ["A", "B+", "B", "C"]
         });
         _search.GetFiltersAsync(Arg.Any<CancellationToken>()).Returns(_ => _held);
-        _scouting.GetPlayersAsync(default, default, default, default!, default, default, default, default)
+        _scouting.GetPlayersAsync(default, default, default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(_ => new ScoutedPlayerPage { Total = 37, Search = new PlayerSearchStatus { Status = "done" } });
     }
 
@@ -157,7 +157,7 @@ public class PlayerSearchServiceTests
         Assert.Equal([SearchQuickFilter.Unhappy], change.Before.QuickFilters);
         Assert.Empty(change.Notes);
         await _search.Received(1).RunAsync(criteria, Arg.Is<PlayerSearchFilters>(f => f.QuickFilters.Count == 1), Arg.Any<CancellationToken>());
-        await _scouting.Received(1).GetPlayersAsync(ScoutingSource.Search, null, FocusPool.Recommended, Arg.Any<IReadOnlyCollection<FootballManager.Domain.Players.AttributeDefinition>>(), false, false, 0, Arg.Any<CancellationToken>());
+        await _scouting.Received(1).GetPlayersAsync(ScoutingSource.Search, null, FocusPool.Recommended, Arg.Any<IReadOnlyCollection<FootballManager.Domain.Players.AttributeDefinition>>(), false, false, 0, null, null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public class PlayerSearchServiceTests
     [Fact]
     public async Task A_search_the_game_did_not_report_back_still_returns_the_filters()
     {
-        _scouting.GetPlayersAsync(default, default, default, default!, default, default, default, default)
+        _scouting.GetPlayersAsync(default, default, default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(new ScoutedPlayerPage { Total = 0, Search = null });
 
         var change = (await _service.RunAsync(new PlayerSearchCriteria(), apply: true)).Value;

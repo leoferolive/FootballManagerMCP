@@ -377,6 +377,16 @@ public class ScoutingEditingServiceTests
     }
 
     [Fact]
+    public async Task A_dry_run_fails_like_applying_when_the_game_lacks_an_id()
+    {
+        _editor.EnsurePlayerMenuWritableAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new GameIncompatibleException("The game has no \"X\"."));
+
+        await Assert.ThrowsAsync<GameIncompatibleException>(
+            () => _editing.ScoutPlayerAsync(PlayerId, null, ScoutingDuration.OneWeek, apply: false));
+        await _editor.DidNotReceiveWithAnyArgs().FindPlayerAsync(default);
+    }
+
+    [Fact]
     public async Task A_player_nobody_has_listed_is_refused()
     {
         _editor.FindPlayerAsync(PlayerId, Arg.Any<CancellationToken>()).Returns((ScoutedPlayer?)null);

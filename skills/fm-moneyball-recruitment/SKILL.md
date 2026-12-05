@@ -39,11 +39,14 @@ Settle these before calling anything, asking the user for what is missing:
    clubs (step 3).
 2. **Whole database: `run_player_search`** (dry run, then apply) with `positions`, `minAge`, `maxAge`, `quickFilters`
    (`OutOfContract`, `ContractExpiring`, `TransferListed`, `HighKnowledge`, ...), then `get_scouted_players` with
-   `source: "search"` and `limit`. It replaces the filters the user's search screen holds: say what it held. These
-   rows have scouting data (value and wage ranges, foot, grade) but no performance numbers; performance comes from
-   steps 2.1 and 3.
+   `source: "search"` and `limit`. It replaces the filters the user's search screen holds: say what it held. Rows have
+   scouting data (value and wage ranges, foot, grade); add `statGroups`, `minMinutes` (900) and `sortBy` (e.g.
+   `defending.possessionWonPer90`; a leading `-` for lowest first) to get per-90 numbers and rank the search's first
+   `scanLimit` results (500 by default, up to 1000; `scanned` vs `total` says how much was covered; `moved` counts
+   players who shifted in the search meanwhile). Stats are the game's, not hidden by scouting; `usage.detailed: false`
+   is missing data, not zero. Sorting by a per-90 rate or a percentage without `minMinutes` applies a 450-minute floor (totals such as `saves` get none).
 3. **The scouts' lists: `get_scouted_players`** with `source: "recommendations"`, `"shortlist"` or `"focus"`
-   (`focusId` from `get_scouting`). Same: scouting data, no performance.
+   (`focusId` from `get_scouting`). Same scouting data; `statGroups`, `minMinutes` and `sortBy` work here too.
 
 By name: `search_database` gives a player's FM id.
 

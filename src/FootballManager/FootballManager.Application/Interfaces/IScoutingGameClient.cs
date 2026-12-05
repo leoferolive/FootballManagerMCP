@@ -28,6 +28,9 @@ public interface IScoutingGameClient
     /// given <paramref name="attributes"/>, current and potential ability when <paramref name="includeAbility"/> is set,
     /// and the latest report when <paramref name="includeReport"/> is. Only what is asked for is fetched, and only the
     /// list's first <paramref name="take"/> players when that is given (in the game's order), with the list's size.
+    /// With <paramref name="stats"/> each player also comes with his season numbers. With <paramref name="places"/>
+    /// (a place in the list, from 0, and the player expected there) only those players are read, in the list's order;
+    /// one no longer at his place is looked for by his id, and counted in the page's Moved when not found.
     /// </summary>
     Task<ScoutedPlayerPage> GetPlayersAsync(
         ScoutingSource source,
@@ -37,5 +40,15 @@ public interface IScoutingGameClient
         bool includeAbility,
         bool includeReport,
         int? take = null,
+        ScoutedStatsRead? stats = null,
+        IReadOnlyList<ScoutedPlace>? places = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The first <paramref name="limit"/> results of the game's player search with only their season numbers for
+    /// <paramref name="groups"/> (and usage), read in pages: cheap enough to rank hundreds of players. With
+    /// <paramref name="withGrade"/> the scout's grade comes too, for a ranking by grade.
+    /// </summary>
+    Task<ScoutedSearchScan> ScanSearchAsync(
+        IReadOnlyCollection<PlayerStatGroup> groups, int limit, bool withGrade = false, CancellationToken cancellationToken = default);
 }
