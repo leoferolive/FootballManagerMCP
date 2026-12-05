@@ -305,10 +305,11 @@ public class ScoutingEditingService(
     }
 
     // The entry sending a scout: any scout, or the one named, for the duration asked. The menu's first entries are any
-    // scout, then the people the game lets the user name (scouts, other staff), each with the same durations below.
+    // scout (its children are the durations, leaves; whether one can run is for Duration to judge), then the people the
+    // game lets the user name (scouts, other staff), each with the same durations below.
     private static Result<List<int>> ScoutEntry(ScoutedPlayer player, List<MenuEntry> menu, string? scout, ScoutingDuration duration)
     {
-        var anyScout = menu.FirstOrDefault(entry => entry.Children.Count > 0 && entry.Children.All(child => child.CanRun));
+        var anyScout = menu.FirstOrDefault(entry => entry.Children.Count > 0 && entry.Children.All(child => child.Children.Count == 0));
 
         if (scout is null)
         {

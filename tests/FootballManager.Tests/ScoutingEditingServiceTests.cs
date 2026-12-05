@@ -457,6 +457,58 @@ public class ScoutingEditingServiceTests
     }
 
     [Fact]
+    public async Task Any_scout_with_one_blocked_duration_still_sends_any_scout()
+    {
+        GivePlayer();
+        var menu = ScoutMenu();
+        menu[0].Children[(int)ScoutingDuration.OneMatch].CanRun = false;
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns(menu);
+
+        var change = (await _editing.ScoutPlayerAsync(PlayerId, null, ScoutingDuration.OneWeek, apply: false)).Value;
+
+        Assert.Equal("Qualquer olheiro > OneWeek", change.Choice);
+    }
+
+    // Six people is as many as the durations a player without a club gets: the people group must not pass for any scout.
+    [Fact]
+    public async Task Any_scout_is_not_taken_for_the_people_group_when_both_hold_six_children()
+    {
+        GivePlayer();
+        var menu = ScoutMenu();
+        menu[0].Children[(int)ScoutingDuration.OneMatch].CanRun = false;
+        menu[1].Children.AddRange([Durations("Carla Dias (Olheiro)"), Durations("Davi Melo (Olheiro)"), Durations("Elisa Pinto (Olheiro)")]);
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns(menu);
+
+        var change = (await _editing.ScoutPlayerAsync(PlayerId, null, ScoutingDuration.OneMonth, apply: false)).Value;
+
+        Assert.Equal("Qualquer olheiro > OneMonth", change.Choice);
+    }
+
+    [Fact]
+    public async Task Asking_for_the_blocked_duration_of_any_scout_is_refused_plainly()
+    {
+        GivePlayer();
+        var menu = ScoutMenu();
+        menu[0].Children[(int)ScoutingDuration.OneMatch].CanRun = false;
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns(menu);
+
+        Assert.Contains("won't take 'OneMatch'", Messages(await _editing.ScoutPlayerAsync(PlayerId, null, ScoutingDuration.OneMatch, apply: false)));
+    }
+
+    [Fact]
+    public async Task A_named_scout_is_still_found_when_any_scout_has_a_blocked_duration()
+    {
+        GivePlayer();
+        var menu = ScoutMenu();
+        menu[0].Children[(int)ScoutingDuration.OneMatch].CanRun = false;
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns(menu);
+
+        var change = (await _editing.ScoutPlayerAsync(PlayerId, "Bruno", ScoutingDuration.OneWeek, apply: false)).Value;
+
+        Assert.Equal("Olheiros > Bruno Costa (Olheiro) > OneWeek", change.Choice);
+    }
+
+    [Fact]
     public async Task A_player_without_a_club_is_not_offered_matches_to_be_watched_for()
     {
         GivePlayer();
