@@ -22,11 +22,11 @@ public static class TrainingTools
                  "training rating (0-10) and workload; focusLocked when the staff set his focus, intensityLocked when " +
                  "the medical staff set his intensity (he's injured; his focus can still take rehabilitation). Labels " +
                  "are in the game's language. This only reads.")]
-    public static async Task<string> GetTraining(IHttpClientFactory httpFactory)
+    public static async Task<string> GetTraining(IHttpClientFactory httpFactory, CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
-        var response = await http.GetAsync("/api/v1/training");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync("/api/v1/training", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "set_training", Title = "Set training", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -47,14 +47,15 @@ public static class TrainingTools
         [Description("Sessions to replace.")]
         List<TrainingSessionArgument>? sessions = null,
         [Description("False (the default) only checks. True makes the changes: only once the user has agreed.")]
-        bool apply = false)
+        bool apply = false,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
             $"/api/v1/training?apply={apply.ToString().ToLowerInvariant()}",
-            new { players, sessions });
+            new { players, sessions }, cancellationToken);
 
-        return await response.ReadContentOrError();
+        return await response.ReadContentOrError(cancellationToken);
     }
 }

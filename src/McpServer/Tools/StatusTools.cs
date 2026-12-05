@@ -19,10 +19,10 @@ public static class StatusTools
                  "again shortly. Never fails because of the game (closed, no save, busy): it answers with what it knows, and " +
                  "parts it couldn't read are left out. It returns an error only when the MCPFM API itself isn't " +
                  "running.")]
-    public static async Task<string> GetGameStatus(IHttpClientFactory httpFactory)
+    public static async Task<string> GetGameStatus(IHttpClientFactory httpFactory, CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
-        var response = await http.GetAsync("/api/v1/status");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync("/api/v1/status", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 }

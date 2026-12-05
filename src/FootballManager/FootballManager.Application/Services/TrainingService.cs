@@ -1,4 +1,6 @@
 using FluentResults;
+using Microsoft.Extensions.Logging;
+
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
@@ -21,7 +23,7 @@ public interface ITrainingService
 // A player's training changes through the dropdowns of his individual training screen, a session through its card in
 // the training calendar. Both take only what the game offers there, which the plan checks first; nothing is written
 // without apply. Once sent, every change is read back from the game.
-public class TrainingService(ITrainingGameClient gameClient) : ITrainingService
+public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingService>? logger = null) : ITrainingService
 {
     public const int MaxPlayers = 50;
 
@@ -74,8 +76,29 @@ public class TrainingService(ITrainingGameClient gameClient) : ITrainingService
 
             if (apply)
             {
-                await SendAsync(changes, cancellationToken);
-                await ReadBackAsync(changes, cancellationToken);
+                var (sent, total) = await SendAsync(changes, cancellationToken);
+
+                // Cancelled once writing has begun: no read back to wait for, report what was sent.
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    try
+                    {
+                        await ReadBackAsync(changes, cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && sent > 0)
+                    {
+                        changes.Notes.Add(sent == total
+                            ? $"The request was cancelled: all {total} changes were sent; the confirmation read was cancelled, " +
+                              "so check get_training."
+                            : $"The request was cancelled: {sent} of {total} changes were sent; the confirmation read was " +
+                              "cancelled, so check get_training.");
+                    }
+                }
+
+                if (cancellationToken.IsCancellationRequested && sent > 0)
+                {
+                    CancelledWrites.Log(logger, "set_training", [$"{sent} of {total} changes sent"], changes.Notes);
+                }
             }
 
             return Result.Ok(changes);
@@ -242,7 +265,9 @@ public class TrainingService(ITrainingGameClient gameClient) : ITrainingService
     }
 
     // One change at a time; the first the game refuses or doesn't answer stops the rest, which the read back then shows.
-    private async Task SendAsync(TrainingChanges changes, CancellationToken cancellationToken)
+    // A cancelled request stops between changes too: the one being sent finishes (the game bounds it with its own
+    // timeout, 60 s by default; the API's one-request lock can stay held ~65 s after a cancel), so no property is left half written. Cancelled before the first, it just cancels.
+    private async Task<(int Sent, int Total)> SendAsync(TrainingChanges changes, CancellationToken cancellationToken)
     {
         var sends = new List<(string What, Func<Task> Send)>();
 
@@ -250,33 +275,49 @@ public class TrainingService(ITrainingGameClient gameClient) : ITrainingService
         {
             if (player.Focus?.To is { } focus)
             {
-                sends.Add(($"{player.Name}'s focus", () => gameClient.SetFocusAsync(player.PlayerId, focus.Id, cancellationToken)));
+                sends.Add(($"{player.Name}'s focus", () => gameClient.SetFocusAsync(player.PlayerId, focus.Id, CancellationToken.None)));
             }
 
             if (player.Intensity?.To is { } intensity)
             {
-                sends.Add(($"{player.Name}'s intensity", () => gameClient.SetIntensityAsync(player.PlayerId, intensity.Id, cancellationToken)));
+                sends.Add(($"{player.Name}'s intensity", () => gameClient.SetIntensityAsync(player.PlayerId, intensity.Id, CancellationToken.None)));
             }
         }
 
         foreach (var session in changes.Sessions)
         {
             sends.Add(($"{session.Date} slot {session.Slot}", () => gameClient.SetSessionAsync(
-                session.Date, session.Slot, (int)session.Change.From!.Id, (int)session.Change.To!.Id, cancellationToken)));
+                session.Date, session.Slot, (int)session.Change.From!.Id, (int)session.Change.To!.Id, CancellationToken.None)));
         }
+
+        var sent = 0;
 
         foreach (var (what, send) in sends)
         {
+            if (sent == 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            else if (cancellationToken.IsCancellationRequested)
+            {
+                changes.Notes.Add($"The request was cancelled after {sent} of {sends.Count} changes were sent; the rest weren't: " +
+                                  "check get_training before trying again.");
+                return (sent, sends.Count);
+            }
+
             try
             {
                 await send();
+                sent++;
             }
             catch (Exception exception) when (exception is GameRejectedException or GameUnavailableException)
             {
                 changes.Notes.Add($"The game didn't take {what} ({exception.Message}); nothing after it was sent.");
-                return;
+                return (sent, sends.Count);
             }
         }
+
+        return (sent, sends.Count);
     }
 
     private async Task ReadBackAsync(TrainingChanges changes, CancellationToken cancellationToken)

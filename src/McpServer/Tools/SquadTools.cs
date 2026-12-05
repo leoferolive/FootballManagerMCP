@@ -36,7 +36,8 @@ public static class SquadTools
                      "minutes, goals, assists, xG, non-penalty xG, xG overperformance (goals minus xG; below zero means " +
                      "finishing below the chances' worth), xG per shot (chance quality), xA, shots per 90, shots on " +
                      "target, key passes, chances created and pass completion.")]
-        bool includeStats = false)
+        bool includeStats = false,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
@@ -44,7 +45,7 @@ public static class SquadTools
                     $"&includeHidden={includeHidden.ToString().ToLowerInvariant()}" +
                     $"&includeStats={includeStats.ToString().ToLowerInvariant()}";
 
-        var response = await http.GetAsync($"/api/v1/squad?{query}");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync($"/api/v1/squad?{query}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 }
