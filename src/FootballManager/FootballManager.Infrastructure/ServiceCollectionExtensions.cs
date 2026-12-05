@@ -32,6 +32,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<SearchPositions>();
         services.AddSingleton<SearchedRecords>();
         services.AddSingleton<CompetitionPlaces>();
+        services.AddSingleton<ResolvedIdsCache>();
+        services.AddScoped<GameIds>();
+        services.AddScoped<IGameIdsClient>(provider => provider.GetRequiredService<GameIds>());
         services.AddScoped<GameVocabulary>();
         services.AddScoped<TeamInstructionReader>();
         services.AddScoped<ISquadGameClient, SquadBridgeClient>();

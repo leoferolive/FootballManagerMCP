@@ -15,6 +15,8 @@ public static class StatusTools
                  "would be accepted (writes.allowed, with writes.reason), and which game versions MCPFM has been " +
                  "tested on (compatibility), with warnings to pass on to the user. If writes.allowed is false, don't " +
                  "propose changes; if compatibility.writesTested is false, warn the user before applying any. " +
+                 "compatibility.ids says whether the ids MCPFM sends match the game's own names (ok, divergent or " +
+                 "unverified, with compatibility.idProblems): if it isn't ok, tell the user before applying changes. " +
                  "plugin.reachable null means the game was busy with another request and wasn't asked: call " +
                  "again shortly. Never fails because of the game (closed, no save, busy): it answers with what it knows, and " +
                  "parts it couldn't read are left out. It returns an error only when the MCPFM API itself isn't " +

@@ -12,7 +12,7 @@ namespace FootballManager.Infrastructure.Clients;
 // Reads the training calendar and the training squad's own training, and changes them as the game's screens do: a
 // player's focus and intensity through his dropdowns' events (the game's own rows as their data), a session through the
 // calendar card's edit: begin, pick the session, confirm the new one, commit the week.
-internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary vocabulary) : ITrainingGameClient
+internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary vocabulary, GameIds gameIds) : ITrainingGameClient
 {
     private const string Selector = "PropertyValue";
 
@@ -59,12 +59,13 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
         };
     }
 
-    public Task SetFocusAsync(int playerId, long focus, CancellationToken cancellationToken = default)
+    public async Task SetFocusAsync(int playerId, long focus, CancellationToken cancellationToken = default)
     {
+        var focusTypeField = (await gameIds.GetAsync(cancellationToken)).FocusTypeField;
         // The player's focus record with the new row, field by field in the game's order.
         var data = new Dictionary<string, string>();
 
-        foreach (var (field, source) in TrainingConstants.FocusFields)
+        foreach (var (field, source) in TrainingConstants.FocusFields(focusTypeField))
         {
             data[field] = $"@{TrainingConstants.FocusRecord}.{source}";
         }
@@ -72,7 +73,7 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
         data[TrainingConstants.FocusRowField] = $"@{TrainingConstants.FocusRows}[{Selector}={focus}].RowData";
         data[TrainingConstants.FocusChoicesField] = $"@{TrainingConstants.FocusRecord}.{TrainingConstants.FocusChoicesField}";
 
-        return bridge.WriteAsync<JsonElement>(
+        await bridge.WriteAsync<JsonElement>(
             OnPlayerTraining(playerId).ToWrite("/native",
                 ("event", TrainingConstants.FocusEvent),
                 ("data", JsonSerializer.Serialize(data)),
@@ -94,6 +95,7 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
     {
         // The card carries the day's own date, taken from the week that holds it.
         var weeks = (await CalendarAsync(cancellationToken)).Weeks ?? [];
+        var cardDate = (await gameIds.GetAsync(cancellationToken)).CardDateField;
         var day = weeks.SelectMany((week, index) => week.Days().Select(d => (Week: index, d.Name, d.Day)))
             .FirstOrDefault(d => d.Day?.Date == date);
 
@@ -104,7 +106,7 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
 
         var card = JsonSerializer.Serialize(new Dictionary<string, object>
         {
-            [TrainingConstants.CardDate] = $"@{TrainingConstants.Weeks}[{day.Week}].{day.Name}.Date",
+            [cardDate] = $"@{TrainingConstants.Weeks}[{day.Week}].{day.Name}.Date",
             ["SessionIndex"] = $"u:{slot}",
             ["SessionType"] = current
         });

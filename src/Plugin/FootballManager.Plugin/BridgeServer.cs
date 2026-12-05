@@ -83,7 +83,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
             else if (route is null)
             {
                 reply = Reply.Text(404, "Unknown endpoint. Try /status, /ui, /find?text=, /table, /catalog?set=property|reference|context, "
-                    + "/bindings?path=&depth=, /schema?type=person|team|club, /names?ids=, /instructions, /player-instructions, "
+                    + "/bindings?path=&depth=, /schema?type=person|team|club, /names?ids=, /ids?set=property|reference|context&names=, /instructions, /player-instructions, "
                     + "/enums?types=FM.UI.InPossessionRole,..., /squad?props=, "
                     + "/player?index=&props=, or /get?root=Human&props= with optional base=, list=, itemAs=, index=, "
                     + "skip=&take= (a page of the list; the answer's total is the whole list's), "
@@ -192,6 +192,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         "/names" => Text(() => Data.Json.Serialize(IdentifierCatalog.NamesOf(query["ids"])), "application/json; charset=utf-8"),
         "/instructions" => Text(() => Data.Json.Serialize(TeamInstructionCatalog.Describe()), "application/json; charset=utf-8"),
         "/player-instructions" => Text(() => Data.Json.Serialize(PlayerInstructionCatalog.Describe()), "application/json; charset=utf-8"),
+        "/ids" => Text(() => Data.Json.Serialize(FieldIds.Describe(query["set"], query["names"])), "application/json; charset=utf-8"),
         "/enums" => Text(() => Data.Json.Serialize(EnumCatalog.Describe(query["types"])), "application/json; charset=utf-8"),
         "/get" => Json(() => DataQueries.RunAsync(GetQuery(query), AnswerTimeout(query), query["debug"] == "true")),
         "/set" => Json(() => SetAsync(query)),
