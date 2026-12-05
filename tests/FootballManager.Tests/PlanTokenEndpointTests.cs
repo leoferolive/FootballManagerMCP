@@ -32,11 +32,16 @@ public sealed class PlanTokenEndpointTests
         {
             Status.ReadAsync(default).ReturnsForAnyArgs(_ => ThrowOnStateRead
                 ? throw new InvalidOperationException("an answer that isn't what it should be")
-                : Task.FromResult(new GameReadings { Date = Date is null ? null : DateOnly.Parse(Date) }));
+                : Task.FromResult(new GameReadings
+                {
+                    Date = Date is null ? null : DateOnly.Parse(Date),
+                    Save = new SaveStatus { Loaded = true, Name = SaveName, IsInvestigationSave = InvestigationSave },
+                    Team = "Ituano"
+                }));
             Tactic.GetTacticAsync(default).ReturnsForAnyArgs(_ => Task.FromResult(CurrentTactic));
             Training.GetTrainingAsync(default).ReturnsForAnyArgs(_ => Task.FromResult(CurrentTraining));
-            Trials.OfferAsync(default!, default, default, default, default).ReturnsForAnyArgs(call => Answer(call.ArgAt<bool>(3), call.ArgAt<Func<IReadOnlyList<int>, bool>?>(5)));
-            Trials.EndAsync(default!, default, default, default).ReturnsForAnyArgs(call => Answer(call.ArgAt<bool>(2), call.ArgAt<Func<IReadOnlyList<int>, bool>?>(4)));
+            Trials.OfferAsync(default!, default, default, default, default).ReturnsForAnyArgs(call => Answer(call.ArgAt<bool>(3), call.ArgAt<Func<IReadOnlyList<PlannedPlayer>, bool>?>(5)));
+            Trials.EndAsync(default!, default, default, default).ReturnsForAnyArgs(call => Answer(call.ArgAt<bool>(2), call.ArgAt<Func<IReadOnlyList<PlannedPlayer>, bool>?>(4)));
             Tactics.SetTacticAsync(default!, default, default).ReturnsForAnyArgs(call => Result.Ok(new TacticEdit
             {
                 Slot = 2,
@@ -70,6 +75,12 @@ public sealed class PlanTokenEndpointTests
 
         public string? Date { get; set; } = "2026-10-06";
         public int PlannedPlayers { get; set; } = 2;
+        public string SaveName { get; set; } = "Ituano - FM27";
+        public bool InvestigationSave { get; set; }
+
+        // What the plan does to each player, and what it would do once applied (when the game moved on since).
+        public PlayerMenuAction PlannedAction { get; set; } = PlayerMenuAction.WithdrawOffer;
+        public PlayerMenuAction? ApplyAction { get; set; }
 
         // The ids the plan covers when it is applied, when the squad has moved since the dry run.
         public int ApplyIdOffset { get; set; }
@@ -93,11 +104,12 @@ public sealed class PlanTokenEndpointTests
         public ITrainingService TrainingService { get; } = Substitute.For<ITrainingService>();
         public HttpClient Client { get; }
 
-        private Result<TrialChanges> Answer(bool applied, Func<IReadOnlyList<int>, bool>? planMatches)
+        private Result<TrialChanges> Answer(bool applied, Func<IReadOnlyList<PlannedPlayer>, bool>? planMatches)
         {
-            var ids = Enumerable.Range(1 + (applied ? ApplyIdOffset : 0), PlannedPlayers).ToList();
+            var action = applied ? ApplyAction ?? PlannedAction : PlannedAction;
+            var steps = Enumerable.Range(1 + (applied ? ApplyIdOffset : 0), PlannedPlayers).Select(id => new PlannedPlayer(id, action)).ToList();
 
-            if (applied && planMatches is not null && !planMatches(ids))
+            if (applied && planMatches is not null && !planMatches(steps))
             {
                 return Result.Fail<TrialChanges>(new FootballManager.Application.ResultErrors.PlanChangedError("The players changed."));
             }
@@ -114,7 +126,7 @@ public sealed class PlanTokenEndpointTests
         {
             Applied = applied,
             Players = Enumerable.Range(1 + (applied ? offset : 0), PlannedPlayers)
-                .Select(id => new PlayerScoutingChange { Applied = applied, PlayerId = id, PlayerName = $"P{id}", Choice = "x" }).ToList()
+                .Select(id => new PlayerScoutingChange { Applied = applied, PlayerId = id, PlayerName = $"P{id}", Choice = "x", Action = PlannedAction }).ToList()
         };
 
         public async Task<(HttpStatusCode Status, JsonElement Body)> PostAsync(string url, object body)
@@ -150,7 +162,7 @@ public sealed class PlanTokenEndpointTests
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.False(applied.TryGetProperty("planToken", out _));
-        await rig.Trials.Received(1).OfferAsync(Arg.Any<IReadOnlyList<int>>(), 2, 2, true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<int>, bool>?>());
+        await rig.Trials.Received(1).OfferAsync(Arg.Any<IReadOnlyList<int>>(), 2, 2, true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<PlannedPlayer>, bool>?>());
     }
 
     [Fact]
@@ -166,7 +178,7 @@ public sealed class PlanTokenEndpointTests
 
         Assert.Equal(HttpStatusCode.Conflict, status);
         Assert.Contains("already used", Detail(problem));
-        await rig.Trials.Received(1).OfferAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<int>(), Arg.Any<int?>(), true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<int>, bool>?>());
+        await rig.Trials.Received(1).OfferAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<int>(), Arg.Any<int?>(), true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<PlannedPlayer>, bool>?>());
     }
 
     [Fact]
@@ -178,7 +190,7 @@ public sealed class PlanTokenEndpointTests
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Contains("dry run", problem.GetProperty("errors").GetProperty("planToken")[0].GetString());
-        await rig.Trials.DidNotReceive().OfferAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<int>(), Arg.Any<int?>(), true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<int>, bool>?>());
+        await rig.Trials.DidNotReceive().OfferAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<int>(), Arg.Any<int?>(), true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<PlannedPlayer>, bool>?>());
     }
 
     [Fact]
@@ -203,7 +215,7 @@ public sealed class PlanTokenEndpointTests
 
         Assert.Equal(HttpStatusCode.Conflict, status);
         Assert.Contains("request differs", Detail(problem));
-        await rig.Trials.DidNotReceive().OfferAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<int>(), Arg.Any<int?>(), true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<int>, bool>?>());
+        await rig.Trials.DidNotReceive().OfferAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<int>(), Arg.Any<int?>(), true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<PlannedPlayer>, bool>?>());
 
         Assert.Equal(HttpStatusCode.OK, (await rig.PostAsync(url, new { playerIds = new[] { 1, 2 }, weeks = 2 })).Status);
     }
@@ -279,7 +291,7 @@ public sealed class PlanTokenEndpointTests
             new { playerIds = new[] { 1, 2 }, weeks = 2 });
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
-        await rig.Trials.DidNotReceive().OfferAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<int>(), Arg.Any<int?>(), true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<int>, bool>?>());
+        await rig.Trials.DidNotReceive().OfferAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<int>(), Arg.Any<int?>(), true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<PlannedPlayer>, bool>?>());
     }
 
     [Fact]
@@ -289,7 +301,7 @@ public sealed class PlanTokenEndpointTests
 
         var (status, _) = await rig.PostAsync("/api/v1/trials?apply=true", new { playerIds = new[] { 1, 2 }, weeks = 2, expectedPlayers = 2 });
         Assert.Equal(HttpStatusCode.OK, status);
-        await rig.Trials.Received(1).OfferAsync(Arg.Any<IReadOnlyList<int>>(), 2, 2, true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<int>, bool>?>());
+        await rig.Trials.Received(1).OfferAsync(Arg.Any<IReadOnlyList<int>>(), 2, 2, true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<PlannedPlayer>, bool>?>());
 
         var (_, dry) = await rig.PostAsync("/api/v1/trials", new { playerIds = new[] { 1, 2 }, weeks = 2 });
         var (changed, _) = await rig.PostAsync($"/api/v1/trials?apply=true&planToken={Uri.EscapeDataString(TokenOf(dry))}",
@@ -308,10 +320,42 @@ public sealed class PlanTokenEndpointTests
 
         Assert.Equal(HttpStatusCode.Conflict, status);
         Assert.Contains("expectedPlayers (3) differs from the 2", Detail(problem));
-        await rig.Trials.DidNotReceive().OfferAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<int>(), Arg.Any<int?>(), true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<int>, bool>?>());
+        await rig.Trials.DidNotReceive().OfferAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<int>(), Arg.Any<int?>(), true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<PlannedPlayer>, bool>?>());
 
         // The right count (or none) still applies the plan shown.
         Assert.Equal(HttpStatusCode.OK, (await rig.PostAsync(url, new { playerIds = new[] { 1, 2 }, weeks = 2, expectedPlayers = 2 })).Status);
+    }
+
+    [Fact]
+    public async Task Another_save_loaded_on_the_same_date_is_a_409()
+    {
+        await using var rig = new Rig { InvestigationSave = true, SaveName = "Investigation" };
+        var (_, dry) = await rig.PostAsync("/api/v1/trials", new { playerIds = new[] { 1, 2 }, weeks = 2 });
+        rig.InvestigationSave = false;
+        rig.SaveName = "Ituano - FM27";
+
+        var (status, problem) = await rig.PostAsync($"/api/v1/trials?apply=true&planToken={Uri.EscapeDataString(TokenOf(dry))}",
+            new { playerIds = new[] { 1, 2 }, weeks = 2 });
+
+        Assert.Equal(HttpStatusCode.Conflict, status);
+        Assert.Contains("Another save", Detail(problem));
+        await rig.Trials.DidNotReceive().OfferAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<int>(), Arg.Any<int?>(), true, Arg.Any<CancellationToken>(), Arg.Any<Func<IReadOnlyList<PlannedPlayer>, bool>?>());
+    }
+
+    [Fact]
+    public async Task The_same_players_planned_for_another_action_at_apply_are_a_409()
+    {
+        await using var rig = new Rig();
+        var (_, dry) = await rig.PostAsync("/api/v1/trials/end", new { playerIds = new[] { 1, 2 } });
+
+        // A trial offer the dry run would withdraw was accepted since: applying would end a trial instead.
+        rig.ApplyAction = PlayerMenuAction.EndTrial;
+
+        var (status, problem) = await rig.PostAsync($"/api/v1/trials/end?apply=true&planToken={Uri.EscapeDataString(TokenOf(dry))}",
+            new { playerIds = new[] { 1, 2 } });
+
+        Assert.Equal(HttpStatusCode.Conflict, status);
+        Assert.Contains("no longer matches", problem.GetProperty("title").GetString());
     }
 
     [Fact]

@@ -33,10 +33,10 @@ public interface IScoutingEditingService
     /// Needed to apply: how many players the dry run listed, as the user agreed to it. Nothing is sent when the plan no
     /// longer has that many.
     /// </param>
-    /// <param name="planMatches">As for <see cref="ITrialsService.OfferAsync"/>: the planned players' ids against the dry run's.</param>
+    /// <param name="planMatches">As for <see cref="ITrialsService.OfferAsync"/>: the planned players (ids and actions) against the dry run's.</param>
     Task<Result<TeamScoutingChange>> ScoutTeamAsync(
         int teamId, string? scout, ScoutingDuration duration, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default,
-        Func<IReadOnlyList<int>, bool>? planMatches = null);
+        Func<IReadOnlyList<PlannedPlayer>, bool>? planMatches = null);
 
     /// <summary>Makes a new shortlist by name, only when <paramref name="apply"/> is set.</summary>
     Task<Result<ShortlistCreation>> CreateShortlistAsync(string name, bool apply, CancellationToken cancellationToken = default);
@@ -157,7 +157,7 @@ public class ScoutingEditingService(
     // run showed: the user agrees to that many assignments, not to whatever the squad holds by then.
     public async Task<Result<TeamScoutingChange>> ScoutTeamAsync(
         int teamId, string? scout, ScoutingDuration duration, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default,
-        Func<IReadOnlyList<int>, bool>? planMatches = null)
+        Func<IReadOnlyList<PlannedPlayer>, bool>? planMatches = null)
     {
         if (apply && expectedPlayers is null)
         {
@@ -238,7 +238,7 @@ public class ScoutingEditingService(
 
             if (apply)
             {
-                if (planMatches is not null && !planMatches(planned.Select(item => item.Player.Id).ToList()))
+                if (planMatches is not null && !planMatches(planned.Select(item => new PlannedPlayer(item.Player.Id, PlayerMenuAction.AssignScout)).ToList()))
                 {
                     return Result.Fail<TeamScoutingChange>(new PlanChangedError(PlanChangedError.PlayersMessage));
                 }

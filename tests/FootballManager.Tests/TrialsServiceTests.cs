@@ -84,7 +84,7 @@ public class TrialsServiceTests
         Offered(1, PlayerMenuAction.OfferTrial);
         TrialMenu(1);
 
-        var result = await _trials.OfferAsync([1], weeks: 2, expectedPlayers: 1, apply: true, planMatches: ids => ids.SequenceEqual([2]));
+        var result = await _trials.OfferAsync([1], weeks: 2, expectedPlayers: 1, apply: true, planMatches: steps => steps.SequenceEqual([new PlannedPlayer(2, PlayerMenuAction.OfferTrial)]));
 
         Assert.True(result.HasError<PlanChangedError>());
         await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);

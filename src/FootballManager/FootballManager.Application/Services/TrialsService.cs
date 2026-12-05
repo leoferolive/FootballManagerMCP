@@ -19,12 +19,12 @@ public interface ITrialsService
     /// longer has that many.
     /// </param>
     /// <param name="planMatches">
-    /// With a plan token: tells whether the players planned now (their ids) are the ones the dry run showed; when not,
+    /// With a plan token: tells whether the players planned now (their ids and actions) are the ones the dry run showed; when not,
     /// nothing is sent and the result fails with <see cref="PlanChangedError"/>.
     /// </param>
     Task<Result<TrialChanges>> OfferAsync(
         IReadOnlyList<int> playerIds, int weeks, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default,
-        Func<IReadOnlyList<int>, bool>? planMatches = null);
+        Func<IReadOnlyList<PlannedPlayer>, bool>? planMatches = null);
 
     /// <summary>
     /// Ends the trial of each player on trial at the user's club, and withdraws the offer to each player who hasn't
@@ -33,7 +33,7 @@ public interface ITrialsService
     /// <param name="expectedPlayers">As for <see cref="OfferAsync"/>.</param>
     Task<Result<TrialChanges>> EndAsync(
         IReadOnlyList<int> playerIds, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default,
-        Func<IReadOnlyList<int>, bool>? planMatches = null);
+        Func<IReadOnlyList<PlannedPlayer>, bool>? planMatches = null);
 }
 
 // Trials go through each player's menu: the game builds it for him and offers only what fits where he stands, a trial
@@ -57,7 +57,7 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
 
     public Task<Result<TrialChanges>> OfferAsync(
         IReadOnlyList<int> playerIds, int weeks, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default,
-        Func<IReadOnlyList<int>, bool>? planMatches = null)
+        Func<IReadOnlyList<PlannedPlayer>, bool>? planMatches = null)
     {
         return ChangeAsync(playerIds, weeks, expectedPlayers, apply,
             player => PlanOfferAsync(player, weeks, cancellationToken),
@@ -67,7 +67,7 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
 
     public Task<Result<TrialChanges>> EndAsync(
         IReadOnlyList<int> playerIds, int? expectedPlayers, bool apply, CancellationToken cancellationToken = default,
-        Func<IReadOnlyList<int>, bool>? planMatches = null)
+        Func<IReadOnlyList<PlannedPlayer>, bool>? planMatches = null)
     {
         return ChangeAsync(playerIds, null, expectedPlayers, apply,
             player => PlanEndAsync(player, cancellationToken),
@@ -85,7 +85,7 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
         Func<TrialState, bool> reached,
         string done,
         CancellationToken cancellationToken,
-        Func<IReadOnlyList<int>, bool>? planMatches)
+        Func<IReadOnlyList<PlannedPlayer>, bool>? planMatches)
     {
         var ids = playerIds.Distinct().ToList();
         var errors = Check(ids, weeks, expectedPlayers, apply);
@@ -139,7 +139,7 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
 
             if (apply)
             {
-                if (planMatches is not null && !planMatches(planned.Select(item => item.Player.Id).ToList()))
+                if (planMatches is not null && !planMatches(planned.Select(item => new PlannedPlayer(item.Player.Id, item.Action)).ToList()))
                 {
                     return Result.Fail<TrialChanges>(new PlanChangedError(PlanChangedError.PlayersMessage));
                 }

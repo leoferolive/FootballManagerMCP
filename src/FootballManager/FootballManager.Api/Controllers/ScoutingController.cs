@@ -185,7 +185,7 @@ public class ScoutingController(
         return result.ToGetResult<TeamScoutingChange, TeamScoutingChangeResponse>(c =>
         {
             var response = c.Adapt<TeamScoutingChangeResponse>();
-            return plan.Stamp(response, apply, response.Counts, c.Players.Select(player => player.PlayerId));
+            return plan.Stamp(response, apply, response.Counts, c.Players.Select(player => new PlannedPlayer(player.PlayerId, player.Action)));
         });
     }
 

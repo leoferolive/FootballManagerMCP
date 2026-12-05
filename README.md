@@ -251,7 +251,8 @@ O repositório também traz duas **skills** para o Claude, que conduzem o modelo
   mesmos argumentos. É a API que confere, por isso vale igual para o Claude Code e o Claude Desktop, cada um com o seu
   processo MCP. O token é assinado (HMAC-SHA256) com uma chave gerada quando a API inicia e cobre: a ferramenta, o
   pedido normalizado (argumentos e ids da rota, com chaves em ordem e sem campos nulos; `apply`, `planToken` e
-  `expectedPlayers` ficam de fora) e o estado do jogo na hora da simulação: a **data do jogo** em todas as ferramentas,
+  `expectedPlayers` ficam de fora) e o estado do jogo na hora da simulação: a **carreira carregada** (nome do save, se é o save de investigação, e o
+  time) e a **data do jogo** em todas as ferramentas,
   mais um retrato da **tática em edição** (slot ativo, estilo, mentalidade, instruções, formações, escalação, banco e
   elenco) no `set_tactic` e do **treino** (agenda das sessões e o treino individual de cada jogador, sem notas nem
   carga; a intensidade automática também fica de fora, porque o jogo a recalcula) no `set_training`. As instruções
@@ -265,9 +266,10 @@ O repositório também traz duas **skills** para o Claude, que conduzem o modelo
   usado, mesmo que tenha falhado ou sido cancelado"), e o caminho é conferir o jogo e simular de novo. O token prova que o que foi aplicado é o que foi
   mostrado; **não é o seu consentimento**, que continua sendo só seu. Ele complementa a data da escrita
   (`expectDate`, abaixo) e substitui o `expectedPlayers` do `scout_team`, `offer_trials` e `end_trials`: a contagem e
-  uma impressão dos ids dos jogadores planejados, tirados da simulação, viajam no token. Quem vale é o token: um
+  uma impressão dos jogadores planejados e da ação planejada para cada um (oferecer teste, retirar a oferta, encerrar o
+  teste, mandar observar), tirados da simulação, viajam no token. Quem vale é o token: um
   `expectedPlayers` enviado que difira da contagem do token dá 409 (antes de gastá-lo), e se os jogadores que o jogo
-  planeja no apply não forem os da simulação, nada é enviado e a resposta é 409. `scout_player`, `shortlist_player`,
+  planeja no apply, ou a ação para algum deles, não forem os da simulação, nada é enviado e a resposta é 409. `scout_player`, `shortlist_player`,
   `create_shortlist`, `create_recruitment_focus`, `remove_recruitment_focus` e `run_player_search` dependem só da data
   mais o pedido (o alvo está fixo no pedido, e os serviços já pulam o que está feito). Para voltar ao comportamento
   anterior (aplicar sem token, só com `expectedPlayers` nas três ferramentas acima), use `PlanTokens__Required=false`;

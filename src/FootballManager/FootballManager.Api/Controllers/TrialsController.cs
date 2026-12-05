@@ -40,7 +40,7 @@ public class TrialsController(ITrialsService trialsService, PlanGuard plans) : C
         return result.ToGetResult<TrialChanges, TrialChangesResponse>(c =>
         {
             var response = c.Adapt<TrialChangesResponse>();
-            return plan.Stamp(response, apply, response.Counts, c.Players.Select(player => player.PlayerId));
+            return plan.Stamp(response, apply, response.Counts, c.Players.Select(player => new PlannedPlayer(player.PlayerId, player.Action)));
         });
     }
 
@@ -69,7 +69,7 @@ public class TrialsController(ITrialsService trialsService, PlanGuard plans) : C
         return result.ToGetResult<TrialChanges, TrialChangesResponse>(c =>
         {
             var response = c.Adapt<TrialChangesResponse>();
-            return plan.Stamp(response, apply, response.Counts, c.Players.Select(player => player.PlayerId));
+            return plan.Stamp(response, apply, response.Counts, c.Players.Select(player => new PlannedPlayer(player.PlayerId, player.Action)));
         });
     }
 }

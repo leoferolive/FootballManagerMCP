@@ -71,6 +71,20 @@ public class PlanTokenServiceTests
     }
 
     [Fact]
+    public void A_token_made_in_one_career_is_refused_in_another_on_the_same_date()
+    {
+        var service = Create();
+        var issued = service.Issue("create_recruitment_focus", "abc", new PlanState("2026-10-06", Career: "investigation"), null);
+
+        var other = service.Redeem(issued.Token, "create_recruitment_focus", "abc", new PlanState("2026-10-06", Career: "career"));
+        Assert.Equal(PlanTokenStatus.StateChanged, other.Status);
+        Assert.Contains("Another save", other.Message);
+
+        // Not used up: back in the save it was made in, the plan still applies.
+        Assert.True(service.Redeem(issued.Token, "create_recruitment_focus", "abc", new PlanState("2026-10-06", Career: "investigation")).Accepted);
+    }
+
+    [Fact]
     public void A_token_belongs_to_its_tool()
     {
         var service = Create();

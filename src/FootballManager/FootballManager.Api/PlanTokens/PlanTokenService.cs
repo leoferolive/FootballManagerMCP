@@ -6,11 +6,18 @@ using Microsoft.Extensions.Options;
 
 namespace FootballManager.Api.PlanTokens;
 
-/// <summary>What the game held when a plan was made: today's date, and for some tools a fingerprint of what they edit.</summary>
+/// <summary>
+/// What the game held when a plan was made: the career loaded, today's date, and for some tools a fingerprint of what
+/// they edit.
+/// </summary>
 /// <param name="Date">The game's date, yyyy-MM-dd.</param>
 /// <param name="Detail">A hash of the state the plan reads beyond the date, or null when the date is all there is.</param>
 /// <param name="Label">What <paramref name="Detail"/> covers, for the message when it changed ("the active tactic").</param>
-public sealed record PlanState(string Date, string? Detail = null, string? Label = null);
+/// <param name="Career">
+/// A hash of the career loaded (the save's name, whether it's the investigation save, and the team managed), so a
+/// plan made in one save can't be applied in another that happens to be on the same date.
+/// </param>
+public sealed record PlanState(string Date, string? Detail = null, string? Label = null, string? Career = null);
 
 /// <summary>An issued token and when it stops being accepted.</summary>
 public sealed record IssuedPlanToken(string Token, DateTimeOffset ExpiresAt);
@@ -67,6 +74,7 @@ public sealed class PlanTokenService(IOptions<PlanTokenOptions> options, TimePro
             Id = Guid.NewGuid().ToString("N"),
             Tool = tool,
             Request = request,
+            Career = state.Career,
             Date = state.Date,
             Detail = state.Detail,
             Label = state.Label,
@@ -117,6 +125,13 @@ public sealed class PlanTokenService(IOptions<PlanTokenOptions> options, TimePro
             return new PlanTokenVerdict(PlanTokenStatus.RequestChanged,
                 "The request differs from the one the dry run planned (apply and planToken aside, every argument must be the same). " +
                 "Nothing was changed. Run the dry run again with these arguments and show the user the new plan.");
+        }
+
+        if (!string.Equals(payload.Career, state.Career, StringComparison.Ordinal))
+        {
+            return new PlanTokenVerdict(PlanTokenStatus.StateChanged,
+                "Another save (or team) is loaded in the game than the one the dry run planned in. Nothing was changed. " +
+                "Check get_game_status, then run the dry run again in the save the user means and show them the new plan.");
         }
 
         if (!string.Equals(payload.Date, state.Date, StringComparison.Ordinal))
@@ -219,6 +234,7 @@ public sealed class PlanTokenService(IOptions<PlanTokenOptions> options, TimePro
         public string Id { get; set; } = string.Empty;
         public string Tool { get; set; } = string.Empty;
         public string Request { get; set; } = string.Empty;
+        public string? Career { get; set; }
         public string Date { get; set; } = string.Empty;
         public string? Detail { get; set; }
         public string? Label { get; set; }

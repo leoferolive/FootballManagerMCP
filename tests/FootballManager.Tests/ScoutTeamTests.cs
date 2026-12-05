@@ -67,7 +67,7 @@ public class ScoutTeamTests
         });
         _editor.GetMenuAsync(Arg.Any<int>(), PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns(AnyScoutMenu());
 
-        var result = await _editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: 1, apply: true, planMatches: ids => ids.SequenceEqual([11]));
+        var result = await _editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: 1, apply: true, planMatches: steps => steps.SequenceEqual([new PlannedPlayer(11, PlayerMenuAction.AssignScout)]));
 
         Assert.True(result.HasError<PlanChangedError>());
         await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);

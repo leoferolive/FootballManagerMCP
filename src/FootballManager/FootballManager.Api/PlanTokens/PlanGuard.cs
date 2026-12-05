@@ -2,6 +2,7 @@ using System.Globalization;
 using FootballManager.Api.Responses.Writes;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
+using FootballManager.Domain.Scouting;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 
@@ -125,11 +126,14 @@ public sealed class PlanGuard(
 
         var day = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+        // The career: two saves can be on the same date (a copy, or the investigation save beside the user's own).
+        var career = PlanRequest.HashOf(new { readings.Save?.Name, readings.Save?.IsInvestigationSave, readings.Team });
+
         return scope switch
         {
-            PlanScope.Tactic => new PlanState(day, PlanRequest.HashOf(await tactics.GetTacticAsync(cancellationToken)), "the tactic being edited (its slot, settings, lineup, bench or squad)"),
-            PlanScope.Training => new PlanState(day, PlanRequest.HashOf(await TrainingFingerprintAsync(cancellationToken)), "the training schedule or a player's own training"),
-            _ => new PlanState(day)
+            PlanScope.Tactic => new PlanState(day, PlanRequest.HashOf(await tactics.GetTacticAsync(cancellationToken)), "the tactic being edited (its slot, settings, lineup, bench or squad)", career),
+            PlanScope.Training => new PlanState(day, PlanRequest.HashOf(await TrainingFingerprintAsync(cancellationToken)), "the training schedule or a player's own training", career),
+            _ => new PlanState(day, Career: career)
         };
     }
 
@@ -193,20 +197,24 @@ public sealed class PlanOpening
     /// <summary>For tools that count players: the count the dry run's plan had, which the apply agrees to.</summary>
     public int? Count { get; }
 
-    /// <summary>A key for the players a plan covers (their ids, in any order), kept in the token.</summary>
-    public static string KeyOf(IEnumerable<int> playerIds) => PlanRequest.HashOf(playerIds.Order().ToList());
+    /// <summary>
+    /// A key for the steps a plan covers (each player's id and what would be done to him, in any order), kept in the
+    /// token: the same player planned for another action (his trial offer withdrawn, then his trial ended) is another plan.
+    /// </summary>
+    public static string KeyOf(IEnumerable<PlannedPlayer> steps) =>
+        PlanRequest.HashOf(steps.Select(step => $"{step.PlayerId}:{step.Action}").Order(StringComparer.Ordinal).ToList());
 
     /// <summary>
-    /// For the apply of a plan that covers players: whether the ones planned now are the ones the dry run showed. True
+    /// For the apply of a plan that covers players: whether the steps planned now are the ones the dry run showed. True
     /// when the token carries no such key (a token-less apply, or a tool that doesn't cover a list of players).
     /// </summary>
-    public bool PlayersMatch(IReadOnlyList<int> playerIds) => _plan is null || _plan == KeyOf(playerIds);
+    public bool PlayersMatch(IReadOnlyList<PlannedPlayer> steps) => _plan is null || _plan == KeyOf(steps);
 
     /// <summary>
     /// Adds the token to a dry run's answer, when there's something to apply: nothing is added to an apply, a plan that
     /// can't be applied (<paramref name="applicable"/> false) or a game that couldn't be fingerprinted.
     /// </summary>
-    public T Stamp<T>(T response, bool apply, bool applicable = true, int? count = null, IEnumerable<int>? playerIds = null)
+    public T Stamp<T>(T response, bool apply, bool applicable = true, int? count = null, IEnumerable<PlannedPlayer>? steps = null)
         where T : PlannedWriteResponse
     {
         if (apply || !applicable || _tokens is null || _state is null)
@@ -214,17 +222,17 @@ public sealed class PlanOpening
             return response;
         }
 
-        var issued = _tokens.Issue(_tool, _request, _state, count, playerIds is null ? null : KeyOf(playerIds));
+        var issued = _tokens.Issue(_tool, _request, _state, count, steps is null ? null : KeyOf(steps));
         response.PlanToken = issued.Token;
         response.PlanTokenExpiresAt = issued.ExpiresAt;
         return response;
     }
 
     /// <summary>For answers that count their steps: a token only when something is planned and nothing can't be done.</summary>
-    public T Stamp<T>(T response, bool apply, StepCountsResponse counts, IEnumerable<int>? playerIds = null)
+    public T Stamp<T>(T response, bool apply, StepCountsResponse counts, IEnumerable<PlannedPlayer>? steps = null)
         where T : PlannedWriteResponse
     {
-        return Stamp(response, apply, counts is { Planned: > 0, Failed: 0 }, counts.Planned, playerIds);
+        return Stamp(response, apply, counts is { Planned: > 0, Failed: 0 }, counts.Planned, steps);
     }
 }
 
