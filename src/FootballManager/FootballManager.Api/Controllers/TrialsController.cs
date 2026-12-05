@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using FootballManager.Api.Extensions;
+using FootballManager.Api.PlanTokens;
 using FootballManager.Api.Requests.Trials;
 using FootballManager.Api.Responses.Trials;
 using FootballManager.Application.Services;
@@ -13,33 +14,61 @@ namespace FootballManager.Api.Controllers;
 [ApiController]
 [ApiVersion(Versions.V1)]
 [Route("api/v{version:apiVersion}/[controller]")]
-public class TrialsController(ITrialsService trialsService) : ControllerBase
+public class TrialsController(ITrialsService trialsService, PlanGuard plans) : ControllerBase
 {
     /// <summary>
     /// Offers each player a trial at the user's club, of 1 to 4 weeks, through his own menu in the game; only with
-    /// apply=true and the dry run's count of players (expectedPlayers).
+    /// apply=true and the planToken of the dry run (its count of players, expectedPlayers, is then optional).
     /// </summary>
     [HttpPost]
     public async Task<Results<Ok<TrialChangesResponse>, ProblemHttpResult>> OfferAsync(
         [FromBody] OfferTrialsRequest request,
         [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await trialsService.OfferAsync(request.PlayerIds, request.Weeks, request.ExpectedPlayers, apply, cancellationToken);
-        return result.ToGetResult<TrialChanges, TrialChangesResponse>(c => c.Adapt<TrialChangesResponse>());
+        var plan = await plans.OpenAsync(PlanTools.OfferTrials, PlanScope.Date, apply, planToken, request, cancellationToken);
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
+        var result = await trialsService.OfferAsync(
+            request.PlayerIds, request.Weeks, request.ExpectedPlayers ?? plan.Count, apply, cancellationToken);
+
+        return result.ToGetResult<TrialChanges, TrialChangesResponse>(c =>
+        {
+            var response = c.Adapt<TrialChangesResponse>();
+            return plan.Stamp(response, apply, response.Counts);
+        });
     }
 
     /// <summary>
     /// Ends the trial of each player on trial at the club, and withdraws the offer to each player who hasn't answered
-    /// it yet, through his own menu in the game; only with apply=true and the dry run's count (expectedPlayers).
+    /// it yet, through his own menu in the game; only with apply=true and the planToken of the dry run (its count of
+    /// players, expectedPlayers, is then optional).
     /// </summary>
     [HttpPost("end")]
     public async Task<Results<Ok<TrialChangesResponse>, ProblemHttpResult>> EndAsync(
         [FromBody] EndTrialsRequest request,
         [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await trialsService.EndAsync(request.PlayerIds, request.ExpectedPlayers, apply, cancellationToken);
-        return result.ToGetResult<TrialChanges, TrialChangesResponse>(c => c.Adapt<TrialChangesResponse>());
+        var plan = await plans.OpenAsync(PlanTools.EndTrials, PlanScope.Date, apply, planToken, request, cancellationToken);
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
+        var result = await trialsService.EndAsync(request.PlayerIds, request.ExpectedPlayers ?? plan.Count, apply, cancellationToken);
+
+        return result.ToGetResult<TrialChanges, TrialChangesResponse>(c =>
+        {
+            var response = c.Adapt<TrialChangesResponse>();
+            return plan.Stamp(response, apply, response.Counts);
+        });
     }
 }

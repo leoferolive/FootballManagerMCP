@@ -1,6 +1,8 @@
+using FootballManager.Api.Responses.Writes;
+
 namespace FootballManager.Api.Responses.Scouting;
 
-public class ShortlistCreationResponse
+public class ShortlistCreationResponse : PlannedWriteResponse
 {
     public bool Applied { get; set; }
     public required string Name { get; set; }

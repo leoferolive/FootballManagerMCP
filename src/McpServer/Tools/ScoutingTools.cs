@@ -105,7 +105,7 @@ public static class ScoutingTools
                  "plan, changing nothing. Tell the user what their search held, and only call again with apply=true " +
                  "once they have agreed; the answer then has the search as the game holds it (its filters read back) " +
                  "and total, how many players it found (the game lists at most 10000). Read the players with " +
-                 "get_scouted_players, source 'search'. Refused while a match is being played.")]
+                 "get_scouted_players, source 'search'. Refused while a match is being played." + PlanTokenQuery.ApplyNote)]
     public static async Task<string> RunPlayerSearch(
         IHttpClientFactory httpFactory,
         [Description("One-click filters to switch on: TransferListed, ListedForLoan, OutOfContract (free agents), " +
@@ -135,12 +135,14 @@ public static class ScoutingTools
         [Description("False (the default) only checks and plans. True runs the search, replacing the user's filters: " +
                      "only once the user has agreed.")]
         bool apply = false,
+        [Description(PlanTokenQuery.ArgumentDescription)]
+        string? planToken = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PutAsJsonAsync(
-            $"/api/v1/scouting/search?apply={apply.ToString().ToLowerInvariant()}",
+            $"/api/v1/scouting/search?{PlanTokenQuery.Of(apply, planToken)}",
             new { quickFilters, minAge, maxAge, positions, positionFamiliarity, minScoutingGrade, interestType, interestLevel }, cancellationToken);
 
         return await response.ReadContentOrError(cancellationToken);
@@ -153,7 +155,7 @@ public static class ScoutingTools
                  "what the game offers and returns the plan, changing nothing. Show the user the plan, and only call " +
                  "again with apply=true once they have agreed; the answer then has the focus as the game holds it. " +
                  "Unknown or ambiguous areas come back with the matching ones; get_scouting lists the existing " +
-                 "focuses. Refused while a match is being played.")]
+                 "focuses. Refused while a match is being played." + PlanTokenQuery.ApplyNote)]
     public static async Task<string> CreateRecruitmentFocus(
         IHttpClientFactory httpFactory,
         [Description("The focus's name, as the user will see it in the game; it must differ from the club's other focuses.")]
@@ -178,12 +180,14 @@ public static class ScoutingTools
         int? minPotentialStars = null,
         [Description("False (the default) only checks and plans. True creates the focus: only once the user has agreed.")]
         bool apply = false,
+        [Description(PlanTokenQuery.ArgumentDescription)]
+        string? planToken = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
-            $"/api/v1/scouting/focuses?apply={apply.ToString().ToLowerInvariant()}",
+            $"/api/v1/scouting/focuses?{PlanTokenQuery.Of(apply, planToken)}",
             new { name, areas, positions, minAge, maxAge, minAbilityStars, minPotentialStars }, cancellationToken);
 
         return await response.ReadContentOrError(cancellationToken);
@@ -192,18 +196,20 @@ public static class ScoutingTools
     [McpServerTool(Name = "remove_recruitment_focus", Title = "Remove recruitment focus", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Remove one of the club's recruitment focuses in the running game, as the scouting screen's remove " +
                  "does: its scouts stop working on it. By default a dry run that names the focus; call again with " +
-                 "apply=true once the user has agreed. Refused while a match is being played.")]
+                 "apply=true once the user has agreed. Refused while a match is being played." + PlanTokenQuery.ApplyNote)]
     public static async Task<string> RemoveRecruitmentFocus(
         IHttpClientFactory httpFactory,
         [Description("The focus's id, from get_scouting.")]
         int focusId,
         [Description("False (the default) only checks. True removes the focus: only once the user has agreed.")]
         bool apply = false,
+        [Description(PlanTokenQuery.ArgumentDescription)]
+        string? planToken = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
-        var response = await http.DeleteAsync($"/api/v1/scouting/focuses/{focusId}?apply={apply.ToString().ToLowerInvariant()}", cancellationToken);
+        var response = await http.DeleteAsync($"/api/v1/scouting/focuses/{focusId}?{PlanTokenQuery.Of(apply, planToken)}", cancellationToken);
         return await response.ReadContentOrError(cancellationToken);
     }
 
@@ -218,7 +224,7 @@ public static class ScoutingTools
                  "costs travel, accommodation and expenses as the scout works, more for each match watched, and the " +
                  "message says so and whether the player is within the scouting network. Show the user both before " +
                  "applying. When the game words its message as a warning (confirmationIsWarning), applying is refused. " +
-                 "An unknown name returns everyone the game offers. Refused while a match is being played.")]
+                 "An unknown name returns everyone the game offers. Refused while a match is being played." + PlanTokenQuery.ApplyNote)]
     public static async Task<string> ScoutPlayer(
         IHttpClientFactory httpFactory,
         [Description("The player's FM id, from get_scouted_players or search_database.")]
@@ -232,12 +238,14 @@ public static class ScoutingTools
         string duration = "UntilFullKnowledge",
         [Description("False (the default) only checks. True sends the scout: only once the user has agreed.")]
         bool apply = false,
+        [Description(PlanTokenQuery.ArgumentDescription)]
+        string? planToken = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
-            $"/api/v1/scouting/players/{playerId}/scout?apply={apply.ToString().ToLowerInvariant()}",
+            $"/api/v1/scouting/players/{playerId}/scout?{PlanTokenQuery.Of(apply, planToken)}",
             new { scout, duration }, cancellationToken);
 
         return await response.ReadContentOrError(cancellationToken);
@@ -252,14 +260,13 @@ public static class ScoutingTools
                  "menu entry it would pick, in the game's language, with the scouting budget (spent and left this season, " +
                  "in pounds) and the game's own confirmation message about costs: scouting has no price up front, each " +
                  "assignment costs travel, accommodation and expenses as the scout works, more for each match watched. " +
-                 "Show the user how many players it covers, the budget and the message, and ask. To apply, call again " +
-                 "with apply=true and expectedPlayers set to the dry run's count: if the plan has changed since, nothing " +
-                 "is sent. Players the game warns against are skipped. Applying stops at the first player the game " +
+                 "Show the user how many players it covers, the budget and the message, and ask. If the plan " +
+                 "has changed by the apply (the count of players differs), nothing is sent. Players the game warns against are skipped. Applying stops at the first player the game " +
                  "refuses and says so, " +
                  "keeping the ones already sent. A squad takes about a second per player. Refused while a match is being " +
                  "played. This isn't the game's team report (a pre-match report on the team as a whole, which the staff " +
                  "request before each match): it watches the players one by one. " +
-                 WriteReports.ResultNote)]
+                 WriteReports.ResultNote + PlanTokenQuery.ApplyNote)]
     public static async Task<string> ScoutTeam(
         IHttpClientFactory httpFactory,
         [Description("The team's FM id: from get_team, get_matches or search_database.")]
@@ -272,14 +279,16 @@ public static class ScoutingTools
         string duration = "UntilFullKnowledge",
         [Description("False (the default) only checks. True sends the scouts: only once the user has agreed.")]
         bool apply = false,
-        [Description("Needed with apply=true: the number of players the dry run listed (its count), as the user agreed to it.")]
+        [Description(PlanTokenQuery.ArgumentDescription)]
+        string? planToken = null,
+        [Description("Optional with the planToken: the number of players the dry run listed (its count); the apply is refused if it differs.")]
         int? expectedPlayers = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
-            $"/api/v1/scouting/teams/{teamId}/scout?apply={apply.ToString().ToLowerInvariant()}",
+            $"/api/v1/scouting/teams/{teamId}/scout?{PlanTokenQuery.Of(apply, planToken)}",
             new { scout, duration, expectedPlayers }, cancellationToken);
 
         return await response.ReadWriteReportOrError("get_scouting", cancellationToken);
@@ -292,7 +301,7 @@ public static class ScoutingTools
                  "search_database or get_competition_stats. The user's shortlists are in get_scouting; once there are " +
                  "several, name the one to add him to. By default a dry run that returns the menu entry it would pick " +
                  "(e.g. 'Add to shortlist > Moneyball > Indefinitely'); call again with apply=true once the user has " +
-                 "agreed. Refused while a match is being played.")]
+                 "agreed. Refused while a match is being played." + PlanTokenQuery.ApplyNote)]
     public static async Task<string> ShortlistPlayer(
         IHttpClientFactory httpFactory,
         [Description("The player's FM id, from get_scouted_players, search_database or get_competition_stats.")]
@@ -306,10 +315,12 @@ public static class ScoutingTools
         string duration = "Indefinitely",
         [Description("False (the default) only checks. True changes the shortlist: only once the user has agreed.")]
         bool apply = false,
+        [Description(PlanTokenQuery.ArgumentDescription)]
+        string? planToken = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
-        var path = $"/api/v1/scouting/players/{playerId}/shortlist?apply={apply.ToString().ToLowerInvariant()}";
+        var path = $"/api/v1/scouting/players/{playerId}/shortlist?{PlanTokenQuery.Of(apply, planToken)}";
 
         var response = remove
             ? await http.DeleteAsync(path, cancellationToken)
@@ -325,19 +336,21 @@ public static class ScoutingTools
                  "already a shortlist's) and lists the user's shortlists; call again with apply=true once the user has " +
                  "agreed. The game only makes it while its shortlist screen is open: ask the user to open that screen " +
                  "first. Renaming, deleting and switching the list the shortlist screen shows aren't covered yet. " +
-                 "Refused while a match is being played.")]
+                 "Refused while a match is being played." + PlanTokenQuery.ApplyNote)]
     public static async Task<string> CreateShortlist(
         IHttpClientFactory httpFactory,
         [Description("The new shortlist's name.")]
         string name,
         [Description("False (the default) only checks. True makes the shortlist: only once the user has agreed.")]
         bool apply = false,
+        [Description(PlanTokenQuery.ArgumentDescription)]
+        string? planToken = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
-            $"/api/v1/scouting/shortlists?apply={apply.ToString().ToLowerInvariant()}",
+            $"/api/v1/scouting/shortlists?{PlanTokenQuery.Of(apply, planToken)}",
             new { name }, cancellationToken);
 
         return await response.ReadContentOrError(cancellationToken);

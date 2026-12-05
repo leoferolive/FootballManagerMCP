@@ -4,10 +4,12 @@ using FootballManager.Api;
 using FootballManager.Api.ExceptionHandler;
 using FootballManager.Api.Extensions;
 using FootballManager.Api.Mappings;
+using FootballManager.Api.PlanTokens;
 using FootballManager.Application;
 using FootballManager.Application.Status;
 using FootballManager.Infrastructure;
 using FootballManager.Infrastructure.Settings;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Serilog;
 
 // Content root = the folder of the executable, not the working directory: a published API started from elsewhere (the
@@ -82,6 +84,12 @@ if (infrastructureSettings == null)
 }
 
 builder.Services.AddInfrastructureServices(infrastructureSettings);
+
+// Plan tokens: a write is applied only with the token of the dry run that showed it (PlanTokens:Required=false lifts that).
+builder.Services.Configure<PlanTokenOptions>(builder.Configuration.GetSection(PlanTokenOptions.SectionName));
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<PlanTokenService>();
+builder.Services.AddScoped<PlanGuard>();
 
 // Add exception handler
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

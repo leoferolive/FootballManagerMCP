@@ -7,7 +7,9 @@ description: Find, compare and judge players by their numbers ("Moneyball") in F
 
 Turn the game's season numbers into a ranked shortlist, with the reasoning, and only then spend scouting effort. The
 read tools only read. `run_player_search`, `scout_player`, `shortlist_player` and `create_shortlist` change the game:
-call them without `apply` first (a dry run) and with `apply: true` only once the user has agreed. Never set
+call them without `apply` first (a dry run) and with `apply: true` only once the user has agreed, passing the
+`planToken` the dry run returned and the same arguments (a 409 means the request or the game changed, or the token
+expired or was used: dry-run again and show the user the new plan; the token is not the user's agreement). Never set
 `includeHidden` unless the user has explicitly agreed in this conversation.
 
 For the tactical side (does a role fit the system, who plays where) use the `fm-tactical-analysis` skill; this one
@@ -143,7 +145,8 @@ the community: an effort index (pressures + tackles + interceptions + sprints, p
 
 ## 7. Observe and shortlist
 
-Only for the top few, in this order, each a dry run first and applied once the user agrees:
+Only for the top few, in this order, each a dry run first and applied once the user agrees, with `apply: true` and the
+dry run's `planToken`:
 1. `shortlist_player` (`playerId`, `shortlist` name once the user has several, `duration`); `create_shortlist` first
    for a new list, and only while the game's shortlist screen is open (ask the user to open it).
 2. `scout_player` (`playerId`, optional `scout`, `duration`). The player must be on one of the scouting lists or
