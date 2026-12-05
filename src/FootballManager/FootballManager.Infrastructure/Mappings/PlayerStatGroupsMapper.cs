@@ -1,6 +1,7 @@
 using FootballManager.Domain.Players;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos.Players;
+using FootballManager.Infrastructure.Dtos.Scouting;
 using FootballManager.Infrastructure.Serialization;
 
 namespace FootballManager.Infrastructure.Mappings;
@@ -18,12 +19,24 @@ internal static class PlayerStatGroupsMapper
 
     public static PlayerSeasonDetail? Read(BridgePlayerDto player, IReadOnlyCollection<PlayerStatGroup> requested)
     {
-        if (requested.Count == 0 || player.Minutes is not { } minutes)
+        return Read(path => Raw(player, path), requested, withUsage: false);
+    }
+
+    /// <summary>The same reading for a scouted player, whose numbers all come back as extra paths.</summary>
+    public static PlayerSeasonDetail? Read(BridgeScoutedPlayerDto player, IReadOnlyCollection<PlayerStatGroup> requested, bool withUsage)
+    {
+        return Read(path => player.ExtraValues.TryGetValue(path, out var value) ? StatValueJsonConverter.ValueOf(value) : null, requested, withUsage);
+    }
+
+    // With no group asked for, withUsage still gives the player his usage: the minutes to cut by, the tracking flag.
+    private static PlayerSeasonDetail? Read(Func<string, double?> raw, IReadOnlyCollection<PlayerStatGroup> requested, bool withUsage)
+    {
+        if ((requested.Count == 0 && !withUsage) || raw(GameConstants.Minutes) is not { } minutes)
         {
             return null;
         }
 
-        var usage = new PlayerUsage { Appearances = player.Appearances is { } games ? (int)games : null, Minutes = (int)minutes };
+        var usage = new PlayerUsage { Appearances = raw(GameConstants.Appearances) is { } games ? (int)games : null, Minutes = (int)minutes };
         var detail = new PlayerSeasonDetail { Usage = usage };
 
         if (minutes < MinimumMinutes)
@@ -32,15 +45,15 @@ internal static class PlayerStatGroupsMapper
         }
 
         // The game tracks possession and running match by match; a player with neither has no detailed data at all.
-        var distance = Raw(player, PlayerStatConstants.DistanceRan);
-        var tracked = distance > 0 || Raw(player, PlayerStatConstants.PossessionLost) > 0;
+        var distance = raw(PlayerStatConstants.DistanceRan);
+        var tracked = distance > 0 || raw(PlayerStatConstants.PossessionLost) > 0;
         usage.Detailed = tracked;
         usage.DistanceKmPer90 = distance > 0 ? Per90(distance.Value, minutes) : null;
 
         foreach (var group in requested.Distinct().Where(PlayerStatConstants.Groups.ContainsKey))
         {
             if ((!tracked && PlayerStatConstants.TrackingDependent.Contains(group))
-                || (group == PlayerStatGroup.Goalkeeping && !FacedShots(player)))
+                || (group == PlayerStatGroup.Goalkeeping && !FacedShots(raw)))
             {
                 continue;
             }
@@ -49,13 +62,13 @@ internal static class PlayerStatGroupsMapper
 
             foreach (var stat in PlayerStatConstants.Groups[group])
             {
-                if (Raw(player, stat.Path) is { } value)
+                if (raw(stat.Path) is { } value)
                 {
                     stats[stat.Name] = stat.PerNinety ? Per90(value, minutes) : value;
                 }
             }
 
-            AddFromTwoTotals(stats, group, player, minutes);
+            AddFromTwoTotals(stats, group, raw, minutes);
             detail.Groups[group] = stats;
         }
 
@@ -63,27 +76,27 @@ internal static class PlayerStatGroupsMapper
     }
 
     // The two rates that need two totals: non-penalty xG plus xA, and the share of pressures that came off.
-    private static void AddFromTwoTotals(Dictionary<string, double> stats, PlayerStatGroup group, BridgePlayerDto player, double minutes)
+    private static void AddFromTwoTotals(Dictionary<string, double> stats, PlayerStatGroup group, Func<string, double?> raw, double minutes)
     {
-        if (group == PlayerStatGroup.Shooting && player.NonPenaltyExpectedGoals is { } npxg && player.ExpectedAssists is { } xa)
+        if (group == PlayerStatGroup.Shooting && raw(GameConstants.NonPenaltyExpectedGoals) is { } npxg && raw(GameConstants.ExpectedAssists) is { } xa)
         {
             stats[PlayerStatConstants.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90] = Per90(npxg + xa, minutes);
         }
 
         if (group == PlayerStatGroup.Pressing
-            && Raw(player, PlayerStatConstants.PressuresAttempted) is > 0 and var attempted
-            && Raw(player, PlayerStatConstants.PressuresCompleted) is { } completed)
+            && raw(PlayerStatConstants.PressuresAttempted) is > 0 and var attempted
+            && raw(PlayerStatConstants.PressuresCompleted) is { } completed)
         {
             stats[PlayerStatConstants.PressureSuccessPercentage] = completed / attempted * 100;
         }
     }
 
     // A goalkeeper is whoever has faced a shot this season; the others' goalkeeping numbers would all be zeroes.
-    private static bool FacedShots(BridgePlayerDto player)
+    private static bool FacedShots(Func<string, double?> raw)
     {
-        return Raw(player, PlayerStatConstants.TotalSaves) > 0
-            || Raw(player, PlayerStatConstants.Conceded) > 0
-            || Raw(player, PlayerStatConstants.CleanSheets) > 0;
+        return raw(PlayerStatConstants.TotalSaves) > 0
+            || raw(PlayerStatConstants.Conceded) > 0
+            || raw(PlayerStatConstants.CleanSheets) > 0;
     }
 
     private static double Per90(double total, double minutes)

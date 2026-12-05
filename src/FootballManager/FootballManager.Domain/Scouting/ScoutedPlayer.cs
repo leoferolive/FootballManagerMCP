@@ -71,6 +71,13 @@ public class ScoutedPlayer
     /// <summary>Only filled when asked for; ranges while knowledge is partial.</summary>
     public List<PlayerAttribute> Attributes { get; set; } = [];
 
+    /// <summary>
+    /// This season's numbers (usage and the stat groups asked for; see <see cref="Player.StatGroups"/>). They aren't
+    /// masked by the user's scouting: the game shows them for any player, so they say nothing about his hidden side.
+    /// Null when not asked for or when he has no minutes this season.
+    /// </summary>
+    public PlayerSeasonDetail? StatGroups { get; set; }
+
     /// <summary>The latest scout report, only filled when asked for.</summary>
     public ScoutReport? Report { get; set; }
 
