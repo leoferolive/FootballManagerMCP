@@ -1,0 +1,185 @@
+{
+  "count": 3,
+  "items": [
+    {
+      "values": {
+        "TacticalEffectivenessIPPositionsList": [
+          {
+            "PropertyValue": 0,
+            "DisplayValue": "GR (GRC)"
+          },
+          {
+            "RowData": {
+              "PropertyValue": 0,
+              "DisplayValue": "GR (GRC)"
+            },
+            "AddSpacerBefore": true
+          },
+          {
+            "PropertyValue": 1,
+            "DisplayValue": "DD (LI)"
+          },
+          {
+            "PropertyValue": 2,
+            "DisplayValue": "DCD (CC)"
+          },
+          {
+            "PropertyValue": 3,
+            "DisplayValue": "DCE (CC)"
+          },
+          {
+            "PropertyValue": 4,
+            "DisplayValue": "DAE (AP)"
+          },
+          {
+            "PropertyValue": 5,
+            "DisplayValue": "MDCD (MAA)"
+          },
+          {
+            "PropertyValue": 6,
+            "DisplayValue": "MOC (CJA)"
+          },
+          {
+            "PropertyValue": 7,
+            "DisplayValue": "MDCE (CJR)"
+          },
+          {
+            "PropertyValue": 8,
+            "DisplayValue": "MOD (EAI)"
+          },
+          {
+            "PropertyValue": 9,
+            "DisplayValue": "MOE (AI)"
+          },
+          {
+            "PropertyValue": 10,
+            "DisplayValue": "PLC (AA)"
+          }
+        ]
+      },
+      "context": {
+        "TacticIndex": 0
+      }
+    },
+    {
+      "values": {
+        "TacticalEffectivenessIPPositionsList": [
+          {
+            "PropertyValue": 0,
+            "DisplayValue": "GR (GRC)"
+          },
+          {
+            "RowData": {
+              "PropertyValue": 0,
+              "DisplayValue": "GR (GRC)"
+            },
+            "AddSpacerBefore": true
+          },
+          {
+            "PropertyValue": 1,
+            "DisplayValue": "DD (LI)"
+          },
+          {
+            "PropertyValue": 2,
+            "DisplayValue": "DCD (DC)"
+          },
+          {
+            "PropertyValue": 3,
+            "DisplayValue": "DCE (CC)"
+          },
+          {
+            "PropertyValue": 4,
+            "DisplayValue": "DAE (AP)"
+          },
+          {
+            "PropertyValue": 5,
+            "DisplayValue": "MDC (Pi)"
+          },
+          {
+            "PropertyValue": 6,
+            "DisplayValue": "MCD (MC)"
+          },
+          {
+            "PropertyValue": 7,
+            "DisplayValue": "MCE (MC)"
+          },
+          {
+            "PropertyValue": 8,
+            "DisplayValue": "MOCE (SA)"
+          },
+          {
+            "PropertyValue": 9,
+            "DisplayValue": "MOCD (CL)"
+          },
+          {
+            "PropertyValue": 10,
+            "DisplayValue": "PLC (AC)"
+          }
+        ]
+      },
+      "context": {
+        "TacticIndex": 1
+      }
+    },
+    {
+      "values": {
+        "TacticalEffectivenessIPPositionsList": [
+          {
+            "PropertyValue": 0,
+            "DisplayValue": "GR (GR)"
+          },
+          {
+            "RowData": {
+              "PropertyValue": 0,
+              "DisplayValue": "GR (GR)"
+            },
+            "AddSpacerBefore": true
+          },
+          {
+            "PropertyValue": 1,
+            "DisplayValue": "DD (DL)"
+          },
+          {
+            "PropertyValue": 2,
+            "DisplayValue": "DCD (DC)"
+          },
+          {
+            "PropertyValue": 3,
+            "DisplayValue": "DCE (DC)"
+          },
+          {
+            "PropertyValue": 4,
+            "DisplayValue": "DE (Al)"
+          },
+          {
+            "PropertyValue": 5,
+            "DisplayValue": "MDC (MD)"
+          },
+          {
+            "PropertyValue": 6,
+            "DisplayValue": "MCD (ME)"
+          },
+          {
+            "PropertyValue": 7,
+            "DisplayValue": "MCE (MO)"
+          },
+          {
+            "PropertyValue": 8,
+            "DisplayValue": "MOE (AA)"
+          },
+          {
+            "PropertyValue": 9,
+            "DisplayValue": "MOD (AA)"
+          },
+          {
+            "PropertyValue": 10,
+            "DisplayValue": "PLC (AC)"
+          }
+        ]
+      },
+      "context": {
+        "TacticIndex": 2
+      }
+    }
+  ]
+}
