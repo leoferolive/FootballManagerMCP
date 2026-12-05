@@ -13,6 +13,7 @@ using FootballManager.Infrastructure.Dtos.Scouting;
 using FootballManager.Infrastructure.Mappings;
 using Mapster;
 using McpServer.Tools;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -397,6 +398,40 @@ public class ScoutedPlayerStatsTests
         Assert.Equal(0, lifted.MinMinutes);
     }
 
+    [Theory]
+    [InlineData("goalkeeping.saves")]
+    [InlineData("cleanSheets")]
+    [InlineData("expectedGoalsPrevented")]
+    [InlineData("goalMistakes")]
+    [InlineData("aerial.keyHeaders")]
+    public async Task Sorting_by_a_total_has_no_floor(string sortBy)
+    {
+        Page(Player("Few", 300, 20.0), Player("Many", 900, 5.0));
+
+        var list = (await Service().GetPlayersAsync(sortBy: sortBy)).Value;
+
+        Assert.Null(list.MinMinutes);
+        Assert.Equal(2, list.Players.Count);
+    }
+
+    [Theory]
+    [InlineData("pressing.pressuresAttemptedPer90", true)]
+    [InlineData("goalkeeping.savePercentage", true)]
+    [InlineData("creating.openPlayCrossCompletionPercentage", true)]
+    [InlineData("goalkeeping.expectedGoalsPreventedPer90", true)]
+    [InlineData("goalkeeping.saves", false)]
+    [InlineData("goalkeeping.savesHeld", false)]
+    [InlineData("goalkeeping.cleanSheets", false)]
+    [InlineData("goalkeeping.expectedGoalsPrevented", false)]
+    [InlineData("defending.goalMistakes", false)]
+    [InlineData("aerial.keyHeaders", false)]
+    [InlineData("usage.distanceKmPer90", false)]
+    [InlineData("minutes", false)]
+    public void Only_per_90_rates_and_percentages_of_a_group_are_rates(string key, bool isRate)
+    {
+        Assert.Equal(isRate, PlayerStatKeys.Resolve(key)!.IsRate);
+    }
+
     [Fact]
     public async Task Sorting_by_a_usage_number_or_not_sorting_has_no_floor()
     {
@@ -467,12 +502,12 @@ public class ScoutedPlayerStatsTests
 
     // --- The client: pages and places read from the plugin -----------------------------------------------------------
 
-    private static ScoutingBridgeClient Client(FakeSearch plugin)
+    private static ScoutingBridgeClient Client(FakeSearch plugin, RecordingLogger<ScoutingBridgeClient>? logger = null)
     {
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(plugin) { BaseAddress = new Uri("http://localhost:5121") });
         var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
-        return new ScoutingBridgeClient(bridge, new GameVocabulary(bridge), new RemovedFocusLog(), new SearchPositions());
+        return new ScoutingBridgeClient(bridge, new GameVocabulary(bridge), new RemovedFocusLog(), new SearchPositions(), logger ?? new RecordingLogger<ScoutingBridgeClient>());
     }
 
     [Fact]
@@ -508,9 +543,10 @@ public class ScoutedPlayerStatsTests
 
     private static List<ScoutedPlace> Places(params int[] positions) => positions.Select(p => new ScoutedPlace(p, 1000 + p)).ToList();
 
-    private static Task<ScoutedPlayerPage> ReadPlaces(FakeSearch plugin, List<ScoutedPlace> places)
+    private static Task<ScoutedPlayerPage> ReadPlaces(
+        FakeSearch plugin, List<ScoutedPlace> places, RecordingLogger<ScoutingBridgeClient>? logger = null)
     {
-        return Client(plugin).GetPlayersAsync(
+        return Client(plugin, logger).GetPlayersAsync(
             ScoutingSource.Search, null, FocusPool.Recommended, [], false, false, null, new ScoutedStatsRead(Pressing), places);
     }
 
@@ -539,6 +575,51 @@ public class ScoutedPlayerStatsTests
         await ReadPlaces(plugin, Places(3, 20, 40));
 
         Assert.Equal(["3:1", "20:1", "40:1"], plugin.PlacePages);
+    }
+
+    [Theory]
+    [InlineData(9, new[] { "3:7" })]
+    [InlineData(10, new[] { "3:1", "10:1" })]
+    public async Task Places_six_apart_are_one_run_and_seven_apart_are_two(int second, string[] reads)
+    {
+        var plugin = new FakeSearch(total: 400);
+
+        var page = await ReadPlaces(plugin, Places(3, second));
+
+        Assert.Equal(reads, plugin.PlacePages);
+        Assert.Equal([1003, 1000 + second], page.Players.Select(p => p.Id));
+    }
+
+    [Fact]
+    public async Task Past_ten_players_out_of_place_the_rest_are_counted_as_moved_without_a_look_up()
+    {
+        // Every place now holds another player: the first ten are looked for by id (and found), the other two are not.
+        var plugin = new FakeSearch(total: 2000, shift: 1);
+        var places = Enumerable.Range(0, 12).Select(i => new ScoutedPlace(i * 100, 1000 + i * 100)).ToList();
+
+        var page = await ReadPlaces(plugin, places);
+
+        Assert.Equal(10, plugin.ById.Count);
+        Assert.Equal(places.Take(10).Select(p => p.Id), plugin.ById);
+        Assert.Equal(10, page.Players.Count);
+        Assert.Equal(2, page.Moved);
+    }
+
+    [Fact]
+    public async Task A_player_counted_as_moved_because_the_game_did_not_answer_is_logged()
+    {
+        var plugin = new FakeSearch(total: 400, shift: 2, gone: 1010) { TimesOut = [1004] };
+        var logger = new RecordingLogger<ScoutingBridgeClient>();
+
+        var page = await ReadPlaces(plugin, [new ScoutedPlace(3, 1003), new ScoutedPlace(4, 1004), new ScoutedPlace(10, 1010)], logger);
+
+        Assert.Equal([1003], page.Players.Select(p => p.Id));
+        Assert.Equal(2, page.Moved);
+
+        // Only the timeout is logged: a player the search no longer holds (1010) is an ordinary move.
+        var warning = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.Contains("1004", warning.Message);
     }
 
     [Fact]
@@ -638,6 +719,7 @@ public class ScoutedPlayerStatsTests
         public List<string> Pages { get; } = [];
         public List<string> PlacePages { get; } = [];
         public List<int> ById { get; } = [];
+        public int[] TimesOut { get; init; } = [];
         public int Finishes { get; private set; }
         public List<string>? LastProps { get; private set; }
 
@@ -665,6 +747,11 @@ public class ScoutedPlayerStatsTests
             {
                 var id = int.Parse(selector[(selector.IndexOf("UniqueId=", StringComparison.Ordinal) + 9)..].TrimEnd(']'));
                 ById.Add(id);
+
+                if (TimesOut.Contains(id))
+                {
+                    throw new TaskCanceledException("The read by id timed out.");
+                }
 
                 if (gone.Contains(id))
                 {

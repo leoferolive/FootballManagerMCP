@@ -23,7 +23,7 @@ public class ScoutedPlayerListResponse
     /// <summary>For a ranked search (minMinutes or sortBy): how many of its results were read to rank them; fewer than <see cref="Total"/> leaves the rest out.</summary>
     public int? Scanned { get; set; }
 
-    /// <summary>The minutes cut-off the players were held to: minMinutes, or 450 when sorting by a rate without it.</summary>
+    /// <summary>The minutes cut-off the players were held to: minMinutes, or 450 when sorting by a per-90 rate or a percentage without it.</summary>
     public int? MinMinutes { get; set; }
 
     /// <summary>For a ranked search: how many of the best moved in the search between the ranking and the full read and were left out.</summary>

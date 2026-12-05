@@ -8,6 +8,7 @@ using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Scouting;
 using FootballManager.Infrastructure.Mappings;
 using Mapster;
+using Microsoft.Extensions.Logging;
 
 namespace FootballManager.Infrastructure.Clients;
 
@@ -15,13 +16,20 @@ namespace FootballManager.Infrastructure.Clients;
 // recruitment focuses with their players. Players are read with the user's manager and team as contexts, so the game
 // answers with what the club's scouting knows of them, never more.
 internal sealed class ScoutingBridgeClient(
-    GameBridge bridge, GameVocabulary vocabulary, RemovedFocusLog removed, SearchPositions searchPositions) : IScoutingGameClient
+    GameBridge bridge,
+    GameVocabulary vocabulary,
+    RemovedFocusLog removed,
+    SearchPositions searchPositions,
+    ILogger<ScoutingBridgeClient> logger) : IScoutingGameClient
 {
     private const int SearchSteps = 10;
     private const int ScanPage = 100;
 
     // Places this close are read as one run: the few players between cost less than another read.
     private const int RunGap = 5;
+
+    // Players out of place looked for by id, at most: past these the search has moved too much to chase each one.
+    private const int MaxIdLookups = 10;
     private static readonly TimeSpan SearchStepPause = TimeSpan.FromMilliseconds(300);
 
     public async Task<ScoutingOverview> GetOverviewAsync(CancellationToken cancellationToken = default)
@@ -193,7 +201,8 @@ internal sealed class ScoutingBridgeClient(
 
     // The players expected at these places of the list. Places a few apart are read as one run (the players between
     // are read and dropped), which costs less than a read each. A player no longer at his place (the search moved
-    // since the ranking saw it) is looked for by his id; one who can't be found is counted as moved.
+    // since the ranking saw it) is looked for by his id, up to MaxIdLookups of them; one who can't be found, or past
+    // that many, is counted as moved.
     private async Task<(BridgeListDto<BridgeScoutedPlayerDto> List, int Moved)> ReadPlacesAsync(
         ScoutingSource source, int? focusId, FocusPool pool, List<string> paths, IReadOnlyList<ScoutedPlace> places, CancellationToken cancellationToken)
     {
@@ -230,6 +239,7 @@ internal sealed class ScoutingBridgeClient(
         }
 
         var moved = 0;
+        var lookups = 0;
 
         foreach (var place in places.OrderBy(place => place.Position))
         {
@@ -237,7 +247,8 @@ internal sealed class ScoutingBridgeClient(
             {
                 read.Items.Add(item);
             }
-            else if (source == ScoutingSource.Search && await FindByIdAsync(paths, place.Id, cancellationToken) is { } found)
+            else if (source == ScoutingSource.Search && lookups++ < MaxIdLookups
+                     && await FindByIdAsync(paths, place.Id, cancellationToken) is { } found)
             {
                 read.Items.Add(found);
             }
@@ -265,8 +276,15 @@ internal sealed class ScoutingBridgeClient(
 
             return found.Values.Id == id ? found : null;
         }
-        catch (GameUnavailableException)
+        catch (GameUnavailableException exception)
         {
+            // An error answer means the selector found nobody; no answer at all (a timeout) is the game, not the search.
+            if (exception.InnerException is TaskCanceledException or HttpRequestException)
+            {
+                logger.LogWarning(
+                    exception, "Player {PlayerId} counted as moved in the search: the game didn't answer the read by id.", id);
+            }
+
             return null;
         }
     }

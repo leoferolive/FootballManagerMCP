@@ -42,7 +42,7 @@ Settle these before calling anything, asking the user for what is missing:
    `defending.possessionWonPer90`; a leading `-` for lowest first) to get per-90 numbers and rank the search's first
    `scanLimit` results (500 by default, up to 1000; `scanned` vs `total` says how much was covered; `moved` counts
    players who shifted in the search meanwhile). Stats are the game's, not hidden by scouting; `usage.detailed: false`
-   is missing data, not zero. Sorting by a rate without `minMinutes` applies a 450-minute floor.
+   is missing data, not zero. Sorting by a per-90 rate or a percentage without `minMinutes` applies a 450-minute floor (totals such as `saves` get none).
 3. **The scouts' lists: `get_scouted_players`** with `source: "recommendations"`, `"shortlist"` or `"focus"`
    (`focusId` from `get_scouting`). Same scouting data; `statGroups`, `minMinutes` and `sortBy` work here too.
 

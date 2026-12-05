@@ -19,7 +19,7 @@ public interface IScoutingService
     /// <paramref name="statGroups"/> adds each player's season numbers (usage and these groups, per 90). A
     /// <paramref name="minMinutes"/> cut-off drops whoever has played less (or has no minutes), and
     /// <paramref name="sortBy"/> (a key of <see cref="PlayerStatKeys"/>) orders the players by that stat, best first,
-    /// those without it last (a leading "-" puts the lowest first); sorting by a rate with no cut-off holds the players
+    /// those without it last (a leading "-" puts the lowest first); sorting by a per-90 rate or a percentage with no cut-off holds the players
     /// to <see cref="ScoutingService.DefaultSortFloor"/> minutes. The search is then ranked over its first
     /// <paramref name="scanLimit"/> results (<see cref="ScoutingService.DefaultScanLimit"/> by default) rather than its first
     /// <paramref name="limit"/>, and the best <paramref name="limit"/> are read in full.
@@ -131,7 +131,8 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
         }
 
         // A rate over a handful of minutes says nothing, and sorting by one would put such players on top.
-        minMinutes ??= sortKey?.Group is not null ? DefaultSortFloor : null;
+        // Totals (saves, clean sheets, ...) and the usage numbers are left alone: few minutes only make them small.
+        minMinutes ??= sortKey?.IsRate == true ? DefaultSortFloor : null;
 
         // The group a sort reads comes back too, so the answer shows the number it was ordered by.
         var readGroups = groups.Value.ToList();

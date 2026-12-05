@@ -48,7 +48,7 @@ public class ScoutingController(
     /// <param name="sortBy">
     /// Order by a stat, highest first, players without it last: "group.stat" such as pressing.pressuresAttemptedPer90,
     /// or the stat alone (progressivePassesPer90), or a usage number (minutes, appearances, distanceKmPer90); a leading "-"
-    /// puts the lowest first (-possessionLostPer90). That stat's group is added to the answer. Sorting by a rate without
+    /// puts the lowest first (-possessionLostPer90). That stat's group is added to the answer. Sorting by a per-90 rate or a percentage (not a total) without
     /// minMinutes holds players to 450 minutes (minMinutes=0 lifts that). For the search this ranks its first scanLimit
     /// results, then reads the best "limit" in full.
     /// </param>

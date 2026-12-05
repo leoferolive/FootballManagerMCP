@@ -107,7 +107,8 @@ public static class ScoutingTools
                      "alone ('possessionWonPer90'; names are unique), or a usage number: 'minutes', 'appearances', " +
                      "'distanceKmPer90'. A leading '-' puts the lowest first, for stats where less is better " +
                      "('-possessionLostPer90', '-concededPer90'); players without the stat are still last. The stat's group " +
-                     "comes back too. Sorting by a rate or percentage without minMinutes holds players to 450 minutes " +
+                     "comes back too. Sorting by a per-90 rate or a percentage (not a total like saves or cleanSheets) without " +
+                     "minMinutes holds players to 450 minutes " +
                      "(minMinutes comes back as what was applied; pass 0 to lift it). A wrong key is refused with the list. " +
                      "On the search it ranks its first scanLimit results (scanned says how many were read, total how many " +
                      "the search holds), then reads the best 'limit' (50 by default) in full; slower the more results " +

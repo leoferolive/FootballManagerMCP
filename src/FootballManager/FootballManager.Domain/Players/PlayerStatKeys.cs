@@ -89,6 +89,13 @@ public static class PlayerStatKeys
 /// <summary>One stat of a player's season: in a group, or (without one) a usage number.</summary>
 public sealed record PlayerStatKey(PlayerStatGroup? Group, string Name)
 {
+    /// <summary>
+    /// Whether the stat is a rate (per 90) or a percentage of a group, which a handful of minutes can blow up; totals
+    /// (saves, clean sheets, goal mistakes, ...) and the usage numbers are not.
+    /// </summary>
+    public bool IsRate => Group is not null
+                          && (Name.EndsWith("Per90", StringComparison.Ordinal) || Name.EndsWith("Percentage", StringComparison.Ordinal));
+
     /// <summary>The player's value for it, or null when he has none (a group the game didn't track, too few minutes).</summary>
     public double? ValueOf(PlayerSeasonDetail? detail)
     {

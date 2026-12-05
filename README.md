@@ -166,13 +166,14 @@ não muda:
   volta na resposta, mesmo sem constar em `statGroups`. Sem `sortBy` a ordem continua a da nota do olheiro.
 - **Piso de minutos.** Ordenar por uma taxa ou percentual sem `minMinutes` aplica um piso de 450 minutos (a taxa de quem
   jogou 20 minutos lidera qualquer ranking); `minMinutes: 0` tira o piso. O corte aplicado volta em `minMinutes`.
-  Ordenar por número de uso (`minutes`, ...) não tem piso.
+  Ordenar por número de uso (`minutes`, ...) ou por um total (`saves`, `cleanSheets`, `expectedGoalsPrevented`,
+  `goalMistakes`, `keyHeaders`, ...) não tem piso.
 - Na **busca** (`source: "search"`), `minMinutes` ou `sortBy` ranqueiam os primeiros `scanLimit` resultados (500 por
   padrão, até 1000), não só os 50 do padrão: o MCPFM lê esses resultados em páginas de 100 com apenas o id, os minutos e o
   grupo do `sortBy`, ordena e só então lê por completo os melhores `limit` (50 por padrão, até 200), com todos os
-  `statGroups` pedidos. Cada um é lido pela posição em que o ranking o viu; posições próximas (até 5 de distância) viram
-  uma leitura só, e se a busca mudou e o jogador saiu do lugar ele é procurado pelo id. Quem não é achado fica de fora e
-  conta em `moved`. `scanned` diz quantos resultados foram lidos para o ranking e `total` quantos a busca tem; se `scanned`
+  `statGroups` pedidos. Cada um é lido pela posição em que o ranking o viu; posições próximas (até 5 posições entre elas) viram
+  uma leitura só, e se a busca mudou e o jogador saiu do lugar ele é procurado pelo id (no máximo 10 buscas por id; os demais fora do lugar contam
+  direto em `moved`). Quem não é achado fica de fora e conta em `moved`. `scanned` diz quantos resultados foram lidos para o ranking e `total` quantos a busca tem; se `scanned`
   é menor que `total`, o ranking não vê o resto (afine a busca com `run_player_search` ou aumente `scanLimit`). Os tempos
   dessa leitura ainda não foram medidos no jogo: serão medidos depois, e o teto de 1000 pode mudar com isso.
 - **Névoa de guerra.** As estatísticas da temporada não são mascaradas pela observação: jogadores com conhecimento 0
