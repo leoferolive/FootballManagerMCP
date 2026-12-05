@@ -282,7 +282,7 @@ public static class ScoutingTools
             $"/api/v1/scouting/teams/{teamId}/scout?apply={apply.ToString().ToLowerInvariant()}",
             new { scout, duration, expectedPlayers }, cancellationToken);
 
-        return await response.ReadWriteReportOrError(cancellationToken);
+        return await response.ReadWriteReportOrError("get_scouting", cancellationToken);
     }
 
     [McpServerTool(Name = "shortlist_player", Title = "Shortlist player", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]

@@ -1,4 +1,3 @@
-using FootballManager.Domain.Tactics.Editing;
 using FootballManager.Domain.Writes;
 
 namespace FootballManager.Domain.Training;
@@ -25,7 +24,8 @@ public class TrainingChanges
             .Concat(Sessions.Select(session => session.Change));
     }
 
-    // Sent and read back as not shown is a failure too; sent and not read back (a cancelled read) counts as done.
+    // A refusal is a failure. What the game shows settles the rest; failing that, a write the game didn't answer, or that
+    // it took but doesn't show (yet), is unknown; sent and not read back (a cancelled read) counts as done.
     private EditStepStatus Status(OptionChange change)
     {
         if (!Applied)
@@ -33,9 +33,19 @@ public class TrainingChanges
             return EditStepStatus.Planned;
         }
 
-        if (change.Refused || (change.Sent && change.Done == false))
+        if (change.Refused)
         {
             return EditStepStatus.Failed;
+        }
+
+        if (change.Done == true)
+        {
+            return EditStepStatus.Done;
+        }
+
+        if (change.Unanswered || (change.Sent && change.Done == false))
+        {
+            return EditStepStatus.Unknown;
         }
 
         return change.Sent ? EditStepStatus.Done : EditStepStatus.Skipped;

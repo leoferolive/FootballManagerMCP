@@ -285,12 +285,6 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
 
                 change.Applied = true;
                 change.IsShortlisted = after?.IsShortlisted ?? change.IsShortlisted;
-                change.Trial = await StateAfterAsync(player.Id, reached, CancellationToken.None);
-
-                if (!reached(change.Trial.Value))
-                {
-                    changes.Notes.Add($"The game still shows {player.Name} as {change.Trial} after the change was sent.");
-                }
             }
             catch (Exception exception) when (exception is GameRejectedException or GameUnavailableException)
             {
@@ -298,9 +292,33 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
                 changes.Notes.Add($"The game {why} for {player.Name}: {exception.Message} The run stopped there; " +
                                   $"{changes.Players.Count - i} players weren't {done}" +
                                   (exception is GameUnavailableException ? $", and whether {player.Name} was isn't known." : "."));
-                changes.Failed = 1;
+                changes.Failed = exception is GameRejectedException ? 1 : 0;
+                changes.Unknown = exception is GameUnavailableException ? 1 : 0;
                 changes.NotSent = changes.Players.Count - i - 1;
                 changes.Players.RemoveRange(i, changes.Players.Count - i);
+                break;
+            }
+
+            // The write went through; only reading where he stands can fail now. That is no reason to call the write
+            // failed: it stays in the list, marked unconfirmed, and the run stops as the game isn't answering.
+            try
+            {
+                change.Trial = await StateAfterAsync(player.Id, reached, CancellationToken.None);
+
+                if (!reached(change.Trial.Value))
+                {
+                    change.Unconfirmed = true;
+                    changes.Notes.Add($"The game still shows {player.Name} as {change.Trial} after the change was sent.");
+                }
+            }
+            catch (GameUnavailableException exception)
+            {
+                change.Unconfirmed = true;
+                changes.Notes.Add($"The change was sent for {player.Name}, but the game stopped answering when reading back his " +
+                                  $"trial state ({exception.Message}). The run stopped there; {changes.Players.Count - i - 1} " +
+                                  $"players weren't {done}.");
+                changes.NotSent = changes.Players.Count - i - 1;
+                changes.Players.RemoveRange(i + 1, changes.Players.Count - i - 1);
                 break;
             }
         }

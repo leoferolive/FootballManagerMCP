@@ -7,8 +7,16 @@ public class StepCountsResponse
     public int Planned { get; set; }
 
     public int Done { get; set; }
+
+    /// <summary>Known not to be applied: the game refused them, or holds something else.</summary>
     public int Failed { get; set; }
 
-    /// <summary>Not tried, because an earlier step failed or the request was cancelled.</summary>
+    /// <summary>Sent, but the game stopped answering or didn't show the change: they may or may not be applied.</summary>
+    public int Unknown { get; set; }
+
+    /// <summary>Not tried, because an earlier step failed or the request was cancelled (in a dry run, can't be applied).</summary>
     public int Skipped { get; set; }
+
+    /// <summary>For scout_team, offer_trials and end_trials: the players not tried after the one the run stopped at.</summary>
+    public int NotSent { get; set; }
 }

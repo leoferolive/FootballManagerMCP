@@ -158,7 +158,7 @@ public class TrainingServiceTests
     }
 
     [Fact]
-    public async Task Changes_the_game_shows_count_as_done_and_one_it_doesnt_as_failed()
+    public async Task Changes_the_game_shows_count_as_done_and_one_it_doesnt_show_as_unknown()
     {
         var after = Training();
         after.Players[0].Focus = new TrainingOption { Id = 31, Name = "Focus" };
@@ -167,7 +167,32 @@ public class TrainingServiceTests
         var changes = (await _training.SetTrainingAsync(
             Edits([new() { PlayerId = Keeper, Focus = 31 }], [new() { Date = Tuesday, Slot = 0, Session = 304 }]), apply: true)).Value;
 
-        Assert.Equal("1 Done, 1 Failed", changes.Summary);
+        Assert.Equal("1 Done, 1 Unknown", changes.Summary);
+    }
+
+    [Fact]
+    public async Task A_change_the_game_refused_stays_failed_even_if_the_read_back_shows_it()
+    {
+        _game.SetFocusAsync(Keeper, 31, Arg.Any<CancellationToken>()).ThrowsAsync(new GameRejectedException("no"));
+        var after = Training();
+        after.Players[0].Focus = new TrainingOption { Id = 31, Name = "Focus" };
+        _game.GetTrainingAsync(Arg.Any<CancellationToken>()).Returns(Training(), after);
+
+        var changes = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Keeper, Focus = 31 }]), apply: true)).Value;
+
+        Assert.True(changes.Players.Single().Focus!.Done);
+        Assert.Equal("1 Failed", changes.Summary);
+    }
+
+    [Fact]
+    public async Task A_game_that_stops_answering_to_a_change_leaves_it_unknown_and_the_rest_skipped()
+    {
+        _game.SetFocusAsync(Keeper, 31, Arg.Any<CancellationToken>()).ThrowsAsync(new GameUnavailableException("timeout"));
+
+        var changes = (await _training.SetTrainingAsync(
+            Edits([new() { PlayerId = Keeper, Focus = 31 }], [new() { Date = Tuesday, Slot = 0, Session = 304 }]), apply: true)).Value;
+
+        Assert.Equal("1 Unknown, 1 Skipped", changes.Summary);
     }
 
     [Fact]

@@ -1,3 +1,5 @@
+using NSubstitute.ExceptionExtensions;
+using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Scouting;
@@ -104,9 +106,34 @@ public class ScoutTeamTests
 
         Assert.Equal(10, Assert.Single(change.Players).PlayerId);
         Assert.Contains("cancelled after 1 of 2", Assert.Single(change.Notes));
-        Assert.Equal("1 Done, 1 Skipped", change.Summary);
+        Assert.Equal("1 Done, 1 NotSent", change.Summary);
         await _editor.DidNotReceive().RunMenuEntryAsync(11, Arg.Any<PlayerMenuAction>(), Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>());
         await _editor.Received(1).RunMenuEntryAsync(10, PlayerMenuAction.AssignScout, Arg.Any<IReadOnlyList<int>>(), Arg.Is<CancellationToken>(token => !token.CanBeCanceled));
+    }
+
+    [Fact]
+    public async Task A_game_that_stops_answering_leaves_that_player_unknown_and_the_rest_not_sent()
+    {
+        TwoPlayers();
+        _editor.RunMenuEntryAsync(10, PlayerMenuAction.AssignScout, Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new GameUnavailableException("timeout"));
+
+        var change = (await _editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: 2, apply: true)).Value;
+
+        Assert.Equal("1 Unknown, 1 NotSent", change.Summary);
+        Assert.Empty(change.Players);
+    }
+
+    [Fact]
+    public async Task A_game_that_refuses_a_player_counts_him_as_failed_and_the_rest_not_sent()
+    {
+        TwoPlayers();
+        _editor.RunMenuEntryAsync(11, PlayerMenuAction.AssignScout, Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new GameRejectedException("budget spent"));
+
+        var change = (await _editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: 2, apply: true)).Value;
+
+        Assert.Equal("1 Done, 1 Failed", change.Summary);
     }
 
     [Fact]

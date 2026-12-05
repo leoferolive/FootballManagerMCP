@@ -12,6 +12,9 @@ public class OptionChange
     /// <summary>Set while applying: the game took the write.</summary>
     public bool Sent { get; set; }
 
-    /// <summary>Set while applying: the game refused the write or stopped answering, which ends the run.</summary>
+    /// <summary>Set while applying: the game refused the write, which ends the run. It is known not to be applied.</summary>
     public bool Refused { get; set; }
+
+    /// <summary>Set while applying: the game stopped answering to the write, which ends the run. Whether it took isn't known.</summary>
+    public bool Unanswered { get; set; }
 }

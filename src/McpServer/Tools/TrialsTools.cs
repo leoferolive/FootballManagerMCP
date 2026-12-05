@@ -45,7 +45,7 @@ public static class TrialsTools
             $"/api/v1/trials?apply={apply.ToString().ToLowerInvariant()}",
             new { playerIds, weeks, expectedPlayers }, cancellationToken);
 
-        return await response.ReadWriteReportOrError(cancellationToken);
+        return await response.ReadWriteReportOrError("get_squad or get_scouted_players", cancellationToken);
     }
 
     [McpServerTool(Name = "end_trials", Title = "End trials", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -82,6 +82,6 @@ public static class TrialsTools
             $"/api/v1/trials/end?apply={apply.ToString().ToLowerInvariant()}",
             new { playerIds, expectedPlayers }, cancellationToken);
 
-        return await response.ReadWriteReportOrError(cancellationToken);
+        return await response.ReadWriteReportOrError("get_squad or get_scouted_players", cancellationToken);
     }
 }

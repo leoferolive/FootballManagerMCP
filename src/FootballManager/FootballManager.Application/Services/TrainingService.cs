@@ -313,7 +313,8 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
             }
             catch (Exception exception) when (exception is GameRejectedException or GameUnavailableException)
             {
-                change.Refused = true;
+                change.Refused = exception is GameRejectedException;
+                change.Unanswered = exception is GameUnavailableException;
                 changes.Notes.Add($"The game didn't take {what} ({exception.Message}); nothing after it was sent.");
                 return (sent, sends.Count);
             }

@@ -57,6 +57,6 @@ public static class TrainingTools
             $"/api/v1/training?apply={apply.ToString().ToLowerInvariant()}",
             new { players, sessions }, cancellationToken);
 
-        return await response.ReadWriteReportOrError(cancellationToken);
+        return await response.ReadWriteReportOrError("get_training", cancellationToken);
     }
 }

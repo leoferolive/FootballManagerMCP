@@ -633,16 +633,36 @@ escritas longas de olheiros) antes de repetir.
 **Escritas em vários passos com falha parcial**
 `set_tactic`, `set_training`, `scout_team`, `offer_trials` e `end_trials` aplicam vários passos e param no primeiro que o
 jogo recusa. A API continua respondendo 200 com o relatório completo, que agora começa com `summary` (por exemplo
-`"3 Done, 1 Failed, 5 Skipped"`) e `counts` (`planned`, `done`, `failed`, `skipped`); nas simulações, os passos contam
-como `Planned`. Em `scout_team`, `offer_trials` e `end_trials`, cada jogador é um passo: o que o jogo recusou conta como
-`Failed` e os que vinham depois, como `Skipped`. O servidor MCP decide o resultado pelos números:
+`"3 Done, 1 Failed, 5 Skipped"`) e `counts` (`planned`, `done`, `failed`, `unknown`, `skipped`, `notSent`). Os estados:
 
-- sem `Failed`: o relatório volta como está;
+- `Planned`: passo de uma simulação (nada foi escrito);
+- `Done`: gravado e confirmado pelo jogo;
+- `Failed`: o jogo recusou, ou guarda outro valor: sabidamente não aplicado;
+- `Unknown`: enviado, mas o jogo parou de responder (timeout) ou não mostrou a mudança depois: pode ou não ter sido
+  aplicado. No `set_training`, uma alteração enviada que a leitura seguinte não mostra também é `Unknown`; no
+  `offer_trials` e `end_trials`, um jogador cujo estado o jogo não mostra depois do envio idem (a nota diz qual);
+- `Skipped`: não tentado porque um passo anterior falhou ou o pedido foi cancelado (numa simulação, porque um passo
+  anterior não pode ser aplicado).
+
+Em `scout_team`, `offer_trials` e `end_trials` cada jogador é um passo, e os que vinham depois do ponto em que a
+execução parou contam como `notSent`. Esse número não é a lista `skipped` da resposta, que continua existindo e traz os
+jogadores deixados de fora no planejamento (já observados, ou que o jogo não oferece), cada um com o motivo.
+
+O servidor MCP decide o resultado pelos números:
+
+- sem `Failed` nem `Unknown`: o relatório volta como está;
+- com `Unknown` (haja ou não `Done` e `Failed`): continua sendo um resultado de sucesso, porque não se sabe se foi
+  gravado, e o texto começa com `Not confirmed: ...` mandando conferir o jogo (`get_tactics`, `get_training`,
+  `get_scouting`, `get_squad`) antes de repetir. Nunca é `isError` nem "Nothing was applied", que seria falso se o jogo
+  tivesse aplicado a mudança antes de parar de responder;
 - com `Failed` e ao menos um `Done`: continua sendo um resultado de sucesso (o que ficou `Done` está gravado no jogo e um
   `isError` faria o cliente tratar a escrita como se nada tivesse mudado), mas o texto começa com a linha
-  `Partially applied: 1 Done, 1 Failed, 1 Skipped. ...` antes do relatório;
-- com `Failed` e nenhum `Done`: nada mudou no jogo, então é um erro (`isError: true`) com `Nothing was applied: ...` e o
-  relatório completo na mensagem.
+  `Partially applied: 1 Done, 1 Failed, 1 Skipped. ...` antes do relatório. Uma leitura que falha entre duas etapas do
+  `set_tactic` aparece como um passo `Read tactic` com `Failed`, para o resumo mostrar o corte;
+- com `Failed` e nenhum `Done` nem `Unknown`: nada mudou no jogo, então é um erro (`isError: true`) com
+  `Nothing was applied: ...` e o relatório completo na mensagem. Numa simulação (`apply=false`) cujo plano tem um passo
+  impossível, o erro diz `The plan can't be applied: ...`: é coerente com a validação, que responde 400 antes de qualquer
+  escrita.
 
 ### Cancelamento
 

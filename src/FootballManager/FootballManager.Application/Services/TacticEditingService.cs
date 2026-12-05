@@ -5,6 +5,7 @@ using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
 using FootballManager.Domain.Tactics;
 using FootballManager.Domain.Tactics.Editing;
+using FootballManager.Domain.Writes;
 
 namespace FootballManager.Application.Services;
 
@@ -80,6 +81,15 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
                 // the error.
                 edit.Notes.Add($"The game stopped answering partway ({exception.Message}). The steps marked Done were " +
                                "applied, the others weren't: check get_tactics before trying again.");
+
+                // The steps still to come were never planned, so the report would show only what went through: a step
+                // for the read that failed makes the cut visible in the summary.
+                edit.Steps.Add(new TacticEditStep
+                {
+                    Action = "Read tactic",
+                    Status = EditStepStatus.Failed,
+                    Detail = exception.Message
+                });
             }
 
             if (cancellationToken.IsCancellationRequested && edit.AnyDone)
@@ -923,9 +933,16 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
                     }
                 }
 
-                if (!apply || _stopped)
+                if (_stopped)
                 {
-                    step.Status = apply ? EditStepStatus.Skipped : EditStepStatus.Planned;
+                    // After a failure, in a dry run too: the plan can't go past a step known to fail.
+                    step.Status = EditStepStatus.Skipped;
+                    continue;
+                }
+
+                if (!apply)
+                {
+                    step.Status = EditStepStatus.Planned;
                     continue;
                 }
 
@@ -943,11 +960,12 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
                 }
                 catch (Exception exception) when (exception is GameRejectedException or GameUnavailableException)
                 {
-                    step.Status = EditStepStatus.Failed;
+                    // A refusal is known not to be applied; a game that stopped answering may have taken it.
+                    step.Status = exception is GameRejectedException ? EditStepStatus.Failed : EditStepStatus.Unknown;
                     step.Detail = exception.Message;
                 }
 
-                _stopped |= step.Status == EditStepStatus.Failed;
+                _stopped |= step.Status is EditStepStatus.Failed or EditStepStatus.Unknown;
             }
         }
 

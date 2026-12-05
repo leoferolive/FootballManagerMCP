@@ -23,19 +23,27 @@ public class TrialChanges
     /// <summary>What stopped the run before the end, or what the game didn't show after a change.</summary>
     public List<string> Notes { get; set; } = [];
 
-    /// <summary>When the run stopped on a player the game refused (or stopped answering for): 1, else 0. He isn't in Players.</summary>
+    /// <summary>When the run stopped on a player the game refused: 1, else 0. He isn't in Players.</summary>
     public int Failed { get; set; }
 
-    /// <summary>The players after that one (or after a cancel), who weren't tried. They aren't in Players either.</summary>
+    /// <summary>When the run stopped on a player the game stopped answering for, before it said whether it took: 1, else 0. He isn't in Players.</summary>
+    public int Unknown { get; set; }
+
+    /// <summary>The players after the one the run stopped at (or after a cancel), who weren't tried. They aren't in Players either.</summary>
     public int NotSent { get; set; }
 
-    /// <summary>The players by how they ended: sent (or, in a dry run, planned), failed, not tried.</summary>
+    /// <summary>
+    /// The players by how they ended: sent (or, in a dry run, planned), refused, unknown (not answered, or sent and
+    /// not shown afterwards), and not tried. A player is a step; not <c>Skipped</c>, which is the list of players left
+    /// out when planning.
+    /// </summary>
     public StepCounts Counts => new()
     {
         Planned = Applied ? 0 : Players.Count,
-        Done = Players.Count(player => player.Applied),
+        Done = Players.Count(player => player.Applied && !player.Unconfirmed),
         Failed = Failed,
-        Skipped = NotSent
+        Unknown = Unknown + Players.Count(player => player.Unconfirmed),
+        NotSent = NotSent
     };
 
     /// <summary>The counts in one line, e.g. "3 Done, 1 Failed, 5 Skipped".</summary>

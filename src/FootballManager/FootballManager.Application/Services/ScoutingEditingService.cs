@@ -289,7 +289,8 @@ public class ScoutingEditingService(
                 change.Notes.Add($"The game {why} {planned[i].Player.Name}: {exception.Message} The run stopped there; " +
                                  $"{change.Players.Count - i} players weren't sent a scout" +
                                  (exception is GameUnavailableException ? $", and whether {planned[i].Player.Name} was isn't known." : "."));
-                change.Failed = 1;
+                change.Failed = exception is GameRejectedException ? 1 : 0;
+                change.Unknown = exception is GameUnavailableException ? 1 : 0;
                 change.NotSent = change.Players.Count - i - 1;
                 change.Players.RemoveRange(i, change.Players.Count - i);
                 break;

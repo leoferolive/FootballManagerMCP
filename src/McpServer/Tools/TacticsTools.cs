@@ -133,6 +133,6 @@ public static class TacticsTools
             $"/api/v1/tactics?apply={apply.ToString().ToLowerInvariant()}",
             new { slot, style, mentality, teamInstructions, formation, lineup, bench }, cancellationToken);
 
-        return await response.ReadWriteReportOrError(cancellationToken);
+        return await response.ReadWriteReportOrError("get_tactics", cancellationToken);
     }
 }
