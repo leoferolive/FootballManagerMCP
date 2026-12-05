@@ -1,1 +1,214 @@
-{"count":11,"items":[{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.UniqueId":2000094280,"PlayerFromTeamSelectionIndex.Name":"Leandro","PositionValue":1,"RoleValue":1,"PlayerFromTeamSelectionIndex.CurrentRoleStarRange":{"MaxValue":14,"MinValue":14,"IsScoutsOpinion":false}},"context":{"TeamSelectionIndex":0}},{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.UniqueId":2000096614,"PlayerFromTeamSelectionIndex.Name":"Erick","PositionValue":4,"RoleValue":4,"PlayerFromTeamSelectionIndex.CurrentRoleStarRange":{"MaxValue":15,"MinValue":15,"IsScoutsOpinion":false}},"context":{"TeamSelectionIndex":1}},{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.UniqueId":2000379663,"PlayerFromTeamSelectionIndex.Name":"Vitão","PositionValue":2097168,"RoleValue":2,"PlayerFromTeamSelectionIndex.CurrentRoleStarRange":{"MaxValue":16,"MinValue":16,"IsScoutsOpinion":false}},"context":{"TeamSelectionIndex":2}},{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.UniqueId":19375644,"PlayerFromTeamSelectionIndex.Name":"Luizão","PositionValue":1048592,"RoleValue":2,"PlayerFromTeamSelectionIndex.CurrentRoleStarRange":{"MaxValue":16,"MinValue":16,"IsScoutsOpinion":false}},"context":{"TeamSelectionIndex":3}},{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.UniqueId":19384379,"PlayerFromTeamSelectionIndex.Name":"Patryck Lanza","PositionValue":8,"RoleValue":8,"PlayerFromTeamSelectionIndex.CurrentRoleStarRange":{"MaxValue":17,"MinValue":17,"IsScoutsOpinion":false}},"context":{"TeamSelectionIndex":4}},{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.UniqueId":2000015116,"PlayerFromTeamSelectionIndex.Name":"Rômulo","PositionValue":128,"RoleValue":16,"PlayerFromTeamSelectionIndex.CurrentRoleStarRange":{"MaxValue":16,"MinValue":16,"IsScoutsOpinion":false}},"context":{"TeamSelectionIndex":5}},{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.UniqueId":19290854,"PlayerFromTeamSelectionIndex.Name":"Luizão","PositionValue":2098176,"RoleValue":72057594037927936,"PlayerFromTeamSelectionIndex.CurrentRoleStarRange":{"MaxValue":15,"MinValue":15,"IsScoutsOpinion":false}},"context":{"TeamSelectionIndex":6}},{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.UniqueId":19399110,"PlayerFromTeamSelectionIndex.Name":"Andrey","PositionValue":1049600,"RoleValue":512,"PlayerFromTeamSelectionIndex.CurrentRoleStarRange":{"MaxValue":15,"MinValue":15,"IsScoutsOpinion":false}},"context":{"TeamSelectionIndex":7}},{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.UniqueId":84109364,"PlayerFromTeamSelectionIndex.Name":"Luquinhas","PositionValue":4096,"RoleValue":35184372088832,"PlayerFromTeamSelectionIndex.CurrentRoleStarRange":{"MaxValue":18,"MinValue":18,"IsScoutsOpinion":false}},"context":{"TeamSelectionIndex":8}},{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.UniqueId":19284049,"PlayerFromTeamSelectionIndex.Name":"Matheusinho","PositionValue":2048,"RoleValue":128,"PlayerFromTeamSelectionIndex.CurrentRoleStarRange":{"MaxValue":15,"MinValue":15,"IsScoutsOpinion":false}},"context":{"TeamSelectionIndex":9}},{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.UniqueId":2000481549,"PlayerFromTeamSelectionIndex.Name":"Diego Minete","PositionValue":16384,"RoleValue":2048,"PlayerFromTeamSelectionIndex.CurrentRoleStarRange":{"MaxValue":15,"MinValue":15,"IsScoutsOpinion":false}},"context":{"TeamSelectionIndex":10}}]}
+{
+  "count": 11,
+  "items": [
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.UniqueId": 2000094280,
+        "PlayerFromTeamSelectionIndex.Name": "Leandro",
+        "PositionValue": 1,
+        "RoleValue": 1,
+        "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
+          "MaxValue": 14,
+          "MinValue": 14,
+          "IsScoutsOpinion": false
+        }
+      },
+      "context": {
+        "TeamSelectionIndex": 0
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.UniqueId": 2000096614,
+        "PlayerFromTeamSelectionIndex.Name": "Erick",
+        "PositionValue": 4,
+        "RoleValue": 4,
+        "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
+          "MaxValue": 15,
+          "MinValue": 15,
+          "IsScoutsOpinion": false
+        }
+      },
+      "context": {
+        "TeamSelectionIndex": 1
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.UniqueId": 2000379663,
+        "PlayerFromTeamSelectionIndex.Name": "Vitão",
+        "PositionValue": 2097168,
+        "RoleValue": 2,
+        "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
+          "MaxValue": 16,
+          "MinValue": 16,
+          "IsScoutsOpinion": false
+        }
+      },
+      "context": {
+        "TeamSelectionIndex": 2
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.UniqueId": 19375644,
+        "PlayerFromTeamSelectionIndex.Name": "Luizão",
+        "PositionValue": 1048592,
+        "RoleValue": 2,
+        "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
+          "MaxValue": 16,
+          "MinValue": 16,
+          "IsScoutsOpinion": false
+        }
+      },
+      "context": {
+        "TeamSelectionIndex": 3
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.UniqueId": 19384379,
+        "PlayerFromTeamSelectionIndex.Name": "Patryck Lanza",
+        "PositionValue": 8,
+        "RoleValue": 8,
+        "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
+          "MaxValue": 17,
+          "MinValue": 17,
+          "IsScoutsOpinion": false
+        }
+      },
+      "context": {
+        "TeamSelectionIndex": 4
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.UniqueId": 2000015116,
+        "PlayerFromTeamSelectionIndex.Name": "Rômulo",
+        "PositionValue": 128,
+        "RoleValue": 16,
+        "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
+          "MaxValue": 16,
+          "MinValue": 16,
+          "IsScoutsOpinion": false
+        }
+      },
+      "context": {
+        "TeamSelectionIndex": 5
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.UniqueId": 19290854,
+        "PlayerFromTeamSelectionIndex.Name": "Luizão",
+        "PositionValue": 2098176,
+        "RoleValue": 72057594037927936,
+        "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
+          "MaxValue": 15,
+          "MinValue": 15,
+          "IsScoutsOpinion": false
+        }
+      },
+      "context": {
+        "TeamSelectionIndex": 6
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.UniqueId": 19399110,
+        "PlayerFromTeamSelectionIndex.Name": "Andrey",
+        "PositionValue": 1049600,
+        "RoleValue": 512,
+        "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
+          "MaxValue": 15,
+          "MinValue": 15,
+          "IsScoutsOpinion": false
+        }
+      },
+      "context": {
+        "TeamSelectionIndex": 7
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.UniqueId": 84109364,
+        "PlayerFromTeamSelectionIndex.Name": "Luquinhas",
+        "PositionValue": 4096,
+        "RoleValue": 35184372088832,
+        "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
+          "MaxValue": 18,
+          "MinValue": 18,
+          "IsScoutsOpinion": false
+        }
+      },
+      "context": {
+        "TeamSelectionIndex": 8
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.UniqueId": 19284049,
+        "PlayerFromTeamSelectionIndex.Name": "Matheusinho",
+        "PositionValue": 2048,
+        "RoleValue": 128,
+        "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
+          "MaxValue": 15,
+          "MinValue": 15,
+          "IsScoutsOpinion": false
+        }
+      },
+      "context": {
+        "TeamSelectionIndex": 9
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.UniqueId": 2000481549,
+        "PlayerFromTeamSelectionIndex.Name": "Diego Minete",
+        "PositionValue": 16384,
+        "RoleValue": 2048,
+        "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
+          "MaxValue": 15,
+          "MinValue": 15,
+          "IsScoutsOpinion": false
+        }
+      },
+      "context": {
+        "TeamSelectionIndex": 10
+      }
+    }
+  ]
+}

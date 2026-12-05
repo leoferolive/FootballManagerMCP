@@ -1,1 +1,82 @@
-{"source":{"$ref":"TeamTactic"},"values":{"CurrentTacticSlot":2,"TacticSlot1Name":"4-2-3-1 Assimetrico - Ala Esquerda","TacticSlot2Name":"4-1-2-2-1 MD DA Assimétrico DA (E) Positivo - Controlo da Posse de Bola","TacticSlot3Name":"4-3-3 MD Com Extremos - Custom","TacticSlot1Valid":true,"TacticSlot2Valid":true,"TacticSlot3Valid":true,"MentalityString":"Equilibrada","Mentality":4,"TacticalStyleDropdown":{"PropertyValue":-1,"DisplayValue":"Personalizado"},"TacticalStyleDropdownOptions":[{"PropertyValue":0,"DisplayValue":"Controlo da Posse de Bola"},{"PropertyValue":1,"DisplayValue":"Gegenpress"},{"PropertyValue":2,"DisplayValue":"Tiki-Taka"},{"PropertyValue":3,"DisplayValue":"Tiki-Taka Vertical"},{"PropertyValue":4,"DisplayValue":"Jogar pelos Flancos"},{"PropertyValue":5,"DisplayValue":"Bater Directo"},{"PropertyValue":6,"DisplayValue":"Contra-Ataque Fluído"},{"PropertyValue":7,"DisplayValue":"Contra-Ataque Directo"},{"PropertyValue":8,"DisplayValue":"Catenaccio"},{"PropertyValue":9,"DisplayValue":"Estacionar o autocarro"},{"PropertyValue":10,"DisplayValue":"Novo Começo"}],"TopThreeRecommendedTacticalStyles":[2,3,1],"Tempo":1345339954,"TacticWidth":1951095402,"PassingDirectness":1483944022,"CrossingStyle":1850439286,"DefensiveLine":894978671,"DefensiveLineBehaviour":1397124971,"LineOfEngagement":2033537859,"PressingTrigger":2000905329,"PressingTrap":1870092139,"AttackingTransition":1734436950,"DefensiveTransition":928473934}}
+{
+  "source": {
+    "$ref": "TeamTactic"
+  },
+  "values": {
+    "CurrentTacticSlot": 2,
+    "TacticSlot1Name": "4-2-3-1 Assimetrico - Ala Esquerda",
+    "TacticSlot2Name": "4-1-2-2-1 MD DA Assimétrico DA (E) Positivo - Controlo da Posse de Bola",
+    "TacticSlot3Name": "4-3-3 MD Com Extremos - Custom",
+    "TacticSlot1Valid": true,
+    "TacticSlot2Valid": true,
+    "TacticSlot3Valid": true,
+    "MentalityString": "Equilibrada",
+    "Mentality": 4,
+    "TacticalStyleDropdown": {
+      "PropertyValue": -1,
+      "DisplayValue": "Personalizado"
+    },
+    "TacticalStyleDropdownOptions": [
+      {
+        "PropertyValue": 0,
+        "DisplayValue": "Controlo da Posse de Bola"
+      },
+      {
+        "PropertyValue": 1,
+        "DisplayValue": "Gegenpress"
+      },
+      {
+        "PropertyValue": 2,
+        "DisplayValue": "Tiki-Taka"
+      },
+      {
+        "PropertyValue": 3,
+        "DisplayValue": "Tiki-Taka Vertical"
+      },
+      {
+        "PropertyValue": 4,
+        "DisplayValue": "Jogar pelos Flancos"
+      },
+      {
+        "PropertyValue": 5,
+        "DisplayValue": "Bater Directo"
+      },
+      {
+        "PropertyValue": 6,
+        "DisplayValue": "Contra-Ataque Fluído"
+      },
+      {
+        "PropertyValue": 7,
+        "DisplayValue": "Contra-Ataque Directo"
+      },
+      {
+        "PropertyValue": 8,
+        "DisplayValue": "Catenaccio"
+      },
+      {
+        "PropertyValue": 9,
+        "DisplayValue": "Estacionar o autocarro"
+      },
+      {
+        "PropertyValue": 10,
+        "DisplayValue": "Novo Começo"
+      }
+    ],
+    "TopThreeRecommendedTacticalStyles": [
+      2,
+      3,
+      1
+    ],
+    "Tempo": 1345339954,
+    "TacticWidth": 1951095402,
+    "PassingDirectness": 1483944022,
+    "CrossingStyle": 1850439286,
+    "DefensiveLine": 894978671,
+    "DefensiveLineBehaviour": 1397124971,
+    "LineOfEngagement": 2033537859,
+    "PressingTrigger": 2000905329,
+    "PressingTrap": 1870092139,
+    "AttackingTransition": 1734436950,
+    "DefensiveTransition": 928473934
+  }
+}

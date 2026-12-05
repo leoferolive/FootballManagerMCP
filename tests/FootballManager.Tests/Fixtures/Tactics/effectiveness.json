@@ -1,1 +1,2739 @@
-{"count":3,"items":[{"source":{"$ref":"TeamTactic"},"values":{"TacticalEffectivenessForTacticSlot.OverallEffectiveness":{"MaxValue":56,"MinValue":56,"UsesRange":false},"TacticalEffectivenessForTacticSlot.PlayerAbility":{"AdviceForComponent":{"AdviceUiLink":0,"IsPro":true,"Text":"Sem «feedback» digno de registo de momento","Type":0},"CapabilityKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":47,"MinValue":47,"UsesRange":false},"Type":1},"CapabilityScore":{"MaxValue":47,"MinValue":47,"UsesRange":false},"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":47,"MinValue":47,"UsesRange":false},"Type":1},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":88,"MinValue":88,"UsesRange":false},"Type":2}],"OverallEffectiveness":{"MaxValue":41,"MinValue":41,"UsesRange":false},"RoleSuitabilityKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":88,"MinValue":88,"UsesRange":false},"Type":2},"RoleSuitabilityScore":{"MaxValue":88,"MinValue":88,"UsesRange":false}},"TacticalEffectivenessForTacticSlot.PlayerBuyIn":{"AdviceForComponent":{"AdviceUiLink":0,"IsPro":true,"Text":"Alguns jogadores apreciam a sua tendência para optar por um futebol atractivo.","Type":10},"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":64,"MinValue":64,"UsesRange":false},"Type":4},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":60,"MinValue":60,"UsesRange":false},"Type":5},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":61,"MinValue":61,"UsesRange":false},"Type":6}],"OverallEffectiveness":{"MaxValue":80,"MinValue":80,"UsesRange":false},"Type":3},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false},"Type":8},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":56,"MinValue":56,"UsesRange":false},"Type":9}],"OverallEffectiveness":{"MaxValue":52,"MinValue":52,"UsesRange":false},"Type":7},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":65,"MinValue":65,"UsesRange":false},"Type":10}],"ManagerSupportKeyFactor":{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":64,"MinValue":64,"UsesRange":false},"Type":4},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":60,"MinValue":60,"UsesRange":false},"Type":5},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":61,"MinValue":61,"UsesRange":false},"Type":6}],"OverallEffectiveness":{"MaxValue":80,"MinValue":80,"UsesRange":false},"Type":3},"ManagerSupportScore":{"MaxValue":80,"MinValue":80,"UsesRange":false},"ManagerTendencies":{"MaxValue":65,"MinValue":65,"UsesRange":false},"ManagerTendenciesKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":65,"MinValue":65,"UsesRange":false},"Type":10},"OverallEffectiveness":{"MaxValue":73,"MinValue":73,"UsesRange":false},"TeammateAndStaffRelationshipsKeyFactor":{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false},"Type":8},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":56,"MinValue":56,"UsesRange":false},"Type":9}],"OverallEffectiveness":{"MaxValue":52,"MinValue":52,"UsesRange":false},"Type":7},"TeammateAndStaffRelationshipsScore":{"MaxValue":52,"MinValue":52,"UsesRange":false}},"TacticalEffectivenessForTacticSlot.TacticalUnderstanding":null,"TacticalEffectivenessForTacticSlot.NextMatchInformation":{"AdviceForComponent":{"AdviceUiLink":4,"IsPro":true,"Text":"Temos um forte conhecimento e compreensão dos jogadores do Criciúma.","Type":23},"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":62,"MinValue":62,"UsesRange":false},"Type":11},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":100,"MinValue":100,"UsesRange":false},"Type":12}],"OppositionPlayerKnowledgeKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":100,"MinValue":100,"UsesRange":false},"Type":12},"OverallEffectiveness":{"MaxValue":58,"MinValue":58,"UsesRange":false},"QualityOfReportKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":62,"MinValue":62,"UsesRange":false},"Type":11}},"TacticalEffectivenessForTacticSlot.StatusFlags":{"IncompleteLineupWarning":false,"MultiplePlayersBelowThresholdWarning":false,"NoLineupWarning":false,"NoTacticError":false,"NoUpcomingMatchError":false,"PlayerBelowThresholdWarning":false,"PlayerNotFullyScoutedWarning":false,"PlayerNotInTeamWarning":false,"PlayerNotSelectedWarning":false}},"context":{"TacticIndex":0}},{"source":{"$ref":"TeamTactic"},"values":{"TacticalEffectivenessForTacticSlot.OverallEffectiveness":{"MaxValue":53,"MinValue":53,"UsesRange":false},"TacticalEffectivenessForTacticSlot.PlayerAbility":{"AdviceForComponent":{"AdviceUiLink":0,"IsPro":true,"Text":"Sem «feedback» digno de registo de momento","Type":0},"CapabilityKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false},"Type":1},"CapabilityScore":{"MaxValue":51,"MinValue":51,"UsesRange":false},"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false},"Type":1},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":94,"MinValue":94,"UsesRange":false},"Type":2}],"OverallEffectiveness":{"MaxValue":48,"MinValue":48,"UsesRange":false},"RoleSuitabilityKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":94,"MinValue":94,"UsesRange":false},"Type":2},"RoleSuitabilityScore":{"MaxValue":94,"MinValue":94,"UsesRange":false}},"TacticalEffectivenessForTacticSlot.PlayerBuyIn":{"AdviceForComponent":{"AdviceUiLink":0,"IsPro":true,"Text":"Alguns jogadores apreciam a sua tendência para optar por um futebol atractivo.","Type":10},"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":64,"MinValue":64,"UsesRange":false},"Type":4},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":60,"MinValue":60,"UsesRange":false},"Type":5},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":61,"MinValue":61,"UsesRange":false},"Type":6}],"OverallEffectiveness":{"MaxValue":80,"MinValue":80,"UsesRange":false},"Type":3},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false},"Type":8},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":58,"MinValue":58,"UsesRange":false},"Type":9}],"OverallEffectiveness":{"MaxValue":52,"MinValue":52,"UsesRange":false},"Type":7},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":65,"MinValue":65,"UsesRange":false},"Type":10}],"ManagerSupportKeyFactor":{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":64,"MinValue":64,"UsesRange":false},"Type":4},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":60,"MinValue":60,"UsesRange":false},"Type":5},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":61,"MinValue":61,"UsesRange":false},"Type":6}],"OverallEffectiveness":{"MaxValue":80,"MinValue":80,"UsesRange":false},"Type":3},"ManagerSupportScore":{"MaxValue":80,"MinValue":80,"UsesRange":false},"ManagerTendencies":{"MaxValue":65,"MinValue":65,"UsesRange":false},"ManagerTendenciesKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":65,"MinValue":65,"UsesRange":false},"Type":10},"OverallEffectiveness":{"MaxValue":73,"MinValue":73,"UsesRange":false},"TeammateAndStaffRelationshipsKeyFactor":{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false},"Type":8},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":58,"MinValue":58,"UsesRange":false},"Type":9}],"OverallEffectiveness":{"MaxValue":52,"MinValue":52,"UsesRange":false},"Type":7},"TeammateAndStaffRelationshipsScore":{"MaxValue":52,"MinValue":52,"UsesRange":false}},"TacticalEffectivenessForTacticSlot.TacticalUnderstanding":null,"TacticalEffectivenessForTacticSlot.NextMatchInformation":{"AdviceForComponent":{"AdviceUiLink":4,"IsPro":true,"Text":"Temos um forte conhecimento e compreensão dos jogadores do Criciúma.","Type":23},"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":62,"MinValue":62,"UsesRange":false},"Type":11},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":100,"MinValue":100,"UsesRange":false},"Type":12}],"OppositionPlayerKnowledgeKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":100,"MinValue":100,"UsesRange":false},"Type":12},"OverallEffectiveness":{"MaxValue":58,"MinValue":58,"UsesRange":false},"QualityOfReportKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":62,"MinValue":62,"UsesRange":false},"Type":11}},"TacticalEffectivenessForTacticSlot.StatusFlags":{"IncompleteLineupWarning":false,"MultiplePlayersBelowThresholdWarning":false,"NoLineupWarning":false,"NoTacticError":false,"NoUpcomingMatchError":false,"PlayerBelowThresholdWarning":false,"PlayerNotFullyScoutedWarning":false,"PlayerNotInTeamWarning":false,"PlayerNotSelectedWarning":false}},"context":{"TacticIndex":1}},{"source":{"$ref":"TeamTactic"},"values":{"TacticalEffectivenessForTacticSlot.OverallEffectiveness":{"MaxValue":55,"MinValue":55,"UsesRange":false},"TacticalEffectivenessForTacticSlot.PlayerAbility":{"AdviceForComponent":{"AdviceUiLink":0,"IsPro":true,"Text":"Sem «feedback» digno de registo de momento","Type":0},"CapabilityKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false},"Type":1},"CapabilityScore":{"MaxValue":51,"MinValue":51,"UsesRange":false},"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false},"Type":1},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":95,"MinValue":95,"UsesRange":false},"Type":2}],"OverallEffectiveness":{"MaxValue":48,"MinValue":48,"UsesRange":false},"RoleSuitabilityKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":95,"MinValue":95,"UsesRange":false},"Type":2},"RoleSuitabilityScore":{"MaxValue":95,"MinValue":95,"UsesRange":false}},"TacticalEffectivenessForTacticSlot.PlayerBuyIn":{"AdviceForComponent":{"AdviceUiLink":0,"IsPro":true,"Text":"Alguns jogadores apreciam a sua tendência para optar por um futebol atractivo.","Type":10},"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":64,"MinValue":64,"UsesRange":false},"Type":4},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":60,"MinValue":60,"UsesRange":false},"Type":5},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":61,"MinValue":61,"UsesRange":false},"Type":6}],"OverallEffectiveness":{"MaxValue":80,"MinValue":80,"UsesRange":false},"Type":3},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false},"Type":8},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":58,"MinValue":58,"UsesRange":false},"Type":9}],"OverallEffectiveness":{"MaxValue":52,"MinValue":52,"UsesRange":false},"Type":7},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":65,"MinValue":65,"UsesRange":false},"Type":10}],"ManagerSupportKeyFactor":{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":64,"MinValue":64,"UsesRange":false},"Type":4},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":60,"MinValue":60,"UsesRange":false},"Type":5},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":61,"MinValue":61,"UsesRange":false},"Type":6}],"OverallEffectiveness":{"MaxValue":80,"MinValue":80,"UsesRange":false},"Type":3},"ManagerSupportScore":{"MaxValue":80,"MinValue":80,"UsesRange":false},"ManagerTendencies":{"MaxValue":65,"MinValue":65,"UsesRange":false},"ManagerTendenciesKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":65,"MinValue":65,"UsesRange":false},"Type":10},"OverallEffectiveness":{"MaxValue":73,"MinValue":73,"UsesRange":false},"TeammateAndStaffRelationshipsKeyFactor":{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false},"Type":8},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":58,"MinValue":58,"UsesRange":false},"Type":9}],"OverallEffectiveness":{"MaxValue":52,"MinValue":52,"UsesRange":false},"Type":7},"TeammateAndStaffRelationshipsScore":{"MaxValue":52,"MinValue":52,"UsesRange":false}},"TacticalEffectivenessForTacticSlot.TacticalUnderstanding":{"AdviceForTacticalAreas":{"AdviceUiLink":1,"IsPro":false,"Text":"Temos de dedicar mais tempo nos treinos à nossa Linha de pressão.","Type":16},"AdviceForTacticalComprehension":{"AdviceUiLink":0,"IsPro":true,"Text":"Sem «feedback» digno de registo de momento","Type":0},"BuildUpStrategy":{"AsKeyFactor":{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":27,"MinValue":27,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":17,"MinValue":17,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":50,"MinValue":50,"UsesRange":false},"Type":14},"MatchExposure":{"MaxValue":17,"MinValue":17,"UsesRange":false},"OverallEffectiveness":{"MaxValue":50,"MinValue":50,"UsesRange":false},"TrainingContribution":{"MaxValue":27,"MinValue":27,"UsesRange":false}},"ChanceCreation":{"AsKeyFactor":{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":29,"MinValue":29,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":14,"MinValue":14,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":50,"MinValue":50,"UsesRange":false},"Type":15},"MatchExposure":{"MaxValue":14,"MinValue":14,"UsesRange":false},"OverallEffectiveness":{"MaxValue":50,"MinValue":50,"UsesRange":false},"TrainingContribution":{"MaxValue":29,"MinValue":29,"UsesRange":false}},"InPossessionShape":{"AsKeyFactor":{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":16,"MinValue":16,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":49,"MinValue":49,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":53,"MinValue":53,"UsesRange":false},"Type":16},"MatchExposure":{"MaxValue":49,"MinValue":49,"UsesRange":false},"OverallEffectiveness":{"MaxValue":53,"MinValue":53,"UsesRange":false},"TrainingContribution":{"MaxValue":16,"MinValue":16,"UsesRange":false}},"LineOfEngagement":{"AsKeyFactor":{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":17,"MinValue":17,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":14,"MinValue":14,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":43,"MinValue":43,"UsesRange":false},"Type":17},"MatchExposure":{"MaxValue":14,"MinValue":14,"UsesRange":false},"OverallEffectiveness":{"MaxValue":43,"MinValue":43,"UsesRange":false},"TrainingContribution":{"MaxValue":17,"MinValue":17,"UsesRange":false}},"OutOfPossessionShape":{"AsKeyFactor":{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":12,"MinValue":12,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":49,"MinValue":49,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":50,"MinValue":50,"UsesRange":false},"Type":20},"MatchExposure":{"MaxValue":49,"MinValue":49,"UsesRange":false},"OverallEffectiveness":{"MaxValue":50,"MinValue":50,"UsesRange":false},"TrainingContribution":{"MaxValue":12,"MinValue":12,"UsesRange":false}},"OverallEffectiveness":{"MaxValue":48,"MinValue":48,"UsesRange":false},"PassingStyle":{"AsKeyFactor":{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":27,"MinValue":27,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":14,"MinValue":14,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":49,"MinValue":49,"UsesRange":false},"Type":13},"MatchExposure":{"MaxValue":14,"MinValue":14,"UsesRange":false},"OverallEffectiveness":{"MaxValue":49,"MinValue":49,"UsesRange":false},"TrainingContribution":{"MaxValue":27,"MinValue":27,"UsesRange":false}},"PressingIntensity":{"AsKeyFactor":{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":19,"MinValue":19,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":14,"MinValue":14,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":44,"MinValue":44,"UsesRange":false},"Type":18},"MatchExposure":{"MaxValue":14,"MinValue":14,"UsesRange":false},"OverallEffectiveness":{"MaxValue":44,"MinValue":44,"UsesRange":false},"TrainingContribution":{"MaxValue":19,"MinValue":19,"UsesRange":false}},"PressingTrap":{"AsKeyFactor":{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":25,"MinValue":25,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":14,"MinValue":14,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":48,"MinValue":48,"UsesRange":false},"Type":19},"MatchExposure":{"MaxValue":14,"MinValue":14,"UsesRange":false},"OverallEffectiveness":{"MaxValue":48,"MinValue":48,"UsesRange":false},"TrainingContribution":{"MaxValue":25,"MinValue":25,"UsesRange":false}},"TacticalAbilityKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},"TacticalAreasKeyFactors":[{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":16,"MinValue":16,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":49,"MinValue":49,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":53,"MinValue":53,"UsesRange":false},"Type":16},{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":27,"MinValue":27,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":14,"MinValue":14,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":49,"MinValue":49,"UsesRange":false},"Type":13},{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":27,"MinValue":27,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":17,"MinValue":17,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":50,"MinValue":50,"UsesRange":false},"Type":14},{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":29,"MinValue":29,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":14,"MinValue":14,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":50,"MinValue":50,"UsesRange":false},"Type":15},{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":12,"MinValue":12,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":49,"MinValue":49,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":50,"MinValue":50,"UsesRange":false},"Type":20},{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":17,"MinValue":17,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":14,"MinValue":14,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":43,"MinValue":43,"UsesRange":false},"Type":17},{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":19,"MinValue":19,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":14,"MinValue":14,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":44,"MinValue":44,"UsesRange":false},"Type":18},{"ExtraFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":25},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":26},{"ExtraFactors":{"$count":0},"KeyFactors":{"$count":0},"OverallEffectiveness":{"$fields":3},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":25,"MinValue":25,"UsesRange":false},"Type":21},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":14,"MinValue":14,"UsesRange":false},"Type":22}],"OverallEffectiveness":{"MaxValue":48,"MinValue":48,"UsesRange":false},"Type":19}],"TacticalComplexity":{"AsKeyFactor":{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false},"Type":25},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":39,"MinValue":39,"UsesRange":false},"Type":26},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":0,"MinValue":0,"UsesRange":false},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24},"OppositionInstructionComplexity":{"MaxValue":0,"MinValue":0,"UsesRange":false},"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"PlayerInstructionComplexity":{"MaxValue":39,"MinValue":39,"UsesRange":false},"TeamInstructionComplexity":{"MaxValue":51,"MinValue":51,"UsesRange":false}},"TacticalComprehension":{"MaxValue":58,"MinValue":58,"UsesRange":false},"TacticalComprehensionKeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":57,"MinValue":57,"UsesRange":false},"Type":23},{"ExtraFactors":[],"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false},"Type":25},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":39,"MinValue":39,"UsesRange":false},"Type":26},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":0,"MinValue":0,"UsesRange":false},"Type":27}],"OverallEffectiveness":{"MaxValue":42,"MinValue":42,"UsesRange":false},"Type":24}]},"TacticalEffectivenessForTacticSlot.NextMatchInformation":{"AdviceForComponent":{"AdviceUiLink":4,"IsPro":true,"Text":"Temos um forte conhecimento e compreensão dos jogadores do Criciúma.","Type":23},"KeyFactors":[{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":62,"MinValue":62,"UsesRange":false},"Type":11},{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":100,"MinValue":100,"UsesRange":false},"Type":12}],"OppositionPlayerKnowledgeKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":100,"MinValue":100,"UsesRange":false},"Type":12},"OverallEffectiveness":{"MaxValue":58,"MinValue":58,"UsesRange":false},"QualityOfReportKeyFactor":{"ExtraFactors":[],"KeyFactors":[],"OverallEffectiveness":{"MaxValue":62,"MinValue":62,"UsesRange":false},"Type":11}},"TacticalEffectivenessForTacticSlot.StatusFlags":{"IncompleteLineupWarning":false,"MultiplePlayersBelowThresholdWarning":false,"NoLineupWarning":false,"NoTacticError":false,"NoUpcomingMatchError":false,"PlayerBelowThresholdWarning":false,"PlayerNotFullyScoutedWarning":false,"PlayerNotInTeamWarning":false,"PlayerNotSelectedWarning":false}},"context":{"TacticIndex":2}}]}
+{
+  "count": 3,
+  "items": [
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "TacticalEffectivenessForTacticSlot.OverallEffectiveness": {
+          "MaxValue": 56,
+          "MinValue": 56,
+          "UsesRange": false
+        },
+        "TacticalEffectivenessForTacticSlot.PlayerAbility": {
+          "AdviceForComponent": {
+            "AdviceUiLink": 0,
+            "IsPro": true,
+            "Text": "Sem «feedback» digno de registo de momento",
+            "Type": 0
+          },
+          "CapabilityKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 47,
+              "MinValue": 47,
+              "UsesRange": false
+            },
+            "Type": 1
+          },
+          "CapabilityScore": {
+            "MaxValue": 47,
+            "MinValue": 47,
+            "UsesRange": false
+          },
+          "KeyFactors": [
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 47,
+                "MinValue": 47,
+                "UsesRange": false
+              },
+              "Type": 1
+            },
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 88,
+                "MinValue": 88,
+                "UsesRange": false
+              },
+              "Type": 2
+            }
+          ],
+          "OverallEffectiveness": {
+            "MaxValue": 41,
+            "MinValue": 41,
+            "UsesRange": false
+          },
+          "RoleSuitabilityKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 88,
+              "MinValue": 88,
+              "UsesRange": false
+            },
+            "Type": 2
+          },
+          "RoleSuitabilityScore": {
+            "MaxValue": 88,
+            "MinValue": 88,
+            "UsesRange": false
+          }
+        },
+        "TacticalEffectivenessForTacticSlot.PlayerBuyIn": {
+          "AdviceForComponent": {
+            "AdviceUiLink": 0,
+            "IsPro": true,
+            "Text": "Alguns jogadores apreciam a sua tendência para optar por um futebol atractivo.",
+            "Type": 10
+          },
+          "KeyFactors": [
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 64,
+                    "MinValue": 64,
+                    "UsesRange": false
+                  },
+                  "Type": 4
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 60,
+                    "MinValue": 60,
+                    "UsesRange": false
+                  },
+                  "Type": 5
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 61,
+                    "MinValue": 61,
+                    "UsesRange": false
+                  },
+                  "Type": 6
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 80,
+                "MinValue": 80,
+                "UsesRange": false
+              },
+              "Type": 3
+            },
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 51,
+                    "MinValue": 51,
+                    "UsesRange": false
+                  },
+                  "Type": 8
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 56,
+                    "MinValue": 56,
+                    "UsesRange": false
+                  },
+                  "Type": 9
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 52,
+                "MinValue": 52,
+                "UsesRange": false
+              },
+              "Type": 7
+            },
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 65,
+                "MinValue": 65,
+                "UsesRange": false
+              },
+              "Type": 10
+            }
+          ],
+          "ManagerSupportKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 64,
+                  "MinValue": 64,
+                  "UsesRange": false
+                },
+                "Type": 4
+              },
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 60,
+                  "MinValue": 60,
+                  "UsesRange": false
+                },
+                "Type": 5
+              },
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 61,
+                  "MinValue": 61,
+                  "UsesRange": false
+                },
+                "Type": 6
+              }
+            ],
+            "OverallEffectiveness": {
+              "MaxValue": 80,
+              "MinValue": 80,
+              "UsesRange": false
+            },
+            "Type": 3
+          },
+          "ManagerSupportScore": {
+            "MaxValue": 80,
+            "MinValue": 80,
+            "UsesRange": false
+          },
+          "ManagerTendencies": {
+            "MaxValue": 65,
+            "MinValue": 65,
+            "UsesRange": false
+          },
+          "ManagerTendenciesKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 65,
+              "MinValue": 65,
+              "UsesRange": false
+            },
+            "Type": 10
+          },
+          "OverallEffectiveness": {
+            "MaxValue": 73,
+            "MinValue": 73,
+            "UsesRange": false
+          },
+          "TeammateAndStaffRelationshipsKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 51,
+                  "MinValue": 51,
+                  "UsesRange": false
+                },
+                "Type": 8
+              },
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 56,
+                  "MinValue": 56,
+                  "UsesRange": false
+                },
+                "Type": 9
+              }
+            ],
+            "OverallEffectiveness": {
+              "MaxValue": 52,
+              "MinValue": 52,
+              "UsesRange": false
+            },
+            "Type": 7
+          },
+          "TeammateAndStaffRelationshipsScore": {
+            "MaxValue": 52,
+            "MinValue": 52,
+            "UsesRange": false
+          }
+        },
+        "TacticalEffectivenessForTacticSlot.TacticalUnderstanding": null,
+        "TacticalEffectivenessForTacticSlot.NextMatchInformation": {
+          "AdviceForComponent": {
+            "AdviceUiLink": 4,
+            "IsPro": true,
+            "Text": "Temos um forte conhecimento e compreensão dos jogadores do Criciúma.",
+            "Type": 23
+          },
+          "KeyFactors": [
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 62,
+                "MinValue": 62,
+                "UsesRange": false
+              },
+              "Type": 11
+            },
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 100,
+                "MinValue": 100,
+                "UsesRange": false
+              },
+              "Type": 12
+            }
+          ],
+          "OppositionPlayerKnowledgeKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 100,
+              "MinValue": 100,
+              "UsesRange": false
+            },
+            "Type": 12
+          },
+          "OverallEffectiveness": {
+            "MaxValue": 58,
+            "MinValue": 58,
+            "UsesRange": false
+          },
+          "QualityOfReportKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 62,
+              "MinValue": 62,
+              "UsesRange": false
+            },
+            "Type": 11
+          }
+        },
+        "TacticalEffectivenessForTacticSlot.StatusFlags": {
+          "IncompleteLineupWarning": false,
+          "MultiplePlayersBelowThresholdWarning": false,
+          "NoLineupWarning": false,
+          "NoTacticError": false,
+          "NoUpcomingMatchError": false,
+          "PlayerBelowThresholdWarning": false,
+          "PlayerNotFullyScoutedWarning": false,
+          "PlayerNotInTeamWarning": false,
+          "PlayerNotSelectedWarning": false
+        }
+      },
+      "context": {
+        "TacticIndex": 0
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "TacticalEffectivenessForTacticSlot.OverallEffectiveness": {
+          "MaxValue": 53,
+          "MinValue": 53,
+          "UsesRange": false
+        },
+        "TacticalEffectivenessForTacticSlot.PlayerAbility": {
+          "AdviceForComponent": {
+            "AdviceUiLink": 0,
+            "IsPro": true,
+            "Text": "Sem «feedback» digno de registo de momento",
+            "Type": 0
+          },
+          "CapabilityKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 51,
+              "MinValue": 51,
+              "UsesRange": false
+            },
+            "Type": 1
+          },
+          "CapabilityScore": {
+            "MaxValue": 51,
+            "MinValue": 51,
+            "UsesRange": false
+          },
+          "KeyFactors": [
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 51,
+                "MinValue": 51,
+                "UsesRange": false
+              },
+              "Type": 1
+            },
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 94,
+                "MinValue": 94,
+                "UsesRange": false
+              },
+              "Type": 2
+            }
+          ],
+          "OverallEffectiveness": {
+            "MaxValue": 48,
+            "MinValue": 48,
+            "UsesRange": false
+          },
+          "RoleSuitabilityKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 94,
+              "MinValue": 94,
+              "UsesRange": false
+            },
+            "Type": 2
+          },
+          "RoleSuitabilityScore": {
+            "MaxValue": 94,
+            "MinValue": 94,
+            "UsesRange": false
+          }
+        },
+        "TacticalEffectivenessForTacticSlot.PlayerBuyIn": {
+          "AdviceForComponent": {
+            "AdviceUiLink": 0,
+            "IsPro": true,
+            "Text": "Alguns jogadores apreciam a sua tendência para optar por um futebol atractivo.",
+            "Type": 10
+          },
+          "KeyFactors": [
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 64,
+                    "MinValue": 64,
+                    "UsesRange": false
+                  },
+                  "Type": 4
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 60,
+                    "MinValue": 60,
+                    "UsesRange": false
+                  },
+                  "Type": 5
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 61,
+                    "MinValue": 61,
+                    "UsesRange": false
+                  },
+                  "Type": 6
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 80,
+                "MinValue": 80,
+                "UsesRange": false
+              },
+              "Type": 3
+            },
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 51,
+                    "MinValue": 51,
+                    "UsesRange": false
+                  },
+                  "Type": 8
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 58,
+                    "MinValue": 58,
+                    "UsesRange": false
+                  },
+                  "Type": 9
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 52,
+                "MinValue": 52,
+                "UsesRange": false
+              },
+              "Type": 7
+            },
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 65,
+                "MinValue": 65,
+                "UsesRange": false
+              },
+              "Type": 10
+            }
+          ],
+          "ManagerSupportKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 64,
+                  "MinValue": 64,
+                  "UsesRange": false
+                },
+                "Type": 4
+              },
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 60,
+                  "MinValue": 60,
+                  "UsesRange": false
+                },
+                "Type": 5
+              },
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 61,
+                  "MinValue": 61,
+                  "UsesRange": false
+                },
+                "Type": 6
+              }
+            ],
+            "OverallEffectiveness": {
+              "MaxValue": 80,
+              "MinValue": 80,
+              "UsesRange": false
+            },
+            "Type": 3
+          },
+          "ManagerSupportScore": {
+            "MaxValue": 80,
+            "MinValue": 80,
+            "UsesRange": false
+          },
+          "ManagerTendencies": {
+            "MaxValue": 65,
+            "MinValue": 65,
+            "UsesRange": false
+          },
+          "ManagerTendenciesKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 65,
+              "MinValue": 65,
+              "UsesRange": false
+            },
+            "Type": 10
+          },
+          "OverallEffectiveness": {
+            "MaxValue": 73,
+            "MinValue": 73,
+            "UsesRange": false
+          },
+          "TeammateAndStaffRelationshipsKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 51,
+                  "MinValue": 51,
+                  "UsesRange": false
+                },
+                "Type": 8
+              },
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 58,
+                  "MinValue": 58,
+                  "UsesRange": false
+                },
+                "Type": 9
+              }
+            ],
+            "OverallEffectiveness": {
+              "MaxValue": 52,
+              "MinValue": 52,
+              "UsesRange": false
+            },
+            "Type": 7
+          },
+          "TeammateAndStaffRelationshipsScore": {
+            "MaxValue": 52,
+            "MinValue": 52,
+            "UsesRange": false
+          }
+        },
+        "TacticalEffectivenessForTacticSlot.TacticalUnderstanding": null,
+        "TacticalEffectivenessForTacticSlot.NextMatchInformation": {
+          "AdviceForComponent": {
+            "AdviceUiLink": 4,
+            "IsPro": true,
+            "Text": "Temos um forte conhecimento e compreensão dos jogadores do Criciúma.",
+            "Type": 23
+          },
+          "KeyFactors": [
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 62,
+                "MinValue": 62,
+                "UsesRange": false
+              },
+              "Type": 11
+            },
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 100,
+                "MinValue": 100,
+                "UsesRange": false
+              },
+              "Type": 12
+            }
+          ],
+          "OppositionPlayerKnowledgeKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 100,
+              "MinValue": 100,
+              "UsesRange": false
+            },
+            "Type": 12
+          },
+          "OverallEffectiveness": {
+            "MaxValue": 58,
+            "MinValue": 58,
+            "UsesRange": false
+          },
+          "QualityOfReportKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 62,
+              "MinValue": 62,
+              "UsesRange": false
+            },
+            "Type": 11
+          }
+        },
+        "TacticalEffectivenessForTacticSlot.StatusFlags": {
+          "IncompleteLineupWarning": false,
+          "MultiplePlayersBelowThresholdWarning": false,
+          "NoLineupWarning": false,
+          "NoTacticError": false,
+          "NoUpcomingMatchError": false,
+          "PlayerBelowThresholdWarning": false,
+          "PlayerNotFullyScoutedWarning": false,
+          "PlayerNotInTeamWarning": false,
+          "PlayerNotSelectedWarning": false
+        }
+      },
+      "context": {
+        "TacticIndex": 1
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "TacticalEffectivenessForTacticSlot.OverallEffectiveness": {
+          "MaxValue": 55,
+          "MinValue": 55,
+          "UsesRange": false
+        },
+        "TacticalEffectivenessForTacticSlot.PlayerAbility": {
+          "AdviceForComponent": {
+            "AdviceUiLink": 0,
+            "IsPro": true,
+            "Text": "Sem «feedback» digno de registo de momento",
+            "Type": 0
+          },
+          "CapabilityKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 51,
+              "MinValue": 51,
+              "UsesRange": false
+            },
+            "Type": 1
+          },
+          "CapabilityScore": {
+            "MaxValue": 51,
+            "MinValue": 51,
+            "UsesRange": false
+          },
+          "KeyFactors": [
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 51,
+                "MinValue": 51,
+                "UsesRange": false
+              },
+              "Type": 1
+            },
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 95,
+                "MinValue": 95,
+                "UsesRange": false
+              },
+              "Type": 2
+            }
+          ],
+          "OverallEffectiveness": {
+            "MaxValue": 48,
+            "MinValue": 48,
+            "UsesRange": false
+          },
+          "RoleSuitabilityKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 95,
+              "MinValue": 95,
+              "UsesRange": false
+            },
+            "Type": 2
+          },
+          "RoleSuitabilityScore": {
+            "MaxValue": 95,
+            "MinValue": 95,
+            "UsesRange": false
+          }
+        },
+        "TacticalEffectivenessForTacticSlot.PlayerBuyIn": {
+          "AdviceForComponent": {
+            "AdviceUiLink": 0,
+            "IsPro": true,
+            "Text": "Alguns jogadores apreciam a sua tendência para optar por um futebol atractivo.",
+            "Type": 10
+          },
+          "KeyFactors": [
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 64,
+                    "MinValue": 64,
+                    "UsesRange": false
+                  },
+                  "Type": 4
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 60,
+                    "MinValue": 60,
+                    "UsesRange": false
+                  },
+                  "Type": 5
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 61,
+                    "MinValue": 61,
+                    "UsesRange": false
+                  },
+                  "Type": 6
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 80,
+                "MinValue": 80,
+                "UsesRange": false
+              },
+              "Type": 3
+            },
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 51,
+                    "MinValue": 51,
+                    "UsesRange": false
+                  },
+                  "Type": 8
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 58,
+                    "MinValue": 58,
+                    "UsesRange": false
+                  },
+                  "Type": 9
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 52,
+                "MinValue": 52,
+                "UsesRange": false
+              },
+              "Type": 7
+            },
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 65,
+                "MinValue": 65,
+                "UsesRange": false
+              },
+              "Type": 10
+            }
+          ],
+          "ManagerSupportKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 64,
+                  "MinValue": 64,
+                  "UsesRange": false
+                },
+                "Type": 4
+              },
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 60,
+                  "MinValue": 60,
+                  "UsesRange": false
+                },
+                "Type": 5
+              },
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 61,
+                  "MinValue": 61,
+                  "UsesRange": false
+                },
+                "Type": 6
+              }
+            ],
+            "OverallEffectiveness": {
+              "MaxValue": 80,
+              "MinValue": 80,
+              "UsesRange": false
+            },
+            "Type": 3
+          },
+          "ManagerSupportScore": {
+            "MaxValue": 80,
+            "MinValue": 80,
+            "UsesRange": false
+          },
+          "ManagerTendencies": {
+            "MaxValue": 65,
+            "MinValue": 65,
+            "UsesRange": false
+          },
+          "ManagerTendenciesKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 65,
+              "MinValue": 65,
+              "UsesRange": false
+            },
+            "Type": 10
+          },
+          "OverallEffectiveness": {
+            "MaxValue": 73,
+            "MinValue": 73,
+            "UsesRange": false
+          },
+          "TeammateAndStaffRelationshipsKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 51,
+                  "MinValue": 51,
+                  "UsesRange": false
+                },
+                "Type": 8
+              },
+              {
+                "ExtraFactors": [],
+                "KeyFactors": [],
+                "OverallEffectiveness": {
+                  "MaxValue": 58,
+                  "MinValue": 58,
+                  "UsesRange": false
+                },
+                "Type": 9
+              }
+            ],
+            "OverallEffectiveness": {
+              "MaxValue": 52,
+              "MinValue": 52,
+              "UsesRange": false
+            },
+            "Type": 7
+          },
+          "TeammateAndStaffRelationshipsScore": {
+            "MaxValue": 52,
+            "MinValue": 52,
+            "UsesRange": false
+          }
+        },
+        "TacticalEffectivenessForTacticSlot.TacticalUnderstanding": {
+          "AdviceForTacticalAreas": {
+            "AdviceUiLink": 1,
+            "IsPro": false,
+            "Text": "Temos de dedicar mais tempo nos treinos à nossa Linha de pressão.",
+            "Type": 16
+          },
+          "AdviceForTacticalComprehension": {
+            "AdviceUiLink": 0,
+            "IsPro": true,
+            "Text": "Sem «feedback» digno de registo de momento",
+            "Type": 0
+          },
+          "BuildUpStrategy": {
+            "AsKeyFactor": {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 27,
+                    "MinValue": 27,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 17,
+                    "MinValue": 17,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 50,
+                "MinValue": 50,
+                "UsesRange": false
+              },
+              "Type": 14
+            },
+            "MatchExposure": {
+              "MaxValue": 17,
+              "MinValue": 17,
+              "UsesRange": false
+            },
+            "OverallEffectiveness": {
+              "MaxValue": 50,
+              "MinValue": 50,
+              "UsesRange": false
+            },
+            "TrainingContribution": {
+              "MaxValue": 27,
+              "MinValue": 27,
+              "UsesRange": false
+            }
+          },
+          "ChanceCreation": {
+            "AsKeyFactor": {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 29,
+                    "MinValue": 29,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 14,
+                    "MinValue": 14,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 50,
+                "MinValue": 50,
+                "UsesRange": false
+              },
+              "Type": 15
+            },
+            "MatchExposure": {
+              "MaxValue": 14,
+              "MinValue": 14,
+              "UsesRange": false
+            },
+            "OverallEffectiveness": {
+              "MaxValue": 50,
+              "MinValue": 50,
+              "UsesRange": false
+            },
+            "TrainingContribution": {
+              "MaxValue": 29,
+              "MinValue": 29,
+              "UsesRange": false
+            }
+          },
+          "InPossessionShape": {
+            "AsKeyFactor": {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 16,
+                    "MinValue": 16,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 49,
+                    "MinValue": 49,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 53,
+                "MinValue": 53,
+                "UsesRange": false
+              },
+              "Type": 16
+            },
+            "MatchExposure": {
+              "MaxValue": 49,
+              "MinValue": 49,
+              "UsesRange": false
+            },
+            "OverallEffectiveness": {
+              "MaxValue": 53,
+              "MinValue": 53,
+              "UsesRange": false
+            },
+            "TrainingContribution": {
+              "MaxValue": 16,
+              "MinValue": 16,
+              "UsesRange": false
+            }
+          },
+          "LineOfEngagement": {
+            "AsKeyFactor": {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 17,
+                    "MinValue": 17,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 14,
+                    "MinValue": 14,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 43,
+                "MinValue": 43,
+                "UsesRange": false
+              },
+              "Type": 17
+            },
+            "MatchExposure": {
+              "MaxValue": 14,
+              "MinValue": 14,
+              "UsesRange": false
+            },
+            "OverallEffectiveness": {
+              "MaxValue": 43,
+              "MinValue": 43,
+              "UsesRange": false
+            },
+            "TrainingContribution": {
+              "MaxValue": 17,
+              "MinValue": 17,
+              "UsesRange": false
+            }
+          },
+          "OutOfPossessionShape": {
+            "AsKeyFactor": {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 12,
+                    "MinValue": 12,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 49,
+                    "MinValue": 49,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 50,
+                "MinValue": 50,
+                "UsesRange": false
+              },
+              "Type": 20
+            },
+            "MatchExposure": {
+              "MaxValue": 49,
+              "MinValue": 49,
+              "UsesRange": false
+            },
+            "OverallEffectiveness": {
+              "MaxValue": 50,
+              "MinValue": 50,
+              "UsesRange": false
+            },
+            "TrainingContribution": {
+              "MaxValue": 12,
+              "MinValue": 12,
+              "UsesRange": false
+            }
+          },
+          "OverallEffectiveness": {
+            "MaxValue": 48,
+            "MinValue": 48,
+            "UsesRange": false
+          },
+          "PassingStyle": {
+            "AsKeyFactor": {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 27,
+                    "MinValue": 27,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 14,
+                    "MinValue": 14,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 49,
+                "MinValue": 49,
+                "UsesRange": false
+              },
+              "Type": 13
+            },
+            "MatchExposure": {
+              "MaxValue": 14,
+              "MinValue": 14,
+              "UsesRange": false
+            },
+            "OverallEffectiveness": {
+              "MaxValue": 49,
+              "MinValue": 49,
+              "UsesRange": false
+            },
+            "TrainingContribution": {
+              "MaxValue": 27,
+              "MinValue": 27,
+              "UsesRange": false
+            }
+          },
+          "PressingIntensity": {
+            "AsKeyFactor": {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 19,
+                    "MinValue": 19,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 14,
+                    "MinValue": 14,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 44,
+                "MinValue": 44,
+                "UsesRange": false
+              },
+              "Type": 18
+            },
+            "MatchExposure": {
+              "MaxValue": 14,
+              "MinValue": 14,
+              "UsesRange": false
+            },
+            "OverallEffectiveness": {
+              "MaxValue": 44,
+              "MinValue": 44,
+              "UsesRange": false
+            },
+            "TrainingContribution": {
+              "MaxValue": 19,
+              "MinValue": 19,
+              "UsesRange": false
+            }
+          },
+          "PressingTrap": {
+            "AsKeyFactor": {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 25,
+                    "MinValue": 25,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 14,
+                    "MinValue": 14,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 48,
+                "MinValue": 48,
+                "UsesRange": false
+              },
+              "Type": 19
+            },
+            "MatchExposure": {
+              "MaxValue": 14,
+              "MinValue": 14,
+              "UsesRange": false
+            },
+            "OverallEffectiveness": {
+              "MaxValue": 48,
+              "MinValue": 48,
+              "UsesRange": false
+            },
+            "TrainingContribution": {
+              "MaxValue": 25,
+              "MinValue": 25,
+              "UsesRange": false
+            }
+          },
+          "TacticalAbilityKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 57,
+              "MinValue": 57,
+              "UsesRange": false
+            },
+            "Type": 23
+          },
+          "TacticalAreasKeyFactors": [
+            {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 16,
+                    "MinValue": 16,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 49,
+                    "MinValue": 49,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 53,
+                "MinValue": 53,
+                "UsesRange": false
+              },
+              "Type": 16
+            },
+            {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 27,
+                    "MinValue": 27,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 14,
+                    "MinValue": 14,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 49,
+                "MinValue": 49,
+                "UsesRange": false
+              },
+              "Type": 13
+            },
+            {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 27,
+                    "MinValue": 27,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 17,
+                    "MinValue": 17,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 50,
+                "MinValue": 50,
+                "UsesRange": false
+              },
+              "Type": 14
+            },
+            {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 29,
+                    "MinValue": 29,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 14,
+                    "MinValue": 14,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 50,
+                "MinValue": 50,
+                "UsesRange": false
+              },
+              "Type": 15
+            },
+            {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 12,
+                    "MinValue": 12,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 49,
+                    "MinValue": 49,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 50,
+                "MinValue": 50,
+                "UsesRange": false
+              },
+              "Type": 20
+            },
+            {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 17,
+                    "MinValue": 17,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 14,
+                    "MinValue": 14,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 43,
+                "MinValue": 43,
+                "UsesRange": false
+              },
+              "Type": 17
+            },
+            {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 19,
+                    "MinValue": 19,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 14,
+                    "MinValue": 14,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 44,
+                "MinValue": 44,
+                "UsesRange": false
+              },
+              "Type": 18
+            },
+            {
+              "ExtraFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 57,
+                    "MinValue": 57,
+                    "UsesRange": false
+                  },
+                  "Type": 23
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 25
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 26
+                    },
+                    {
+                      "ExtraFactors": {
+                        "$count": 0
+                      },
+                      "KeyFactors": {
+                        "$count": 0
+                      },
+                      "OverallEffectiveness": {
+                        "$fields": 3
+                      },
+                      "Type": 27
+                    }
+                  ],
+                  "OverallEffectiveness": {
+                    "MaxValue": 42,
+                    "MinValue": 42,
+                    "UsesRange": false
+                  },
+                  "Type": 24
+                }
+              ],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 25,
+                    "MinValue": 25,
+                    "UsesRange": false
+                  },
+                  "Type": 21
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 14,
+                    "MinValue": 14,
+                    "UsesRange": false
+                  },
+                  "Type": 22
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 48,
+                "MinValue": 48,
+                "UsesRange": false
+              },
+              "Type": 19
+            }
+          ],
+          "TacticalComplexity": {
+            "AsKeyFactor": {
+              "ExtraFactors": [],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 51,
+                    "MinValue": 51,
+                    "UsesRange": false
+                  },
+                  "Type": 25
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 39,
+                    "MinValue": 39,
+                    "UsesRange": false
+                  },
+                  "Type": 26
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 0,
+                    "MinValue": 0,
+                    "UsesRange": false
+                  },
+                  "Type": 27
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 42,
+                "MinValue": 42,
+                "UsesRange": false
+              },
+              "Type": 24
+            },
+            "OppositionInstructionComplexity": {
+              "MaxValue": 0,
+              "MinValue": 0,
+              "UsesRange": false
+            },
+            "OverallEffectiveness": {
+              "MaxValue": 42,
+              "MinValue": 42,
+              "UsesRange": false
+            },
+            "PlayerInstructionComplexity": {
+              "MaxValue": 39,
+              "MinValue": 39,
+              "UsesRange": false
+            },
+            "TeamInstructionComplexity": {
+              "MaxValue": 51,
+              "MinValue": 51,
+              "UsesRange": false
+            }
+          },
+          "TacticalComprehension": {
+            "MaxValue": 58,
+            "MinValue": 58,
+            "UsesRange": false
+          },
+          "TacticalComprehensionKeyFactors": [
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 57,
+                "MinValue": 57,
+                "UsesRange": false
+              },
+              "Type": 23
+            },
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 51,
+                    "MinValue": 51,
+                    "UsesRange": false
+                  },
+                  "Type": 25
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 39,
+                    "MinValue": 39,
+                    "UsesRange": false
+                  },
+                  "Type": 26
+                },
+                {
+                  "ExtraFactors": [],
+                  "KeyFactors": [],
+                  "OverallEffectiveness": {
+                    "MaxValue": 0,
+                    "MinValue": 0,
+                    "UsesRange": false
+                  },
+                  "Type": 27
+                }
+              ],
+              "OverallEffectiveness": {
+                "MaxValue": 42,
+                "MinValue": 42,
+                "UsesRange": false
+              },
+              "Type": 24
+            }
+          ]
+        },
+        "TacticalEffectivenessForTacticSlot.NextMatchInformation": {
+          "AdviceForComponent": {
+            "AdviceUiLink": 4,
+            "IsPro": true,
+            "Text": "Temos um forte conhecimento e compreensão dos jogadores do Criciúma.",
+            "Type": 23
+          },
+          "KeyFactors": [
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 62,
+                "MinValue": 62,
+                "UsesRange": false
+              },
+              "Type": 11
+            },
+            {
+              "ExtraFactors": [],
+              "KeyFactors": [],
+              "OverallEffectiveness": {
+                "MaxValue": 100,
+                "MinValue": 100,
+                "UsesRange": false
+              },
+              "Type": 12
+            }
+          ],
+          "OppositionPlayerKnowledgeKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 100,
+              "MinValue": 100,
+              "UsesRange": false
+            },
+            "Type": 12
+          },
+          "OverallEffectiveness": {
+            "MaxValue": 58,
+            "MinValue": 58,
+            "UsesRange": false
+          },
+          "QualityOfReportKeyFactor": {
+            "ExtraFactors": [],
+            "KeyFactors": [],
+            "OverallEffectiveness": {
+              "MaxValue": 62,
+              "MinValue": 62,
+              "UsesRange": false
+            },
+            "Type": 11
+          }
+        },
+        "TacticalEffectivenessForTacticSlot.StatusFlags": {
+          "IncompleteLineupWarning": false,
+          "MultiplePlayersBelowThresholdWarning": false,
+          "NoLineupWarning": false,
+          "NoTacticError": false,
+          "NoUpcomingMatchError": false,
+          "PlayerBelowThresholdWarning": false,
+          "PlayerNotFullyScoutedWarning": false,
+          "PlayerNotInTeamWarning": false,
+          "PlayerNotSelectedWarning": false
+        }
+      },
+      "context": {
+        "TacticIndex": 2
+      }
+    }
+  ]
+}

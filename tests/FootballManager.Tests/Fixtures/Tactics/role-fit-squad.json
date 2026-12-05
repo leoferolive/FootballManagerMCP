@@ -1,0 +1,313 @@
+{
+  "count": 10,
+  "items": [
+    {
+      "values": {
+        "UniqueId": 2000094280,
+        "Name": "Leandro",
+        "PositionalAbilitiesRoleTable": []
+      }
+    },
+    {
+      "values": {
+        "UniqueId": 2000096614,
+        "Name": "Erick",
+        "PositionalAbilitiesRoleTable": []
+      }
+    },
+    {
+      "values": {
+        "UniqueId": 2000379663,
+        "Name": "Vitão",
+        "PositionalAbilitiesRoleTable": []
+      }
+    },
+    {
+      "values": {
+        "UniqueId": 19375644,
+        "Name": "Luizão",
+        "PositionalAbilitiesRoleTable": []
+      }
+    },
+    {
+      "values": {
+        "UniqueId": 19384379,
+        "Name": "Patryck Lanza",
+        "PositionalAbilitiesRoleTable": []
+      }
+    },
+    {
+      "values": {
+        "UniqueId": 2000015116,
+        "Name": "Rômulo",
+        "PositionalAbilitiesRoleTable": []
+      }
+    },
+    {
+      "values": {
+        "UniqueId": 19290854,
+        "Name": "Luizão",
+        "PositionalAbilitiesRoleTable": [
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 16,
+              "MinValue": 16
+            },
+            "IsInPossession": true,
+            "ShortName": "MC",
+            "StarRatingString": "Pontuação boa para a equipa sénior",
+            "TacticsRoleID": 32,
+            "TacticsRoleName": "Médio Centro",
+            "TacticsRoleNameWithIpOop": "Médio Centro (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": true,
+            "ShortName": "MdC",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 144115188075855872,
+            "TacticsRoleName": "Médio de Construção",
+            "TacticsRoleNameWithIpOop": "Médio de Construção (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": true,
+            "ShortName": "MCA",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 281474976710656,
+            "TacticsRoleName": "Médio Centro Aberto",
+            "TacticsRoleNameWithIpOop": "Médio Centro Aberto (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": true,
+            "ShortName": "CJA",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 131072,
+            "TacticsRoleName": "Construtor de Jogo Avançado",
+            "TacticsRoleNameWithIpOop": "Construtor de Jogo Avançado (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": true,
+            "ShortName": "MO",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 512,
+            "TacticsRoleName": "Médio Ofensivo",
+            "TacticsRoleNameWithIpOop": "Médio Ofensivo (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": true,
+            "ShortName": "ME",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 72057594037927936,
+            "TacticsRoleName": "Médio Entrelinhas",
+            "TacticsRoleNameWithIpOop": "Médio Entrelinhas (com posse de bola)"
+          }
+        ]
+      }
+    },
+    {
+      "values": {
+        "UniqueId": 19399110,
+        "Name": "Andrey",
+        "PositionalAbilitiesRoleTable": [
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 16,
+              "MinValue": 16
+            },
+            "IsInPossession": true,
+            "ShortName": "MC",
+            "StarRatingString": "Pontuação boa para a equipa sénior",
+            "TacticsRoleID": 32,
+            "TacticsRoleName": "Médio Centro",
+            "TacticsRoleNameWithIpOop": "Médio Centro (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 16,
+              "MinValue": 16
+            },
+            "IsInPossession": true,
+            "ShortName": "MCA",
+            "StarRatingString": "Pontuação boa para a equipa sénior",
+            "TacticsRoleID": 281474976710656,
+            "TacticsRoleName": "Médio Centro Aberto",
+            "TacticsRoleNameWithIpOop": "Médio Centro Aberto (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 16,
+              "MinValue": 16
+            },
+            "IsInPossession": true,
+            "ShortName": "MdC",
+            "StarRatingString": "Pontuação boa para a equipa sénior",
+            "TacticsRoleID": 144115188075855872,
+            "TacticsRoleName": "Médio de Construção",
+            "TacticsRoleNameWithIpOop": "Médio de Construção (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 16,
+              "MinValue": 16
+            },
+            "IsInPossession": true,
+            "ShortName": "CJA",
+            "StarRatingString": "Pontuação boa para a equipa sénior",
+            "TacticsRoleID": 131072,
+            "TacticsRoleName": "Construtor de Jogo Avançado",
+            "TacticsRoleNameWithIpOop": "Construtor de Jogo Avançado (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": true,
+            "ShortName": "ME",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 72057594037927936,
+            "TacticsRoleName": "Médio Entrelinhas",
+            "TacticsRoleNameWithIpOop": "Médio Entrelinhas (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": true,
+            "ShortName": "MO",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 512,
+            "TacticsRoleName": "Médio Ofensivo",
+            "TacticsRoleNameWithIpOop": "Médio Ofensivo (com posse de bola)"
+          }
+        ]
+      }
+    },
+    {
+      "values": {
+        "UniqueId": 84109364,
+        "Name": "Luquinhas",
+        "PositionalAbilitiesRoleTable": []
+      }
+    },
+    {
+      "values": {
+        "UniqueId": 19284049,
+        "Name": "Matheusinho",
+        "PositionalAbilitiesRoleTable": [
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 14,
+              "MinValue": 14
+            },
+            "IsInPossession": true,
+            "ShortName": "ME",
+            "StarRatingString": "Pontuação aceitável para a equipa sénior",
+            "TacticsRoleID": 72057594037927936,
+            "TacticsRoleName": "Médio Entrelinhas",
+            "TacticsRoleNameWithIpOop": "Médio Entrelinhas (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 14,
+              "MinValue": 14
+            },
+            "IsInPossession": true,
+            "ShortName": "CJA",
+            "StarRatingString": "Pontuação aceitável para a equipa sénior",
+            "TacticsRoleID": 131072,
+            "TacticsRoleName": "Construtor de Jogo Avançado",
+            "TacticsRoleNameWithIpOop": "Construtor de Jogo Avançado (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 14,
+              "MinValue": 14
+            },
+            "IsInPossession": true,
+            "ShortName": "MO",
+            "StarRatingString": "Pontuação aceitável para a equipa sénior",
+            "TacticsRoleID": 512,
+            "TacticsRoleName": "Médio Ofensivo",
+            "TacticsRoleNameWithIpOop": "Médio Ofensivo (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 14,
+              "MinValue": 14
+            },
+            "IsInPossession": true,
+            "ShortName": "MdC",
+            "StarRatingString": "Pontuação aceitável para a equipa sénior",
+            "TacticsRoleID": 144115188075855872,
+            "TacticsRoleName": "Médio de Construção",
+            "TacticsRoleNameWithIpOop": "Médio de Construção (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 13,
+              "MinValue": 13
+            },
+            "IsInPossession": true,
+            "ShortName": "MCA",
+            "StarRatingString": "Pontuação útil para a equipa sénior",
+            "TacticsRoleID": 281474976710656,
+            "TacticsRoleName": "Médio Centro Aberto",
+            "TacticsRoleNameWithIpOop": "Médio Centro Aberto (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 13,
+              "MinValue": 13
+            },
+            "IsInPossession": true,
+            "ShortName": "MC",
+            "StarRatingString": "Pontuação útil para a equipa sénior",
+            "TacticsRoleID": 32,
+            "TacticsRoleName": "Médio Centro",
+            "TacticsRoleNameWithIpOop": "Médio Centro (com posse de bola)"
+          }
+        ]
+      }
+    }
+  ],
+  "total": 38
+}

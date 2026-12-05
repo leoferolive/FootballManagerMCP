@@ -1,1 +1,5 @@
-{"source":{"$ref":"Person","index":346413},"values":{"Team.Name":"Ituano"}}
+{
+  "values": {
+    "Team.Name": "Ituano"
+  }
+}

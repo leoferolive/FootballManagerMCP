@@ -1,1 +1,126 @@
-{"count":11,"items":[{"values":{"Player.UniqueId":2000094280,"Player.Name":"Leandro","TacticalEffectiveness.OverallEffectiveness":{"MaxValue":52,"MinValue":52,"UsesRange":false}}},{"values":{"Player.UniqueId":2000096614,"Player.Name":"Erick","TacticalEffectiveness.OverallEffectiveness":{"MaxValue":54,"MinValue":54,"UsesRange":false}}},{"values":{"Player.UniqueId":2000379663,"Player.Name":"Vitão","TacticalEffectiveness.OverallEffectiveness":{"MaxValue":56,"MinValue":56,"UsesRange":false}}},{"values":{"Player.UniqueId":19375644,"Player.Name":"Luizão","TacticalEffectiveness.OverallEffectiveness":{"MaxValue":55,"MinValue":55,"UsesRange":false}}},{"values":{"Player.UniqueId":19384379,"Player.Name":"Patryck Lanza","TacticalEffectiveness.OverallEffectiveness":{"MaxValue":55,"MinValue":55,"UsesRange":false}}},{"values":{"Player.UniqueId":2000015116,"Player.Name":"Rômulo","TacticalEffectiveness.OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false}}},{"values":{"Player.UniqueId":19290854,"Player.Name":"Luizão","TacticalEffectiveness.OverallEffectiveness":{"MaxValue":52,"MinValue":52,"UsesRange":false}}},{"values":{"Player.UniqueId":19399110,"Player.Name":"Andrey","TacticalEffectiveness.OverallEffectiveness":{"MaxValue":51,"MinValue":51,"UsesRange":false}}},{"values":{"Player.UniqueId":84109364,"Player.Name":"Luquinhas","TacticalEffectiveness.OverallEffectiveness":{"MaxValue":52,"MinValue":52,"UsesRange":false}}},{"values":{"Player.UniqueId":19284049,"Player.Name":"Matheusinho","TacticalEffectiveness.OverallEffectiveness":{"MaxValue":47,"MinValue":47,"UsesRange":false}}},{"values":{"Player.UniqueId":2000481549,"Player.Name":"Diego Minete","TacticalEffectiveness.OverallEffectiveness":{"MaxValue":53,"MinValue":53,"UsesRange":false}}}]}
+{
+  "count": 11,
+  "items": [
+    {
+      "values": {
+        "Player.UniqueId": 2000094280,
+        "Player.Name": "Leandro",
+        "TacticalEffectiveness.OverallEffectiveness": {
+          "MaxValue": 52,
+          "MinValue": 52,
+          "UsesRange": false
+        }
+      }
+    },
+    {
+      "values": {
+        "Player.UniqueId": 2000096614,
+        "Player.Name": "Erick",
+        "TacticalEffectiveness.OverallEffectiveness": {
+          "MaxValue": 54,
+          "MinValue": 54,
+          "UsesRange": false
+        }
+      }
+    },
+    {
+      "values": {
+        "Player.UniqueId": 2000379663,
+        "Player.Name": "Vitão",
+        "TacticalEffectiveness.OverallEffectiveness": {
+          "MaxValue": 56,
+          "MinValue": 56,
+          "UsesRange": false
+        }
+      }
+    },
+    {
+      "values": {
+        "Player.UniqueId": 19375644,
+        "Player.Name": "Luizão",
+        "TacticalEffectiveness.OverallEffectiveness": {
+          "MaxValue": 55,
+          "MinValue": 55,
+          "UsesRange": false
+        }
+      }
+    },
+    {
+      "values": {
+        "Player.UniqueId": 19384379,
+        "Player.Name": "Patryck Lanza",
+        "TacticalEffectiveness.OverallEffectiveness": {
+          "MaxValue": 55,
+          "MinValue": 55,
+          "UsesRange": false
+        }
+      }
+    },
+    {
+      "values": {
+        "Player.UniqueId": 2000015116,
+        "Player.Name": "Rômulo",
+        "TacticalEffectiveness.OverallEffectiveness": {
+          "MaxValue": 51,
+          "MinValue": 51,
+          "UsesRange": false
+        }
+      }
+    },
+    {
+      "values": {
+        "Player.UniqueId": 19290854,
+        "Player.Name": "Luizão",
+        "TacticalEffectiveness.OverallEffectiveness": {
+          "MaxValue": 52,
+          "MinValue": 52,
+          "UsesRange": false
+        }
+      }
+    },
+    {
+      "values": {
+        "Player.UniqueId": 19399110,
+        "Player.Name": "Andrey",
+        "TacticalEffectiveness.OverallEffectiveness": {
+          "MaxValue": 51,
+          "MinValue": 51,
+          "UsesRange": false
+        }
+      }
+    },
+    {
+      "values": {
+        "Player.UniqueId": 84109364,
+        "Player.Name": "Luquinhas",
+        "TacticalEffectiveness.OverallEffectiveness": {
+          "MaxValue": 52,
+          "MinValue": 52,
+          "UsesRange": false
+        }
+      }
+    },
+    {
+      "values": {
+        "Player.UniqueId": 19284049,
+        "Player.Name": "Matheusinho",
+        "TacticalEffectiveness.OverallEffectiveness": {
+          "MaxValue": 47,
+          "MinValue": 47,
+          "UsesRange": false
+        }
+      }
+    },
+    {
+      "values": {
+        "Player.UniqueId": 2000481549,
+        "Player.Name": "Diego Minete",
+        "TacticalEffectiveness.OverallEffectiveness": {
+          "MaxValue": 53,
+          "MinValue": 53,
+          "UsesRange": false
+        }
+      }
+    }
+  ]
+}

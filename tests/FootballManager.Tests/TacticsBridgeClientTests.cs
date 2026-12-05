@@ -53,14 +53,18 @@ public class TacticsBridgeClientTests
         Assert.Equal("HigherTempo", active.TeamInstructions["Tempo"]);
         Assert.Equal("WhippedCrosses", active.TeamInstructions["CrossingStyle"]);
         Assert.Equal("PassingDirectnessNone", active.TeamInstructions["PassingDirectness"]);
-        Assert.True(active.TeamInstructions.Count > 11);
+
+        // Every instruction of the game's catalog (28), not just the eleven main ones.
+        Assert.Equal(28, active.TeamInstructions.Count);
+        Assert.Equal("StayOnFeet", active.TeamInstructions["Tackling"]);
     }
 
     [Fact]
     public async Task Team_instructions_fall_back_to_the_games_names_until_its_tactics_screen_was_opened()
     {
         var game = new Game();
-        game.Fail("/instructions", HttpStatusCode.ServiceUnavailable, "The tactics screen hasn't been opened yet.");
+        // The plugin throws while the catalog doesn't exist, which its server answers as a 500.
+        game.Fail("/instructions", HttpStatusCode.InternalServerError, "The tactics screen hasn't been opened yet.");
 
         var instructions = (await game.Client().GetTacticsAsync()).Active.TeamInstructions;
 
@@ -263,7 +267,7 @@ public class TacticsBridgeClientTests
         var slots = (await game.Client().GetTacticsAsync()).Slots;
 
         Assert.Empty(slots[0].Effectiveness!.Warnings);
-        Assert.Single(slots[1].Effectiveness!.Warnings);
+        Assert.Equal(["PlayerBelowThresholdWarning"], slots[1].Effectiveness!.Warnings);
     }
 
     [Fact]
@@ -428,6 +432,130 @@ public class TacticsBridgeClientTests
         Assert.All(game.Methods, method => Assert.Equal(HttpMethod.Get, method));
     }
 
+    [Fact]
+    public async Task The_role_tables_the_game_gave_no_capture_for_are_exactly_the_expected_ones()
+    {
+        var game = new Game();
+
+        await game.Client().GetTacticsAsync();
+
+        // Of the 22 tables asked, five were captured (see the fixtures' README); these 17 get the game's empty one.
+        Assert.Equal(
+            [
+                (0, false, 1L), (1, false, 4L), (1, true, 4L), (2, false, 16L), (3, false, 16L), (3, true, 16L), (4, false, 8L),
+                (4, true, 8L), (5, false, 128L), (5, true, 128L), (7, false, 1024L), (7, true, 1024L), (8, true, 4096L),
+                (9, false, 8192L), (9, true, 2048L), (10, false, 16384L), (10, true, 16384L)
+            ],
+            game.UnmatchedRoleTables.Order());
+    }
+
+    [Fact]
+    public async Task A_tactics_read_asks_the_game_for_these_and_nothing_else()
+    {
+        var game = new Game();
+
+        await game.Client().GetTacticsAsync();
+
+        Assert.Equal(
+            [
+                "/enums ctx=[] first=FM.UI.TacticalStyles",
+                "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true,InPossession:false,PositionMask:*,TeamSelectionIndex:*] first=PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable",
+                "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true,InPossession:false] first=FormationName",
+                "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true,InPossession:true,PositionMask:*,TeamSelectionIndex:*] first=PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable",
+                "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true,InPossession:true] first=FormationName",
+                "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true] first=CurrentTacticSlot",
+                "/get root=Human base=Team.Tactic each=TacticIndex:0:2 contexts=true ctx=[Boolean:true] first=TacticalEffectivenessForTacticSlot.OverallEffectiveness",
+                "/get root=Human base=Team.Tactic each=TeamInstructionID:0:32 contexts=true ctx=[Boolean:true] first=SelectedTeamInstructionOption",
+                "/get root=Human base=Team.Tactic each=TeamSelectionIndex:0:10 contexts=true ctx=[Boolean:true,InPossession:false] first=PlayerFromTeamSelectionIndex.UniqueId",
+                "/get root=Human base=Team.Tactic each=TeamSelectionIndex:0:10 contexts=true ctx=[Boolean:true,InPossession:true] first=PlayerFromTeamSelectionIndex.UniqueId",
+                "/get root=Human ctx=[] first=Team.Name",
+                "/get root=Human list=Team.Players index=0 each=TacticIndex:0:2 ref=HumanTeam:Team contexts=true ctx=[] first=TacticalEffectivenessIPPositionsList",
+                "/get root=Human list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players contexts=true ctx=[Boolean:true,TacticIndex:0] first=Player.UniqueId",
+                "/get root=Human list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players contexts=true ctx=[Boolean:true,TacticIndex:1] first=Player.UniqueId",
+                "/get root=Human list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players contexts=true ctx=[Boolean:true,TacticIndex:2] first=Player.UniqueId",
+                "/instructions ctx=[] first="
+            ],
+            game.Routes);
+    }
+
+    [Fact]
+    public async Task A_roles_fit_lists_each_role_with_its_players_and_key_attributes()
+    {
+        var game = new Game();
+
+        var fit = await game.Client().GetRoleFitAsync(PitchPosition.MC, inPossession: true);
+
+        Assert.Equal(PitchPosition.MC, fit.Position);
+        Assert.True(fit.InPossession);
+
+        // The squad's roles by first appearance; only the players the game rated.
+        Assert.Equal(
+            ["CentralMidfielder", "MidfieldPlaymaker", "WideCentralMidfielder", "AdvancedPlaymaker", "AttackingMidfielder", "ChannelMidfielder"],
+            fit.Roles.Select(role => role.Key));
+
+        var central = fit.Roles[0];
+        Assert.Equal("Médio Centro", central.Role);
+        Assert.Equal("MC", central.ShortName);
+        Assert.Equal(["Luizão", "Andrey", "Matheusinho"], central.Players.Select(player => player.Name));
+        Assert.Equal([19290854, 19399110, 19284049], central.Players.Select(player => player.PlayerId));
+        Assert.Equal([new Rating(16, 16), new Rating(16, 16), new Rating(13, 13)], central.Players.Select(player => player.Rating));
+        Assert.Equal(
+            ["Passe", "Desarme", "Decisões", "Primeiro Toque", "Trabalho de Equipa"],
+            central.KeyAttributes);
+        Assert.Equal(8, fit.Roles[3].KeyAttributes.Count);
+    }
+
+    [Fact]
+    public async Task A_roles_fit_reads_the_position_and_phase_it_was_asked_and_key_attributes_by_role_for_one_player()
+    {
+        var game = new Game();
+
+        await game.Client().GetRoleFitAsync(PitchPosition.MC, inPossession: true);
+
+        var squad = Assert.Single(game.Requests, request => request.Contains("list=Team.Players&ctx=", StringComparison.Ordinal));
+        Assert.Contains("ctx=PositionMask%3A1024", squad);
+        Assert.Contains("ctx=InPossession%3Atrue", squad);
+
+        // One lookup per role, all for the first rated player (the squad's seventh).
+        var lookups = game.Requests.Where(request => request.Contains("KeyAttributesForRole", StringComparison.Ordinal)).ToList();
+        Assert.Equal(6, lookups.Count);
+        Assert.All(lookups, request => Assert.Contains("&index=6&itemAs=Person&", request));
+        Assert.Equal(6, lookups.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task A_player_the_game_gave_no_rating_is_left_out_of_a_role()
+    {
+        var game = new Game();
+        game.Edit("role-fit-squad", json =>
+            json["items"]![9]!["values"]!["PositionalAbilitiesRoleTable"]![5]!["CurrentAbilityStars"] = null);
+
+        var fit = await game.Client().GetRoleFitAsync(PitchPosition.MC, inPossession: true);
+
+        var central = fit.Roles.Single(role => role.Key == "CentralMidfielder");
+        Assert.Equal(["Luizão", "Andrey"], central.Players.Select(player => player.Name));
+        Assert.Equal(3, fit.Roles.Single(role => role.Key == "ChannelMidfielder").Players.Count);
+    }
+
+    [Fact]
+    public async Task A_squad_without_role_ratings_has_no_roles()
+    {
+        var game = new Game();
+        game.Edit("role-fit-squad", json =>
+        {
+            foreach (var player in json["items"]!.AsArray())
+            {
+                player!["values"]!["PositionalAbilitiesRoleTable"] = new JsonArray();
+            }
+        });
+
+        var fit = await game.Client().GetRoleFitAsync(PitchPosition.MC, inPossession: false);
+
+        Assert.Empty(fit.Roles);
+        Assert.False(fit.InPossession);
+        Assert.DoesNotContain(game.Requests, request => request.Contains("KeyAttributesForRole", StringComparison.Ordinal));
+    }
+
     // SlotLineup: a slot's labels by lineup index, with the players the game puts there.
 
     [Fact]
@@ -561,12 +689,47 @@ public class TacticsBridgeClientTests
         [
             "overview", "enums", "instructions", "instruction-values", "team", "formation-in-possession",
             "formation-out-of-possession", "slot-positions", "lineup-in-possession", "lineup-out-of-possession",
-            "effectiveness", "slot-0-players", "slot-1-players", "slot-2-players", "role-tables", "names"
+            "effectiveness", "slot-0-players", "slot-1-players", "slot-2-players", "role-tables", "names", "role-fit-squad",
+            "key-attributes"
         ];
 
-        private readonly Dictionary<string, JsonNode> fixtures = Names.ToDictionary(name => name, name => JsonNode.Parse(Fixture(name))!);
-        private readonly Dictionary<string, (HttpStatusCode Status, string Body)> failures = [];
-        private readonly List<(HttpMethod Method, string Request)> sent = [];
+        private readonly Dictionary<string, JsonNode> _fixtures = Names.ToDictionary(name => name, name => JsonNode.Parse(Fixture(name))!);
+        private readonly Dictionary<string, (HttpStatusCode Status, string Body)> _failures = [];
+        private readonly List<(HttpMethod Method, string Request)> _sent = [];
+        private readonly List<(int Index, bool InPossession, long Mask)> _unmatchedRoleTables = [];
+
+        /// <summary>The role tables asked for that weren't captured, which the plugin answers with the game's empty one.</summary>
+        public IReadOnlyList<(int Index, bool InPossession, long Mask)> UnmatchedRoleTables
+        {
+            get
+            {
+                lock (_sent)
+                {
+                    return [.. _unmatchedRoleTables];
+                }
+            }
+        }
+
+        /// <summary>
+        /// What the client asked of the game, apart from the values it asked about: each distinct read by endpoint, root,
+        /// base, list, item, fan-out and contexts, and the first property read.
+        /// </summary>
+        public IReadOnlyList<string> Routes => Requests
+            .Select(request =>
+            {
+                var query = Query(request);
+                var contexts = query.GetValues("ctx")?.Select(context => context.Split(':', 2)).Select(pair =>
+                    pair[0] is "TeamSelectionIndex" or "PositionMask" or "RoleMask" ? $"{pair[0]}:*" : $"{pair[0]}:{pair[1]}") ?? [];
+                var parts = new[] { "root", "base", "list", "index", "itemAs", "each", "ref", "contexts" }
+                    .Where(name => query[name] is not null).Select(name => $"{name}={query[name]}");
+                var first = (query["props"] ?? query["ids"] ?? query["types"] ?? "").Split(',')[0];
+                var path = request.Split('?')[0];
+
+                return $"{path} {string.Join(' ', parts)} ctx=[{string.Join(',', contexts.OrderBy(context => context, StringComparer.Ordinal))}] first={first}".Replace("  ", " ").Trim();
+            })
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToList();
 
         public IReadOnlyList<string> Requests => Sent().Select(request => request.Request).ToList();
 
@@ -585,12 +748,12 @@ public class TacticsBridgeClientTests
 
         public void Edit(string fixture, Action<JsonNode> change)
         {
-            change(fixtures[fixture]);
+            change(_fixtures[fixture]);
         }
 
         public void Fail(string path, HttpStatusCode status, string reason)
         {
-            failures[path] = (status, reason);
+            _failures[path] = (status, reason);
         }
 
         public TacticsBridgeClient Client()
@@ -605,9 +768,9 @@ public class TacticsBridgeClientTests
 
         private List<(HttpMethod Method, string Request)> Sent()
         {
-            lock (sent)
+            lock (_sent)
             {
-                return [.. sent];
+                return [.. _sent];
             }
         }
 
@@ -623,14 +786,14 @@ public class TacticsBridgeClientTests
 
         private (HttpStatusCode, string) Answer(HttpMethod method, string request)
         {
-            lock (sent)
+            lock (_sent)
             {
-                sent.Add((method, request));
+                _sent.Add((method, request));
             }
 
             var path = request.Split('?')[0];
 
-            if (failures.TryGetValue(path, out var failure))
+            if (_failures.TryGetValue(path, out var failure))
             {
                 return failure;
             }
@@ -667,6 +830,9 @@ public class TacticsBridgeClientTests
                 "TacticalEffectivenessIPPositionsList" => Ok("slot-positions"),
                 _ when props.StartsWith("TacticalEffectivenessForTacticSlot.", StringComparison.Ordinal) => Ok("effectiveness"),
                 _ when props.StartsWith("Player.UniqueId", StringComparison.Ordinal) => Ok($"slot-{contexts["TacticIndex"]}-players"),
+                "KeyAttributesForRole" => KeyAttributes(contexts["RoleMask"]),
+                _ when query["list"] == "Team.Players" && props.Contains("PositionalAbilitiesRoleTable", StringComparison.Ordinal) =>
+                    Ok("role-fit-squad"),
                 _ when props.Contains("PositionalAbilitiesRoleTable", StringComparison.Ordinal) =>
                     RoleTable(int.Parse(contexts["TeamSelectionIndex"]), inPossession, long.Parse(contexts["PositionMask"])),
                 _ when props.Contains("PositionValue", StringComparison.Ordinal) =>
@@ -679,7 +845,7 @@ public class TacticsBridgeClientTests
         // empty answer the game gave for slot 8 (a left striker) out of possession.
         private (HttpStatusCode, string) RoleTable(int index, bool inPossession, long mask)
         {
-            var tables = fixtures["role-tables"].AsObject();
+            var tables = _fixtures["role-tables"].AsObject();
             var key = $"{index}-{inPossession.ToString().ToLowerInvariant()}";
 
             if (tables[key] is { } table && table["positionMask"]!.GetValue<long>() == mask)
@@ -687,12 +853,24 @@ public class TacticsBridgeClientTests
                 return (HttpStatusCode.OK, table["body"]!.ToJsonString());
             }
 
+            lock (_sent)
+            {
+                _unmatchedRoleTables.Add((index, inPossession, mask));
+            }
+
             return (HttpStatusCode.OK, tables["8-false"]!["body"]!.ToJsonString());
+        }
+
+        private (HttpStatusCode, string) KeyAttributes(string mask)
+        {
+            return _fixtures["key-attributes"][mask] is { } answer
+                ? (HttpStatusCode.OK, answer.ToJsonString())
+                : (HttpStatusCode.NotFound, $"No key attributes captured for role {mask}.");
         }
 
         private (HttpStatusCode, string) NamesOf(string ids)
         {
-            var known = fixtures["names"].AsObject();
+            var known = _fixtures["names"].AsObject();
             var names = new JsonObject();
 
             foreach (var id in ids.Split(','))
@@ -705,7 +883,7 @@ public class TacticsBridgeClientTests
 
         private (HttpStatusCode, string) Ok(string fixture)
         {
-            return (HttpStatusCode.OK, fixtures[fixture].ToJsonString());
+            return (HttpStatusCode.OK, _fixtures[fixture].ToJsonString());
         }
 
         private sealed class Plugin(Game game) : HttpMessageHandler

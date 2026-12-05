@@ -1,1 +1,308 @@
-{"6-true":{"positionMask":1024,"body":{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable":[{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":16,"MinValue":16},"IsInPossession":true,"ShortName":"MC","StarRatingString":"Pontuação boa para a equipa sénior","TacticsRoleID":32,"TacticsRoleName":"Médio Centro","TacticsRoleNameWithIpOop":"Médio Centro (com posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":15,"MinValue":15},"IsInPossession":true,"ShortName":"MdC","StarRatingString":"Classificação bastante razoável para a equipa sénior","TacticsRoleID":144115188075855872,"TacticsRoleName":"Médio de Construção","TacticsRoleNameWithIpOop":"Médio de Construção (com posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":15,"MinValue":15},"IsInPossession":true,"ShortName":"MCA","StarRatingString":"Classificação bastante razoável para a equipa sénior","TacticsRoleID":281474976710656,"TacticsRoleName":"Médio Centro Aberto","TacticsRoleNameWithIpOop":"Médio Centro Aberto (com posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":15,"MinValue":15},"IsInPossession":true,"ShortName":"CJA","StarRatingString":"Classificação bastante razoável para a equipa sénior","TacticsRoleID":131072,"TacticsRoleName":"Construtor de Jogo Avançado","TacticsRoleNameWithIpOop":"Construtor de Jogo Avançado (com posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":15,"MinValue":15},"IsInPossession":true,"ShortName":"MO","StarRatingString":"Classificação bastante razoável para a equipa sénior","TacticsRoleID":512,"TacticsRoleName":"Médio Ofensivo","TacticsRoleNameWithIpOop":"Médio Ofensivo (com posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":15,"MinValue":15},"IsInPossession":true,"ShortName":"ME","StarRatingString":"Classificação bastante razoável para a equipa sénior","TacticsRoleID":72057594037927936,"TacticsRoleName":"Médio Entrelinhas","TacticsRoleNameWithIpOop":"Médio Entrelinhas (com posse de bola)"}]}}},"6-false":{"positionMask":1024,"body":{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable":[{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":15,"MinValue":15},"IsInPossession":false,"ShortName":"MC","StarRatingString":"Classificação bastante razoável para a equipa sénior","TacticsRoleID":1048576,"TacticsRoleName":"Médio Centro","TacticsRoleNameWithIpOop":"Médio Centro (sem posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":15,"MinValue":15},"IsInPossession":false,"ShortName":"MCL","StarRatingString":"Classificação bastante razoável para a equipa sénior","TacticsRoleID":536870912,"TacticsRoleName":"Médio de Cobertura Lateral","TacticsRoleNameWithIpOop":"Médio de Cobertura Lateral (sem posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":15,"MinValue":15},"IsInPossession":false,"ShortName":"MT","StarRatingString":"Classificação bastante razoável para a equipa sénior","TacticsRoleID":134217728,"TacticsRoleName":"Médio Trabalhador","TacticsRoleNameWithIpOop":"Médio Trabalhador (sem posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":15,"MinValue":15},"IsInPossession":false,"ShortName":"MP","StarRatingString":"Classificação bastante razoável para a equipa sénior","TacticsRoleID":268435456,"TacticsRoleName":"Médio de Protecção","TacticsRoleNameWithIpOop":"Médio de Protecção (sem posse de bola)"}]}}},"2-true":{"positionMask":16,"body":{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable":[{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":16,"MinValue":16},"IsInPossession":true,"ShortName":"CP","StarRatingString":"Pontuação boa para a equipa sénior","TacticsRoleID":536870912,"TacticsRoleName":"Central Pragmático","TacticsRoleNameWithIpOop":"Central Pragmático (com posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":16,"MinValue":16},"IsInPossession":true,"ShortName":"CA","StarRatingString":"Pontuação boa para a equipa sénior","TacticsRoleID":2251799813685248,"TacticsRoleName":"Central Aberto","TacticsRoleNameWithIpOop":"Central Aberto (com posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":16,"MinValue":16},"IsInPossession":true,"ShortName":"DC","StarRatingString":"Pontuação boa para a equipa sénior","TacticsRoleID":2,"TacticsRoleName":"Defesa Central","TacticsRoleNameWithIpOop":"Defesa Central (com posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":16,"MinValue":16},"IsInPossession":true,"ShortName":"CC","StarRatingString":"Pontuação boa para a equipa sénior","TacticsRoleID":16777216,"TacticsRoleName":"Central de Construção","TacticsRoleNameWithIpOop":"Central de Construção (com posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":16,"MinValue":16},"IsInPossession":true,"ShortName":"CPO","StarRatingString":"Pontuação boa para a equipa sénior","TacticsRoleID":18014398509481984,"TacticsRoleName":"Central de Projecção Ofensiva","TacticsRoleNameWithIpOop":"Central de Projecção Ofensiva (com posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":15,"MinValue":15},"IsInPossession":true,"ShortName":"CP","StarRatingString":"Classificação bastante razoável para a equipa sénior","TacticsRoleID":16384,"TacticsRoleName":"Central Projectado","TacticsRoleNameWithIpOop":"Central Projectado (com posse de bola)"}]}}},"0-true":{"positionMask":1,"body":{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable":[{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":14,"MinValue":14},"IsInPossession":true,"ShortName":"GRP","StarRatingString":"Pontuação aceitável para a equipa sénior","TacticsRoleID":9007199254740992,"TacticsRoleName":"Guarda-Redes Pragmático","TacticsRoleNameWithIpOop":"Guarda-Redes Pragmático (com posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":14,"MinValue":14},"IsInPossession":true,"ShortName":"GRC","StarRatingString":"Pontuação aceitável para a equipa sénior","TacticsRoleID":4096,"TacticsRoleName":"Guarda-redes de Construção","TacticsRoleNameWithIpOop":"Guarda-redes de Construção (com posse de bola)"},{"CurrentAbilityStars":{"IsScoutsOpinion":false,"MaxValue":14,"MinValue":14},"IsInPossession":true,"ShortName":"GR","StarRatingString":"Pontuação aceitável para a equipa sénior","TacticsRoleID":1,"TacticsRoleName":"Guarda-Redes","TacticsRoleNameWithIpOop":"Guarda-Redes (com posse de bola)"}]}}},"8-false":{"positionMask":16384,"body":{"source":{"$ref":"TeamTactic"},"values":{"PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable":[]}}}}
+{
+  "6-true": {
+    "positionMask": 1024,
+    "body": {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable": [
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 16,
+              "MinValue": 16
+            },
+            "IsInPossession": true,
+            "ShortName": "MC",
+            "StarRatingString": "Pontuação boa para a equipa sénior",
+            "TacticsRoleID": 32,
+            "TacticsRoleName": "Médio Centro",
+            "TacticsRoleNameWithIpOop": "Médio Centro (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": true,
+            "ShortName": "MdC",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 144115188075855872,
+            "TacticsRoleName": "Médio de Construção",
+            "TacticsRoleNameWithIpOop": "Médio de Construção (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": true,
+            "ShortName": "MCA",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 281474976710656,
+            "TacticsRoleName": "Médio Centro Aberto",
+            "TacticsRoleNameWithIpOop": "Médio Centro Aberto (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": true,
+            "ShortName": "CJA",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 131072,
+            "TacticsRoleName": "Construtor de Jogo Avançado",
+            "TacticsRoleNameWithIpOop": "Construtor de Jogo Avançado (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": true,
+            "ShortName": "MO",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 512,
+            "TacticsRoleName": "Médio Ofensivo",
+            "TacticsRoleNameWithIpOop": "Médio Ofensivo (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": true,
+            "ShortName": "ME",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 72057594037927936,
+            "TacticsRoleName": "Médio Entrelinhas",
+            "TacticsRoleNameWithIpOop": "Médio Entrelinhas (com posse de bola)"
+          }
+        ]
+      }
+    }
+  },
+  "6-false": {
+    "positionMask": 1024,
+    "body": {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable": [
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": false,
+            "ShortName": "MC",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 1048576,
+            "TacticsRoleName": "Médio Centro",
+            "TacticsRoleNameWithIpOop": "Médio Centro (sem posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": false,
+            "ShortName": "MCL",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 536870912,
+            "TacticsRoleName": "Médio de Cobertura Lateral",
+            "TacticsRoleNameWithIpOop": "Médio de Cobertura Lateral (sem posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": false,
+            "ShortName": "MT",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 134217728,
+            "TacticsRoleName": "Médio Trabalhador",
+            "TacticsRoleNameWithIpOop": "Médio Trabalhador (sem posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": false,
+            "ShortName": "MP",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 268435456,
+            "TacticsRoleName": "Médio de Protecção",
+            "TacticsRoleNameWithIpOop": "Médio de Protecção (sem posse de bola)"
+          }
+        ]
+      }
+    }
+  },
+  "2-true": {
+    "positionMask": 16,
+    "body": {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable": [
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 16,
+              "MinValue": 16
+            },
+            "IsInPossession": true,
+            "ShortName": "CP",
+            "StarRatingString": "Pontuação boa para a equipa sénior",
+            "TacticsRoleID": 536870912,
+            "TacticsRoleName": "Central Pragmático",
+            "TacticsRoleNameWithIpOop": "Central Pragmático (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 16,
+              "MinValue": 16
+            },
+            "IsInPossession": true,
+            "ShortName": "CA",
+            "StarRatingString": "Pontuação boa para a equipa sénior",
+            "TacticsRoleID": 2251799813685248,
+            "TacticsRoleName": "Central Aberto",
+            "TacticsRoleNameWithIpOop": "Central Aberto (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 16,
+              "MinValue": 16
+            },
+            "IsInPossession": true,
+            "ShortName": "DC",
+            "StarRatingString": "Pontuação boa para a equipa sénior",
+            "TacticsRoleID": 2,
+            "TacticsRoleName": "Defesa Central",
+            "TacticsRoleNameWithIpOop": "Defesa Central (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 16,
+              "MinValue": 16
+            },
+            "IsInPossession": true,
+            "ShortName": "CC",
+            "StarRatingString": "Pontuação boa para a equipa sénior",
+            "TacticsRoleID": 16777216,
+            "TacticsRoleName": "Central de Construção",
+            "TacticsRoleNameWithIpOop": "Central de Construção (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 16,
+              "MinValue": 16
+            },
+            "IsInPossession": true,
+            "ShortName": "CPO",
+            "StarRatingString": "Pontuação boa para a equipa sénior",
+            "TacticsRoleID": 18014398509481984,
+            "TacticsRoleName": "Central de Projecção Ofensiva",
+            "TacticsRoleNameWithIpOop": "Central de Projecção Ofensiva (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 15,
+              "MinValue": 15
+            },
+            "IsInPossession": true,
+            "ShortName": "CP",
+            "StarRatingString": "Classificação bastante razoável para a equipa sénior",
+            "TacticsRoleID": 16384,
+            "TacticsRoleName": "Central Projectado",
+            "TacticsRoleNameWithIpOop": "Central Projectado (com posse de bola)"
+          }
+        ]
+      }
+    }
+  },
+  "0-true": {
+    "positionMask": 1,
+    "body": {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable": [
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 14,
+              "MinValue": 14
+            },
+            "IsInPossession": true,
+            "ShortName": "GRP",
+            "StarRatingString": "Pontuação aceitável para a equipa sénior",
+            "TacticsRoleID": 9007199254740992,
+            "TacticsRoleName": "Guarda-Redes Pragmático",
+            "TacticsRoleNameWithIpOop": "Guarda-Redes Pragmático (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 14,
+              "MinValue": 14
+            },
+            "IsInPossession": true,
+            "ShortName": "GRC",
+            "StarRatingString": "Pontuação aceitável para a equipa sénior",
+            "TacticsRoleID": 4096,
+            "TacticsRoleName": "Guarda-redes de Construção",
+            "TacticsRoleNameWithIpOop": "Guarda-redes de Construção (com posse de bola)"
+          },
+          {
+            "CurrentAbilityStars": {
+              "IsScoutsOpinion": false,
+              "MaxValue": 14,
+              "MinValue": 14
+            },
+            "IsInPossession": true,
+            "ShortName": "GR",
+            "StarRatingString": "Pontuação aceitável para a equipa sénior",
+            "TacticsRoleID": 1,
+            "TacticsRoleName": "Guarda-Redes",
+            "TacticsRoleNameWithIpOop": "Guarda-Redes (com posse de bola)"
+          }
+        ]
+      }
+    }
+  },
+  "8-false": {
+    "positionMask": 16384,
+    "body": {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {
+        "PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable": []
+      }
+    }
+  }
+}
