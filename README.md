@@ -298,8 +298,9 @@ cd C:\Code\MCPFM
 Se o PowerShell bloquear o script (política de execução), rode
 `powershell -ExecutionPolicy Bypass -File .\scripts\publish.ps1`.
 
-Suba a API sempre pelo `Iniciar-API.cmd`, não pelo `FootballManager.Api.exe` direto: o `.cmd` define a porta 5120 e a
-pasta de trabalho de que a API precisa para achar o `appsettings.json` (fora dela, a API não sobe).
+Suba a API pelo `Iniciar-API.cmd`, não pelo `FootballManager.Api.exe` direto: o `.cmd` define a porta 5120 (sem ele a
+API sobe na 5000 e o servidor MCP não a encontra). A pasta de trabalho não importa: a API lê o `appsettings.json` da
+pasta do executável, então atalhos, tarefas agendadas e o auto-start do MCP podem iniciá-la de qualquer lugar.
 
 Rode o script de novo depois de atualizar o código. Ele recria as duas pastas (configurações locais da API vão em
 variáveis de ambiente, não no `appsettings.json` publicado) e falha, mantendo a instalação anterior, se algum arquivo
@@ -444,7 +445,9 @@ abertura:
 | `[Bridge] Port` | `5121` | A porta em localhost pela qual a API conversa com o jogo |
 | `[Session] InvestigationSave` | `MCPFM investigation` | O único save que o endpoint `/load` do plugin abre e o `/quit` fecha: uma cópia de uma carreira na sua pasta de jogos salvos, com o nome sem `.fm`, para uma IA fazer experimentos sozinha. Os seus outros saves nunca são abertos nem fechados |
 
-**A API** lê `src\FootballManager\FootballManager.Api\appsettings.json`, ou variáveis de ambiente:
+**A API** lê `src\FootballManager\FootballManager.Api\appsettings.json` (com `dotnet run`, a cópia em `bin\`; reinicie
+o `dotnet run` depois de editar; um arquivo apagado do fonte continua em `bin\` até `dotnet clean`), ou variáveis de
+ambiente:
 
 | Configuração | Padrão | O que é |
 |---|---|---|
@@ -469,7 +472,8 @@ sobrevive:
 - **Release (`Iniciar-API.cmd`):** um `appsettings.Production.json` ao lado do executável da API, com a mesma seção. O zip
   não traz esse arquivo, então ele não é sobrescrito.
 - **A partir do código-fonte (`dotnet run`):** um `appsettings.Development.json`, porque os perfis de launch usam o
-  ambiente Development.
+  ambiente Development (com `dotnet run`, a cópia em `bin\`; reinicie o `dotnet run` depois de editar; um arquivo
+  apagado do fonte continua em `bin\` até `dotnet clean`).
 - **Docker:** as variáveis `KnownGameVersions__0__Version`, `KnownGameVersions__0__ReadsTested`,
   `KnownGameVersions__0__WritesTested` e `KnownGameVersions__0__Note` em `environment:` no `docker-compose.yml` (os
   arquivos de configuração ficam dentro da imagem).
