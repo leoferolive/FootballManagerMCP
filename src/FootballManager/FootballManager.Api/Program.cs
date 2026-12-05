@@ -85,8 +85,6 @@ builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 
-FootballManager.Infrastructure.Mappings.MappingConfig.Log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("FootballManager.Mappings");
-
 foreach (var problem in knownGameVersions.Problems)
 {
     app.Logger.LogWarning("KnownGameVersions configuration problem: {Problem}", problem);
