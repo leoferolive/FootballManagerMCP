@@ -4,6 +4,7 @@ using FootballManager.Infrastructure.Mappings;
 using FootballManager.Infrastructure.Settings;
 using Mapster;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FootballManager.Infrastructure;
 
@@ -32,6 +33,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<SearchPositions>();
         services.AddSingleton<SearchedRecords>();
         services.AddSingleton<CompetitionPlaces>();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<ResolvedIdsCache>();
         services.AddScoped<GameIds>();
         services.AddScoped<IGameIdsClient>(provider => provider.GetRequiredService<GameIds>());

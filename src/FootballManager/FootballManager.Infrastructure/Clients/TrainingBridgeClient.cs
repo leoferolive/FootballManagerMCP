@@ -61,7 +61,7 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
 
     public async Task SetFocusAsync(int playerId, long focus, CancellationToken cancellationToken = default)
     {
-        var focusTypeField = (await gameIds.GetAsync(cancellationToken)).FocusTypeField;
+        var focusTypeField = (await gameIds.GetForWriteAsync(WriteFeature.Training, cancellationToken)).FocusTypeField;
         // The player's focus record with the new row, field by field in the game's order.
         var data = new Dictionary<string, string>();
 
@@ -81,9 +81,11 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
             cancellationToken);
     }
 
-    public Task SetIntensityAsync(int playerId, long intensity, CancellationToken cancellationToken = default)
+    public async Task SetIntensityAsync(int playerId, long intensity, CancellationToken cancellationToken = default)
     {
-        return bridge.WriteAsync<JsonElement>(
+        await gameIds.GetForWriteAsync(WriteFeature.Training, cancellationToken);
+
+        await bridge.WriteAsync<JsonElement>(
             OnPlayerTraining(playerId).ToWrite("/native",
                 ("event", TrainingConstants.IntensityEvent),
                 ("field", $"Data:@{TrainingConstants.IntensityRows}[{Selector}={intensity}].RowData"),
@@ -95,7 +97,7 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
     {
         // The card carries the day's own date, taken from the week that holds it.
         var weeks = (await CalendarAsync(cancellationToken)).Weeks ?? [];
-        var cardDate = (await gameIds.GetAsync(cancellationToken)).CardDateField;
+        var cardDate = (await gameIds.GetForWriteAsync(WriteFeature.Training, cancellationToken)).CardDateField;
         var day = weeks.SelectMany((week, index) => week.Days().Select(d => (Week: index, d.Name, d.Day)))
             .FirstOrDefault(d => d.Day?.Date == date);
 

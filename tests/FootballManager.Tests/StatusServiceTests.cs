@@ -330,4 +330,28 @@ public class StatusServiceTests
         Assert.Null(report.Compatibility);
         await _ids.DidNotReceiveWithAnyArgs().CheckAsync(default, default);
     }
+
+    [Fact]
+    public async Task A_failure_checking_the_ids_leaves_them_out_of_the_status_with_a_warning()
+    {
+        _ids.CheckAsync(false, Arg.Any<CancellationToken>()).Returns<Task<IdReport?>>(_ => throw new InvalidOperationException("boom"));
+
+        var status = await StatusOf(Running("27.0.0.2493426"));
+
+        Assert.Null(status.Compatibility!.Ids);
+        Assert.Contains(status.Warnings, warning => warning.Contains("couldn't be checked") && warning.Contains("boom"));
+        Assert.True(status.Writes.Allowed);
+    }
+
+    [Fact]
+    public async Task A_failure_checking_the_ids_leaves_them_out_of_the_report()
+    {
+        _client.ReadAsync(Arg.Any<CancellationToken>()).Returns(Running());
+        _ids.CheckAsync(true, Arg.Any<CancellationToken>()).Returns<Task<IdReport?>>(_ => throw new InvalidOperationException("boom"));
+
+        var report = await _service.GetCompatibilityAsync();
+
+        Assert.Null(report.Ids);
+        Assert.Contains(report.Warnings, warning => warning.Contains("boom"));
+    }
 }

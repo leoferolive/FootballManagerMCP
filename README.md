@@ -135,15 +135,20 @@ análise tática completa e um plano de jogo com essas ferramentas (veja o
   (veja `KnownGameVersions` em [Configuração](#configuração)). Se `plugin.reachable` vier `null`, o jogo estava ocupado com
   outra requisição e não foi consultado: a IA deve chamar de novo em instantes.
 - **Os números que o MCPFM manda ao jogo são conferidos pelo nome.** Os ids das ações do menu de um jogador
-  (observar, lista de interesse, período de testes), o evento nativo `EventFmxDoAction` e os ids dos campos `Date` e
-  `IndividualTrainingType` (treino) são procurados pelo nome no jogo na primeira vez que são usados (e guardados até a
-  API reiniciar). Se o jogo numera um deles diferente do que está no código, vale o número do jogo e a API registra um
-  aviso no log; se o nome não existe, vale o número do código, sem verificação. O resumo aparece em
-  `compatibility.ids` do `get_game_status` (`ok`, `divergent` ou `unverified`, com `compatibility.idProblems` e um
-  aviso) e o detalhe, id por id, em `GET /api/v1/compatibility` (somente leitura, consulta o jogo de novo a cada
-  chamada). Ids que o jogo não nomeia (ids das estatísticas de competição, `DragDropExtraData3`, `Holidays`, o evento
-  `1001` do calendário de treino e as contagens de instruções) aparecem como `Unverifiable`. Esse endpoint de ids
-  precisa do plugin atualizado (`/ids`); com um plugin antigo, os campos aparecem como `NotChecked`.
+  (observar, lista de interesse, período de testes), o evento nativo `EventFmxDoAction`, os ids dos campos `Date` e
+  `IndividualTrainingType` (treino) e os nomes dos eventos e propriedades das escritas de treino são procurados pelo
+  nome no jogo (`/enums` e `/ids` do plugin). O resultado vale enquanto a versão do jogo e a do plugin forem as
+  mesmas, e é refeito quando mudam ou quando o jogo fecha; se o plugin não tem `/ids` (ou só uma das duas consultas
+  respondeu), o resultado só é reaproveitado por 5 minutos. `GET /api/v1/compatibility` consulta o jogo de novo a cada
+  chamada e atualiza o que a API guardou. Se o jogo numera um id diferente do que está no código, vale o número do
+  jogo e a API registra um aviso no log (`Different`); se o plugin não responde, vale o número do código, sem
+  verificação (`NotChecked`). Se o jogo responde e **não tem** o nome (`NotFound`, inclusive um nome que dois ids
+  compartilham), as alterações que dependem dele (menu do jogador e treino) são recusadas com 422, pedindo para rodar
+  o relatório: o número do código não é confiável. O resumo aparece em `compatibility.ids` do `get_game_status`
+  (`ok`, `divergent` ou `unverified`, com `compatibility.idProblems` e um aviso; consultado em até 5 segundos, como as
+  outras leituras do status) e o detalhe, id por id, em `GET /api/v1/compatibility` (somente leitura). Ids que o jogo
+  não nomeia (ids das estatísticas de competição, `DragDropExtraData3`, `Holidays`, o evento `1001` do calendário de
+  treino e as contagens de instruções) aparecem como `Unverifiable`. O endpoint `/ids` precisa do plugin atualizado.
 - **Leituras não alteram o seu jogo.** Duas pequenas exceções: o `search_database` digita o texto na caixa de busca do
   jogo, e o `get_team` torna por um instante o time que ele lê o time atual do jogo, e depois volta para o seu. A API
   atende uma requisição por vez, então nada mais lê ou escreve enquanto outro time é o atual. Se a volta falhar, a

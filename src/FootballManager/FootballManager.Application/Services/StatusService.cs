@@ -58,7 +58,7 @@ public class StatusService(IStatusGameClient gameClient, IGameIdsClient idsClien
 
         if (compatibility is not null)
         {
-            ApplyIds(compatibility, await idsClient.CheckAsync(refresh: false, cancellationToken), warnings);
+            ApplyIds(compatibility, await CheckIdsAsync(refresh: false, warnings, cancellationToken), warnings);
         }
 
         // A settings typo leaves the user's build unknown; saying so lets the model explain why.
@@ -97,7 +97,7 @@ public class StatusService(IStatusGameClient gameClient, IGameIdsClient idsClien
         }
 
         var compatibility = CompatibilityOf(readings, warnings);
-        var ids = readings.Plugin.Reachable is true ? await idsClient.CheckAsync(refresh: true, cancellationToken) : null;
+        var ids = readings.Plugin.Reachable is true ? await CheckIdsAsync(refresh: true, warnings, cancellationToken) : null;
 
         if (compatibility is not null)
         {
@@ -122,6 +122,20 @@ public class StatusService(IStatusGameClient gameClient, IGameIdsClient idsClien
             Ids = ids,
             Warnings = warnings
         };
+    }
+
+    // The status never fails because of the game: whatever goes wrong with the ids leaves them out, with a warning.
+    private async Task<IdReport?> CheckIdsAsync(bool refresh, List<string> warnings, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await idsClient.CheckAsync(refresh, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            warnings.Add($"The ids MCPFM sends couldn't be checked against the game's names ({exception.Message}).");
+            return null;
+        }
     }
 
     // What the game's own names say about the ids MCPFM sends: only a summary here (the report has each one).

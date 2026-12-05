@@ -403,7 +403,7 @@ internal sealed class ScoutingEditorBridgeClient(
                       + string.Concat(entry.Skip(1).Select(index => $".ChildList.{Format(index)}"))
                       + (entry.Count > 1 ? ".RowData.ActionData" : ".ActionData");
 
-        var actionId = (await gameIds.GetAsync(cancellationToken)).ActionId(action);
+        var actionId = (await gameIds.GetForWriteAsync(WriteFeature.PlayerMenu, cancellationToken)).ActionId(action);
 
         await bridge.WriteAsync<JsonElement>(
             OnAction(player, actionId).ToWrite("/native",
