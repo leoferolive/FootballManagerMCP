@@ -1,0 +1,232 @@
+{
+  "32": {
+    "count": 1,
+    "items": [
+      {
+        "values": {
+          "KeyAttributesForRole": [
+            {
+              "DisplayValue": "Passe",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Desarme",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Decisões",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Primeiro Toque",
+              "PropertyValue": 13
+            },
+            {
+              "DisplayValue": "Trabalho de Equipa",
+              "PropertyValue": 13
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "131072": {
+    "count": 1,
+    "items": [
+      {
+        "values": {
+          "KeyAttributesForRole": [
+            {
+              "DisplayValue": "Sem Bola",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Passe",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Visão de Jogo",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Decisões",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Primeiro Toque",
+              "PropertyValue": 13
+            },
+            {
+              "DisplayValue": "Técnica",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Trabalho de Equipa",
+              "PropertyValue": 13
+            },
+            {
+              "DisplayValue": "Compostura",
+              "PropertyValue": 12
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "72057594037927936": {
+    "count": 1,
+    "items": [
+      {
+        "values": {
+          "KeyAttributesForRole": [
+            {
+              "DisplayValue": "Cruzamentos",
+              "PropertyValue": 8
+            },
+            {
+              "DisplayValue": "Sem Bola",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Passe",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Primeiro Toque",
+              "PropertyValue": 13
+            },
+            {
+              "DisplayValue": "Técnica",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Índice de Trabalho",
+              "PropertyValue": 13
+            },
+            {
+              "DisplayValue": "Aceleração",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Compostura",
+              "PropertyValue": 12
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "512": {
+    "count": 1,
+    "items": [
+      {
+        "values": {
+          "KeyAttributesForRole": [
+            {
+              "DisplayValue": "Remates de Longe",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Sem Bola",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Passe",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Primeiro Toque",
+              "PropertyValue": 13
+            },
+            {
+              "DisplayValue": "Técnica",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Imprevisibilidade",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Compostura",
+              "PropertyValue": 12
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "281474976710656": {
+    "count": 1,
+    "items": [
+      {
+        "values": {
+          "KeyAttributesForRole": [
+            {
+              "DisplayValue": "Passe",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Desarme",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Decisões",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Primeiro Toque",
+              "PropertyValue": 13
+            },
+            {
+              "DisplayValue": "Trabalho de Equipa",
+              "PropertyValue": 13
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "144115188075855872": {
+    "count": 1,
+    "items": [
+      {
+        "values": {
+          "KeyAttributesForRole": [
+            {
+              "DisplayValue": "Sem Bola",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Passe",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Visão de Jogo",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Decisões",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Primeiro Toque",
+              "PropertyValue": 13
+            },
+            {
+              "DisplayValue": "Técnica",
+              "PropertyValue": 12
+            },
+            {
+              "DisplayValue": "Trabalho de Equipa",
+              "PropertyValue": 13
+            },
+            {
+              "DisplayValue": "Compostura",
+              "PropertyValue": 12
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
