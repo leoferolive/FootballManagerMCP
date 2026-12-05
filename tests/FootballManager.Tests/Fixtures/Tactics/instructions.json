@@ -1,0 +1,759 @@
+[
+  {
+    "instruction": "AttackingTransition",
+    "teamInstructionId": 3,
+    "name": "Transição Ofensiva",
+    "phase": "InPossessionDefault",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "AttackTransitionHoldShape",
+        "id": 1450726497,
+        "name": "Manter Formação"
+      },
+      {
+        "option": "AttackingTransitionNone",
+        "id": 846284410,
+        "name": "Padrão"
+      },
+      {
+        "option": "AttackTransitionCounter",
+        "id": 1734436950,
+        "name": "Contra-ataque"
+      }
+    ]
+  },
+  {
+    "instruction": "TeamWidth",
+    "teamInstructionId": 4,
+    "name": "Largura Atacante",
+    "phase": "InPossessionDefault",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "SetupMuchNarrowerInPossession",
+        "id": 1716541542,
+        "name": "Mais Compacto"
+      },
+      {
+        "option": "SetupNarrowerInPossession",
+        "id": 1111652208,
+        "name": "Compacto"
+      },
+      {
+        "option": "TeamWidthNone",
+        "id": 1951095402,
+        "name": "Normal"
+      },
+      {
+        "option": "SetupWiderInPossession",
+        "id": 1244744824,
+        "name": "Largura"
+      },
+      {
+        "option": "SetupMuchWiderInPossession",
+        "id": 1347573861,
+        "name": "Maior Largura"
+      }
+    ]
+  },
+  {
+    "instruction": "BuildUpStrategy",
+    "teamInstructionId": 24,
+    "name": "Construir Jogo",
+    "phase": "FinalThird",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "PlayThroughPress",
+        "id": 1365857100,
+        "name": "Sair da pressão"
+      },
+      {
+        "option": "BuildUpStrategyNone",
+        "id": 1732331848,
+        "name": "Equilibrado"
+      },
+      {
+        "option": "BypassPress",
+        "id": 1702379875,
+        "name": "Iludir a pressão"
+      }
+    ]
+  },
+  {
+    "instruction": "CreativeFreedom",
+    "teamInstructionId": 5,
+    "name": "Liberdade Criativa",
+    "phase": "InPossessionDefault",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "BeMoreDisciplined",
+        "id": 1752052821,
+        "name": "Mais disciplinado"
+      },
+      {
+        "option": "CreativeFreedomNone",
+        "id": 1934574368,
+        "name": "Equilibrado"
+      },
+      {
+        "option": "BeMoreExpressive",
+        "id": 1297429358,
+        "name": "Mais expressivo"
+      }
+    ]
+  },
+  {
+    "instruction": "CrossingStyle",
+    "teamInstructionId": 26,
+    "name": "Estilo de cruzamentos",
+    "phase": "BuildUp",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "CrossingNone",
+        "id": 2001089589,
+        "name": "Equilibrado"
+      },
+      {
+        "option": "FloatCrosses",
+        "id": 1649964405,
+        "name": "Cruzamentos Largos"
+      },
+      {
+        "option": "WhippedCrosses",
+        "id": 1850439286,
+        "name": "Cruzamentos Tensos"
+      },
+      {
+        "option": "LowCrosses",
+        "id": 542589235,
+        "name": "Cruzamentos Rasteiros"
+      }
+    ]
+  },
+  {
+    "instruction": "Dribbling",
+    "teamInstructionId": 19,
+    "name": "Finta",
+    "phase": "Dribbling",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "DribbleLess",
+        "id": 946684999,
+        "name": "Desencorajar"
+      },
+      {
+        "option": "DribblingNone",
+        "id": 1480870768,
+        "name": "Equilibrado"
+      },
+      {
+        "option": "RunAtDefence",
+        "id": 1313559094,
+        "name": "Encorajar"
+      }
+    ]
+  },
+  {
+    "instruction": "GoalkeeperDistributionSpeed",
+    "teamInstructionId": 17,
+    "name": "Distribuição do GR (velocidade)",
+    "phase": "FinalThird",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "GKDistributionPaceSlow",
+        "id": 1936095309,
+        "name": "Diminuir ritmo de jogo"
+      },
+      {
+        "option": "GKDistributionPaceNone",
+        "id": 842232368,
+        "name": "Equilibrado"
+      },
+      {
+        "option": "GKDistributionPaceQuick",
+        "id": 1380137303,
+        "name": "Distribuir Rapidamente"
+      }
+    ]
+  },
+  {
+    "instruction": "GoalkeeperDistributionTarget",
+    "teamInstructionId": 16,
+    "name": "Distribuição do GR",
+    "phase": "GKDistributeTo",
+    "extraInstruction": "GoalkeeperDistributionSpeed",
+    "options": [
+      {
+        "option": "GKDistributionTargetNone",
+        "id": 1398290509,
+        "name": "Equilibrado"
+      },
+      {
+        "option": "GKDistributionTargetCentrebacks",
+        "id": 1097811032,
+        "name": "Centrais"
+      },
+      {
+        "option": "GKDistributionTargetFullbacks",
+        "id": 1732531317,
+        "name": "Laterais"
+      },
+      {
+        "option": "GKDistributionTargetFlanks",
+        "id": 2001361485,
+        "name": "Flancos"
+      },
+      {
+        "option": "GKDistributionTargetPlaymaker",
+        "id": 543316536,
+        "name": "Construtor de Jogo"
+      },
+      {
+        "option": "GKDistributionTargetTargetman",
+        "id": 1362654530,
+        "name": "Avançado Alvo"
+      },
+      {
+        "option": "GKDistributionTargetClearOppositionDefence",
+        "id": 1664119088,
+        "name": "Sobre Defesa Adversária"
+      }
+    ]
+  },
+  {
+    "instruction": "GoalKicks",
+    "teamInstructionId": 29,
+    "name": "Pontapés de Baliza",
+    "phase": "FinalThird",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "GoalKicksShort",
+        "id": 1730167140,
+        "name": "Curta"
+      },
+      {
+        "option": "GoalKicksNone",
+        "id": 1248478788,
+        "name": "Mista"
+      },
+      {
+        "option": "GoalKicksLong",
+        "id": 1749839698,
+        "name": "Longa"
+      }
+    ]
+  },
+  {
+    "instruction": "PassingDirectness",
+    "teamInstructionId": 1,
+    "name": "Carácter Directo dos Passes",
+    "phase": "InPossessionDefault",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "PassingStyleMuchShorter",
+        "id": 1985571685,
+        "name": "Muito mais curtos"
+      },
+      {
+        "option": "PassingStyleShorter",
+        "id": 1146434657,
+        "name": "Mais curtos"
+      },
+      {
+        "option": "PassingDirectnessNone",
+        "id": 1483944022,
+        "name": "Normal"
+      },
+      {
+        "option": "PassingStyleMoreDirect",
+        "id": 2019653698,
+        "name": "Mais directos"
+      },
+      {
+        "option": "PassingStyleMuchMoreDirect",
+        "id": 1867543624,
+        "name": "Muito mais directos"
+      }
+    ]
+  },
+  {
+    "instruction": "PassReception",
+    "teamInstructionId": 20,
+    "name": "Recepção do Passe",
+    "phase": "Progression",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "PassingReceptionIntoFeet",
+        "id": 1817268034,
+        "name": "Passar Para os Pés"
+      },
+      {
+        "option": "PassReceptionNone",
+        "id": 1196126273,
+        "name": "Equilibrado"
+      },
+      {
+        "option": "PassingReceptionIntoSpace",
+        "id": 1987666283,
+        "name": "Passar para o espaço"
+      }
+    ]
+  },
+  {
+    "instruction": "Patience",
+    "teamInstructionId": 18,
+    "name": "Paciência",
+    "phase": "BuildUp",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "HitEarlyCrosses",
+        "id": 844190326,
+        "name": "Antecipar Cruzamentos"
+      },
+      {
+        "option": "PatienceNone",
+        "id": 1364668513,
+        "name": "Normal"
+      },
+      {
+        "option": "WorkBallIntoBox",
+        "id": 1196903216,
+        "name": "Levar a Bola até à Área"
+      }
+    ]
+  },
+  {
+    "instruction": "PlayForSetPieces",
+    "teamInstructionId": 6,
+    "name": "Jogar para as Bolas Paradas",
+    "phase": "InPossessionDefault",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "PlayForSetPiecesNone",
+        "id": 1869829494,
+        "name": "Manter a bola em jogo"
+      },
+      {
+        "option": "PlayForSetPieces",
+        "id": 896626297,
+        "name": "Jogar para as Bolas Paradas"
+      }
+    ]
+  },
+  {
+    "instruction": "ProgressThrough",
+    "teamInstructionId": 30,
+    "name": "Avançar por",
+    "phase": "ProgressThrough",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "ProgressThroughNone",
+        "id": 1800754547,
+        "name": "Equilibrado"
+      },
+      {
+        "option": "FocusPlayDownTheMiddle",
+        "id": 1465200750,
+        "name": "Meio"
+      },
+      {
+        "option": "FocusPlayDownTheLeftFlank",
+        "id": 2001548153,
+        "name": "Esquerdo"
+      },
+      {
+        "option": "FocusPlayDownTheRightFlank",
+        "id": 1299723626,
+        "name": "Direito"
+      },
+      {
+        "option": "FocusPlayDownBothFlanks",
+        "id": 1849981002,
+        "name": "Ambos os flancos"
+      }
+    ]
+  },
+  {
+    "instruction": "ShotsFromDistance",
+    "teamInstructionId": 27,
+    "name": "Remates de Longe",
+    "phase": "BuildUp",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "ShotsFromDistanceStayPatient",
+        "id": 2021157752,
+        "name": "Desencorajar"
+      },
+      {
+        "option": "ShotsFromDistanceNone",
+        "id": 1951290700,
+        "name": "Equilibrado"
+      },
+      {
+        "option": "ShotsFromDistanceShootOnSight",
+        "id": 1799907952,
+        "name": "Encorajar"
+      }
+    ]
+  },
+  {
+    "instruction": "SupportingRuns",
+    "teamInstructionId": 28,
+    "name": "Apoiar Corridas com Bola",
+    "phase": "SupportingRuns",
+    "extraInstruction": "SupportingRunsSecondary",
+    "options": [
+      {
+        "option": "LookForUnderlapNone",
+        "id": 1128871265,
+        "name": "Equilibrado"
+      },
+      {
+        "option": "LookForUnderlapLeft",
+        "id": 1246451814,
+        "name": "Esquerdo"
+      },
+      {
+        "option": "LookForUnderlapRight",
+        "id": 894725200,
+        "name": "Direito"
+      },
+      {
+        "option": "LookForUnderlapBoth",
+        "id": 1848850767,
+        "name": "Ambos os flancos"
+      }
+    ]
+  },
+  {
+    "instruction": "SupportingRunsSecondary",
+    "teamInstructionId": 31,
+    "name": "Apoiar Corridas com Bola",
+    "phase": "SupportingRuns",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "LookForOverlapNone",
+        "id": 1700947790,
+        "name": "Equilibrado"
+      },
+      {
+        "option": "LookForOverlapLeft",
+        "id": 1496789296,
+        "name": "Esquerdo"
+      },
+      {
+        "option": "LookForOverlapRight",
+        "id": 1484157235,
+        "name": "Direito"
+      },
+      {
+        "option": "LookForOverlapBoth",
+        "id": 809924212,
+        "name": "Ambos os flancos"
+      }
+    ]
+  },
+  {
+    "instruction": "Tempo",
+    "teamInstructionId": 21,
+    "name": "Ritmo",
+    "phase": "InPossessionDefault",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "MuchLowerTempo",
+        "id": 1498756423,
+        "name": "Muito mais lento"
+      },
+      {
+        "option": "LowerTempo",
+        "id": 1311996258,
+        "name": "Mais lento"
+      },
+      {
+        "option": "TempoNone",
+        "id": 1496610426,
+        "name": "Normal"
+      },
+      {
+        "option": "HigherTempo",
+        "id": 1345339954,
+        "name": "Mais rápido"
+      },
+      {
+        "option": "MuchHigherTempo",
+        "id": 543778113,
+        "name": "Muito mais elevado"
+      }
+    ]
+  },
+  {
+    "instruction": "TimeWasting",
+    "teamInstructionId": 7,
+    "name": "Perder Tempo",
+    "phase": "InPossessionDefault",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "WasteTimeLessOften",
+        "id": 1315850041,
+        "name": "Com menos frequência"
+      },
+      {
+        "option": "WasteTimeStandard",
+        "id": 1329030726,
+        "name": "Padrão"
+      },
+      {
+        "option": "WasteTimeMoreOften",
+        "id": 1733973351,
+        "name": "Com mais frequência"
+      }
+    ]
+  },
+  {
+    "instruction": "CrossEngagement",
+    "teamInstructionId": 22,
+    "name": "Pressão sob Cruzamentos",
+    "phase": "HighPress",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "CrossStop",
+        "id": 1684615797,
+        "name": "Impedir cruzamentos"
+      },
+      {
+        "option": "CrossEngagementNone",
+        "id": 1097682775,
+        "name": "Equilibrada"
+      },
+      {
+        "option": "CrossInvite",
+        "id": 1280010857,
+        "name": "Convidar à realização de cruzamentos"
+      }
+    ]
+  },
+  {
+    "instruction": "DefensiveLine",
+    "teamInstructionId": 9,
+    "name": "Linha Defensiva",
+    "phase": "OutOfPossessionDefault",
+    "extraInstruction": "DefensiveLineBehaviour",
+    "options": [
+      {
+        "option": "DefensiveLineMuchDeeper",
+        "id": 2003456321,
+        "name": "Muito mais recuada"
+      },
+      {
+        "option": "DefensiveLineDeeper",
+        "id": 807423041,
+        "name": "Mais recuada"
+      },
+      {
+        "option": "DefensiveLineStandard",
+        "id": 894978671,
+        "name": "Normal"
+      },
+      {
+        "option": "DefensiveLineHigherDefensiveLine",
+        "id": 1329018200,
+        "name": "Mais avançada"
+      },
+      {
+        "option": "DefensiveLineMuchHigher",
+        "id": 1735747406,
+        "name": "Muito mais avançada"
+      }
+    ]
+  },
+  {
+    "instruction": "DefensiveLineBehaviour",
+    "teamInstructionId": 15,
+    "name": "Comportamento da linha defensiva",
+    "phase": "OutOfPossessionDefault",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "HoldLine",
+        "id": 825575765,
+        "name": "Subir a linha defensiva"
+      },
+      {
+        "option": "DefensiveLineSecondaryStandard",
+        "id": 1397124971,
+        "name": "Equilibrado"
+      },
+      {
+        "option": "DropOff",
+        "id": 1466132292,
+        "name": "Baixar a Linha Defensiva"
+      }
+    ]
+  },
+  {
+    "instruction": "DefensiveTransition",
+    "teamInstructionId": 11,
+    "name": "Transição Defensiva",
+    "phase": "OutOfPossessionDefault",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "DefenceTransitionRegroup",
+        "id": 2001753209,
+        "name": "Reagrupar"
+      },
+      {
+        "option": "DefensiveTransitionNone",
+        "id": 1396068403,
+        "name": "Normal"
+      },
+      {
+        "option": "DefenceTransitionCounterpress",
+        "id": 928473934,
+        "name": "Contra-Pressão"
+      }
+    ]
+  },
+  {
+    "instruction": "LineOfEngagement",
+    "teamInstructionId": 8,
+    "name": "Linha de Pressão",
+    "phase": "OutOfPossessionDefault",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "LineOfEngagementLow",
+        "id": 927550517,
+        "name": "Bloco baixo"
+      },
+      {
+        "option": "LineOfEngagementMid",
+        "id": 1196979288,
+        "name": "Bloco médio"
+      },
+      {
+        "option": "LineOfEngagementHigh",
+        "id": 2033537859,
+        "name": "Pressão alta"
+      }
+    ]
+  },
+  {
+    "instruction": "PressingTrap",
+    "teamInstructionId": 25,
+    "name": "Zona de Pressão",
+    "phase": "PressingTrap",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "PressingTrapIn",
+        "id": 1870092139,
+        "name": "Obrigar a jogar por dentro"
+      },
+      {
+        "option": "PressingTrapNone",
+        "id": 844782149,
+        "name": "Equilibrado"
+      },
+      {
+        "option": "PressingTrapOut",
+        "id": 1381658469,
+        "name": "Obrigar a jogar por fora"
+      }
+    ]
+  },
+  {
+    "instruction": "PreventShortGKDistribution",
+    "teamInstructionId": 23,
+    "name": "Distribuição Curta do Guarda-redes",
+    "phase": "LowBlock",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "PreventShortGKDistributionNone",
+        "id": 1667524405,
+        "name": "Não"
+      },
+      {
+        "option": "PreventShortGKDistribution",
+        "id": 1748587383,
+        "name": "Sim"
+      }
+    ]
+  },
+  {
+    "instruction": "Tackling",
+    "teamInstructionId": 12,
+    "name": "Desarme",
+    "phase": "OutOfPossessionDefault",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "StayOnFeet",
+        "id": 896480825,
+        "name": "Evitar Carrinhos"
+      },
+      {
+        "option": "TacklingNone",
+        "id": 1297249398,
+        "name": "Normal"
+      },
+      {
+        "option": "GetStuckIn",
+        "id": 1498428227,
+        "name": "Desarme Agressivo"
+      }
+    ]
+  },
+  {
+    "instruction": "PressingTrigger",
+    "teamInstructionId": 10,
+    "name": "Fazer Pressão",
+    "phase": "OutOfPossessionDefault",
+    "extraInstruction": null,
+    "options": [
+      {
+        "option": "PressingIntensityMuchLower",
+        "id": 1500664391,
+        "name": "Com muito menos frequência"
+      },
+      {
+        "option": "PressingIntensityLower",
+        "id": 1985168495,
+        "name": "Com menos frequência"
+      },
+      {
+        "option": "PressingIntensityNone",
+        "id": 1313689463,
+        "name": "Normal"
+      },
+      {
+        "option": "PressingIntensityHigher",
+        "id": 2000905329,
+        "name": "Com mais frequência"
+      },
+      {
+        "option": "PressingIntensityMuchHigher",
+        "id": 1450268022,
+        "name": "Com muito mais frequência"
+      }
+    ]
+  }
+]
