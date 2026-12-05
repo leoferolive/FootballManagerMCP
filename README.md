@@ -209,6 +209,44 @@ se ela falhar, veja [Solução de problemas](#solução-de-problemas) antes de c
 > **Vai instalar com a ajuda de uma IA?** Aponte o seu assistente para este README. Cada passo é um comando ou uma
 > alteração de arquivo que ele pode fazer por você, e cada verificação é algo que ele pode executar.
 
+### Instalação em um comando
+
+Com o BepInEx já instalado e aberto uma vez no jogo (passos 1 e 2 abaixo), o `scripts\install.ps1` faz o resto:
+
+```powershell
+git clone https://github.com/leoferolive/FootballManagerMCP.git C:\Code\MCPFM
+cd C:\Code\MCPFM
+.\scripts\install.ps1 -WhatIf   # simulação: mostra o que encontrou e o que faria, sem alterar nada
+.\scripts\install.ps1           # instala
+```
+
+O script, nesta ordem:
+
+1. Confere o SDK do .NET 10 e se existe uma fonte do NuGet habilitada. Sem fonte, a compilação falha com NU1100: ele
+   oferece adicionar `nuget.org` (`-Force` aceita sem perguntar).
+2. Acha o Football Manager 27: Steam (app 4530370, pelo registro e pelo `libraryfolders.vdf`), depois as pastas
+   `Football Manager 27*` das bibliotecas Steam, depois Epic. Use `-GameDir "<pasta com o fm.exe>"` para indicar a pasta.
+3. Diagnostica o BepInEx (`winhttp.dll`, `doorstop_config.ini`, `BepInEx\core`, interop gerado e a versão). Qualquer
+   build do BepInEx 6 IL2CPP serve, inclusive a be.785. Ele não instala o BepInEx: se faltar algo, diz qual passo
+   abaixo seguir e pula só o plugin.
+4. Compila o plugin e copia o `FootballManager.Plugin.dll` para `BepInEx\plugins\MCPFM`. **O jogo precisa estar
+   fechado**: com o `fm.exe` aberto, o script recusa instalar o plugin (o resto segue). Se a pasta do jogo não for
+   gravável pelo seu usuário (como em `Program Files (x86)`), só essa cópia é refeita com permissão de administrador
+   (pedido do UAC).
+5. Chama o `scripts\publish.ps1`: publica a API e o servidor MCP em `%LOCALAPPDATA%\MCPFM` (`-Destination` muda) e os
+   registra no Claude Code e no Claude Desktop.
+
+Opções: `-NoRegister` (não registra nos clientes), `-SkipPlugin`, `-SkipServer`, `-ApiUrl http://localhost:5200`.
+`.\scripts\install.ps1 -Uninstall` desfaz: remove a pasta do plugin, os registros e os arquivos publicados (BepInEx,
+o SDK e a fonte do NuGet ficam). Ambos aceitam `-WhatIf`. Se o PowerShell bloquear o script, rode
+`powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1`. Depois, siga do [passo 5](#5-abrir-o-jogo-e-verificar-o-plugin).
+Os passos abaixo são o mesmo processo feito à mão.
+
+O `install.ps1` sai com código 1 se algo ficou pendente (por exemplo, jogo aberto) e lista o que falta. As mensagens do
+script são em inglês, como as do `publish.ps1`. Fora do escopo do script, por enquanto: copiar a skill de análise tática
+(passo 8), o trecho de TOML para o Codex, iniciar a API junto com o Windows (#4), instalação por winget e testes Pester
+do leitor de `libraryfolders.vdf`.
+
 Os comandos são para o PowerShell. Os exemplos assumem a pasta padrão da Steam,
 `C:\Program Files (x86)\Steam\steamapps\common\Football Manager 27`. Para achar a sua: na Steam, clique com o botão
 direito em Football Manager 27 > **Gerenciar** > **Ver arquivos locais**.
@@ -423,6 +461,10 @@ Com o jogo aberto, o seu save carregado e a API iniciada, peça ao seu assistent
 ## Atualização
 
 **Depois de baixar código novo (`git pull`):**
+
+**Atalho:** com o jogo fechado, rode `.\scripts\install.ps1` de novo. Ele recompila o plugin, republica a API e o servidor
+MCP e refaz o registro nos clientes (pare a API e feche o Claude Desktop e as sessões do Claude Code antes, como abaixo).
+Ainda precisa de passo manual: reconectar o servidor MCP no cliente (`/mcp`).
 
 1. Feche o jogo e compile o plugin de novo (passo 4).
 2. Reinicie a API: pare e rode o `dotnet run` de novo, ou rode de novo `docker compose up -d --build footballmanager-api`.
