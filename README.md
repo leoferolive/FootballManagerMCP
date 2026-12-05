@@ -506,6 +506,9 @@ get_matches.`. Se uma chamada passar de 3 minutos, ou a API cair no meio de uma 
 pode ter sido aplicada em parte: confira o estado com `get_tactics`, `get_training` ou `get_scouting` (depois de
 escritas longas de olheiros) antes de repetir.
 
+O servidor usa o SDK C# do MCP (`ModelContextProtocol`) 2.4.0 e aceita os protocolos 2024-11-05, 2025-03-26,
+2025-06-18 e 2025-11-25, além do 2026-07-28 sem handshake (versão informada em `_meta`).
+
 **Uma alteração é recusada: "A match is being played"**
 Espere a partida terminar. As alterações são bloqueadas durante as partidas de propósito.
 
