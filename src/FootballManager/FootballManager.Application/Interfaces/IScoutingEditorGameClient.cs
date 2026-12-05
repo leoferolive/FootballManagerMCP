@@ -9,6 +9,12 @@ namespace FootballManager.Application.Interfaces;
 /// </summary>
 public interface IScoutingEditorGameClient
 {
+    /// <summary>
+    /// Throws <see cref="Exceptions.GameIncompatibleException"/> when the game has no name for an id a player menu
+    /// action sends, as running one does. A plan asks first, so a dry run doesn't promise what applying would refuse.
+    /// </summary>
+    Task EnsurePlayerMenuWritableAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Every area a recruitment focus can cover.</summary>
     Task<List<ScoutingArea>> GetAreasAsync(CancellationToken cancellationToken = default);
 

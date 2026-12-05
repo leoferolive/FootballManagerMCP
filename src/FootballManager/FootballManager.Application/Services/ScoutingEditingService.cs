@@ -164,6 +164,9 @@ public class ScoutingEditingService(
 
         try
         {
+            // A dry run asks too: a plan whose ids the game lacks would promise what applying refuses.
+            await editor.EnsurePlayerMenuWritableAsync(cancellationToken);
+
             if (await editor.GetTeamPlayersAsync(teamId, cancellationToken) is not { } team)
             {
                 return Result.Fail<TeamScoutingChange>(new ValidationError("teamId",
@@ -466,6 +469,9 @@ public class ScoutingEditingService(
     {
         try
         {
+            // A dry run asks too: a plan whose ids the game lacks would promise what applying refuses.
+            await editor.EnsurePlayerMenuWritableAsync(cancellationToken);
+
             if (await editor.FindPlayerAsync(playerId, cancellationToken) is not { } player)
             {
                 return Result.Fail<PlayerScoutingChange>(new ValidationError("playerId",

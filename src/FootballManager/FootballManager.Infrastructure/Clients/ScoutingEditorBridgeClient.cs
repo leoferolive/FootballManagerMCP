@@ -388,6 +388,11 @@ internal sealed class ScoutingEditorBridgeClient(
         return $"#{actionId.ToString(CultureInfo.InvariantCulture)}";
     }
 
+    public async Task EnsurePlayerMenuWritableAsync(CancellationToken cancellationToken = default)
+    {
+        await gameIds.GetForWriteAsync(WriteFeature.PlayerMenu, cancellationToken);
+    }
+
     public async Task<ScoutedPlayer?> RunMenuEntryAsync(
         int playerId, PlayerMenuAction action, IReadOnlyList<int> entry, CancellationToken cancellationToken = default)
     {

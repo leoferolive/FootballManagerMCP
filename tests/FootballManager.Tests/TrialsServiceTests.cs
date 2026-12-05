@@ -19,6 +19,16 @@ public class TrialsServiceTests
     }
 
     [Fact]
+    public async Task A_dry_run_fails_like_applying_when_the_game_lacks_an_id()
+    {
+        _editor.EnsurePlayerMenuWritableAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new GameIncompatibleException("The game has no \"X\"."));
+
+        await Assert.ThrowsAsync<GameIncompatibleException>(() => _trials.OfferAsync([1], weeks: 2, expectedPlayers: null, apply: false));
+        await Assert.ThrowsAsync<GameIncompatibleException>(() => _trials.EndAsync([1], expectedPlayers: null, apply: false));
+        await _editor.DidNotReceiveWithAnyArgs().FindPlayersAsync(default!);
+    }
+
+    [Fact]
     public async Task Applying_needs_the_count_the_user_agreed_to()
     {
         var result = await _trials.OfferAsync([1], weeks: 2, expectedPlayers: null, apply: true);
