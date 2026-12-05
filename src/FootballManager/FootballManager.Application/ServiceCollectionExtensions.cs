@@ -1,12 +1,17 @@
 using FootballManager.Application.Services;
+using FootballManager.Application.Status;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FootballManager.Application;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddApplicationServices(this IServiceCollection services)
+    public static IServiceCollection AddApplicationServices(
+        this IServiceCollection services,
+        IEnumerable<KnownGameVersionSettings>? knownGameVersions = null)
     {
+        // Built once at startup, so a bad configuration stops the API instead of failing a status request later.
+        services.AddSingleton(KnownGameVersions.Create(knownGameVersions));
         services.AddScoped<ISquadService, SquadService>();
         services.AddScoped<ITacticsService, TacticsService>();
         services.AddScoped<ITacticEditingService, TacticEditingService>();

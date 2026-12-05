@@ -4,6 +4,7 @@ using FootballManager.Api.ExceptionHandler;
 using FootballManager.Api.Extensions;
 using FootballManager.Api.Mappings;
 using FootballManager.Application;
+using FootballManager.Application.Status;
 using FootballManager.Infrastructure;
 using FootballManager.Infrastructure.Settings;
 using Mapster;
@@ -61,7 +62,12 @@ builder.Services.AddApiVersioning(options =>
 });
 
 // Add application services
-builder.Services.AddApplicationServices();
+// KnownGameVersions in appsettings.json adds to (or overrides) the built-in table of tested game builds.
+var knownGameVersions = builder.Configuration
+    .GetSection("KnownGameVersions")
+    .Get<List<KnownGameVersionSettings>>();
+
+builder.Services.AddApplicationServices(knownGameVersions);
 
 // Add infrastructure services
 var infrastructureSettings = builder.Configuration

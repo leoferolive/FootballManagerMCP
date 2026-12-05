@@ -1,5 +1,6 @@
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.Services;
+using FootballManager.Application.Status;
 using FootballManager.Domain.Status;
 using NSubstitute;
 
@@ -12,7 +13,7 @@ public class StatusServiceTests
 
     public StatusServiceTests()
     {
-        _service = new StatusService(_client);
+        _service = new StatusService(_client, KnownGameVersions.BuiltIn);
     }
 
     private static GameReadings Running(string version = "27.1.1.2511875", bool? liveMatch = false) => new()
@@ -118,6 +119,23 @@ public class StatusServiceTests
         Assert.False(status.Compatibility.ReadsTested);
         Assert.False(status.Compatibility.WritesTested);
         Assert.Contains(status.Warnings, warning => warning.Contains("27.2.0.9999999") && warning.Contains("tried"));
+    }
+
+    [Fact]
+    public async Task A_configured_version_not_in_the_table_is_known_and_not_warned_about()
+    {
+        var service = new StatusService(_client, KnownGameVersions.Create(
+        [
+            new KnownGameVersionSettings { Version = "27.2.0.9999999", ReadsTested = true, WritesTested = true, Note = "Mine." }
+        ]));
+        _client.ReadAsync(Arg.Any<CancellationToken>()).Returns(Running("27.2.0.9999999"));
+
+        var status = await service.GetStatusAsync();
+
+        Assert.True(status.Compatibility!.GameVersionKnown);
+        Assert.True(status.Compatibility.WritesTested);
+        Assert.Contains("Mine.", status.Compatibility.Note);
+        Assert.Empty(status.Warnings);
     }
 
     // The plugin's WriteGuard refuses during a match and when the game doesn't say whether there is one.

@@ -120,8 +120,9 @@ análise tática completa e um plano de jogo com essas ferramentas (veja o
 - **`get_game_status` diz se a IA deve mexer.** As instruções dela mandam chamá-lo no início da conversa e antes de
   qualquer alteração: `writes.allowed: false` (partida ao vivo, jogo processando, jogo fechado, sem save, ou outra
   requisição em andamento no jogo) significa não propor alterações, e `compatibility.writesTested: false` (hoje, a 27.1.1.2511875) significa avisar você antes. A lista de
-  versões testadas fica em `KnownGameVersions` (`src/FootballManager/FootballManager.Application/Status`) e deve ser
-  atualizada junto com as notas de teste deste README. Se `plugin.reachable` vier `null`, o jogo estava ocupado com
+  versões testadas embutida fica em `KnownGameVersions` (`src/FootballManager/FootballManager.Application/Status`) e deve ser
+  atualizada junto com as notas de teste deste README; você também pode marcar a sua versão como testada sem recompilar
+  (veja `KnownGameVersions` em [Configuração](#configuração)). Se `plugin.reachable` vier `null`, o jogo estava ocupado com
   outra requisição e não foi consultado: a IA deve chamar de novo em instantes.
 - **Leituras não alteram o seu jogo.** Duas pequenas exceções: o `search_database` digita o texto na caixa de busca do
   jogo, e o `get_team` torna por um instante o time que ele lê o time atual do jogo, e depois volta para o seu. A API
@@ -392,8 +393,17 @@ abertura:
 | `InfrastructureSettings__GameBridgeBaseUrl` | `http://localhost:5121` | Onde o plugin responde. Mude a porta aqui se você mudou a do plugin |
 | `InfrastructureSettings__TimeoutSeconds` | `60` | Quanto tempo a API espera por uma resposta do jogo |
 | `AllowedHosts` | `localhost;127.0.0.1;[::1]` | Os nomes (sem a porta) a que a API responde; qualquer outro `Host` recebe 400. Só mude se precisar chamá-la por outro nome, e então de uma máquina em que você confie |
+| `KnownGameVersions` | (vazio) | Versões do jogo que você testou, para o `get_game_status` não avisar sobre elas. Uma lista em `appsettings.json` (ou `KnownGameVersions__0__Version`, `KnownGameVersions__0__ReadsTested`, `KnownGameVersions__0__WritesTested`, `KnownGameVersions__0__Note` nas variáveis de ambiente). Soma-se à tabela embutida e, se a versão já estiver nela, a sua entrada vence. `Version` é obrigatória (sem espaços, e sem repetir), `WritesTested` exige `ReadsTested` e `Note` é opcional. Uma entrada inválida impede a API de iniciar, com a lista dos problemas |
 | `Swagger__Enabled` | `false` | Liga a página do Swagger em <http://localhost:5120/swagger>. Ela documenta a API inteira, então fica desligada a menos que você a peça |
 | `Seq__ServerUrl` | `http://localhost:5341` | Para onde enviar os logs, se houver um servidor Seq rodando. Sem ele, os logs só vão para o console. O Seq do arquivo compose responde em `http://localhost:5342` (o contêiner da API já aponta para ele) |
+
+Exemplo de `KnownGameVersions` no `appsettings.json`:
+
+```json
+"KnownGameVersions": [
+  { "Version": "27.2.0.2520000", "ReadsTested": true, "WritesTested": false, "Note": "Leituras conferidas por mim." }
+]
+```
 
 A API escuta na porta 5120. O servidor MCP espera encontrá-la lá.
 

@@ -16,7 +16,7 @@ public interface IStatusService
     GameStatus BusyStatus();
 }
 
-public class StatusService(IStatusGameClient gameClient) : IStatusService
+public class StatusService(IStatusGameClient gameClient, KnownGameVersions knownVersions) : IStatusService
 {
     // The Continue button's state while the game works through the days.
     private const string ProcessingState = "Processing";
@@ -85,7 +85,7 @@ public class StatusService(IStatusGameClient gameClient) : IStatusService
         }
     }
 
-    private static CompatibilityStatus? CompatibilityOf(GameReadings readings, List<string> warnings)
+    private CompatibilityStatus? CompatibilityOf(GameReadings readings, List<string> warnings)
     {
         if (readings.Plugin.Reachable is not true)
         {
@@ -101,7 +101,7 @@ public class StatusService(IStatusGameClient gameClient) : IStatusService
             return new CompatibilityStatus { GameVersionKnown = false, Note = "version unreadable" };
         }
 
-        var known = KnownGameVersions.Find(version);
+        var known = knownVersions.Find(version);
 
         if (known is null)
         {

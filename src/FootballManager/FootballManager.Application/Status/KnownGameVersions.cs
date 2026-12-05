@@ -1,18 +1,91 @@
 namespace FootballManager.Application.Status;
 
 // The game builds MCPFM has been tried on. A patch changes what the game exposes, so a build not listed here gets a
-// warning. Update this with the README's notes on tested versions whenever one is tried.
-public static class KnownGameVersions
+// warning. The built-in table is the default; the "KnownGameVersions" section of appsettings.json adds builds to it or
+// replaces its entries, so a user can mark their own build as tested without recompiling. Update the built-in table
+// with the README's notes on tested versions whenever one is tried.
+public sealed class KnownGameVersions
 {
-    public static readonly IReadOnlyList<KnownGameVersion> All =
+    private const string DefaultConfiguredNote = "Marked as tested in the configuration.";
+
+    private static readonly KnownGameVersion[] BuiltInEntries =
     [
         new("27.0.0.2493426", ReadsTested: true, WritesTested: true, "Reads and changes verified (the original project's version)."),
         new("27.0.1.2494769", ReadsTested: true, WritesTested: false, "Reads verified; changes not tested yet."),
         new("27.1.1.2511875", ReadsTested: true, WritesTested: false, "Reads verified; changes not tested yet.")
     ];
 
-    public static KnownGameVersion? Find(string? version)
+    private readonly Dictionary<string, KnownGameVersion> _byVersion;
+
+    private KnownGameVersions(Dictionary<string, KnownGameVersion> byVersion)
     {
-        return All.FirstOrDefault(known => known.Version == version);
+        _byVersion = byVersion;
+    }
+
+    /// <summary>Only the built-in table.</summary>
+    public static KnownGameVersions BuiltIn { get; } = Create(null);
+
+    /// <summary>Every known build, the built-in ones first, in the order they were added.</summary>
+    public IReadOnlyCollection<KnownGameVersion> All => _byVersion.Values;
+
+    /// <summary>
+    /// The built-in table with the configured entries on top: a configured build already in the table replaces it, a
+    /// new one is added. A bad entry throws, listing every problem, so the API doesn't start with a table that
+    /// silently differs from what the user wrote (a typo would otherwise leave their build "unknown").
+    /// </summary>
+    /// <exception cref="InvalidOperationException">An entry has no version, repeats one, or claims writes tested without reads.</exception>
+    public static KnownGameVersions Create(IEnumerable<KnownGameVersionSettings>? configured)
+    {
+        var byVersion = BuiltInEntries.ToDictionary(known => known.Version, StringComparer.Ordinal);
+        var problems = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var position = 0;
+
+        foreach (var entry in configured ?? [])
+        {
+            var label = $"KnownGameVersions[{position++}]";
+            var version = entry.Version?.Trim();
+
+            if (string.IsNullOrEmpty(version))
+            {
+                problems.Add($"{label}: Version is required.");
+                continue;
+            }
+
+            if (version.Any(char.IsWhiteSpace))
+            {
+                problems.Add($"{label}: Version \"{version}\" must not contain whitespace.");
+                continue;
+            }
+
+            if (!seen.Add(version))
+            {
+                problems.Add($"{label}: Version \"{version}\" is listed more than once.");
+                continue;
+            }
+
+            if (entry.WritesTested && !entry.ReadsTested)
+            {
+                problems.Add($"{label}: Version \"{version}\" has WritesTested without ReadsTested.");
+                continue;
+            }
+
+            var note = string.IsNullOrWhiteSpace(entry.Note) ? DefaultConfiguredNote : entry.Note.Trim();
+
+            byVersion[version] = new KnownGameVersion(version, entry.ReadsTested, entry.WritesTested, note);
+        }
+
+        if (problems.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid KnownGameVersions configuration:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+        }
+
+        return new KnownGameVersions(byVersion);
+    }
+
+    public KnownGameVersion? Find(string? version)
+    {
+        return version is not null && _byVersion.TryGetValue(version, out var known) ? known : null;
     }
 }
