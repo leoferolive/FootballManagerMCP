@@ -38,6 +38,9 @@ public class MappingConfig
     /// <summary>The Mapster parameter giving the game's names for a player's status flags (GameVocabulary.StatusKeysAsync).</summary>
     public const string StatusKeysParameter = "statusKeys";
 
+    /// <summary>The Mapster parameter giving the game's number for EventFmxDoAction (GameIds); a menu entry runs when it sends that event.</summary>
+    public const string DoActionEventParameter = "doActionEvent";
+
     /// <summary>The Mapster parameter naming the stat groups asked for (a <see cref="IReadOnlyCollection{PlayerStatGroup}"/>), which decides what a player's season is read in.</summary>
     public const string StatGroupsParameter = "statGroups";
 
@@ -813,7 +816,11 @@ public class MappingConfig
     private static bool MenuRuns(BridgeMenuItemDto item)
     {
         var fields = MenuFields(item);
-        return fields.Event == ScoutingConstants.DoActionEventId && fields.Disabled != true;
+        var doAction = MapContext.Current?.Parameters.TryGetValue(DoActionEventParameter, out var id) == true && id is int number
+            ? number
+            : ScoutingConstants.DoActionEventId;
+
+        return fields.Event == doAction && fields.Disabled != true;
     }
 
     private static BridgeMenuItemDto MenuFields(BridgeMenuItemDto item)

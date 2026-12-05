@@ -76,6 +76,29 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
             : await GetAsync<Dictionary<string, string?>>($"/names?ids={list}", cancellationToken);
     }
 
+    /// <summary>A plugin endpoint that answers text, e.g. /status.</summary>
+    public async Task<string> GetTextAsync(string path, CancellationToken cancellationToken)
+    {
+        var http = httpClientFactory.CreateClient(HttpClientName);
+
+        try
+        {
+            using var response = await http.GetAsync(path, cancellationToken);
+
+            return response.IsSuccessStatusCode
+                ? await response.Content.ReadAsStringAsync(cancellationToken)
+                : throw new GameUnavailableException($"The game couldn't answer ({(int)response.StatusCode}) {path}.");
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new GameUnavailableException($"Football Manager isn't answering on {http.BaseAddress}.", exception);
+        }
+        catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new GameUnavailableException("The game didn't answer in time (it may be busy processing).", exception);
+        }
+    }
+
     /// <summary>A plugin endpoint whose JSON isn't a record, e.g. /enums or /instructions.</summary>
     public Task<T> GetJsonAsync<T>(string path, CancellationToken cancellationToken)
     {

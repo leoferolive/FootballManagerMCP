@@ -32,4 +32,7 @@ internal static class StatusConstants
     // up soon rather than hold a caller up to the API's full timeout.
     public const int ReadTimeoutMs = 5000;
     public const int GameAnswerTimeoutMs = 3000;
+
+    // What the compatibility report may spend asking the game for its ids, which the status does within ReadTimeoutMs.
+    public const int CompatibilityTimeoutMs = 15000;
 }

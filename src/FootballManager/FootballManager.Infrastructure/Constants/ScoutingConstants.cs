@@ -175,6 +175,10 @@ internal static class ScoutingConstants
     public const string Records = "Records";
     public const string MenuItems = "Items";
     public const string DoActionEvent = "EventFmxDoAction";
+    // What the game numbers it, and the numbers of its actions, are resolved by name (GameIds); these are the numbers
+    // they had on 27.1.1.2511875, used when the game doesn't have the name.
+    public const string ActionIdEnum = "FM.GamePlugin.ActionID";
+    public const string EventIdEnum = "FM.GamePlugin.InteropEventIDs";
     public const int DoActionEventId = 44;
 
     // FM.GamePlugin.ActionID values.
@@ -190,6 +194,21 @@ internal static class ScoutingConstants
     // "End trial" (PersonTerminateTrial), a single entry, on a player on trial at the club.
     public const uint EndTrialAction = 1299399024;
 
+    /// <summary>The game's name for the action (a FM.GamePlugin.ActionID).</summary>
+    public static string ActionNameOf(PlayerMenuAction action)
+    {
+        return action switch
+        {
+            PlayerMenuAction.AddToShortlist => "PersonAddPlayersToShortlist",
+            PlayerMenuAction.RemoveFromShortlist => "PersonRemovePlayersFromShortlist",
+            PlayerMenuAction.OfferTrial => "PersonOfferTrialToPlayer",
+            PlayerMenuAction.WithdrawOffer => "PersonWithdrawPlayerTransferOffer",
+            PlayerMenuAction.EndTrial => "PersonTerminateTrial",
+            _ => "PersonAssignScoutToPlayersClub"
+        };
+    }
+
+    /// <summary>The number MCPFM was written for; GameIds has the game's own.</summary>
     public static uint ActionIdOf(PlayerMenuAction action)
     {
         return action switch
