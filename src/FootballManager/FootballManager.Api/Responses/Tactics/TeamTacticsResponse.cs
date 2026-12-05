@@ -6,7 +6,8 @@ public class TeamTacticsResponse
 {
     public required string TeamName { get; set; }
     public List<TacticSlotResponse> Slots { get; set; } = [];
-    public required ActiveTacticResponse Active { get; set; }
+    /// <summary>The active tactic in full; left out when a slot other than the active one was asked for.</summary>
+    public ActiveTacticResponse? Active { get; set; }
     /// <summary>The styles the game recommends, best first, each with the key set_tactic takes and the game's label.</summary>
     public List<TacticOptionResponse> RecommendedStyles { get; set; } = [];
 }
