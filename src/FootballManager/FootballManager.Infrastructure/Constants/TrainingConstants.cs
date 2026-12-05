@@ -22,8 +22,13 @@ internal static class TrainingConstants
     // A day's events are its sessions and, on a match day, the fixture (a calendar event of its own).
     public const int MatchEvent = 1001;
 
-    // A session's card: the day's date (a field id the game shares with other "Date"s), the session's place and type.
-    public const string CardDate = "#1131498817";
+    // A session's card: the day's date, the session's place and type. "Date" and "IndividualTrainingType" are names the
+    // game gives to more than one id, so the card goes by the property's id: resolved by name in the property set
+    // (GameIds), the number below being what it was on 27.1.1.2511875.
+    public const string CardDateName = "Date";
+    public const uint CardDateId = 1131498817;
+    public const string FocusTypeName = "IndividualTrainingType";
+    public const uint FocusTypeId = 1916366156;
 
     public const string BeginSessionEdit = "EventFmxBeginTrainingWeekEditFromCard";
     public const string SelectSession = "EventFmxSelectTrainingSession";
@@ -64,17 +69,20 @@ internal static class TrainingConstants
     public const string Unset = "---";
 
     // A focus goes as the player's whole focus record with the new row in it, its fields in the game's order (the
-    // dropdown's row alone does nothing); IndividualTrainingType is a name several ids share, so it goes by its id.
+    // dropdown's row alone does nothing); IndividualTrainingType goes by its id (see FocusTypeName).
     public const string FocusEvent = "EventFmxPlayerTrainingFocusChanged";
     public const string FocusRecord = "AdditionalFocus";
     public const string FocusRowField = "IndividualTrainingTypeRow";
     public const string FocusRows = "IndividualTrainingAdditionalFocusList";
 
-    public static readonly (string Field, string Source)[] FocusFields =
-    [
-        ("CanEdit", "CanEdit"), ("Available", "Available"), ("HumanControlled", "HumanControlled"),
-        ("EventData", "EventData"), ("UnavailableReason", "UnavailableReason"), ("#1916366156", "IndividualTrainingType")
-    ];
+    public static (string Field, string Source)[] FocusFields(string focusTypeField)
+    {
+        return
+        [
+            ("CanEdit", "CanEdit"), ("Available", "Available"), ("HumanControlled", "HumanControlled"),
+            ("EventData", "EventData"), ("UnavailableReason", "UnavailableReason"), (focusTypeField, FocusTypeName)
+        ];
+    }
 
     public const string FocusChoicesField = "PossibleIndividualTrainingTypes";
 
