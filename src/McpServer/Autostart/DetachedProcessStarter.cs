@@ -12,7 +12,7 @@ namespace McpServer.Autostart;
 /// - only those handles are inherited (PROC_THREAD_ATTRIBUTE_HANDLE_LIST), not the MCP server's pipes;
 /// - CREATE_BREAKAWAY_FROM_JOB takes it out of the job object a client may put the MCP server in (kill-on-close). Where
 ///   the job doesn't allow breakaway the call is retried without it: the API then lives and dies with the MCP server.
-/// No window, new process group. Off Windows it falls back to a plain redirected Process.Start.
+/// No window, new process group. Off Windows /bin/sh redirects the streams to NUL and the log file and execs the API.
 /// </summary>
 public sealed class DetachedProcessStarter(string logDirectory, Action<string>? log = null) : IApiProcessStarter
 {
@@ -66,30 +66,28 @@ public sealed class DetachedProcessStarter(string logDirectory, Action<string>? 
         return quoted.Append('\\', backslashes * 2).Append('"').ToString();
     }
 
+    // The shell opens the log and execs the API with stdin/stdout/stderr pointing straight at NUL and the file, so the
+    // output keeps reaching the log after this wrapper is disposed or the MCP server exits (no pipe for it to drain).
+    public const string PortableLauncherScript = "log=\"$1\"; shift; exec \"$@\" </dev/null >>\"$log\" 2>&1";
+
+    /// <summary>The /bin/sh arguments used off Windows: the script, $0, the log path, then the command.</summary>
+    public static IReadOnlyList<string> BuildPortableArguments(ApiLaunchCommand command, string logPath) =>
+        ["-c", PortableLauncherScript, "mcpfm-api", logPath, command.FileName, .. command.Arguments];
+
     private static IStartedApiProcess StartPortable(ApiLaunchCommand command, string logPath)
     {
-        var info = new ProcessStartInfo(command.FileName)
+        var info = new ProcessStartInfo("/bin/sh")
         {
             WorkingDirectory = command.WorkingDirectory,
             UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
+            CreateNoWindow = true
         };
-        foreach (var argument in command.Arguments)
+        foreach (var argument in BuildPortableArguments(command, logPath))
         {
             info.ArgumentList.Add(argument);
         }
 
         var process = Process.Start(info) ?? throw new InvalidOperationException("The process didn't start.");
-        process.StandardInput.Close();
-        // Drained to the file so that a full pipe never blocks the API.
-        var log = new StreamWriter(new FileStream(logPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
-        process.OutputDataReceived += (_, e) => { if (e.Data is not null) { lock (log) { log.WriteLine(e.Data); } } };
-        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) { lock (log) { log.WriteLine(e.Data); } } };
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
         return new PortableProcess(process, logPath);
     }
 

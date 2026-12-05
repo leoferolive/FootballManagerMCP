@@ -365,6 +365,54 @@ public class ApiLauncherTests
     }
 
     [Fact]
+    public void Off_Windows_the_shell_gets_the_log_path_then_the_command()
+    {
+        Assert.Equal(
+            ["-c", DetachedProcessStarter.PortableLauncherScript, "mcpfm-api", "/logs/api.log", Command.FileName, "--urls", "http://localhost:5171"],
+            DetachedProcessStarter.BuildPortableArguments(Command, "/logs/api.log"));
+    }
+
+    [Fact]
+    public async Task Off_Windows_the_output_keeps_reaching_the_log_after_the_handle_is_disposed()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;   // Windows uses CreateProcess with the log file as the handles; covered by the manual test
+        }
+
+        var directory = Path.Combine(Path.GetTempPath(), "mcpfm-tests-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var command = new ApiLaunchCommand("/bin/sh", ["-c", "echo first; sleep 0.5; echo second >&2"], Path.GetTempPath(), TimeSpan.FromSeconds(2), "fake");
+            string logPath;
+            using (var process = new DetachedProcessStarter(directory).Start(command))
+            {
+                logPath = process.LogPath!;
+            }
+
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            var text = "";
+            while (DateTime.UtcNow < deadline)
+            {
+                text = File.Exists(logPath) ? await File.ReadAllTextAsync(logPath) : "";
+                if (text.Contains("second"))
+                {
+                    break;
+                }
+
+                await Task.Delay(50);
+            }
+
+            Assert.Contains("first", text);
+            Assert.Contains("second", text);
+        }
+        finally
+        {
+            try { Directory.Delete(directory, true); } catch (IOException) { }
+        }
+    }
+
+    [Fact]
     public async Task The_named_mutex_lets_one_holder_in_at_a_time()
     {
         var name = @"Local\MCPFM.Tests." + Guid.NewGuid().ToString("N");

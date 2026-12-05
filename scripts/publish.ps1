@@ -194,6 +194,7 @@ function Merge-ClaudeDesktopConfig {
     }
     if ($ApiUrl) { $envBlock | Add-Member -NotePropertyName MCPFM_API_URL -NotePropertyValue $ApiUrl -Force }
     if ($ApiAutostart) { $envBlock | Add-Member -NotePropertyName MCPFM_API_AUTOSTART -NotePropertyValue 'true' -Force }
+    elseif ($envBlock.PSObject.Properties['MCPFM_API_AUTOSTART']) { $envBlock.PSObject.Properties.Remove('MCPFM_API_AUTOSTART') }
 
     $entry = [ordered]@{ command = $ExePath; args = @() }
     if (@($envBlock.PSObject.Properties).Count -gt 0) { $entry['env'] = $envBlock }
