@@ -290,8 +290,16 @@ cd C:\Code\MCPFM
 & "$env:LOCALAPPDATA\MCPFM\Api\Iniciar-API.cmd"
 ```
 
-Rode o script de novo depois de atualizar o código (ele recria as duas pastas; configurações locais da API vão em
-variáveis de ambiente, não no `appsettings.json` publicado). Pare a API antes de publicar de novo.
+Se o PowerShell bloquear o script (política de execução), rode
+`powershell -ExecutionPolicy Bypass -File .\scripts\publish.ps1`.
+
+Suba a API sempre pelo `Iniciar-API.cmd`, não pelo `FootballManager.Api.exe` direto: o `.cmd` define a porta 5120 e a
+pasta de trabalho de que a API precisa para achar o `appsettings.json` (fora dela, a API não sobe).
+
+Rode o script de novo depois de atualizar o código. Ele recria as duas pastas (configurações locais da API vão em
+variáveis de ambiente, não no `appsettings.json` publicado) e falha, mantendo a instalação anterior, se algum arquivo
+estiver em uso. Antes de publicar de novo, pare a API, feche o Claude Desktop por completo (ícone na bandeja) e feche
+as sessões do Claude Code que usam o servidor MCP: elas mantêm o `McpServer.exe` aberto.
 
 **Opção A3, sem compilar nada.** Baixe `MCPFM-Api-win-x64.zip` e `MCPFM-McpServer-win-x64.zip` da página de
 [Releases](https://github.com/leoferolive/FootballManagerMCP/releases), extraia e rode o `Iniciar-API.cmd`. Cada zip
@@ -315,7 +323,8 @@ docker compose up -d --build footballmanager-api
 
 **Atalho (executável publicado):** `.\scripts\publish.ps1 -Register` publica e registra o `McpServer.exe` no Claude Code
 (escopo de usuário, via CLI `claude`) e no Claude Desktop (faz backup do `claude_desktop_config.json`, preserva as
-outras chaves e atualiza também a cópia do MSIX, se existir). Use `-ApiUrl http://localhost:5200` se a API não estiver na
+outras chaves e atualiza também a cópia do MSIX, se existir). A entrada `football-manager` do Claude Desktop é substituída (um `cwd` ou `type` antigo dela se perde; o `env` é
+mantido). Use `-ApiUrl http://localhost:5200` se a API não estiver na
 porta 5120. Com o zip da release, registre assim:
 
 ```powershell
