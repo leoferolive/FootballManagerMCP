@@ -36,6 +36,9 @@
 .PARAMETER ApiUrl
   Value for MCPFM_API_URL, only needed when the API is not on http://localhost:5120.
 
+.PARAMETER NoApiAutostart
+  Do not set MCPFM_API_AUTOSTART=true when registering: the API then has to be started by hand (Iniciar-API.cmd).
+
 .PARAMETER NoRegister
   Do not register the MCP server in Claude Code / Claude Desktop.
 
@@ -68,6 +71,7 @@ param(
     [string]$GameDir,
     [string]$Destination = (Join-Path $env:LOCALAPPDATA 'MCPFM'),
     [string]$ApiUrl,
+    [switch]$NoApiAutostart,
     [switch]$NoRegister,
     [switch]$SkipPlugin,
     [switch]$SkipServer,
@@ -568,6 +572,7 @@ function Invoke-Install {
         Write-Step 'MCP server and API (publish.ps1)'
         $publishArgs = @{ Destination = $dest; Register = (-not $NoRegister); WhatIf = $WhatIfPreference }
         if ($ApiUrl) { $publishArgs['ApiUrl'] = $ApiUrl }
+        if ($NoApiAutostart) { $publishArgs['NoApiAutostart'] = $true }
         $published = & (Join-Path $PSScriptRoot 'publish.ps1') @publishArgs
         if ($published) {
             $result.ServerPublished = -not $WhatIfPreference
@@ -593,7 +598,8 @@ function Invoke-Install {
     }
     if ($pending.Count -gt 0) { $pending | ForEach-Object { Write-Warning "Pending: $_" } }
     else { Write-Host 'Everything requested is in place.' }
-    Write-Host 'Next: start the game and load a save, run Iniciar-API.cmd, then ask Claude about your squad.'
+    if ($NoRegister -or $NoApiAutostart) { Write-Host 'Next: start the game and load a save, run Iniciar-API.cmd, then ask Claude about your squad.' }
+    else { Write-Host 'Next: start the game and load a save, then ask Claude about your squad (the MCP server starts the API by itself; Iniciar-API.cmd is only needed without that).' }
     [PSCustomObject]$result
 }
 
