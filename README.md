@@ -370,7 +370,8 @@ A compilação copia o plugin para `BepInEx\plugins\MCPFM\FootballManager.Plugin
 1. Abra o Football Manager 27 e carregue o save da sua carreira.
 2. Abra <http://localhost:5121/status> num navegador, ou rode `curl.exe http://localhost:5121/status`.
 
-**Verificação:** a página começa com `bridge: MCPFM Bridge 0.13.0`. O `BepInEx\LogOutput.log` tem uma linha
+**Verificação:** a página começa com `bridge: MCPFM Bridge 0.14.0`. Com `?format=json` na URL, ela responde um JSON
+com `bridge.version` e `product.version`. O `BepInEx\LogOutput.log` tem uma linha
 `Listening on http://localhost:5121/`.
 
 ### 6. Iniciar a API
@@ -790,6 +791,10 @@ as ferramentas.
   você clica (`/events`), que é como as funcionalidades são descobertas. Qualquer caminho desconhecido, como
   <http://localhost:5121/help>, lista todos os endpoints. As gravações ocultam segredos e ids de conta que o jogo passa
   adiante.
+- **`/status`** responde texto (`bridge: MCPFM Bridge 0.14.0`, uma linha `chave: valor` por item) e, com
+  `?format=json`, o mesmo em JSON: `{"bridge":{"name","version"},"product":{"name","version"},"unity","scene","focused",
+  "runInBackground","frame","uiDocuments"}`. A API pede o JSON; se o plugin é mais antigo e ignora o parâmetro (responde
+  texto), ela lê o texto como antes.
 - **Quais caminhos formam uma funcionalidade fica na API**, nos clientes da Infrastructure e nas constantes deles. Os
   mapeamentos usam o Mapster.
 - **Swagger:** desligado por padrão. Ligue-o com `Swagger__Enabled=true`, ou rodando

@@ -1,4 +1,5 @@
 using System.Text;
+using FootballManager.Plugin.Data;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -17,5 +18,21 @@ internal static class GameStatus
         output.AppendLine($"frame: {Time.frameCount}");
         output.AppendLine($"uiDocuments: {UiDocuments.All().Count}");
         return output.ToString();
+    }
+
+    // The same facts as Describe, as JSON (/status?format=json), so a client doesn't have to parse the text.
+    public static string DescribeJson()
+    {
+        return Json.Serialize(new Dictionary<string, object?>
+        {
+            ["bridge"] = new Dictionary<string, object?> { ["name"] = Plugin.Name, ["version"] = Plugin.Version },
+            ["product"] = new Dictionary<string, object?> { ["name"] = Application.productName, ["version"] = Application.version },
+            ["unity"] = Application.unityVersion,
+            ["scene"] = SceneManager.GetActiveScene().name,
+            ["focused"] = Application.isFocused,
+            ["runInBackground"] = Application.runInBackground,
+            ["frame"] = Time.frameCount,
+            ["uiDocuments"] = UiDocuments.All().Count
+        });
     }
 }
