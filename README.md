@@ -79,6 +79,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 
 | Área | Ferramenta | O que faz |
 |---|---|---|
+| Estado | `get_game_status` | O estado do jogo e da ponte, sem alterar nada: se o plugin responde, versões do jogo e do plugin, o save aberto, a data e o time da carreira, o estado do Continuar, se há partida ao vivo, se as alterações seriam aceitas e se esta versão do jogo foi testada. Nunca falha: com o jogo fechado ou sem save, devolve o que souber |
 | Elenco | `get_squad` | O seu time principal: posições, condição física, moral, números da temporada; atributos se pedir |
 | Táticas | `get_tactics` | Os seus três slots de tática com as avaliações de eficácia do jogo, e a tática ativa completa |
 | | `get_role_fit` | Todas as funções de uma posição, e como cada um dos seus jogadores se sai em cada uma |
@@ -113,6 +114,11 @@ análise tática completa e um plano de jogo com essas ferramentas (veja o
 
 ## Segurança
 
+- **`get_game_status` diz se a IA deve mexer.** As instruções dela mandam chamá-lo no início da conversa e antes de
+  qualquer alteração: `writes.allowed: false` (partida ao vivo, jogo fechado, sem save) significa não propor
+  alterações, e `compatibility.writesTested: false` (hoje, a 27.1.1.2511875) significa avisar você antes. A lista de
+  versões testadas fica em `KnownGameVersions` (`src/FootballManager/FootballManager.Application/Status`) e deve ser
+  atualizada junto com as notas de teste deste README.
 - **Leituras não alteram o seu jogo.** Duas pequenas exceções: o `search_database` digita o texto na caixa de busca do
   jogo, e o `get_team` torna por um instante o time que ele lê o time atual do jogo, e depois volta para o seu. A API
   atende uma requisição por vez, então nada mais lê ou escreve enquanto outro time é o atual.
@@ -305,7 +311,9 @@ Algumas alterações demoram: gravar uma tática inteira pode levar um ou dois m
 tempo uma chamada de ferramenta pode durar, permita pelo menos três minutos.
 
 **Verificação:** o seu cliente lista o servidor `football-manager` com as ferramentas dele (no Claude Code, rode
-`/mcp`).
+`/mcp`). Com o jogo aberto e o plugin carregado, peça à IA para chamar `get_game_status` (ou abra
+`http://localhost:5120/api/v1/status`): `plugin.reachable` deve vir `true`, e `save.loaded` também com a carreira
+aberta. Com o jogo fechado, a mesma chamada responde 200 com `plugin.reachable: false` e um aviso.
 
 ### 8. Opcional: instalar a skill de análise tática
 

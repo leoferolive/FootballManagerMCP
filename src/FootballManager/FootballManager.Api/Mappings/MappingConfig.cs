@@ -7,6 +7,7 @@ using FootballManager.Api.Responses.Matches;
 using FootballManager.Api.Responses.Messages;
 using FootballManager.Api.Responses.Players;
 using FootballManager.Api.Responses.Scouting;
+using FootballManager.Api.Responses.Status;
 using FootballManager.Api.Responses.Teams;
 using FootballManager.Api.Responses.Trials;
 using FootballManager.Api.Responses.Tactics.Effectiveness;
@@ -17,12 +18,14 @@ using FootballManager.Domain.Matches;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Scouting;
+using FootballManager.Domain.Status;
 using FootballManager.Domain.Tactics;
 using FootballManager.Domain.Tactics.Editing;
 using FootballManager.Domain.Tactics.Effectiveness;
 using FootballManager.Domain.Teams;
 using FootballManager.Domain.Training;
 using Mapster;
+using System.Reflection;
 
 namespace FootballManager.Api.Mappings;
 
@@ -58,6 +61,7 @@ public class MappingConfig
         RegisterMessages(config);
         RegisterTraining(config);
         RegisterCompetitions(config);
+        RegisterStatus(config);
 
         config.NewConfig<DatabaseSearch, DatabaseSearchResponse>()
             .Map(dest => dest.Count, src => src.Results.Count);
@@ -87,6 +91,17 @@ public class MappingConfig
             .Map(dest => dest.Players, src => src.Players ?? new List<PlayerTrainingRequest>())
             .Map(dest => dest.Sessions, src => src.Sessions ?? new List<SessionRequest>());
     }
+
+    // The API's own version isn't something the game says: it comes from this assembly (without the build's commit hash).
+    private static void RegisterStatus(TypeAdapterConfig config)
+    {
+        config.NewConfig<GameStatus, GameStatusResponse>()
+            .Map(dest => dest.Api, src => new ApiInfoResponse { Version = ApiVersion });
+    }
+
+    private static readonly string ApiVersion =
+        (typeof(MappingConfig).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+         ?? typeof(MappingConfig).Assembly.GetName().Version?.ToString() ?? "unknown").Split('+')[0];
 
     // A player's stats come keyed by stat, which reads shorter than a list in long player lists.
     private static void RegisterCompetitions(TypeAdapterConfig config)

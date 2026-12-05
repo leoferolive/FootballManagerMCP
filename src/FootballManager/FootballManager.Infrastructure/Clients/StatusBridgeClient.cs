@@ -1,0 +1,165 @@
+using System.Globalization;
+using System.Net.Http.Json;
+using System.Text.Json;
+using FootballManager.Application.Interfaces;
+using FootballManager.Domain.Status;
+using FootballManager.Infrastructure.Constants;
+using FootballManager.Infrastructure.Dtos;
+using FootballManager.Infrastructure.Dtos.Status;
+using Mapster;
+using Microsoft.Extensions.Logging;
+
+namespace FootballManager.Infrastructure.Clients;
+
+// Reads where the game stands from the plugin's /status, /session and a few /get paths. Every read is independent and
+// short: a closed game, a plugin that doesn't answer or a game too busy to answer (a processing Continue keeps its
+// main thread) leave that part out instead of failing the whole status. It uses the plugin's HTTP client directly
+// because /status is text, not JSON, and because the other clients' errors would make this one fail.
+internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, ILogger<StatusBridgeClient> logger) : IStatusGameClient
+{
+    // The continue root isn't one of BridgeQuery's: the Continue button's own state.
+    private static readonly string ContinueQuery = $"/get?root={StatusConstants.ContinueRoot}&props={StatusConstants.ContinueState}";
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public async Task<GameReadings> ReadAsync(CancellationToken cancellationToken = default)
+    {
+        var readings = new GameReadings();
+        var http = httpClientFactory.CreateClient(GameBridge.HttpClientName);
+
+        var text = await TryReadAsync(
+            http, StatusConstants.StatusEndpoint, (content, token) => content.ReadAsStringAsync(token)!, cancellationToken);
+
+        if (text is null)
+        {
+            return readings;
+        }
+
+        (readings.Plugin, readings.Game) = StatusText.Parse(text);
+
+        var session = await TryReadAsync(
+            http, StatusConstants.SessionEndpoint, (content, token) => content.ReadFromJsonAsync<BridgeSessionDto>(JsonOptions, token), cancellationToken);
+
+        if (session is null)
+        {
+            readings.Unanswered.Add("the save session");
+            return readings;
+        }
+
+        readings.Save = session.Adapt<SaveStatus>();
+        readings.SaveWarning = session.Warning;
+
+        // Nothing in the career can be read until a save is fully loaded.
+        if (readings.Save is { Loaded: true, Loading: false })
+        {
+            await ReadCareerAsync(http, readings, cancellationToken);
+        }
+
+        return readings;
+    }
+
+    private async Task ReadCareerAsync(HttpClient http, GameReadings readings, CancellationToken cancellationToken)
+    {
+        var date = TryGetAsync<BridgeGameDateDto>(http, BridgeQuery.FromGame().Props([StatusConstants.GameDate]).ToString(), cancellationToken);
+        var flow = TryGetAsync<BridgeContinueDto>(http, ContinueQuery, cancellationToken);
+        var career = TryGetAsync<BridgeCareerDto>(
+            http, BridgeQuery.FromHuman().Props([StatusConstants.TeamName, StatusConstants.NextFixture, StatusConstants.LiveMatch]).ToString(),
+            cancellationToken);
+
+        await Task.WhenAll(date, flow, career);
+
+        var dateRecord = await date;
+        var flowRecord = await flow;
+        var careerRecord = await career;
+
+        if (dateRecord is null)
+        {
+            readings.Unanswered.Add("the game date");
+        }
+        else if (DateOnly.TryParse(dateRecord.Values.Date, CultureInfo.InvariantCulture, out var day))
+        {
+            readings.Date = day;
+        }
+
+        if (flowRecord is null)
+        {
+            readings.Unanswered.Add("the Continue state");
+        }
+        else
+        {
+            readings.ContinueState = flowRecord.Values.State;
+        }
+
+        if (careerRecord is null)
+        {
+            readings.Unanswered.Add("the team and live match");
+        }
+        else
+        {
+            readings.Team = careerRecord.Values.Team;
+            readings.LiveMatch = LiveMatchOf(careerRecord);
+        }
+    }
+
+    // The game answers the next fixture's IsLiveMatch with true during its match and null otherwise (not false), so
+    // answered-but-null means no match. A team without a next fixture never answers it, but its fixture comes back as
+    // null or the game's null reference. Anything else unanswered is unknown, like the plugin's WriteGuard reads it.
+    private static bool? LiveMatchOf(BridgeRecordDto<BridgeCareerDto> record)
+    {
+        var pending = record.Pending ?? [];
+
+        if (!pending.Contains(StatusConstants.LiveMatch))
+        {
+            return record.Values.LiveMatch is true;
+        }
+
+        return !pending.Contains(StatusConstants.NextFixture) && NoFixture(record.Values.NextFixture) ? false : null;
+    }
+
+    private static bool NoFixture(JsonElement? fixture)
+    {
+        return fixture is null
+               || fixture.Value.ValueKind == JsonValueKind.Null
+               || fixture.Value.ValueKind == JsonValueKind.Object
+               && fixture.Value.EnumerateObject().Count() == 1
+               && fixture.Value.TryGetProperty("$type", out var type)
+               && type.GetString() == StatusConstants.NullReferenceType;
+    }
+
+    private Task<BridgeRecordDto<T>?> TryGetAsync<T>(HttpClient http, string query, CancellationToken cancellationToken)
+        where T : new()
+    {
+        return TryReadAsync(
+            http,
+            $"{query}&timeoutMs={StatusConstants.GameAnswerTimeoutMs}",
+            (content, token) => content.ReadFromJsonAsync<BridgeRecordDto<T>>(JsonOptions, token),
+            cancellationToken);
+    }
+
+    // Null when the plugin couldn't answer: not running, refused, too slow, or an answer that isn't what it should be.
+    private async Task<T?> TryReadAsync<T>(HttpClient http, string path, Func<HttpContent, CancellationToken, Task<T?>> read, CancellationToken cancellationToken)
+        where T : class
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(StatusConstants.ReadTimeoutMs);
+
+        try
+        {
+            using var response = await http.GetAsync(path, timeout.Token);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogDebug("The plugin answered {Status} to {Path}", (int)response.StatusCode, path.Split('?')[0]);
+                return null;
+            }
+
+            return await read(response.Content, timeout.Token);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException
+                                          && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogDebug(exception, "The plugin didn't answer {Path}", path.Split('?')[0]);
+            return null;
+        }
+    }
+}
