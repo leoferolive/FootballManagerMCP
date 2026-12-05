@@ -28,6 +28,11 @@ com o jogo fechado.
    - Se a API nao estiver em http://localhost:5120, informe o endereco dela na variavel MCPFM_API_URL:
        claude mcp add --scope user football-manager -e MCPFM_API_URL=http://localhost:5200 -- C:\MCPFM\McpServer\McpServer.exe
      No Claude Desktop, use o campo "env" do servidor: "env": { "MCPFM_API_URL": "http://localhost:5200" }
+   - Opcional: para o servidor MCP iniciar a API sozinho quando ela estiver parada (sem Iniciar-API.cmd), defina
+     MCPFM_API_AUTOSTART=true no mesmo "env" (ou -e MCPFM_API_AUTOSTART=true no claude mcp add). Ele procura
+     ..\Api\FootballManager.Api.exe ao lado da pasta do McpServer.exe (extraia os dois zips em C:\MCPFM\Api e
+     C:\MCPFM\McpServer) ou o caminho em MCPFM_API_PATH, e usa a porta de MCPFM_API_URL. A API iniciada continua
+     rodando ate voce encerrar FootballManager.Api.exe; a saida dela fica em %LOCALAPPDATA%\MCPFM\logs.
    - Outros clientes: registre um servidor stdio com o comando C:\MCPFM\McpServer\McpServer.exe, sem argumentos.
 
 Conferir os downloads: SHA256SUMS.txt traz o SHA-256 de cada arquivo da release.
