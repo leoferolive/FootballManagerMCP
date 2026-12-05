@@ -13,7 +13,7 @@ on:
         type: string
         default: ''
       version:
-        description: Version stamped on the binaries (e.g. 0.13.1-br.1). Empty derives one from the plugin's version.
+        description: Version stamped on the binaries (e.g. 0.13.1-br.1). Empty derives one from VersionPrefix in Directory.Build.props.
         type: string
         default: ''
 
@@ -122,8 +122,8 @@ jobs:
           if [ -n "$INPUT_VERSION" ]; then
             version="$INPUT_VERSION"
           else
-            plugin=$(grep -oP 'public const string Version = "\K[^"]+' src/Plugin/FootballManager.Plugin/Plugin.cs)
-            version="$plugin-ci.$GITHUB_RUN_NUMBER"
+            prefix=$(grep -oP '<VersionPrefix>\K[^<]+' Directory.Build.props)
+            version="$prefix-ci.$GITHUB_RUN_NUMBER"
           fi
           # Tags and dispatch inputs are free text: only what a NuGet/semver version can hold goes further.
           if [[ ! "$version" =~ ^[0-9A-Za-z.+-]+$ ]]; then
