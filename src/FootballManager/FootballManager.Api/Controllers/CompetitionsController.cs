@@ -20,7 +20,7 @@ public class CompetitionsController(ICompetitionsService competitionsService) : 
     /// plays out in the nations of the user's continent, each with its reputation.
     /// </summary>
     [HttpGet]
-    public async Task<Results<Ok<CompetitionListResponse>, BadRequest, NotFound, ProblemHttpResult>> GetAsync(
+    public async Task<Results<Ok<CompetitionListResponse>, ProblemHttpResult>> GetAsync(
         CancellationToken cancellationToken = default)
     {
         var result = await competitionsService.GetCompetitionsAsync(cancellationToken);
@@ -33,7 +33,7 @@ public class CompetitionsController(ICompetitionsService competitionsService) : 
     /// his contract.
     /// </summary>
     [HttpGet("player-stats")]
-    public async Task<Results<Ok<CompetitionPlayerStatsResponse>, BadRequest, NotFound, ProblemHttpResult>> GetPlayerStatsAsync(
+    public async Task<Results<Ok<CompetitionPlayerStatsResponse>, ProblemHttpResult>> GetPlayerStatsAsync(
         [FromQuery] CompetitionStatsRequest request,
         CancellationToken cancellationToken = default)
     {

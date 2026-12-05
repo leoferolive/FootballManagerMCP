@@ -20,7 +20,7 @@ public class InboxController(IInboxService inboxService) : ControllerBase
     /// <param name="skip">Start after this many, for older pages.</param>
     /// <param name="includeArticles">Add the text of the press articles staff forward.</param>
     [HttpGet]
-    public async Task<Results<Ok<InboxResponse>, BadRequest, NotFound, ProblemHttpResult>> GetAsync(
+    public async Task<Results<Ok<InboxResponse>, ProblemHttpResult>> GetAsync(
         [FromQuery] bool unreadOnly = false,
         [FromQuery] int? limit = null,
         [FromQuery] int skip = 0,

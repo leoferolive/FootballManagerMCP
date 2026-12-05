@@ -20,7 +20,7 @@ public class TrialsController(ITrialsService trialsService) : ControllerBase
     /// apply=true and the dry run's count of players (expectedPlayers).
     /// </summary>
     [HttpPost]
-    public async Task<Results<Ok<TrialChangesResponse>, BadRequest, NotFound, ProblemHttpResult>> OfferAsync(
+    public async Task<Results<Ok<TrialChangesResponse>, ProblemHttpResult>> OfferAsync(
         [FromBody] OfferTrialsRequest request,
         [FromQuery] bool apply = false,
         CancellationToken cancellationToken = default)
@@ -34,7 +34,7 @@ public class TrialsController(ITrialsService trialsService) : ControllerBase
     /// it yet, through his own menu in the game; only with apply=true and the dry run's count (expectedPlayers).
     /// </summary>
     [HttpPost("end")]
-    public async Task<Results<Ok<TrialChangesResponse>, BadRequest, NotFound, ProblemHttpResult>> EndAsync(
+    public async Task<Results<Ok<TrialChangesResponse>, ProblemHttpResult>> EndAsync(
         [FromBody] EndTrialsRequest request,
         [FromQuery] bool apply = false,
         CancellationToken cancellationToken = default)
