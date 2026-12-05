@@ -14,25 +14,13 @@
       "type": "boolean"
     },
     "teams": {
-      "type": [
-        "string",
-        "integer"
-      ],
-      "pattern": "^-?(?:0|[1-9]\\d*)$"
+      "type": "integer"
     },
     "playersRead": {
-      "type": [
-        "string",
-        "integer"
-      ],
-      "pattern": "^-?(?:0|[1-9]\\d*)$"
+      "type": "integer"
     },
     "minMinutes": {
-      "type": [
-        "string",
-        "integer"
-      ],
-      "pattern": "^-?(?:0|[1-9]\\d*)$"
+      "type": "integer"
     },
     "players": {
       "type": "array",
@@ -40,11 +28,7 @@
         "type": "object",
         "properties": {
           "playerId": {
-            "type": [
-              "string",
-              "integer"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            "type": "integer"
           },
           "name": {
             "type": "string"
@@ -84,11 +68,7 @@
             }
           },
           "minutes": {
-            "type": [
-              "string",
-              "integer"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            "type": "integer"
           },
           "detailed": {
             "type": [
@@ -97,11 +77,7 @@
             ]
           },
           "peers": {
-            "type": [
-              "string",
-              "integer"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            "type": "integer"
           },
           "metrics": {
             "type": [
@@ -118,33 +94,19 @@
                   "type": "string"
                 },
                 "value": {
-                  "type": [
-                    "string",
-                    "number"
-                  ],
-                  "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+                  "type": "number"
                 },
                 "percentile": {
                   "type": [
-                    "string",
                     "number",
                     "null"
-                  ],
-                  "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+                  ]
                 },
                 "median": {
-                  "type": [
-                    "string",
-                    "number"
-                  ],
-                  "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+                  "type": "number"
                 },
                 "n": {
-                  "type": [
-                    "string",
-                    "integer"
-                  ],
-                  "pattern": "^-?(?:0|[1-9]\\d*)$"
+                  "type": "integer"
                 },
                 "lowerIsBetter": {
                   "type": [
@@ -198,11 +160,7 @@
         "null"
       ],
       "items": {
-        "type": [
-          "string",
-          "integer"
-        ],
-        "pattern": "^-?(?:0|[1-9]\\d*)$"
+        "type": "integer"
       }
     },
     "warnings": {

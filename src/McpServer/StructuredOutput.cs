@@ -32,7 +32,9 @@ public static class StructuredOutput
                 {
                     if (Schemas.TryGetValue(tool.Name, out var schema))
                     {
-                        // A copy per answer: the Tool takes ownership of what it is given.
+                        // Assigned on every listing: the SDK builds the Tool list from its registered tools and offers no
+                        // hook to set OutputSchema once at registration (an [McpServerTool] method returning string
+                        // gets none). A copy per answer, since the Tool takes ownership of what it is given.
                         tool.OutputSchema = JsonSerializer.SerializeToElement(schema);
                     }
                 }
@@ -66,9 +68,10 @@ public static class StructuredOutput
 
         try
         {
-            if (JsonNode.Parse(text) is JsonObject)
+            using var document = JsonDocument.Parse(text);
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
             {
-                result.StructuredContent = JsonSerializer.Deserialize<JsonElement>(text);
+                result.StructuredContent = document.RootElement.Clone();
             }
         }
         catch (JsonException)

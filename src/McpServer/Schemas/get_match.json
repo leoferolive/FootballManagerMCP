@@ -40,75 +40,57 @@
         },
         "goalsFor": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "goalsAgainst": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "expectedGoalsFor": {
           "type": [
-            "string",
             "number",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          ]
         },
         "expectedGoalsAgainst": {
           "type": [
-            "string",
             "number",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          ]
         },
         "possession": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "shotsFor": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "shotsAgainst": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "shotsOnTargetFor": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "shotsOnTargetAgainst": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "formation": {
           "type": [
@@ -136,203 +118,153 @@
       "properties": {
         "expectedGoals": {
           "type": [
-            "string",
             "number",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          ]
         },
         "nonPenaltyExpectedGoals": {
           "type": [
-            "string",
             "number",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          ]
         },
         "possession": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "shots": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "shotsOnTarget": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "longShots": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "shotsHitWoodwork": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "chancesCreated": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "corners": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "crosses": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "crossCompletionPercentage": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "passes": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "passCompletionPercentage": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "progressivePasses": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "finalThirdPasses": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "passesPerDefensiveAction": {
           "type": [
-            "string",
             "number",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          ]
         },
         "tackles": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "tackleCompletionPercentage": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "headers": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "headerCompletionPercentage": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "offsides": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "fouls": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "yellowCards": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "redCards": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "averageRating": {
           "type": [
-            "string",
             "number",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          ]
         }
       }
     },
@@ -344,203 +276,153 @@
       "properties": {
         "expectedGoals": {
           "type": [
-            "string",
             "number",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          ]
         },
         "nonPenaltyExpectedGoals": {
           "type": [
-            "string",
             "number",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          ]
         },
         "possession": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "shots": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "shotsOnTarget": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "longShots": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "shotsHitWoodwork": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "chancesCreated": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "corners": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "crosses": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "crossCompletionPercentage": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "passes": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "passCompletionPercentage": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "progressivePasses": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "finalThirdPasses": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "passesPerDefensiveAction": {
           "type": [
-            "string",
             "number",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          ]
         },
         "tackles": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "tackleCompletionPercentage": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "headers": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "headerCompletionPercentage": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "offsides": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "fouls": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "yellowCards": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "redCards": {
           "type": [
-            "string",
             "integer",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          ]
         },
         "averageRating": {
           "type": [
-            "string",
             "number",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          ]
         }
       }
     },
@@ -614,18 +496,10 @@
       ],
       "properties": {
         "scored": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "conceded": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "kicks": {
           "type": "array",
@@ -655,19 +529,13 @@
         "type": "object",
         "properties": {
           "selectionIndex": {
-            "type": [
-              "string",
-              "integer"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            "type": "integer"
           },
           "playerId": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "name": {
             "type": [
@@ -680,19 +548,15 @@
           },
           "minuteOn": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "minuteOff": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "wentOffInjured": {
             "type": [
@@ -714,11 +578,9 @@
           },
           "rating": {
             "type": [
-              "string",
               "number",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+            ]
           },
           "inPossession": {
             "type": "object",
@@ -786,195 +648,147 @@
             "properties": {
               "goals": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "assists": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "expectedGoals": {
                 "type": [
-                  "string",
                   "number",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+                ]
               },
               "expectedAssists": {
                 "type": [
-                  "string",
                   "number",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+                ]
               },
               "shots": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "shotsOnTarget": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "keyPasses": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "clearCutChances": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "chancesCreated": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "passes": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "passCompletionPercentage": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "progressivePasses": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "dribbles": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "crosses": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "crossesCompleted": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "tackles": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "tacklesWon": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "interceptions": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "possessionWon": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "possessionLost": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "aerialDuels": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "aerialDuelsWon": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "saves": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "distanceRun": {
                 "type": [
-                  "string",
                   "number",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+                ]
               }
             }
           }
@@ -992,19 +806,15 @@
         "properties": {
           "minute": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "offPlayerId": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "off": {
             "type": [
@@ -1014,11 +824,9 @@
           },
           "onPlayerId": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "on": {
             "type": [
@@ -1064,11 +872,9 @@
         },
         "rating": {
           "type": [
-            "string",
             "number",
             "null"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          ]
         },
         "isOurs": {
           "type": "boolean"

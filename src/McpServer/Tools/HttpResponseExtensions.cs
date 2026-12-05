@@ -14,6 +14,9 @@ public static class HttpResponseExtensions
 
         if (response.IsSuccessStatusCode)
         {
+            // An empty success body (e.g. 204) becomes "{}" so the text is valid JSON. For a tool with an output schema
+            // that would be structuredContent {} without the required properties; no endpoint with a schema answers
+            // an empty body, and the API's contract is a JSON object for each of them.
             return string.IsNullOrWhiteSpace(content) ? "{}" : content;
         }
 

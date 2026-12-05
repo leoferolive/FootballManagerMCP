@@ -22,22 +22,16 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": [
-              "string",
-              "integer"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            "type": "integer"
           },
           "name": {
             "type": "string"
           },
           "age": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "positions": {
             "type": [
@@ -78,19 +72,15 @@
               },
               "left": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "right": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               }
             }
           },
@@ -114,30 +104,24 @@
           },
           "condition": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "matchSharpness": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "isInjured": {
             "type": "boolean"
           },
           "averageRating": {
             "type": [
-              "string",
               "number",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+            ]
           },
           "statuses": {
             "type": [
@@ -182,7 +166,10 @@
             "additionalProperties": {
               "type": "object",
               "additionalProperties": {
-                "type": "string"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             }
           },
@@ -194,115 +181,87 @@
             "properties": {
               "appearances": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "minutes": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "goals": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "assists": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "expectedGoals": {
                 "type": [
-                  "string",
                   "number",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+                ]
               },
               "nonPenaltyExpectedGoals": {
                 "type": [
-                  "string",
                   "number",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+                ]
               },
               "expectedGoalsOverperformance": {
                 "type": [
-                  "string",
                   "number",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+                ]
               },
               "expectedGoalsPerShot": {
                 "type": [
-                  "string",
                   "number",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+                ]
               },
               "expectedAssists": {
                 "type": [
-                  "string",
                   "number",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+                ]
               },
               "shotsPer90": {
                 "type": [
-                  "string",
                   "number",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+                ]
               },
               "shotsOnTarget": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "keyPasses": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "chancesCreated": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               },
               "passCompletionPercentage": {
                 "type": [
-                  "string",
                   "integer",
                   "null"
-                ],
-                "pattern": "^-?(?:0|[1-9]\\d*)$"
+                ]
               }
             }
           },
@@ -314,19 +273,15 @@
           },
           "currentAbility": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "potentialAbility": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           }
         },
         "required": [

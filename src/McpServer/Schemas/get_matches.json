@@ -8,60 +8,28 @@
       "type": "object",
       "properties": {
         "played": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "won": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "drawn": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "lost": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "goalsFor": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "goalsAgainst": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "expectedGoalsFor": {
-          "type": [
-            "string",
-            "number"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          "type": "number"
         },
         "expectedGoalsAgainst": {
-          "type": [
-            "string",
-            "number"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          "type": "number"
         }
       }
     },
@@ -69,60 +37,28 @@
       "type": "object",
       "properties": {
         "played": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "won": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "drawn": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "lost": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "goalsFor": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "goalsAgainst": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "expectedGoalsFor": {
-          "type": [
-            "string",
-            "number"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          "type": "number"
         },
         "expectedGoalsAgainst": {
-          "type": [
-            "string",
-            "number"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          "type": "number"
         }
       }
     },
@@ -130,60 +66,28 @@
       "type": "object",
       "properties": {
         "played": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "won": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "drawn": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "lost": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "goalsFor": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "goalsAgainst": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "expectedGoalsFor": {
-          "type": [
-            "string",
-            "number"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          "type": "number"
         },
         "expectedGoalsAgainst": {
-          "type": [
-            "string",
-            "number"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          "type": "number"
         }
       }
     },
@@ -194,60 +98,28 @@
       ],
       "properties": {
         "played": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "won": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "drawn": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "lost": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "goalsFor": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "goalsAgainst": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)$"
+          "type": "integer"
         },
         "expectedGoalsFor": {
-          "type": [
-            "string",
-            "number"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          "type": "number"
         },
         "expectedGoalsAgainst": {
-          "type": [
-            "string",
-            "number"
-          ],
-          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+          "type": "number"
         }
       }
     },
@@ -292,75 +164,57 @@
           },
           "goalsFor": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "goalsAgainst": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "expectedGoalsFor": {
             "type": [
-              "string",
               "number",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+            ]
           },
           "expectedGoalsAgainst": {
             "type": [
-              "string",
               "number",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$"
+            ]
           },
           "possession": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "shotsFor": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "shotsAgainst": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "shotsOnTargetFor": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "shotsOnTargetAgainst": {
             "type": [
-              "string",
               "integer",
               "null"
-            ],
-            "pattern": "^-?(?:0|[1-9]\\d*)$"
+            ]
           },
           "formation": {
             "type": [
