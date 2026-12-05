@@ -128,7 +128,13 @@ análise tática completa e um plano de jogo com essas ferramentas (veja o
 - **Nenhuma alteração durante uma partida.** O plugin recusa qualquer alteração enquanto uma partida está sendo jogada,
   e também quando não consegue saber se há uma.
 - **Páginas da web não conseguem alterar o seu jogo.** O plugin só aceita uma alteração como POST com um cabeçalho
-  próprio, que uma página aberta no seu navegador não consegue enviar a ele. A API e o Seq só escutam nesta máquina.
+  próprio, que uma página aberta no seu navegador não consegue enviar a ele. A API, que fica entre o navegador e o
+  plugin, tem as próprias travas: só responde a requisições endereçadas a `localhost`, `127.0.0.1` ou `[::1]` (uma
+  página que aponta o próprio domínio para esta máquina, o "DNS rebinding", chega com outro `Host` e recebe 400), e só
+  aceita alterações (qualquer método além de GET, HEAD e OPTIONS) que tragam o cabeçalho `X-MCPFM-Client: mcp`, que o servidor MCP sempre envia e uma página
+  de outra origem não consegue enviar (sem ele, 403). A API e o Seq só escutam nesta máquina. Quem chama a API por
+  script precisa mandar esse cabeçalho nas alterações, e quem a acessa por outro nome (IP da rede, nome da máquina)
+  precisa listá-lo em `AllowedHosts`.
 - **Os seus saves ficam intocados.** Nenhuma ferramenta salva o jogo, avança para o dia seguinte, ou abre ou fecha um
   save. O plugin tem endpoints que fazem isso: `/continue` aperta o botão Continuar, e `/load` e `/quit` abrem e fecham
   um save escolhido por você, uma cópia para uma IA fazer experimentos sozinha (veja [Configuração](#configuração)).
@@ -355,6 +361,8 @@ abertura:
 |---|---|---|
 | `InfrastructureSettings__GameBridgeBaseUrl` | `http://localhost:5121` | Onde o plugin responde. Mude a porta aqui se você mudou a do plugin |
 | `InfrastructureSettings__TimeoutSeconds` | `60` | Quanto tempo a API espera por uma resposta do jogo |
+| `AllowedHosts` | `localhost;127.0.0.1;[::1]` | Os nomes (sem a porta) a que a API responde; qualquer outro `Host` recebe 400. Só mude se precisar chamá-la por outro nome, e então de uma máquina em que você confie |
+| `Swagger__Enabled` | `false` | Liga a página do Swagger em <http://localhost:5120/swagger>. Ela documenta a API inteira, então fica desligada a menos que você a peça |
 | `Seq__ServerUrl` | `http://localhost:5341` | Para onde enviar os logs, se houver um servidor Seq rodando. Sem ele, os logs só vão para o console. O Seq do arquivo compose responde em `http://localhost:5342` (o contêiner da API já aponta para ele) |
 
 A API escuta na porta 5120. O servidor MCP espera encontrá-la lá.
@@ -481,7 +489,11 @@ as ferramentas.
   adiante.
 - **Quais caminhos formam uma funcionalidade fica na API**, nos clientes da Infrastructure e nas constantes deles. Os
   mapeamentos usam o Mapster.
-- **Swagger:** a API em modo Development (como o `dotnet run` a inicia) o serve em <http://localhost:5120/swagger>.
+- **Swagger:** desligado por padrão. Ligue-o com `Swagger__Enabled=true`, ou rodando
+  `dotnet run --project src\FootballManager\FootballManager.Api --launch-profile "FootballManager.Api (Swagger)"`, e ele
+  fica em <http://localhost:5120/swagger>. O "Try it out" das alterações recebe 403, porque a página não envia o
+  cabeçalho `X-MCPFM-Client: mcp`; para testar uma alteração, use `curl` com o cabeçalho (sem `apply=true`, é só uma
+  simulação).
 - **Compilar tudo:** `dotnet build MCPFM.slnx`. O plugin precisa do jogo com o BepInEx e avisa se eles estiverem
   faltando; a cópia dele para a pasta do jogo avisa se o jogo estiver aberto (`-p:SkipDeploy=true` só compila).
 - **Testes:** `dotnet test tests/FootballManager.Tests` cobre os mapeamentos, a lógica de futebol (pareamento da

@@ -7,6 +7,15 @@
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
       "applicationUrl": "http://localhost:5120"
+    },
+    "FootballManager.Api (Swagger)": {
+      "commandName": "Project",
+      "launchBrowser": false,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Swagger__Enabled": "true"
+      },
+      "applicationUrl": "http://localhost:5120"
     }
   }
 }
