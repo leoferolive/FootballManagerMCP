@@ -82,7 +82,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
             }
             else if (route is null)
             {
-                reply = Reply.Text(404, "Unknown endpoint. Try /status, /ui, /find?text=, /table, /catalog?set=property|reference|context, "
+                reply = Reply.Text(404, "Unknown endpoint. Try /status, /write-check, /ui, /find?text=, /table, /catalog?set=property|reference|context, "
                     + "/bindings?path=&depth=, /schema?type=person|team|club, /names?ids=, /instructions, /player-instructions, "
                     + "/enums?types=FM.UI.InPossessionRole,..., /squad?props=, "
                     + "/player?index=&props=, or /get?root=Human&props= with optional base=, list=, itemAs=, index=, "
@@ -90,7 +90,8 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
                     + "each=Name:from:to, ctx=Name:value, ref=Name:path and refList=Name:path (the record as a one-item list; all three "
                     + "repeatable), contexts=true, debug=true, timeoutMs=. A ref path can start from another root: Name:Human/path. "
                     + "Base, list and ref paths can go through a list's item: Team.Division.TeamList[UniqueId=1556].FixtureList or [3]. "
-                    + "Writes (confirm=true): /set?<as /get>&path=&value=5|u:5|@Path|@List[Field=value]|@List[Field=value].Field|@List[2].Field.1.Field, "
+                    + "Writes (confirm=true; each also takes expectDate=yyyy-MM-dd, refused if the game's date is no longer that one, "
+                    + "and all are refused unless the game is idle on a career screen: see /write-check): /set?<as /get>&path=&value=5|u:5|@Path|@List[Field=value]|@List[Field=value].Field|@List[2].Field.1.Field, "
                     + "/event?<as /get>&type=role|formation|selection|modify&field=Name:<value> (repeatable)&template=none&dryRun=true, "
                     + "/native?<as /get>&event=EventFmx...&field=Target:<value>&field=Data:<value>|data=<json record>|data=null&template=none"
                     + "&dryRun=true&hold=<ms> (keeps base bound across the event; props= under it are read before and after), "
@@ -180,7 +181,8 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         "/session" => Json(() => SaveSession.DescribeAsync(investigationSave, AnswerTimeout(query))),
         "/load" => Json(() => SaveSession.LoadAsync(investigationSave, SessionSend(query), query["supervised"] == "true", AnswerTimeout(query))),
         "/quit" => Json(() => SaveSession.QuitAsync(investigationSave, SessionSend(query), AnswerTimeout(query))),
-        "/continue" => Json(() => ContinueButton.PressAsync(query["confirm"] == "true", query["dryRun"] == "true", AnswerTimeout(query))),
+        "/write-check" => Json(() => WriteCheckAsync(AnswerTimeout(query))),
+        "/continue" => Json(() => ContinueButton.PressAsync(query["confirm"] == "true", query["dryRun"] == "true", AnswerTimeout(query), NullIfEmpty(query["expectDate"]))),
         "/status" => Text(GameStatus.Describe),
         "/ui" => Text(() => UiTreeDumper.Dump(query["visibleOnly"] != "false", ParseInt(query["maxDepth"], 500))),
         "/find" => Text(() => UiTreeDumper.Find(query["text"] ?? "")),
@@ -206,6 +208,24 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         _ => null
     };
 
+    // Whether a write would be let through now and why not, from the very rule the write guard applies (a read: it
+    // writes nothing). The API's status reports this answer instead of keeping a rule of its own.
+    private static async Task<string> WriteCheckAsync(TimeSpan timeout)
+    {
+        var check = await WriteGuard.CheckAsync(timeout);
+
+        return Data.Json.Serialize(new Dictionary<string, object?>
+        {
+            ["allowed"] = check.Verdict.Allowed,
+            ["reason"] = check.Verdict.Reason,
+            ["saveLoaded"] = check.SaveLoaded,
+            ["continueState"] = check.ContinueState,
+            ["liveMatch"] = check.LiveMatch,
+            ["date"] = check.Date,
+            ["allowedStates"] = WriteRules.AllowedStates.OrderBy(state => state, StringComparer.Ordinal).ToList()
+        });
+    }
+
     private static DataQuery GetQuery(NameValueCollection query)
     {
         return new DataQuery(
@@ -229,7 +249,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         var value = NullIfEmpty(query["value"]) ?? throw new ArgumentException("Give the value: value=5, value=@Path or value=@List[Field=value].");
         var timeout = AnswerTimeout(query);
 
-        await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout);
+        await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout, NullIfEmpty(query["expectDate"]));
         return await PropertyWriter.SetAsync(GetQuery(query), path, ValueSource.Parse(path, value), timeout);
     }
 
@@ -242,7 +262,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
 
         if (send)
         {
-            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout);
+            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout, NullIfEmpty(query["expectDate"]));
         }
 
         return await EventSender.SendAsync(GetQuery(query), type, fields, query["template"] != "none", send, timeout);
@@ -257,7 +277,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
 
         if (send)
         {
-            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout);
+            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout, NullIfEmpty(query["expectDate"]));
         }
 
         var hold = ParseOptionalInt(query["hold"]) is { } milliseconds
@@ -280,7 +300,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
 
         if (send)
         {
-            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout);
+            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout, NullIfEmpty(query["expectDate"]));
         }
 
         return await LineupMover.MoveAsync(index, to, ParseOptionalInt(query["with"]), inPossession, send, timeout);
@@ -295,7 +315,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
 
         if (send)
         {
-            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout);
+            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout, NullIfEmpty(query["expectDate"]));
         }
 
         return await LineupPicker.PickAsync(index, player, send, timeout);

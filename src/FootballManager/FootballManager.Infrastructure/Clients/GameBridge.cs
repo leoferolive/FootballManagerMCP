@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FootballManager.Application.Exceptions;
+using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
+using FootballManager.Infrastructure.Dtos.Status;
 using Microsoft.Extensions.Logging;
 
 namespace FootballManager.Infrastructure.Clients;
@@ -87,7 +89,41 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
     public async Task<T> WriteAsync<T>(string path, CancellationToken cancellationToken)
     {
         await OwnTeam.EnsureAsync(this, cancellationToken);
-        return await GetAsync<T>(path, cancellationToken, rejectionThrows: true, write: true);
+        return await GetAsync<T>(await StampedAsync(path, cancellationToken), cancellationToken, rejectionThrows: true, write: true);
+    }
+
+    // The game's date when this request's first write began (the bridge lives per request, so that's the operation).
+    private string? _writeDate;
+
+    // A change that takes many writes (a tactic edit) must stop if the user presses Continue meanwhile. So the first
+    // write asks the plugin's /write-check first (refusing at once if changes aren't allowed, with the plugin's own
+    // reason, and taking the date), and every write of the request carries expectDate=<that date>: the plugin refuses
+    // it once the game's date differs. A dry run writes nothing, so it is neither checked nor stamped.
+    private async Task<string> StampedAsync(string path, CancellationToken cancellationToken)
+    {
+        // Defensive only: the services never send dryRun to the plugin (a dry run is planned from reads), so this
+        // branch isn't reached today; it keeps a future dry-run write from being checked or stamped.
+        if (path.Contains("dryRun=true", StringComparison.Ordinal))
+        {
+            return path;
+        }
+
+        if (_writeDate is null)
+        {
+            var check = await GetAsync<BridgeWriteCheckDto>(
+                $"{StatusConstants.WriteCheckEndpoint}?timeoutMs={StatusConstants.WriteCheckTimeoutMs}", cancellationToken,
+                notFoundMessage: StatusConstants.PluginPredatesWriteCheck);
+
+            if (check.Allowed is not true)
+            {
+                throw new GameRejectedException(check.Reason ?? "The plugin didn't say whether changes are allowed; nothing was written.");
+            }
+
+            _writeDate = check.Date
+                ?? throw new GameRejectedException("The game didn't say today's date, so a change can't be tracked; nothing was written.");
+        }
+
+        return $"{path}{(path.Contains('?') ? '&' : '?')}expectDate={Uri.EscapeDataString(_writeDate)}";
     }
 
     // Writes go as POST with a header of the plugin's own: a web page can't send that header to localhost without a
@@ -95,7 +131,8 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
     // writes sent any other way).
     private const string WriteHeader = "X-MCPFM-Write";
 
-    private async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken, bool rejectionThrows = false, bool write = false)
+    private async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken, bool rejectionThrows = false, bool write = false,
+        string? notFoundMessage = null)
     {
         var http = httpClientFactory.CreateClient(HttpClientName);
         HttpResponseMessage response;
@@ -130,6 +167,12 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
             // The plugin answers errors in plain text, its first line being the reason (e.g. no save loaded yet).
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
             var reason = body.Split('\n')[0].Trim();
+
+            // An endpoint this plugin doesn't have: the caller says what that means (an old plugin).
+            if (notFoundMessage is not null && response.StatusCode == HttpStatusCode.NotFound)
+            {
+                throw new GameRejectedException(notFoundMessage);
+            }
 
             if (rejectionThrows && response.StatusCode == HttpStatusCode.BadRequest)
             {
