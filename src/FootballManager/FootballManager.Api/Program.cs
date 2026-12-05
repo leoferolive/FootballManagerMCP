@@ -22,8 +22,8 @@ builder.Host.UseSerilog((context, loggerConfig) =>
     loggerConfig
         .ReadFrom.Configuration(context.Configuration)
         .Enrich.WithProperty("Application", "FootballManager.Api")
-        // The console comes from configuration (Serilog:WriteTo).
-        .WriteTo.Seq(context.Configuration["Seq:ServerUrl"] ?? "http://localhost:5341");
+        // The console comes from configuration (Serilog:WriteTo); Seq only when Seq:ServerUrl is set.
+        .WriteToSeqIfConfigured(context.Configuration);
 });
 
 // Configure Mapster
