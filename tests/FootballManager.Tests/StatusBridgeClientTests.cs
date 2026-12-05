@@ -1,0 +1,217 @@
+using System.Net;
+using System.Text;
+using FootballManager.Infrastructure.Clients;
+using Mapster;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+
+namespace FootballManager.Tests;
+
+public class StatusBridgeClientTests
+{
+    private const string StatusBody =
+        "bridge: MCPFM Bridge 0.13.1\nproduct: Football Manager 27 27.1.1.2511875\nunity: 6000.3.18f1-custom\n" +
+        "scene: b592\nfocused: False, runInBackground: True\nframe: 12\nuiDocuments: 7\n";
+
+    private const string LoadedSession =
+        "{\"loaded\":true,\"loadedSave\":\"Ituano - FM27\",\"isInvestigationSave\":false,\"loading\":false,\"warning\":null}";
+
+    private const string DateBody = "{\"values\":{\"CurrentGameDate\":\"2028-07-11\"}}";
+    private const string ContinueBody = "{\"values\":{\"State\":\"CanContinue\"}}";
+
+    // The client adapts with the global config, as the app registers it at start.
+    static StatusBridgeClientTests()
+    {
+        new FootballManager.Infrastructure.Mappings.MappingConfig().Register(TypeAdapterConfig.GlobalSettings);
+    }
+
+    private static StatusBridgeClient ClientFor(Func<string, (HttpStatusCode, string)> plugin)
+    {
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(new Plugin(plugin)) { BaseAddress = new Uri("http://localhost:5121") });
+        return new StatusBridgeClient(factory, NullLogger<StatusBridgeClient>.Instance);
+    }
+
+    private static (HttpStatusCode, string) Ok(string body) => (HttpStatusCode.OK, body);
+
+    private static (HttpStatusCode, string) Answer(string path, string career)
+    {
+        if (path.StartsWith("/status"))
+        {
+            return Ok(StatusBody);
+        }
+
+        if (path.StartsWith("/session"))
+        {
+            return Ok(LoadedSession);
+        }
+
+        if (path.Contains("root=continue"))
+        {
+            return Ok(ContinueBody);
+        }
+
+        return path.Contains("root=game") ? Ok(DateBody) : Ok(career);
+    }
+
+    [Fact]
+    public async Task A_refused_connection_means_the_plugin_is_not_reachable()
+    {
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(new RefusingHandler()) { BaseAddress = new Uri("http://localhost:1") });
+        var client = new StatusBridgeClient(factory, NullLogger<StatusBridgeClient>.Instance);
+
+        var readings = await client.ReadAsync();
+
+        Assert.False(readings.Plugin.Reachable);
+        Assert.Null(readings.Game);
+        Assert.Null(readings.Save);
+    }
+
+    [Fact]
+    public async Task A_loaded_save_is_read_in_full()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture\":{\"$ref\":\"Fixture\"},\"Team.NextFixture.IsLiveMatch\":null}}";
+
+        var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
+
+        Assert.True(readings.Plugin.Reachable);
+        Assert.Equal("MCPFM Bridge", readings.Plugin.Name);
+        Assert.Equal("0.13.1", readings.Plugin.Version);
+        Assert.Equal("Football Manager 27", readings.Game!.Product);
+        Assert.Equal("27.1.1.2511875", readings.Game.Version);
+        Assert.False(readings.Game.Focused);
+        Assert.Equal("Ituano - FM27", readings.Save!.Name);
+        Assert.Equal(new DateOnly(2028, 7, 11), readings.Date);
+        Assert.Equal("Ituano", readings.Team);
+        Assert.Equal("CanContinue", readings.ContinueState);
+        Assert.False(readings.LiveMatch);
+        Assert.Empty(readings.Unanswered);
+    }
+
+    [Fact]
+    public async Task A_live_match_is_the_games_true()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":true}}";
+
+        var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
+
+        Assert.True(readings.LiveMatch);
+    }
+
+    [Fact]
+    public async Task A_match_the_game_didnt_answer_for_is_unknown()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture\":{\"$ref\":\"Fixture\"}},\"pending\":[\"Team.NextFixture.IsLiveMatch\"]}";
+
+        var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
+
+        Assert.Null(readings.LiveMatch);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{\"$type\":\"SI.Bindable.NullReference\"}")]
+    public async Task A_team_without_a_next_fixture_has_no_live_match(string fixture)
+    {
+        var career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture\":" + fixture + "},\"pending\":[\"Team.NextFixture.IsLiveMatch\"]}";
+
+        var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
+
+        Assert.False(readings.LiveMatch);
+    }
+
+    // The errored live match is unknown even when the fixture says there's none.
+    [Fact]
+    public async Task A_live_match_the_game_rejected_is_unknown()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture\":null},\"errors\":{\"Team.NextFixture.IsLiveMatch\":\"rejected\"}}";
+
+        var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
+
+        Assert.Null(readings.LiveMatch);
+    }
+
+    // An errored fixture is no proof that there is none, though its value comes back null.
+    [Fact]
+    public async Task A_fixture_the_game_rejected_is_not_taken_for_no_fixture()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture\":null},\"pending\":[\"Team.NextFixture.IsLiveMatch\"],\"errors\":{\"Team.NextFixture\":\"rejected\"}}";
+
+        var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
+
+        Assert.Null(readings.LiveMatch);
+    }
+
+    [Fact]
+    public async Task A_record_without_values_is_unanswered_not_a_crash()
+    {
+        var readings = await ClientFor(path => path.Contains("root=game") ? Ok("{\"values\":null}") : Answer(path, "{\"values\":null}")).ReadAsync();
+
+        Assert.Null(readings.Date);
+        Assert.Null(readings.Team);
+        Assert.Null(readings.LiveMatch);
+        Assert.Contains("the game date", readings.Unanswered);
+        Assert.Contains("the team and live match", readings.Unanswered);
+    }
+
+    [Fact]
+    public async Task A_read_that_fails_leaves_the_rest_standing()
+    {
+        var readings = await ClientFor(path => path.Contains("root=game")
+            ? (HttpStatusCode.ServiceUnavailable, "The game is busy")
+            : Answer(path, "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":null}}")).ReadAsync();
+
+        Assert.Null(readings.Date);
+        Assert.Equal("Ituano", readings.Team);
+        Assert.Equal("CanContinue", readings.ContinueState);
+        Assert.Equal(["the game date"], readings.Unanswered);
+    }
+
+    [Fact]
+    public async Task Without_a_save_the_career_isnt_asked()
+    {
+        var asked = new List<string>();
+
+        var readings = await ClientFor(path =>
+        {
+            asked.Add(path);
+            return path.StartsWith("/session")
+                ? Ok("{\"loaded\":false,\"loadedSave\":null,\"isInvestigationSave\":false,\"loading\":false}")
+                : Answer(path, "{}");
+        }).ReadAsync();
+
+        Assert.False(readings.Save!.Loaded);
+        Assert.DoesNotContain(asked, path => path.StartsWith("/get"));
+    }
+
+    [Fact]
+    public void The_status_text_splits_names_from_versions()
+    {
+        var (plugin, game) = StatusText.Parse(StatusBody);
+
+        Assert.Equal(("MCPFM Bridge", "0.13.1"), (plugin.Name, plugin.Version));
+        Assert.Equal(("Football Manager 27", "27.1.1.2511875", "6000.3.18f1-custom"), (game.Product, game.Version, game.Unity));
+    }
+
+    // The real plugin ends its lines with CRLF.
+    [Fact]
+    public void The_status_text_with_CRLF_lines_parses_the_same()
+    {
+        var (plugin, game) = StatusText.Parse(StatusBody.Replace("\n", "\r\n"));
+
+        Assert.Equal(("MCPFM Bridge", "0.13.1"), (plugin.Name, plugin.Version));
+        Assert.Equal("27.1.1.2511875", game.Version);
+        Assert.Equal("6000.3.18f1-custom", game.Unity);
+        Assert.False(game.Focused);
+    }
+
+    private sealed class Plugin(Func<string, (HttpStatusCode Status, string Body)> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var (status, body) = answer(request.RequestUri!.PathAndQuery);
+            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+        }
+    }
+}

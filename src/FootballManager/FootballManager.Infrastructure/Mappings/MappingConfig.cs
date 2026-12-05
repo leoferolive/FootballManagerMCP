@@ -4,6 +4,7 @@ using FootballManager.Domain.Database;
 using FootballManager.Domain.Matches;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
+using FootballManager.Domain.Status;
 using FootballManager.Domain.Scouting;
 using FootballManager.Domain.Tactics;
 using FootballManager.Domain.Tactics.Editing;
@@ -16,6 +17,7 @@ using FootballManager.Infrastructure.Dtos.Database;
 using FootballManager.Infrastructure.Dtos.Matches;
 using FootballManager.Infrastructure.Dtos.Messages;
 using FootballManager.Infrastructure.Dtos.Players;
+using FootballManager.Infrastructure.Dtos.Status;
 using FootballManager.Infrastructure.Dtos.Scouting;
 using FootballManager.Infrastructure.Dtos.Tactics;
 using FootballManager.Infrastructure.Dtos.Tactics.Editing;
@@ -67,6 +69,7 @@ public class MappingConfig
         RegisterMatches(config);
         RegisterScouting(config);
         RegisterMessages(config);
+        RegisterStatus(config);
         RegisterDatabase(config);
         RegisterTraining(config);
         RegisterCompetitions(config);
@@ -193,6 +196,13 @@ public class MappingConfig
             .Map(dest => dest.ClubNation, src => IsPerson(src) ? Text(src.ClubNation) : null)
             .Map(dest => dest.League, src => RecordLeague(src))
             .Map(dest => dest.Continent, src => RecordContinent(src));
+    }
+
+    // The plugin's session calls the open save "loadedSave"; the status calls it the save's name.
+    private static void RegisterStatus(TypeAdapterConfig config)
+    {
+        config.NewConfig<BridgeSessionDto, SaveStatus>()
+            .Map(dest => dest.Name, src => src.LoadedSave);
     }
 
     // Every message attaches something: a forwarded one the article it passes on, any other itself. Only a forwarded

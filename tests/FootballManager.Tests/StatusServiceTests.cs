@@ -1,0 +1,212 @@
+using FootballManager.Application.Interfaces;
+using FootballManager.Application.Services;
+using FootballManager.Domain.Status;
+using NSubstitute;
+
+namespace FootballManager.Tests;
+
+public class StatusServiceTests
+{
+    private readonly IStatusGameClient _client = Substitute.For<IStatusGameClient>();
+    private readonly StatusService _service;
+
+    public StatusServiceTests()
+    {
+        _service = new StatusService(_client);
+    }
+
+    private static GameReadings Running(string version = "27.1.1.2511875", bool? liveMatch = false) => new()
+    {
+        Plugin = new PluginStatus { Reachable = true, Name = "MCPFM Bridge", Version = "0.13.1" },
+        Game = new GameInfo { Product = "Football Manager 27", Version = version, Unity = "6000.3.18f1-custom", Focused = false },
+        Save = new SaveStatus { Loaded = true, Name = "Ituano - FM27" },
+        Date = new DateOnly(2028, 7, 11),
+        Team = "Ituano",
+        ContinueState = "CanContinue",
+        LiveMatch = liveMatch
+    };
+
+    private async Task<GameStatus> StatusOf(GameReadings readings)
+    {
+        _client.ReadAsync(Arg.Any<CancellationToken>()).Returns(readings);
+        return await _service.GetStatusAsync();
+    }
+
+    [Fact]
+    public async Task A_closed_game_is_a_status_not_an_error()
+    {
+        var status = await StatusOf(new GameReadings());
+
+        Assert.False(status.Plugin.Reachable);
+        Assert.Null(status.Game);
+        Assert.Null(status.Save);
+        Assert.Null(status.Career);
+        Assert.Null(status.Flow);
+        Assert.Null(status.Compatibility);
+        Assert.False(status.Writes.Allowed);
+        Assert.Contains("isn't answering", Assert.Single(status.Warnings));
+    }
+
+    [Fact]
+    public async Task Without_a_save_there_is_no_career_or_flow()
+    {
+        var readings = Running();
+        readings.Save = new SaveStatus { Loaded = false };
+
+        var status = await StatusOf(readings);
+
+        Assert.False(status.Save!.Loaded);
+        Assert.Null(status.Career);
+        Assert.Null(status.Flow);
+        Assert.False(status.Writes.Allowed);
+        Assert.Equal("No save is loaded.", status.Writes.Reason);
+        Assert.Contains(status.Warnings, warning => warning.Contains("No save is loaded"));
+    }
+
+    [Fact]
+    public async Task A_save_that_is_still_loading_is_not_read()
+    {
+        var readings = Running();
+        readings.Save = new SaveStatus { Loaded = true, Loading = true, Name = "Ituano - FM27" };
+
+        var status = await StatusOf(readings);
+
+        Assert.Null(status.Career);
+        Assert.False(status.Writes.Allowed);
+        Assert.Contains(status.Warnings, warning => warning.Contains("loading"));
+    }
+
+    [Fact]
+    public async Task A_loaded_save_reports_the_career_and_flow()
+    {
+        var status = await StatusOf(Running());
+
+        Assert.Equal(new DateOnly(2028, 7, 11), status.Career!.Date);
+        Assert.Equal("Ituano", status.Career.Team);
+        Assert.Equal("CanContinue", status.Flow!.ContinueState);
+        Assert.False(status.Flow.LiveMatch);
+        Assert.True(status.Writes.Allowed);
+        Assert.Null(status.Writes.Reason);
+    }
+
+    [Fact]
+    public async Task The_fork_version_has_reads_tested_and_changes_not_tested()
+    {
+        var status = await StatusOf(Running("27.1.1.2511875"));
+
+        Assert.True(status.Compatibility!.GameVersionKnown);
+        Assert.True(status.Compatibility.ReadsTested);
+        Assert.False(status.Compatibility.WritesTested);
+        Assert.Contains(status.Warnings, warning => warning.Contains("haven't been tested"));
+    }
+
+    [Fact]
+    public async Task The_original_version_has_changes_tested_and_no_warning()
+    {
+        var status = await StatusOf(Running("27.0.0.2493426"));
+
+        Assert.True(status.Compatibility!.WritesTested);
+        Assert.Empty(status.Warnings);
+    }
+
+    [Fact]
+    public async Task An_unknown_version_warns_and_claims_nothing_tested()
+    {
+        var status = await StatusOf(Running("27.2.0.9999999"));
+
+        Assert.False(status.Compatibility!.GameVersionKnown);
+        Assert.False(status.Compatibility.ReadsTested);
+        Assert.False(status.Compatibility.WritesTested);
+        Assert.Contains(status.Warnings, warning => warning.Contains("27.2.0.9999999") && warning.Contains("tried"));
+    }
+
+    // The plugin's WriteGuard refuses during a match and when the game doesn't say whether there is one.
+    [Theory]
+    [InlineData(true, "A match is being played")]
+    [InlineData(null, "didn't say")]
+    public async Task Changes_are_refused_while_a_match_is_live_or_unknown(bool? liveMatch, string reason)
+    {
+        var status = await StatusOf(Running(liveMatch: liveMatch));
+
+        Assert.False(status.Writes.Allowed);
+        Assert.Contains(reason, status.Writes.Reason);
+    }
+
+    [Fact]
+    public async Task Reads_the_game_didnt_answer_become_warnings_and_the_rest_stays()
+    {
+        var readings = Running();
+        readings.Date = null;
+        readings.Unanswered.Add("the game date");
+
+        var status = await StatusOf(readings);
+
+        Assert.Null(status.Career!.Date);
+        Assert.Equal("Ituano", status.Career.Team);
+        Assert.Contains(status.Warnings, warning => warning.Contains("the game date"));
+    }
+
+    [Fact]
+    public async Task The_plugins_own_session_warning_is_passed_on()
+    {
+        var readings = Running();
+        readings.SaveWarning = "The investigation save is loaded.";
+
+        var status = await StatusOf(readings);
+
+        Assert.Contains("The investigation save is loaded.", status.Warnings);
+    }
+
+    [Fact]
+    public async Task A_reachable_plugin_with_an_unreadable_version_claims_nothing_tested()
+    {
+        var readings = Running();
+        readings.Game!.Version = null;
+
+        var status = await StatusOf(readings);
+
+        Assert.False(status.Compatibility!.GameVersionKnown);
+        Assert.False(status.Compatibility.WritesTested);
+        Assert.Equal("version unreadable", status.Compatibility.Note);
+        Assert.Contains(status.Warnings, warning => warning.Contains("version couldn't be read"));
+    }
+
+    // Stricter than the plugin's WriteGuard today, which doesn't look at the Continue state yet (#17).
+    [Fact]
+    public async Task Changes_are_refused_while_the_game_is_processing()
+    {
+        var readings = Running();
+        readings.ContinueState = "Processing";
+
+        var status = await StatusOf(readings);
+
+        Assert.False(status.Writes.Allowed);
+        Assert.Equal("The game is processing; wait for it to finish.", status.Writes.Reason);
+    }
+
+    [Fact]
+    public async Task A_save_session_that_couldnt_be_read_is_not_reported_as_no_save()
+    {
+        var readings = Running();
+        readings.Save = null;
+        readings.Unanswered.Add("the save session");
+
+        var status = await StatusOf(readings);
+
+        Assert.False(status.Writes.Allowed);
+        Assert.Equal("The save session couldn't be read.", status.Writes.Reason);
+    }
+
+    [Fact]
+    public void A_busy_game_is_answered_without_reading_it()
+    {
+        var status = _service.BusyStatus();
+
+        Assert.Null(status.Plugin.Reachable);
+        Assert.Null(status.Career);
+        Assert.Null(status.Flow);
+        Assert.False(status.Writes.Allowed);
+        Assert.Equal("Another request to the game is in progress; try again shortly.", Assert.Single(status.Warnings));
+        _client.DidNotReceiveWithAnyArgs().ReadAsync(default);
+    }
+}

@@ -1,0 +1,23 @@
+namespace FootballManager.Domain.Status;
+
+/// <summary>
+/// What the plugin answered, before it's judged: each read stands alone, so one the game didn't answer is null (or
+/// listed in <see cref="Unanswered"/>) and the others still count.
+/// </summary>
+public class GameReadings
+{
+    public PluginStatus Plugin { get; set; } = new() { Reachable = false };
+    public GameInfo? Game { get; set; }
+    public SaveStatus? Save { get; set; }
+
+    /// <summary>The plugin's own caveat about the save session (e.g. an investigation save is loaded).</summary>
+    public string? SaveWarning { get; set; }
+
+    public DateOnly? Date { get; set; }
+    public string? Team { get; set; }
+    public string? ContinueState { get; set; }
+    public bool? LiveMatch { get; set; }
+
+    /// <summary>The reads that failed or timed out, e.g. "the game date".</summary>
+    public List<string> Unanswered { get; set; } = [];
+}
