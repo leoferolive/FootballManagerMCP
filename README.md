@@ -548,6 +548,9 @@ get_matches.`. Se uma chamada passar de 3 minutos, ou a API cair no meio de uma 
 pode ter sido aplicada em parte: confira o estado com `get_tactics`, `get_training` ou `get_scouting` (depois de
 escritas longas de olheiros) antes de repetir.
 
+O servidor usa o SDK C# do MCP (`ModelContextProtocol`) 2.4.0 e aceita os protocolos 2024-11-05, 2025-03-26,
+2025-06-18 e 2025-11-25, além do 2026-07-28 sem handshake (versão informada em `_meta`).
+
 **Uma alteração é recusada: "A match is being played"**
 Espere a partida terminar. As alterações são bloqueadas durante as partidas de propósito.
 
@@ -644,6 +647,10 @@ pull request: o CI (a compilação e os testes) precisa passar, e um mantenedor 
 
 - Rode `dotnet test tests/FootballManager.Tests` antes de abrir um, e adicione testes para a lógica que roda sem o
   jogo.
+- Uma mudança no nome, nos parâmetros (tipo, obrigatoriedade) ou nas anotações de uma ferramenta MCP muda o
+  `tools/list`, e o teste de snapshot (`McpProtocolSnapshotTests`) falha de propósito (as descrições ficam de fora).
+  Regenere a fixture com `MCPFM_UPDATE_SNAPSHOTS=1 dotnet test tests/FootballManager.Tests`, revise o diff de
+  `tests/FootballManager.Tests/Fixtures/tools-list.json` e inclua-o no pull request.
 - Uma mudança no plugin, ou em como uma ferramenta chega ao jogo, só pode ser verificada dentro do jogo: diga no pull
   request o que você testou, e em qual versão do jogo.
 - Siga o código ao redor: Mapster para todo mapeamento, um tipo por arquivo, chaves em todo `if`, e comentários que

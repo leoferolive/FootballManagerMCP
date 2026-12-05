@@ -1,0 +1,418 @@
+[
+  {
+    "name": "create_recruitment_focus",
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Create recruitment focus"
+    },
+    "properties": {
+      "apply": "boolean",
+      "areas": "array|null",
+      "maxAge": "integer|null",
+      "minAbilityStars": "integer|null",
+      "minAge": "integer|null",
+      "minPotentialStars": "integer|null",
+      "name": "string",
+      "positions": "array|null"
+    },
+    "required": [
+      "name"
+    ]
+  },
+  {
+    "name": "create_shortlist",
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Create shortlist"
+    },
+    "properties": {
+      "apply": "boolean",
+      "name": "string"
+    },
+    "required": [
+      "name"
+    ]
+  },
+  {
+    "name": "end_trials",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "End trials"
+    },
+    "properties": {
+      "apply": "boolean",
+      "expectedPlayers": "integer|null",
+      "playerIds": "array"
+    },
+    "required": [
+      "playerIds"
+    ]
+  },
+  {
+    "name": "get_competition_stats",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Competition player stats"
+    },
+    "properties": {
+      "competition": "string|null",
+      "includeOwnPlayers": "boolean",
+      "limit": "integer",
+      "maxAge": "integer|null",
+      "minAge": "integer|null",
+      "minMinutes": "integer|null",
+      "positions": "array|null",
+      "sortBy": "string|null",
+      "stats": "array"
+    },
+    "required": [
+      "stats"
+    ]
+  },
+  {
+    "name": "get_competitions",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Competitions"
+    },
+    "properties": {},
+    "required": []
+  },
+  {
+    "name": "get_game_status",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Game status"
+    },
+    "properties": {},
+    "required": []
+  },
+  {
+    "name": "get_inbox",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Inbox"
+    },
+    "properties": {
+      "includeArticles": "boolean",
+      "limit": "integer|null",
+      "skip": "integer",
+      "unreadOnly": "boolean"
+    },
+    "required": []
+  },
+  {
+    "name": "get_match",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Match details"
+    },
+    "properties": {
+      "date": "string"
+    },
+    "required": [
+      "date"
+    ]
+  },
+  {
+    "name": "get_matches",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Matches"
+    },
+    "properties": {
+      "includeFriendlies": "boolean"
+    },
+    "required": []
+  },
+  {
+    "name": "get_role_fit",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Role fit"
+    },
+    "properties": {
+      "inPossession": "boolean",
+      "position": "string",
+      "top": "integer"
+    },
+    "required": [
+      "position"
+    ]
+  },
+  {
+    "name": "get_scouted_players",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Scouted players"
+    },
+    "properties": {
+      "focusId": "integer|null",
+      "includeAttributes": "boolean",
+      "includeHidden": "boolean",
+      "includeReport": "boolean",
+      "limit": "integer|null",
+      "pool": "string",
+      "source": "string"
+    },
+    "required": []
+  },
+  {
+    "name": "get_scouting",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Scouting setup"
+    },
+    "properties": {},
+    "required": []
+  },
+  {
+    "name": "get_squad",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Squad"
+    },
+    "properties": {
+      "includeAttributes": "boolean",
+      "includeHidden": "boolean",
+      "includeStats": "boolean"
+    },
+    "required": []
+  },
+  {
+    "name": "get_tactic_options",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Tactic options"
+    },
+    "properties": {},
+    "required": []
+  },
+  {
+    "name": "get_tactics",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Tactics"
+    },
+    "properties": {},
+    "required": []
+  },
+  {
+    "name": "get_team",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Team scouting report"
+    },
+    "properties": {
+      "team": "string"
+    },
+    "required": [
+      "team"
+    ]
+  },
+  {
+    "name": "get_training",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Training"
+    },
+    "properties": {},
+    "required": []
+  },
+  {
+    "name": "offer_trials",
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Offer trials"
+    },
+    "properties": {
+      "apply": "boolean",
+      "expectedPlayers": "integer|null",
+      "playerIds": "array",
+      "weeks": "integer"
+    },
+    "required": [
+      "playerIds",
+      "weeks"
+    ]
+  },
+  {
+    "name": "remove_recruitment_focus",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Remove recruitment focus"
+    },
+    "properties": {
+      "apply": "boolean",
+      "focusId": "integer"
+    },
+    "required": [
+      "focusId"
+    ]
+  },
+  {
+    "name": "run_player_search",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Run player search"
+    },
+    "properties": {
+      "apply": "boolean",
+      "interestLevel": "string|null",
+      "interestType": "string|null",
+      "maxAge": "integer|null",
+      "minAge": "integer|null",
+      "minScoutingGrade": "string|null",
+      "positionFamiliarity": "string|null",
+      "positions": "array|null",
+      "quickFilters": "array|null"
+    },
+    "required": []
+  },
+  {
+    "name": "scout_player",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Scout player"
+    },
+    "properties": {
+      "apply": "boolean",
+      "duration": "string",
+      "playerId": "integer",
+      "scout": "string|null"
+    },
+    "required": [
+      "playerId"
+    ]
+  },
+  {
+    "name": "scout_team",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Scout team"
+    },
+    "properties": {
+      "apply": "boolean",
+      "duration": "string",
+      "expectedPlayers": "integer|null",
+      "scout": "string|null",
+      "teamId": "integer"
+    },
+    "required": [
+      "teamId"
+    ]
+  },
+  {
+    "name": "search_database",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Database search"
+    },
+    "properties": {
+      "kinds": "array|null",
+      "limit": "integer|null",
+      "query": "string"
+    },
+    "required": [
+      "query"
+    ]
+  },
+  {
+    "name": "set_tactic",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Set tactic"
+    },
+    "properties": {
+      "apply": "boolean",
+      "bench": "array|null",
+      "formation": "object|null",
+      "lineup": "array|null",
+      "mentality": "string|null",
+      "slot": "integer",
+      "style": "string|null",
+      "teamInstructions": "object|null"
+    },
+    "required": [
+      "slot"
+    ]
+  },
+  {
+    "name": "set_training",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Set training"
+    },
+    "properties": {
+      "apply": "boolean",
+      "players": "array|null",
+      "sessions": "array|null"
+    },
+    "required": []
+  },
+  {
+    "name": "shortlist_player",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Shortlist player"
+    },
+    "properties": {
+      "apply": "boolean",
+      "duration": "string",
+      "playerId": "integer",
+      "remove": "boolean",
+      "shortlist": "string|null"
+    },
+    "required": [
+      "playerId"
+    ]
+  }
+]
