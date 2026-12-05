@@ -211,8 +211,21 @@ análise tática completa e um plano de jogo com essas ferramentas (veja o
   (gasto e restante) e a mensagem de confirmação do próprio jogo, e os avisos do jogo bloqueiam a alteração.
   `scout_team`, `offer_trials` e `end_trials` só aplicam com o número de jogadores que você aprovou: se o plano mudou
   desde a simulação, nada é enviado.
-- **Nenhuma alteração durante uma partida.** O plugin recusa qualquer alteração enquanto uma partida está sendo jogada,
-  e também quando não consegue saber se há uma.
+- **Sem alterações enquanto o jogo processa, salva ou está no fluxo de partida.** O plugin só aceita uma alteração com o
+  jogo parado numa tela da carreira: lê o estado do botão Continuar e libera só uma lista de estados seguros
+  (`CanContinue`, `NeedAction`, `NextUnreadMessage`, `Messages`, `Tactics`, `TeamNews`, `SubmitTeam`, `SquadNumbers`,
+  `PenaltyTakers`, `Training`, `Fixtures`, `Results`, `CompetitionHub`, `CompetitionOverview`, `TransferHub`, `DataHub`,
+  `NewsForYou`, `NewsAggregator`, `AroundTheWorld`, `ManagerVacancies`, `YouthSetup`; a lista (o `Portal` fica de fora até ser visto no jogo) está em
+  `WriteRules.cs`). Qualquer outro estado é recusado, com o nome dele na mensagem: `Processing`, `Saving`, `TeamTalk`,
+  `MatchLoading`, `WarmUp`, `Match` e o resto do fluxo de partida, e também estados que um patch do jogo venha a criar.
+  O pré-jogo (`Tactics`, `SubmitTeam`) continua liberado para você ajustar a tática; a partida em si é recusada por
+  outra checagem (a partida ao vivo), mantida. Sem save aberto ou com o jogo ainda carregando, a recusa diz isso, em vez
+  de um erro; e se o plugin não souber o estado ou se há partida, recusa também. Em alterações longas (`set_tactic`,
+  `set_training`, trials), a API lê a data do jogo antes do primeiro passo e a envia (`expectDate`) em cada escrita: se
+  você clicar em Continuar no meio e a data mudar, o plugin recusa o resto, que aparece como `Skipped`/falha no
+  relatório, sem apagar o que já foi feito. O `get_game_status` (`writes.allowed`) repete o veredito do plugin, lido do
+  endpoint `GET /write-check` (somente leitura), então há uma única regra. Um plugin antigo, sem esse endpoint, faz as
+  alterações serem recusadas, com a mensagem de que o plugin é anterior à API (versão 0.14.0 ou mais nova é necessária): recompile o plugin e feche e abra o jogo de novo. Isso vale também para `search_database` e `run_player_search`, que digitam no jogo por `/set` e `/native` e passam pelo mesmo guard.
 - **Páginas da web não conseguem alterar o seu jogo.** O plugin só aceita uma alteração como POST com um cabeçalho
   próprio, que uma página aberta no seu navegador não consegue enviar a ele. A API, que fica entre o navegador e o
   plugin, tem as próprias travas: só responde a requisições endereçadas a `localhost`, `127.0.0.1` ou `[::1]` (uma

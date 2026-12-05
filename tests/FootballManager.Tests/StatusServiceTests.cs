@@ -25,7 +25,8 @@ public class StatusServiceTests
         Date = new DateOnly(2028, 7, 11),
         Team = "Ituano",
         ContinueState = "CanContinue",
-        LiveMatch = liveMatch
+        LiveMatch = liveMatch,
+        WriteCheck = new WriteStatus { Allowed = true }
     };
 
     private async Task<GameStatus> StatusOf(GameReadings readings)
@@ -163,16 +164,40 @@ public class StatusServiceTests
         Assert.Contains(status.Warnings, warning => warning.StartsWith("KnownGameVersions configuration problems:") && warning.Contains("Version is required"));
     }
 
-    // The plugin's WriteGuard refuses during a match and when the game doesn't say whether there is one.
-    [Theory]
-    [InlineData(true, "A match is being played")]
-    [InlineData(null, "didn't say")]
-    public async Task Changes_are_refused_while_a_match_is_live_or_unknown(bool? liveMatch, string reason)
+    // The status relays the plugin's own verdict (/write-check): the rule lives in the plugin, once.
+    [Fact]
+    public async Task The_plugins_refusal_and_its_reason_are_relayed()
     {
-        var status = await StatusOf(Running(liveMatch: liveMatch));
+        var readings = Running();
+        readings.WriteCheck = new WriteStatus { Allowed = false, Reason = "The game is in the state 'Processing'." };
+
+        var status = await StatusOf(readings);
 
         Assert.False(status.Writes.Allowed);
-        Assert.Contains(reason, status.Writes.Reason);
+        Assert.Equal("The game is in the state 'Processing'.", status.Writes.Reason);
+    }
+
+    [Fact]
+    public async Task The_plugins_permission_is_relayed()
+    {
+        var status = await StatusOf(Running());
+
+        Assert.True(status.Writes.Allowed);
+        Assert.Null(status.Writes.Reason);
+    }
+
+    // The status does not guess from the Continue state or the live match: without the verdict it fails closed.
+    [Fact]
+    public async Task Without_the_plugins_verdict_changes_are_reported_refused()
+    {
+        var readings = Running();
+        readings.WriteCheck = null;
+
+        var status = await StatusOf(readings);
+
+        Assert.False(status.Writes.Allowed);
+        Assert.Contains("didn't say in time whether changes would be accepted", status.Writes.Reason);
+        Assert.DoesNotContain("rebuild", status.Writes.Reason);
     }
 
     [Fact]
@@ -212,19 +237,6 @@ public class StatusServiceTests
         Assert.False(status.Compatibility.WritesTested);
         Assert.Equal("version unreadable", status.Compatibility.Note);
         Assert.Contains(status.Warnings, warning => warning.Contains("version couldn't be read"));
-    }
-
-    // Stricter than the plugin's WriteGuard today, which doesn't look at the Continue state yet (#17).
-    [Fact]
-    public async Task Changes_are_refused_while_the_game_is_processing()
-    {
-        var readings = Running();
-        readings.ContinueState = "Processing";
-
-        var status = await StatusOf(readings);
-
-        Assert.False(status.Writes.Allowed);
-        Assert.Equal("The game is processing; wait for it to finish.", status.Writes.Reason);
     }
 
     [Fact]
