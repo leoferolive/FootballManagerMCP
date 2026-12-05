@@ -73,6 +73,19 @@ function Publish-Components {
         if ($running.Count -gt 0) { throw "$($c.ExeName) is running from $($c.Target) (PID $($running.Id -join ', ')). Stop it and run again." }
     }
 
+    foreach ($c in $todo) {   # best effort: drop .new-*/.old-* folders a previous interrupted run left behind
+        $parent = Split-Path -Parent $c.Target
+        if (-not (Test-Path -LiteralPath $parent)) { continue }
+        $pattern = '^' + [regex]::Escape((Split-Path -Leaf $c.Target)) + '\.(new|old)-[0-9a-f]{32}$'
+        Get-ChildItem -LiteralPath $parent -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match $pattern } |
+            ForEach-Object {
+                $leftover = $_.FullName
+                try { Remove-Item -LiteralPath $leftover -Recurse -Force -ErrorAction Stop }
+                catch { Write-Warning "Could not remove leftover folder ${leftover}: $($_.Exception.Message)" }
+            }
+    }
+
     $suffix = [guid]::NewGuid().ToString('N')
     $staged = @()     # @{ Component; Staging }
     $swapped = @()    # @{ Component; Old }
@@ -104,7 +117,10 @@ function Publish-Components {
         foreach ($w in $swapped) {   # roll back what was already swapped
             $target = $w.Component.Target
             if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue }
-            if ($w.Old) { Rename-Item -LiteralPath $w.Old -NewName (Split-Path -Leaf $target) -ErrorAction SilentlyContinue }
+            if ($w.Old) {
+                try { Rename-Item -LiteralPath $w.Old -NewName (Split-Path -Leaf $target) -ErrorAction Stop }
+                catch { Write-Warning "Rollback could not restore $target. The previous install is in $($w.Old): rename it back to $(Split-Path -Leaf $target) manually." }
+            }
         }
         $swapped = @()
         throw
