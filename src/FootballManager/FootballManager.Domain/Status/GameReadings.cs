@@ -18,6 +18,12 @@ public class GameReadings
     public string? ContinueState { get; set; }
     public bool? LiveMatch { get; set; }
 
+    /// <summary>
+    /// The plugin's own verdict on whether a change would go through now (its /write-check, the rule its write guard
+    /// applies); null when it didn't answer, e.g. a plugin too old to have the endpoint.
+    /// </summary>
+    public WriteStatus? WriteCheck { get; set; }
+
     /// <summary>The reads that failed or timed out, e.g. "the game date".</summary>
     public List<string> Unanswered { get; set; } = [];
 }
