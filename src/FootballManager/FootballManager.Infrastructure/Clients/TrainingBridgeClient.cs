@@ -59,6 +59,11 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
         };
     }
 
+    public async Task EnsureWritableAsync(CancellationToken cancellationToken = default)
+    {
+        await gameIds.GetForWriteAsync(WriteFeature.Training, cancellationToken);
+    }
+
     public async Task SetFocusAsync(int playerId, long focus, CancellationToken cancellationToken = default)
     {
         var focusTypeField = (await gameIds.GetForWriteAsync(WriteFeature.Training, cancellationToken)).FocusTypeField;

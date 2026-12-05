@@ -211,7 +211,8 @@ O repositório também traz duas **skills** para o Claude, que conduzem o modelo
   jogo e a API registra um aviso no log (`Different`); se o plugin não responde, vale o número do código, sem
   verificação (`NotChecked`). Se o jogo responde e **não tem** o nome (`NotFound`, inclusive um nome que dois ids
   compartilham), as alterações que dependem dele (menu do jogador e treino) são recusadas com 422, pedindo para rodar
-  o relatório: o número do código não é confiável. O resumo aparece em `compatibility.ids` do `get_game_status`
+  o relatório: o número do código não é confiável. A simulação (`apply: false`) faz a mesma conferência e também falha
+  com 422, em vez de prometer um plano que a aplicação recusaria. O resumo aparece em `compatibility.ids` do `get_game_status`
   (`ok`, `divergent` ou `unverified`, com `compatibility.idProblems` e um aviso; consultado em até 5 segundos, como as
   outras leituras do status) e o detalhe, id por id, em `GET /api/v1/compatibility` (somente leitura). Ids que o jogo
   não nomeia (ids das estatísticas de competição, `DragDropExtraData3`, `Holidays`, o evento `1001` do calendário de
