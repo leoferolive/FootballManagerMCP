@@ -16,9 +16,10 @@ public static class ScoutingTools
                  "with what's been spent this season and this month, what's left and the share spent (in pounds " +
                  "sterling, the unit the game keeps money in, whatever currency its screens show); the club's scouts with " +
                  "their judging player ability and potential (1-20); and every recruitment focus (the standing briefs " +
-                 "the scouts work to) with its id, name, status, the areas and scouts covering it, who created it and " +
-                 "when, its age range, the minimum current and potential ability stars it asks for (0-20 scale, 20 = " +
-                 "five stars), its positions (none listed means any), how many players it recommends, is still " +
+                 "the scouts work to) with its id, name, status, the areas and scouts covering it, who created it and the day it was " +
+                 "created (an ISO date, null when the game's text leaves its day and month order open; createdText is " +
+                 "the date as the game shows it), its age range, the minimum current and potential ability stars it " +
+                 "asks for (0-20 scale, 20 = five stars), its positions (none listed means any), how many players it recommends, is still " +
                  "assessing and narrowly rejected, and the scouts' comment on how it's going. Use the focus ids with " +
                  "get_scouted_players. A focus marked showsRemovedFocus is the game still showing a focus removed " +
                  "earlier under an id it has since given a newer focus: its details and players are the removed one's " +

@@ -543,6 +543,14 @@ as ferramentas.
   simulação).
 - **Compilar tudo:** `dotnet build MCPFM.slnx`. O plugin precisa do jogo com o BepInEx e avisa se eles estiverem
   faltando; a cópia dele para a pasta do jogo avisa se o jogo estiver aberto (`-p:SkipDeploy=true` só compila).
+- **Versão:** o esquema das releases é `v<versão do upstream>-br.<n>` (por exemplo `v0.13.1-br.1`). A versão dos
+  binários fica em `Directory.Build.props` (`VersionPrefix` = versão do upstream, `VersionSuffix` = `br.<n>`) e é a que
+  `get_game_status` (`api.version`), o servidor MCP e a imagem Docker da API (o contexto do build é a raiz do
+  repositório, para que o Dockerfile leia esse arquivo) mostram, sem o sufixo `+commit`. Para lançar uma release,
+  altere exatamente dois arquivos: `Directory.Build.props` (`VersionPrefix` e `VersionSuffix`) e `Plugin.Version` em
+  `Plugin.cs` (uma constante, exigida pelo atributo do BepInEx, que deve ser igual ao `VersionPrefix`). Os testes
+  derivam o resto sozinhos e falham se os dois divergirem. Depois faça o commit e crie a tag: o workflow de release usa
+  o nome da tag como versão (`-p:Version=`) e falha se ela não for igual a `VersionPrefix[-VersionSuffix]`.
 - **Testes:** `dotnet test tests/FootballManager.Tests` cobre os mapeamentos, a lógica de futebol (pareamento da
   escalação, substituições, posições, busca de times) e os serviços contra clientes de jogo falsos: travas de
   contagem, itens pulados, execuções parciais, verificações do banco de reservas, e se as gravações chegam ao plugin do

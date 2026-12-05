@@ -14,7 +14,12 @@ public class RecruitmentFocusResponse
     public string? Areas { get; set; }
     public string? Scouts { get; set; }
     public string? CreatedBy { get; set; }
-    public string? Created { get; set; }
+
+    /// <summary>The creation day as yyyy-MM-dd; null when the game's text doesn't settle its day and month order.</summary>
+    public DateOnly? Created { get; set; }
+
+    /// <summary>The creation date as the game shows it, in its own order (d/M or M/d).</summary>
+    public string? CreatedText { get; set; }
     public int? MinAge { get; set; }
     public int? MaxAge { get; set; }
 

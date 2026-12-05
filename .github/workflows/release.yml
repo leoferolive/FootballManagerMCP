@@ -52,6 +52,17 @@ jobs:
           if [ "${version%%-*}" != "$plugin" ]; then
             echo "::warning::Tag $TAG doesn't match the plugin's version $plugin (src/Plugin/FootballManager.Plugin/Plugin.cs)."
           fi
+          prefix=$(grep -oP '<VersionPrefix>\K[^<]+' Directory.Build.props | head -n1 || true)
+          suffix=$(grep -oP '<VersionSuffix>\K[^<]+' Directory.Build.props | head -n1 || true)
+          if [ -z "$prefix" ]; then
+            echo "::error::VersionPrefix not found in Directory.Build.props."
+            exit 1
+          fi
+          expected="$prefix${suffix:+-$suffix}"
+          if [ "$version" != "$expected" ]; then
+            echo "::error::Tag $TAG != v$expected (VersionPrefix/VersionSuffix in Directory.Build.props). Bump them before tagging."
+            exit 1
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
