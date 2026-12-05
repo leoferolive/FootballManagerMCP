@@ -309,12 +309,14 @@ claude mcp add --scope user football-manager -- dotnet run --project C:\Code\MCP
   "mcpServers": {
     "football-manager": {
       "command": "C:\\Program Files\\dotnet\\dotnet.exe",
-      "args": ["run", "--project", "C:\\Code\\MCPFM\\src\\McpServer", "--no-build"]
+      "args": ["run", "--project", "C:\\Code\\MCPFM\\src\\McpServer", "--no-build"],
+      "env": { "MCPFM_API_URL": "http://localhost:5120" }
     }
   }
 }
 ```
 
+- O bloco `env` é opcional: `MCPFM_API_URL` só é necessário se a API não estiver em `http://localhost:5120`.
 - Use o caminho completo do `dotnet.exe`: o Claude Desktop nem sempre encontra o `dotnet` pelo PATH. O `--no-build`
   usa a compilação que você acabou de fazer e evita o tempo limite na inicialização; compile de novo
   (`dotnet build src\McpServer`) depois de atualizar o código.
@@ -393,9 +395,23 @@ abertura:
 | `InfrastructureSettings__TimeoutSeconds` | `60` | Quanto tempo a API espera por uma resposta do jogo |
 | `AllowedHosts` | `localhost;127.0.0.1;[::1]` | Os nomes (sem a porta) a que a API responde; qualquer outro `Host` recebe 400. Só mude se precisar chamá-la por outro nome, e então de uma máquina em que você confie |
 | `Swagger__Enabled` | `false` | Liga a página do Swagger em <http://localhost:5120/swagger>. Ela documenta a API inteira, então fica desligada a menos que você a peça |
-| `Seq__ServerUrl` | `http://localhost:5341` | Para onde enviar os logs, se houver um servidor Seq rodando. Sem ele, os logs só vão para o console. O Seq do arquivo compose responde em `http://localhost:5342` (o contêiner da API já aponta para ele) |
+| `Seq__ServerUrl` | _(vazio)_ | Para onde enviar os logs, se houver um servidor Seq rodando. Sem ele, os logs só vão para o console e nenhuma conexão ao Seq é tentada. O Seq do arquivo compose responde em `http://localhost:5342` (o contêiner da API já aponta para ele) |
 
-A API escuta na porta 5120. O servidor MCP espera encontrá-la lá.
+A API escuta na porta 5120.
+
+**O servidor MCP** lê uma variável de ambiente, definida no cliente de IA que o inicia:
+
+| Configuração | Padrão | O que é |
+|---|---|---|
+| `MCPFM_API_URL` | `http://localhost:5120` | O endereço da API. Só precisa mudar se você subiu a API em outra porta ou máquina (por exemplo, com `ASPNETCORE_URLS`). Tem de ser uma URL `http` ou `https` completa; um valor inválido impede o servidor de iniciar, com uma mensagem dizendo o motivo |
+
+No Claude Code, passe-a com `-e` (antes do nome do servidor):
+
+```powershell
+claude mcp add --scope user -e MCPFM_API_URL=http://localhost:5200 football-manager -- dotnet run --project C:\Code\MCPFM\src\McpServer
+```
+
+No Claude Desktop, use o campo `env` da configuração do servidor (passo 7).
 
 **A pasta do jogo** usada na compilação do plugin é a propriedade de build `FM27Dir` (passo 4).
 

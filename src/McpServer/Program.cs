@@ -9,7 +9,7 @@ builder.Logging.ClearProviders();
 builder.Services.AddTransient<ApiUnreachableHandler>();
 builder.Services.AddHttpClient("FootballManagerApi", c =>
 {
-    c.BaseAddress = new Uri("http://localhost:5120");
+    c.BaseAddress = ApiEndpoint.Resolve(builder.Configuration[ApiEndpoint.SettingName]);
     // The API only accepts writes that carry this header; a web page can't send it. Keep it in step with
     // RequireMcpClientForWrites (HeaderName/HeaderValue) in the API, which this project doesn't reference.
     c.DefaultRequestHeaders.Add("X-MCPFM-Client", "mcp");
