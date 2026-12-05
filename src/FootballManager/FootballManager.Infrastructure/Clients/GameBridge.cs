@@ -9,15 +9,26 @@ namespace FootballManager.Infrastructure.Clients;
 
 // The HTTP side of the MCPFM plugin inside the game: queries go out, the game's values come back as JSON. The plugin is
 // a generic pipe; which paths make up a player or a tactic lives in the clients using this.
-internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<GameBridge> logger)
+internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<GameBridge> logger, OwnTeamState ownTeamState)
 {
     public const string HttpClientName = "GameBridge";
 
+    // Whether a team read left another team as the game's current one; the process's, as the bridge lives per request.
+    public OwnTeamState OwnTeamState { get; } = ownTeamState;
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public async Task<BridgeRecordDto<TValues>> GetRecordAsync<TValues>(BridgeQuery query, CancellationToken cancellationToken)
-        where TValues : new()
+    /// <param name="healOwnTeam">
+    /// False only for the read that puts the user's team back: every other read and write first makes sure it's back.
+    /// </param>
+    public async Task<BridgeRecordDto<TValues>> GetRecordAsync<TValues>(
+        BridgeQuery query, CancellationToken cancellationToken, bool healOwnTeam = true) where TValues : new()
     {
+        if (healOwnTeam)
+        {
+            await OwnTeam.EnsureAsync(this, cancellationToken);
+        }
+
         var record = await GetAsync<BridgeRecordDto<TValues>>(query.ToString(), cancellationToken);
         LogUnanswered([record]);
         return record;
@@ -30,6 +41,7 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
     public async Task<BridgeListDto<TValues>> GetListAsync<TValues>(
         BridgeQuery query, CancellationToken cancellationToken, bool gapsExpected = false) where TValues : new()
     {
+        await OwnTeam.EnsureAsync(this, cancellationToken);
         var list = await GetAsync<BridgeListDto<TValues>>(query.ToString(), cancellationToken);
 
         if (!gapsExpected)
@@ -44,6 +56,7 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
     public async Task<BridgeListDto<TValues>> GetSquadAsync<TValues>(IEnumerable<string> paths, CancellationToken cancellationToken)
         where TValues : new()
     {
+        await OwnTeam.EnsureAsync(this, cancellationToken);
         var squad = await GetAsync<BridgeListDto<TValues>>(
             $"/squad?contexts=true&props={Uri.EscapeDataString(string.Join(',', paths))}", cancellationToken);
 
@@ -71,9 +84,10 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
     /// A write (see BridgeQuery.ToWrite). The game refusing it, e.g. a player already in the position, throws
     /// <see cref="GameRejectedException"/> with its reason.
     /// </summary>
-    public Task<T> WriteAsync<T>(string path, CancellationToken cancellationToken)
+    public async Task<T> WriteAsync<T>(string path, CancellationToken cancellationToken)
     {
-        return GetAsync<T>(path, cancellationToken, rejectionThrows: true, write: true);
+        await OwnTeam.EnsureAsync(this, cancellationToken);
+        return await GetAsync<T>(path, cancellationToken, rejectionThrows: true, write: true);
     }
 
     // Writes go as POST with a header of the plugin's own: a web page can't send that header to localhost without a

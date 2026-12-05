@@ -14,7 +14,7 @@ public class GameBridgeTests
     {
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(_plugin) { BaseAddress = new Uri("http://localhost:5121") });
-        _bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance);
+        _bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
     }
 
     // A web page can't send a custom header to localhost without a CORS check the plugin never answers: writes carry

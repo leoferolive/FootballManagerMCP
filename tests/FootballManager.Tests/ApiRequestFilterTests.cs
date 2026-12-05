@@ -1,5 +1,6 @@
 using System.Net;
 using FootballManager.Api.Extensions;
+using FootballManager.Infrastructure.Clients;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -127,5 +128,19 @@ public sealed class ApiRequestFilterTests : IClassFixture<ApiFactory>, IClassFix
         Assert.Equal(
             HttpStatusCode.BadRequest,
             await Send(_apiWithSwagger, HttpMethod.Get, "/swagger/v1/swagger.json", "evil.example:5120"));
+    }
+
+    // The bridge lives per request but the lost team has to outlive it, or the next request wouldn't know.
+    [Fact]
+    public void Every_request_scope_shares_one_state_of_the_users_team()
+    {
+        using var first = _api.Services.CreateScope();
+        using var second = _api.Services.CreateScope();
+        var firstBridge = first.ServiceProvider.GetRequiredService<GameBridge>();
+        var secondBridge = second.ServiceProvider.GetRequiredService<GameBridge>();
+
+        Assert.NotSame(firstBridge, secondBridge);
+        Assert.Same(firstBridge.OwnTeamState, secondBridge.OwnTeamState);
+        Assert.Same(_api.Services.GetRequiredService<OwnTeamState>(), firstBridge.OwnTeamState);
     }
 }
