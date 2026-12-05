@@ -21,7 +21,8 @@
     },
     "required": [
       "name"
-    ]
+    ],
+    "hasOutputSchema": false
   },
   {
     "name": "create_shortlist",
@@ -39,7 +40,8 @@
     },
     "required": [
       "name"
-    ]
+    ],
+    "hasOutputSchema": false
   },
   {
     "name": "end_trials",
@@ -58,7 +60,8 @@
     },
     "required": [
       "playerIds"
-    ]
+    ],
+    "hasOutputSchema": false
   },
   {
     "name": "get_competition_stats",
@@ -80,7 +83,8 @@
     },
     "required": [
       "stats"
-    ]
+    ],
+    "hasOutputSchema": false
   },
   {
     "name": "get_competitions",
@@ -90,7 +94,8 @@
       "title": "Competitions"
     },
     "properties": {},
-    "required": []
+    "required": [],
+    "hasOutputSchema": false
   },
   {
     "name": "get_game_status",
@@ -100,7 +105,8 @@
       "title": "Game status"
     },
     "properties": {},
-    "required": []
+    "required": [],
+    "hasOutputSchema": true
   },
   {
     "name": "get_inbox",
@@ -115,7 +121,8 @@
       "skip": "integer",
       "unreadOnly": "boolean"
     },
-    "required": []
+    "required": [],
+    "hasOutputSchema": false
   },
   {
     "name": "get_match",
@@ -129,7 +136,8 @@
     },
     "required": [
       "date"
-    ]
+    ],
+    "hasOutputSchema": true
   },
   {
     "name": "get_matches",
@@ -146,7 +154,8 @@
       "last": "integer|null",
       "to": "string|null"
     },
-    "required": []
+    "required": [],
+    "hasOutputSchema": true
   },
   {
     "name": "get_player_percentiles",
@@ -166,7 +175,8 @@
     },
     "required": [
       "players"
-    ]
+    ],
+    "hasOutputSchema": true
   },
   {
     "name": "get_role_fit",
@@ -182,7 +192,8 @@
     },
     "required": [
       "position"
-    ]
+    ],
+    "hasOutputSchema": false
   },
   {
     "name": "get_scouted_players",
@@ -204,7 +215,8 @@
       "source": "string",
       "statGroups": "array|null"
     },
-    "required": []
+    "required": [],
+    "hasOutputSchema": false
   },
   {
     "name": "get_scouting",
@@ -214,7 +226,8 @@
       "title": "Scouting setup"
     },
     "properties": {},
-    "required": []
+    "required": [],
+    "hasOutputSchema": false
   },
   {
     "name": "get_squad",
@@ -231,7 +244,8 @@
       "positions": "array|null",
       "statGroups": "array|null"
     },
-    "required": []
+    "required": [],
+    "hasOutputSchema": true
   },
   {
     "name": "get_tactic_options",
@@ -241,7 +255,8 @@
       "title": "Tactic options"
     },
     "properties": {},
-    "required": []
+    "required": [],
+    "hasOutputSchema": false
   },
   {
     "name": "get_tactics",
@@ -254,7 +269,8 @@
       "includeRoleOptions": "boolean",
       "slot": "integer|null"
     },
-    "required": []
+    "required": [],
+    "hasOutputSchema": false
   },
   {
     "name": "get_team",
@@ -269,7 +285,8 @@
     },
     "required": [
       "team"
-    ]
+    ],
+    "hasOutputSchema": false
   },
   {
     "name": "get_training",
@@ -279,7 +296,8 @@
       "title": "Training"
     },
     "properties": {},
-    "required": []
+    "required": [],
+    "hasOutputSchema": false
   },
   {
     "name": "offer_trials",
@@ -300,7 +318,8 @@
     "required": [
       "playerIds",
       "weeks"
-    ]
+    ],
+    "hasOutputSchema": false
   },
   {
     "name": "remove_recruitment_focus",
@@ -318,7 +337,8 @@
     },
     "required": [
       "focusId"
-    ]
+    ],
+    "hasOutputSchema": false
   },
   {
     "name": "run_player_search",
@@ -341,7 +361,8 @@
       "positions": "array|null",
       "quickFilters": "array|null"
     },
-    "required": []
+    "required": [],
+    "hasOutputSchema": false
   },
   {
     "name": "scout_player",
@@ -361,7 +382,8 @@
     },
     "required": [
       "playerId"
-    ]
+    ],
+    "hasOutputSchema": false
   },
   {
     "name": "scout_team",
@@ -382,7 +404,8 @@
     },
     "required": [
       "teamId"
-    ]
+    ],
+    "hasOutputSchema": false
   },
   {
     "name": "search_database",
@@ -398,7 +421,8 @@
     },
     "required": [
       "query"
-    ]
+    ],
+    "hasOutputSchema": false
   },
   {
     "name": "set_tactic",
@@ -422,7 +446,8 @@
     },
     "required": [
       "slot"
-    ]
+    ],
+    "hasOutputSchema": false
   },
   {
     "name": "set_training",
@@ -439,7 +464,8 @@
       "players": "array|null",
       "sessions": "array|null"
     },
-    "required": []
+    "required": [],
+    "hasOutputSchema": false
   },
   {
     "name": "shortlist_player",
@@ -460,6 +486,7 @@
     },
     "required": [
       "playerId"
-    ]
+    ],
+    "hasOutputSchema": false
   }
 ]

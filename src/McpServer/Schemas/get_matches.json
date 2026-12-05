@@ -1,0 +1,251 @@
+{
+  "type": "object",
+  "properties": {
+    "teamName": {
+      "type": "string"
+    },
+    "overall": {
+      "type": "object",
+      "properties": {
+        "played": {
+          "type": "integer"
+        },
+        "won": {
+          "type": "integer"
+        },
+        "drawn": {
+          "type": "integer"
+        },
+        "lost": {
+          "type": "integer"
+        },
+        "goalsFor": {
+          "type": "integer"
+        },
+        "goalsAgainst": {
+          "type": "integer"
+        },
+        "expectedGoalsFor": {
+          "type": "number"
+        },
+        "expectedGoalsAgainst": {
+          "type": "number"
+        }
+      }
+    },
+    "home": {
+      "type": "object",
+      "properties": {
+        "played": {
+          "type": "integer"
+        },
+        "won": {
+          "type": "integer"
+        },
+        "drawn": {
+          "type": "integer"
+        },
+        "lost": {
+          "type": "integer"
+        },
+        "goalsFor": {
+          "type": "integer"
+        },
+        "goalsAgainst": {
+          "type": "integer"
+        },
+        "expectedGoalsFor": {
+          "type": "number"
+        },
+        "expectedGoalsAgainst": {
+          "type": "number"
+        }
+      }
+    },
+    "away": {
+      "type": "object",
+      "properties": {
+        "played": {
+          "type": "integer"
+        },
+        "won": {
+          "type": "integer"
+        },
+        "drawn": {
+          "type": "integer"
+        },
+        "lost": {
+          "type": "integer"
+        },
+        "goalsFor": {
+          "type": "integer"
+        },
+        "goalsAgainst": {
+          "type": "integer"
+        },
+        "expectedGoalsFor": {
+          "type": "number"
+        },
+        "expectedGoalsAgainst": {
+          "type": "number"
+        }
+      }
+    },
+    "filteredRecord": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "played": {
+          "type": "integer"
+        },
+        "won": {
+          "type": "integer"
+        },
+        "drawn": {
+          "type": "integer"
+        },
+        "lost": {
+          "type": "integer"
+        },
+        "goalsFor": {
+          "type": "integer"
+        },
+        "goalsAgainst": {
+          "type": "integer"
+        },
+        "expectedGoalsFor": {
+          "type": "number"
+        },
+        "expectedGoalsAgainst": {
+          "type": "number"
+        }
+      }
+    },
+    "played": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "competition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isFriendly": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "venue": {
+            "type": "string"
+          },
+          "opponent": {
+            "type": "string"
+          },
+          "opponentLeaguePosition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "goalsFor": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "goalsAgainst": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "expectedGoalsFor": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "expectedGoalsAgainst": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "possession": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "shotsFor": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "shotsAgainst": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "shotsOnTargetFor": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "shotsOnTargetAgainst": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "formation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outOfPossessionFormation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "venue",
+          "opponent"
+        ]
+      }
+    },
+    "upcoming": {
+      "type": "array",
+      "items": {
+        "$ref": "#/properties/played/items"
+      }
+    }
+  },
+  "required": [
+    "teamName",
+    "overall",
+    "home",
+    "away"
+  ]
+}

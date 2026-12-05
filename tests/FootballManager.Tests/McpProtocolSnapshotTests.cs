@@ -59,7 +59,8 @@ public class McpProtocolSnapshotTests
             + $"{FixturePath}.{Environment.NewLine}{actual}");
     }
 
-    // Names, annotations and per-property type/required only: descriptions are prose and change for other reasons.
+    // Names, annotations, per-property type/required and whether there is an outputSchema (its content is pinned by
+    // OutputSchemaContractTests) only: descriptions are prose and change for other reasons.
     private static string Summarize(JsonArray tools)
     {
         var summary = new JsonArray();
@@ -99,6 +100,7 @@ public class McpProtocolSnapshotTests
                 ["annotations"] = annotations,
                 ["properties"] = properties,
                 ["required"] = required,
+                ["hasOutputSchema"] = tool["outputSchema"] is not null,
             });
         }
 

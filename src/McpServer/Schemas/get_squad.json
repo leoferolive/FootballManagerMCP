@@ -1,0 +1,296 @@
+{
+  "type": "object",
+  "properties": {
+    "teamName": {
+      "type": "string"
+    },
+    "hiddenDataMasked": {
+      "type": "boolean"
+    },
+    "warnings": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "players": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "age": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "positions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "positionCodes": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "foot": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "preferred": {
+                "enum": [
+                  "LeftOnly",
+                  "Left",
+                  "RightOnly",
+                  "Right",
+                  "Either",
+                  null
+                ]
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "left": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "right": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          "bestRole": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "personality": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "morale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condition": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "matchSharpness": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "isInjured": {
+            "type": "boolean"
+          },
+          "averageRating": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "statuses": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "trialUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attributes": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "seasonStats": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "appearances": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "minutes": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "goals": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "assists": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "expectedGoals": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "nonPenaltyExpectedGoals": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "expectedGoalsOverperformance": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "expectedGoalsPerShot": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "expectedAssists": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "shotsPer90": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "shotsOnTarget": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "keyPasses": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "chancesCreated": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "passCompletionPercentage": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          "statGroups": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "currentAbility": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "potentialAbility": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    }
+  },
+  "required": [
+    "teamName"
+  ]
+}

@@ -70,7 +70,8 @@ builder.Services.AddHttpClient("FootballManagerApi", c =>
 builder.Services
     .AddMcpServer(o => o.ServerInfo = new Implementation { Name = "McpServer", Version = BuildInfo.Version })
     .WithStdioServerTransport()
-    .WithToolsFromAssembly();
+    .WithToolsFromAssembly()
+    .WithStructuredOutput();
 
 // Warns (on stderr) when an API left running from an older install doesn't match this MCP server.
 _ = ApiVersionCheck.CheckAsync(probe, BuildInfo.Version, Log);

@@ -1,0 +1,96 @@
+using Microsoft.Extensions.DependencyInjection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+namespace McpServer;
+
+/// <summary>
+/// The structured output (outputSchema / structuredContent) of the read tools that have one. The tools themselves keep
+/// returning the API's JSON as text; this layer, as SDK request filters, advertises the schema in tools/list and puts
+/// the same JSON in structuredContent next to the text, so a client that ignores structuredContent loses nothing.
+/// The schemas are the embedded <c>Schemas/&lt;tool name&gt;.json</c> files, generated from the API's response types
+/// (this project doesn't reference the API); a test regenerates them and fails when they drift.
+/// </summary>
+public static class StructuredOutput
+{
+    private const string ResourcePrefix = "McpServer.Schemas.";
+
+    private static readonly Lazy<IReadOnlyDictionary<string, JsonNode>> Loaded = new(LoadSchemas);
+
+    /// <summary>The output schema of each tool that has one, by tool name.</summary>
+    public static IReadOnlyDictionary<string, JsonNode> Schemas => Loaded.Value;
+
+    public static IMcpServerBuilder WithStructuredOutput(this IMcpServerBuilder builder) =>
+        builder.WithRequestFilters(filters =>
+        {
+            filters.AddListToolsFilter(next => async (context, cancellationToken) =>
+            {
+                var result = await next(context, cancellationToken);
+                foreach (var tool in result.Tools)
+                {
+                    if (Schemas.TryGetValue(tool.Name, out var schema))
+                    {
+                        // Assigned on every listing: the SDK builds the Tool list from its registered tools and offers no
+                        // hook to set OutputSchema once at registration (an [McpServerTool] method returning string
+                        // gets none). A copy per answer, since the Tool takes ownership of what it is given.
+                        tool.OutputSchema = JsonSerializer.SerializeToElement(schema);
+                    }
+                }
+
+                return result;
+            });
+
+            filters.AddCallToolFilter(next => async (context, cancellationToken) =>
+            {
+                var result = await next(context, cancellationToken);
+                if (context.Params?.Name is { } name && Schemas.ContainsKey(name))
+                {
+                    AddStructuredContent(result);
+                }
+
+                return result;
+            });
+        });
+
+    /// <summary>
+    /// Sets StructuredContent from the text of a successful result when that text is a JSON object. Errors (isError)
+    /// and anything that is not an object stay text only, which the schema's clients accept for errors.
+    /// </summary>
+    public static void AddStructuredContent(CallToolResult result)
+    {
+        if (result.IsError == true || result.StructuredContent is not null || result.Content.Count != 1
+            || result.Content[0] is not TextContentBlock { Text: var text })
+        {
+            return;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(text);
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                result.StructuredContent = document.RootElement.Clone();
+            }
+        }
+        catch (JsonException)
+        {
+            // Not JSON: the text is all there is.
+        }
+    }
+
+    private static IReadOnlyDictionary<string, JsonNode> LoadSchemas()
+    {
+        var assembly = typeof(StructuredOutput).Assembly;
+        var schemas = new Dictionary<string, JsonNode>();
+        foreach (var resource in assembly.GetManifestResourceNames().Where(n => n.StartsWith(ResourcePrefix, StringComparison.Ordinal) && n.EndsWith(".json", StringComparison.Ordinal)))
+        {
+            using var stream = assembly.GetManifestResourceStream(resource)!;
+            var toolName = resource[ResourcePrefix.Length..^".json".Length];
+            schemas[toolName] = JsonNode.Parse(stream)!;
+        }
+
+        return schemas;
+    }
+}

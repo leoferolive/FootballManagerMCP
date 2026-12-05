@@ -1,0 +1,900 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "competition": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "isFriendly": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "venue": {
+          "type": "string"
+        },
+        "opponent": {
+          "type": "string"
+        },
+        "opponentLeaguePosition": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "goalsFor": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "goalsAgainst": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "expectedGoalsFor": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "expectedGoalsAgainst": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "possession": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "shotsFor": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "shotsAgainst": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "shotsOnTargetFor": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "shotsOnTargetAgainst": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "formation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outOfPossessionFormation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "venue",
+        "opponent"
+      ]
+    },
+    "teamStats": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "expectedGoals": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "nonPenaltyExpectedGoals": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "possession": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "shots": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "shotsOnTarget": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "longShots": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "shotsHitWoodwork": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "chancesCreated": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "corners": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "crosses": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "crossCompletionPercentage": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "passes": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "passCompletionPercentage": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "progressivePasses": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "finalThirdPasses": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "passesPerDefensiveAction": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tackles": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tackleCompletionPercentage": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "headers": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "headerCompletionPercentage": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "offsides": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "fouls": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "yellowCards": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "redCards": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "averageRating": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "opponentStats": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "expectedGoals": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "nonPenaltyExpectedGoals": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "possession": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "shots": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "shotsOnTarget": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "longShots": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "shotsHitWoodwork": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "chancesCreated": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "corners": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "crosses": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "crossCompletionPercentage": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "passes": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "passCompletionPercentage": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "progressivePasses": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "finalThirdPasses": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "passesPerDefensiveAction": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tackles": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tackleCompletionPercentage": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "headers": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "headerCompletionPercentage": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "offsides": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "fouls": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "yellowCards": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "redCards": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "averageRating": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "goals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "minute": {
+            "type": "string"
+          },
+          "isOurs": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "Goal",
+              "Penalty",
+              "OwnGoal",
+              null
+            ]
+          },
+          "scorer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "assister": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "minute"
+        ]
+      }
+    },
+    "redCards": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "minute": {
+            "type": "string"
+          },
+          "isOurs": {
+            "type": "boolean"
+          },
+          "player": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "minute"
+        ]
+      }
+    },
+    "penaltyShootout": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "scored": {
+          "type": "integer"
+        },
+        "conceded": {
+          "type": "integer"
+        },
+        "kicks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "isOurs": {
+                "type": "boolean"
+              },
+              "taker": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "scored": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "lineup": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "selectionIndex": {
+            "type": "integer"
+          },
+          "playerId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cameOnAsSubstitute": {
+            "type": "boolean"
+          },
+          "minuteOn": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "minuteOff": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "wentOffInjured": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "yellowCard": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "redCard": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rating": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "inPossession": {
+            "type": "object",
+            "properties": {
+              "position": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "roleKey": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "roleShortName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "outOfPossession": {
+            "type": "object",
+            "properties": {
+              "position": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "roleKey": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "roleShortName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "stats": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "goals": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "assists": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "expectedGoals": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "expectedAssists": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "shots": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "shotsOnTarget": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "keyPasses": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "clearCutChances": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "chancesCreated": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "passes": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "passCompletionPercentage": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "progressivePasses": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "dribbles": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "crosses": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "crossesCompleted": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "tackles": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "tacklesWon": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "interceptions": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "possessionWon": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "possessionLost": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "aerialDuels": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "aerialDuelsWon": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "saves": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "distanceRun": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "inPossession",
+          "outOfPossession"
+        ]
+      }
+    },
+    "substitutions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "minute": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offPlayerId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "off": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "onPlayerId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "injury": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "uncertain": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "lineupRearranged": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "playerOfTheMatch": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "rating": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "isOurs": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "analysis": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "summary"
+  ]
+}
