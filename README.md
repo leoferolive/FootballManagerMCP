@@ -393,17 +393,23 @@ abertura:
 | `InfrastructureSettings__GameBridgeBaseUrl` | `http://localhost:5121` | Onde o plugin responde. Mude a porta aqui se você mudou a do plugin |
 | `InfrastructureSettings__TimeoutSeconds` | `60` | Quanto tempo a API espera por uma resposta do jogo |
 | `AllowedHosts` | `localhost;127.0.0.1;[::1]` | Os nomes (sem a porta) a que a API responde; qualquer outro `Host` recebe 400. Só mude se precisar chamá-la por outro nome, e então de uma máquina em que você confie |
-| `KnownGameVersions` | (vazio) | Versões do jogo que você testou, para o `get_game_status` não avisar sobre elas. Uma lista em `appsettings.json` (ou `KnownGameVersions__0__Version`, `KnownGameVersions__0__ReadsTested`, `KnownGameVersions__0__WritesTested`, `KnownGameVersions__0__Note` nas variáveis de ambiente). Soma-se à tabela embutida e, se a versão já estiver nela, a sua entrada vence. `Version` é obrigatória (sem espaços, e sem repetir), `WritesTested` exige `ReadsTested` e `Note` é opcional. Uma entrada inválida impede a API de iniciar, com a lista dos problemas |
+| `KnownGameVersions` | (vazio) | Versões do jogo que você testou, para o `get_game_status` reconhecê-las. Uma lista (veja o exemplo abaixo). Soma-se à tabela embutida e, se a versão já estiver nela, a sua entrada vence. `Version` é obrigatória (sem espaços), `ReadsTested` e `WritesTested` valem `false` se omitidos, `WritesTested` exige `ReadsTested` e `Note` é opcional. **Atenção:** `WritesTested: true` faz a IA deixar de avisar antes de alterações nessa versão. Só marque se você mesmo conferiu que as alterações funcionam, por sua conta e risco (faça backup do save). Uma entrada inválida (inclusive versão repetida, que descarta as duas) é ignorada e aparece como aviso no `get_game_status` e no log, e a API continua iniciando |
 | `Swagger__Enabled` | `false` | Liga a página do Swagger em <http://localhost:5120/swagger>. Ela documenta a API inteira, então fica desligada a menos que você a peça |
 | `Seq__ServerUrl` | `http://localhost:5341` | Para onde enviar os logs, se houver um servidor Seq rodando. Sem ele, os logs só vão para o console. O Seq do arquivo compose responde em `http://localhost:5342` (o contêiner da API já aponta para ele) |
 
-Exemplo de `KnownGameVersions` no `appsettings.json`:
+Exemplo de `KnownGameVersions`, na raiz do `appsettings.json`, ao lado de `InfrastructureSettings`:
 
 ```json
 "KnownGameVersions": [
   { "Version": "27.2.0.2520000", "ReadsTested": true, "WritesTested": false, "Note": "Leituras conferidas por mim." }
 ]
 ```
+
+Atualizar a API pelo zip de uma nova versão sobrescreve o `appsettings.json`. Para a sua configuração sobreviver, use um
+`appsettings.Production.json` ao lado dele (o ambiente padrão do ASP.NET é `Production`; um perfil que defina `ASPNETCORE_ENVIRONMENT` outro precisa de um arquivo com esse nome) ou variáveis de ambiente
+(`KnownGameVersions__0__Version`, `KnownGameVersions__0__ReadsTested`, `KnownGameVersions__0__WritesTested`,
+`KnownGameVersions__0__Note`). As variáveis são mescladas por posição com o arquivo: `KnownGameVersions__0__Note` altera
+só a nota do primeiro item da lista que está no arquivo.
 
 A API escuta na porta 5120. O servidor MCP espera encontrá-la lá.
 

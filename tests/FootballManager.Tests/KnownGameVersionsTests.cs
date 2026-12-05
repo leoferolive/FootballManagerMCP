@@ -63,48 +63,61 @@ public class KnownGameVersionsTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void An_entry_without_a_version_is_rejected(string? version)
+    public void An_entry_without_a_version_is_ignored_and_reported(string? version)
     {
-        var error = Assert.Throws<InvalidOperationException>(() => KnownGameVersions.Create([Entry(version)]));
+        var versions = KnownGameVersions.Create([Entry(version)]);
 
-        Assert.Contains("KnownGameVersions[0]", error.Message);
-        Assert.Contains("Version is required", error.Message);
+        Assert.Equal(3, versions.All.Count);
+        var problem = Assert.Single(versions.Problems);
+        Assert.Contains("KnownGameVersions[0]", problem);
+        Assert.Contains("Version is required", problem);
     }
 
     [Fact]
-    public void A_version_with_whitespace_inside_is_rejected()
+    public void A_version_with_whitespace_inside_is_ignored_and_reported()
     {
-        var error = Assert.Throws<InvalidOperationException>(() => KnownGameVersions.Create([Entry("27.2 0.1")]));
+        var versions = KnownGameVersions.Create([Entry("27.2 0.1")]);
 
-        Assert.Contains("whitespace", error.Message);
+        Assert.Equal(3, versions.All.Count);
+        Assert.Contains("whitespace", Assert.Single(versions.Problems));
     }
 
     [Fact]
-    public void A_repeated_version_is_rejected()
+    public void A_repeated_version_drops_every_copy_and_keeps_the_built_in_entry()
     {
-        var error = Assert.Throws<InvalidOperationException>(() =>
-            KnownGameVersions.Create([Entry("27.2.0.1"), Entry("27.2.0.1", writes: true)]));
+        var versions = KnownGameVersions.Create(
+            [Entry("27.2.0.1"), Entry("27.1.1.2511875", writes: true), Entry("27.1.1.2511875", writes: true)]);
 
-        Assert.Contains("KnownGameVersions[1]", error.Message);
-        Assert.Contains("more than once", error.Message);
+        Assert.NotNull(versions.Find("27.2.0.1"));
+        Assert.False(versions.Find("27.1.1.2511875")!.WritesTested);
+        var problem = Assert.Single(versions.Problems);
+        Assert.Contains("more than once", problem);
+        Assert.Contains("KnownGameVersions[1], KnownGameVersions[2]", problem);
     }
 
     [Fact]
-    public void Writes_tested_without_reads_tested_is_rejected()
+    public void Writes_tested_without_reads_tested_is_ignored_and_reported()
     {
-        var error = Assert.Throws<InvalidOperationException>(() =>
-            KnownGameVersions.Create([Entry("27.2.0.1", reads: false, writes: true)]));
+        var versions = KnownGameVersions.Create([Entry("27.2.0.1", reads: false, writes: true)]);
 
-        Assert.Contains("WritesTested without ReadsTested", error.Message);
+        Assert.Null(versions.Find("27.2.0.1"));
+        Assert.Contains("WritesTested without ReadsTested", Assert.Single(versions.Problems));
     }
 
     [Fact]
-    public void Every_problem_is_reported_at_once()
+    public void Good_entries_survive_next_to_bad_ones_and_every_problem_is_reported()
     {
-        var error = Assert.Throws<InvalidOperationException>(() =>
-            KnownGameVersions.Create([Entry(null), Entry("27.2.0.1", reads: false, writes: true)]));
+        var versions = KnownGameVersions.Create(
+            [Entry(null), Entry("27.2.0.1", reads: false, writes: true), Entry("27.3.0.1")],
+            ["KnownGameVersions must be a list."]);
 
-        Assert.Contains("KnownGameVersions[0]", error.Message);
-        Assert.Contains("KnownGameVersions[1]", error.Message);
+        Assert.NotNull(versions.Find("27.3.0.1"));
+        Assert.Equal(3, versions.Problems.Count);
+    }
+
+    [Fact]
+    public void Without_problems_the_list_is_empty()
+    {
+        Assert.Empty(KnownGameVersions.BuiltIn.Problems);
     }
 }

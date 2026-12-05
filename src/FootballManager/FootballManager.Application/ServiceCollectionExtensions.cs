@@ -8,10 +8,10 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddApplicationServices(
         this IServiceCollection services,
-        IEnumerable<KnownGameVersionSettings>? knownGameVersions = null)
+        KnownGameVersions? knownGameVersions = null)
     {
-        // Built once at startup, so a bad configuration stops the API instead of failing a status request later.
-        services.AddSingleton(KnownGameVersions.Create(knownGameVersions));
+        // Built once at startup; a bad configuration is reported (log and get_game_status), not fatal.
+        services.AddSingleton(knownGameVersions ?? KnownGameVersions.BuiltIn);
         services.AddScoped<ISquadService, SquadService>();
         services.AddScoped<ITacticsService, TacticsService>();
         services.AddScoped<ITacticEditingService, TacticEditingService>();

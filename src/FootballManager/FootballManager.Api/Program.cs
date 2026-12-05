@@ -63,9 +63,7 @@ builder.Services.AddApiVersioning(options =>
 
 // Add application services
 // KnownGameVersions in appsettings.json adds to (or overrides) the built-in table of tested game builds.
-var knownGameVersions = builder.Configuration
-    .GetSection("KnownGameVersions")
-    .Get<List<KnownGameVersionSettings>>();
+var knownGameVersions = KnownGameVersionsConfiguration.Read(builder.Configuration);
 
 builder.Services.AddApplicationServices(knownGameVersions);
 
@@ -86,6 +84,11 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
+
+foreach (var problem in knownGameVersions.Problems)
+{
+    app.Logger.LogWarning("KnownGameVersions entry ignored: {Problem}", problem);
+}
 
 // Configure the HTTP request pipeline
 // The Swagger page documents the whole API (and its calls change the game), so it is off unless asked for:

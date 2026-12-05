@@ -138,6 +138,30 @@ public class StatusServiceTests
         Assert.Empty(status.Warnings);
     }
 
+    [Fact]
+    public async Task A_configured_version_without_reads_tested_still_warns()
+    {
+        var service = new StatusService(_client, KnownGameVersions.Create(
+            [new KnownGameVersionSettings { Version = "27.2.0.9999999" }]));
+        _client.ReadAsync(Arg.Any<CancellationToken>()).Returns(Running("27.2.0.9999999"));
+
+        var status = await service.GetStatusAsync();
+
+        Assert.Contains(status.Warnings, warning => warning.Contains("Reads haven't been tested"));
+        Assert.Contains(status.Warnings, warning => warning.Contains("Changes haven't been tested"));
+    }
+
+    [Fact]
+    public async Task Ignored_configuration_entries_are_reported_as_a_warning()
+    {
+        var service = new StatusService(_client, KnownGameVersions.Create([new KnownGameVersionSettings()]));
+        _client.ReadAsync(Arg.Any<CancellationToken>()).Returns(Running());
+
+        var status = await service.GetStatusAsync();
+
+        Assert.Contains(status.Warnings, warning => warning.StartsWith("KnownGameVersions entries ignored:") && warning.Contains("Version is required"));
+    }
+
     // The plugin's WriteGuard refuses during a match and when the game doesn't say whether there is one.
     [Theory]
     [InlineData(true, "A match is being played")]

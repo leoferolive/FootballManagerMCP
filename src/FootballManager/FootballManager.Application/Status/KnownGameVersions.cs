@@ -17,28 +17,39 @@ public sealed class KnownGameVersions
 
     private readonly Dictionary<string, KnownGameVersion> _byVersion;
 
-    private KnownGameVersions(Dictionary<string, KnownGameVersion> byVersion)
+    private KnownGameVersions(Dictionary<string, KnownGameVersion> byVersion, IReadOnlyList<string> problems)
     {
         _byVersion = byVersion;
+        Problems = problems;
     }
 
     /// <summary>Only the built-in table.</summary>
     public static KnownGameVersions BuiltIn { get; } = Create(null);
 
-    /// <summary>Every known build, the built-in ones first, in the order they were added.</summary>
+    /// <summary>Every known build, in no particular order.</summary>
     public IReadOnlyCollection<KnownGameVersion> All => _byVersion.Values;
 
     /// <summary>
-    /// The built-in table with the configured entries on top: a configured build already in the table replaces it, a
-    /// new one is added. A bad entry throws, listing every problem, so the API doesn't start with a table that
-    /// silently differs from what the user wrote (a typo would otherwise leave their build "unknown").
+    /// What was wrong with the configuration, one line each; the entries concerned were left out. Reported at startup
+    /// and by get_game_status, so the user hears about a typo instead of finding their build still "unknown".
     /// </summary>
-    /// <exception cref="InvalidOperationException">An entry has no version, repeats one, or claims writes tested without reads.</exception>
-    public static KnownGameVersions Create(IEnumerable<KnownGameVersionSettings>? configured)
+    public IReadOnlyList<string> Problems { get; }
+
+    /// <summary>
+    /// The built-in table with the configured entries on top: a configured build already in the table replaces it, a
+    /// new one is added. A bad entry (no version, whitespace in it, writes tested without reads, or a version listed
+    /// twice, which drops both as it's unclear which one was meant) is left out and reported in Problems. It never
+    /// throws: a typo in a settings file must not keep the API from starting.
+    /// </summary>
+    /// <param name="configured">The entries, in the order written.</param>
+    /// <param name="configurationProblems">Problems found while reading the section, before the entries existed.</param>
+    public static KnownGameVersions Create(
+        IEnumerable<KnownGameVersionSettings>? configured,
+        IEnumerable<string>? configurationProblems = null)
     {
         var byVersion = BuiltInEntries.ToDictionary(known => known.Version, StringComparer.Ordinal);
-        var problems = new List<string>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var problems = new List<string>(configurationProblems ?? []);
+        var candidates = new List<(string Label, string Version, KnownGameVersionSettings Entry)>();
         var position = 0;
 
         foreach (var entry in configured ?? [])
@@ -49,39 +60,39 @@ public sealed class KnownGameVersions
             if (string.IsNullOrEmpty(version))
             {
                 problems.Add($"{label}: Version is required.");
-                continue;
             }
-
-            if (version.Any(char.IsWhiteSpace))
+            else if (version.Any(char.IsWhiteSpace))
             {
                 problems.Add($"{label}: Version \"{version}\" must not contain whitespace.");
-                continue;
             }
-
-            if (!seen.Add(version))
-            {
-                problems.Add($"{label}: Version \"{version}\" is listed more than once.");
-                continue;
-            }
-
-            if (entry.WritesTested && !entry.ReadsTested)
+            else if (entry.WritesTested && !entry.ReadsTested)
             {
                 problems.Add($"{label}: Version \"{version}\" has WritesTested without ReadsTested.");
-                continue;
             }
+            else
+            {
+                candidates.Add((label, version, entry));
+            }
+        }
 
+        var repeated = candidates
+            .GroupBy(candidate => candidate.Version, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1)
+            .ToDictionary(group => group.Key, group => string.Join(", ", group.Select(candidate => candidate.Label)));
+
+        foreach (var (version, labels) in repeated)
+        {
+            problems.Add($"Version \"{version}\" is listed more than once ({labels}); all of them were ignored.");
+        }
+
+        foreach (var (_, version, entry) in candidates.Where(candidate => !repeated.ContainsKey(candidate.Version)))
+        {
             var note = string.IsNullOrWhiteSpace(entry.Note) ? DefaultConfiguredNote : entry.Note.Trim();
 
             byVersion[version] = new KnownGameVersion(version, entry.ReadsTested, entry.WritesTested, note);
         }
 
-        if (problems.Count > 0)
-        {
-            throw new InvalidOperationException(
-                $"Invalid KnownGameVersions configuration:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
-        }
-
-        return new KnownGameVersions(byVersion);
+        return new KnownGameVersions(byVersion, problems);
     }
 
     public KnownGameVersion? Find(string? version)

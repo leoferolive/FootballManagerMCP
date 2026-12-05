@@ -49,6 +49,12 @@ public class StatusService(IStatusGameClient gameClient, KnownGameVersions known
 
         var compatibility = CompatibilityOf(readings, warnings);
 
+        // A settings typo leaves the user's build unknown; saying so lets the model explain why.
+        if (knownVersions.Problems.Count > 0)
+        {
+            warnings.Add($"KnownGameVersions entries ignored: {string.Join(" ", knownVersions.Problems)}");
+        }
+
         if (readings.Unanswered.Count > 0)
         {
             warnings.Add($"The game didn't answer in time: {string.Join(", ", readings.Unanswered)}.");
@@ -112,6 +118,11 @@ public class StatusService(IStatusGameClient gameClient, KnownGameVersions known
                 GameVersionKnown = false,
                 Note = $"{version}: not tried yet."
             };
+        }
+
+        if (!known.ReadsTested)
+        {
+            warnings.Add("Reads haven't been tested on this game version: answers may be wrong.");
         }
 
         if (!known.WritesTested)
