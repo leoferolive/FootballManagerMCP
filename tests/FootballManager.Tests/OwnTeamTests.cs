@@ -160,7 +160,7 @@ public class OwnTeamTests
         var teams = new TeamsBridgeClient(
             _bridge, new GameVocabulary(_bridge), new DatabaseSearchBridgeClient(_bridge, new SearchedRecords()));
 
-        await teams.GetSeasonAsync(5);
+        await teams.GetSeasonAsync(5, []);
 
         // Only the one restore of the finally; nothing was lost before.
         Assert.Single(_game.Requests, IsRestore);
@@ -177,7 +177,7 @@ public class OwnTeamTests
             _bridge, new GameVocabulary(_bridge), new DatabaseSearchBridgeClient(_bridge, new SearchedRecords()));
         _game.FailRestoreOnly = true;
 
-        await Assert.ThrowsAsync<GameUnavailableException>(() => teams.GetSeasonAsync(5));
+        await Assert.ThrowsAsync<GameUnavailableException>(() => teams.GetSeasonAsync(5, []));
         Assert.True(_bridge.OwnTeamState.IsLost);
 
         _game.FailRestoreOnly = false;

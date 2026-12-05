@@ -47,6 +47,9 @@ public class Player
     /// <summary>Only filled when asked for.</summary>
     public PlayerSeasonStats? SeasonStats { get; set; }
 
+    /// <summary>The season's numbers in the stat groups asked for, with the minutes behind them. Null when asked for none.</summary>
+    public PlayerSeasonDetail? StatGroups { get; set; }
+
     /// <summary>Hidden. Only requested when the user agreed to see hidden data; null when the game masks it.</summary>
     public int? CurrentAbility { get; set; }
 

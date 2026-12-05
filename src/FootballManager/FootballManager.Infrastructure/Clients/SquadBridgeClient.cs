@@ -16,6 +16,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         IReadOnlyCollection<AttributeDefinition> attributes,
         bool includeAbility,
         bool includeStats,
+        IReadOnlyCollection<PlayerStatGroup> statGroups,
         CancellationToken cancellationToken = default)
     {
         var human = await bridge.GetRecordAsync<BridgeHumanDto>(
@@ -23,22 +24,32 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
         var statusKeys = vocabulary.StatusKeysAsync(cancellationToken);
         var squad = await bridge.GetSquadAsync<BridgePlayerDto>(
-            PlayerPaths(attributes, includeAbility, includeStats), cancellationToken);
+            PlayerPaths(attributes, includeAbility, includeStats, statGroups), cancellationToken);
+
+        var players = squad.Items
+            .Select(p => p.Values)
+            .ToList()
+            .BuildAdapter()
+            .AddParameters(MappingConfig.StatusKeysParameter, await statusKeys)
+            .AddParameters(MappingConfig.StatGroupsParameter, statGroups)
+            .AdaptToType<List<Player>>();
+
+        // The season's numbers are read as the base of the stat groups' rates; they only go out when asked for.
+        if (!includeStats)
+        {
+            players.ForEach(player => player.SeasonStats = null);
+        }
 
         return new Squad
         {
             TeamName = human.Values.TeamName ?? string.Empty,
-            Players = squad.Items
-                .Select(p => p.Values)
-                .ToList()
-                .BuildAdapter()
-                .AddParameters(MappingConfig.StatusKeysParameter, await statusKeys)
-                .AdaptToType<List<Player>>()
+            Players = players
         };
     }
 
     private static List<string> PlayerPaths(
-        IReadOnlyCollection<AttributeDefinition> attributes, bool includeAbility, bool includeStats)
+        IReadOnlyCollection<AttributeDefinition> attributes, bool includeAbility, bool includeStats,
+        IReadOnlyCollection<PlayerStatGroup> statGroups)
     {
         var paths = new List<string>(GameConstants.PlayerBasics) { GameConstants.TrialIsValid, GameConstants.TrialEndDate };
 
@@ -59,6 +70,9 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             paths.AddRange(GameConstants.PlayerSeasonStats);
         }
 
-        return paths;
+        paths.AddRange(PlayerStatConstants.PathsFor(statGroups));
+
+        // Season numbers and the stat groups share some paths (minutes, appearances, xG).
+        return paths.Distinct().ToList();
     }
 }
