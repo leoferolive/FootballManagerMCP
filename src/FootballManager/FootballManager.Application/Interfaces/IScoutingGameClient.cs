@@ -46,8 +46,9 @@ public interface IScoutingGameClient
 
     /// <summary>
     /// The first <paramref name="limit"/> results of the game's player search with only their season numbers for
-    /// <paramref name="groups"/> (and usage), read in pages: cheap enough to rank hundreds of players.
+    /// <paramref name="groups"/> (and usage), read in pages: cheap enough to rank hundreds of players. With
+    /// <paramref name="withGrade"/> the scout's grade comes too, for a ranking by grade.
     /// </summary>
     Task<ScoutedSearchScan> ScanSearchAsync(
-        IReadOnlyCollection<PlayerStatGroup> groups, int limit, CancellationToken cancellationToken = default);
+        IReadOnlyCollection<PlayerStatGroup> groups, int limit, bool withGrade = false, CancellationToken cancellationToken = default);
 }

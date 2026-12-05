@@ -190,10 +190,12 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
             if (scan)
             {
                 // Rank the search's results on their numbers alone, then read the best in full.
-                // Only what the ranking needs is read for the thousand: the usage and the sort's group.
+                // Only what the ranking needs is read for the thousand: the usage and the sort's group, or, with a cut
+                // and no sort, the scout's grade, so the best graded over the cut come back as the lists' order promises.
                 var found = await gameClient.ScanSearchAsync(
-                    sortKey?.Group is { } group ? [group] : [], scanLimit ?? DefaultScanLimit, cancellationToken);
-                var ranking = Rank(found.Rows, row => row.Detail, minMinutes, sortKey, ascending).ToList();
+                    sortKey?.Group is { } group ? [group] : [], scanLimit ?? DefaultScanLimit, withGrade: sortKey is null, cancellationToken);
+                var cut = Rank(found.Rows, row => row.Detail, minMinutes, sortKey, ascending);
+                var ranking = (sortKey is null ? cut.OrderByDescending(row => row.Grade ?? -1) : cut).ToList();
                 var best = ranking.Take(limit ?? DefaultSearchLimit).ToList();
                 scanned = found.Rows.Count;
                 matching = minMinutes is null ? null : ranking.Count;

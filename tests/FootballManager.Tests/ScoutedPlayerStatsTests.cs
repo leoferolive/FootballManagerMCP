@@ -330,7 +330,7 @@ public class ScoutedPlayerStatsTests
         ScoutedSearchRow Row(int position, int id, int? minutes, double? pressures) =>
             new(position, id, Player("x", minutes, pressures).StatGroups);
 
-        _game.ScanSearchAsync(Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _game.ScanSearchAsync(Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new ScoutedSearchScan
             {
                 Total = 4000,
@@ -344,7 +344,7 @@ public class ScoutedPlayerStatsTests
             ScoutingSource.Search, statGroups: ["pressing", "defending"], minMinutes: 900, sortBy: "pressing.pressuresAttemptedPer90", limit: 2)).Value;
 
         await _game.Received(1).ScanSearchAsync(
-            Arg.Is<IReadOnlyCollection<PlayerStatGroup>>(g => g.SequenceEqual(Pressing)), ScoutingService.DefaultScanLimit, Arg.Any<CancellationToken>());
+            Arg.Is<IReadOnlyCollection<PlayerStatGroup>>(g => g.SequenceEqual(Pressing)), ScoutingService.DefaultScanLimit, false, Arg.Any<CancellationToken>());
 
         // The scan reads only the sort's group; the display groups come with the full read of the best two (places 2 and 4).
         await _game.Received(1).GetPlayersAsync(
@@ -477,9 +477,34 @@ public class ScoutedPlayerStatsTests
 
         var list = (await Service().GetPlayersAsync(ScoutingSource.Search, sortBy: "pressing.pressuresAttemptedPer90", scanLimit: 1000)).Value;
 
-        await _game.Received(1).ScanSearchAsync(Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), 1000, Arg.Any<CancellationToken>());
+        await _game.Received(1).ScanSearchAsync(Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), 1000, false, Arg.Any<CancellationToken>());
         Assert.Equal(1, list.Moved);
         Assert.Equal(["b"], list.Players.Select(p => p.Name));
+    }
+
+    [Fact]
+    public async Task A_search_cut_by_minutes_alone_takes_the_best_graded_over_the_cut_not_the_first()
+    {
+        _game.ScanSearchAsync(default!, default, default, default).ReturnsForAnyArgs(new ScoutedSearchScan
+        {
+            Total = 3,
+            Rows =
+            [
+                new ScoutedSearchRow(0, 1, Player("a", 1000).StatGroups, Grade: 2),
+                new ScoutedSearchRow(1, 2, Player("b", 1000).StatGroups, Grade: 12),
+                new ScoutedSearchRow(2, 3, Player("c", 100).StatGroups, Grade: 20)
+            ]
+        });
+        Page(Player("b", 1000, id: 2, grade: 12));
+
+        var list = (await Service().GetPlayersAsync(ScoutingSource.Search, minMinutes: 900, limit: 1)).Value;
+
+        await _game.Received(1).ScanSearchAsync(Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<int>(), true, Arg.Any<CancellationToken>());
+        await _game.Received(1).GetPlayersAsync(
+            ScoutingSource.Search, null, Arg.Any<FocusPool>(), Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, null,
+            Arg.Any<ScoutedStatsRead>(), Arg.Is<IReadOnlyList<ScoutedPlace>>(p => p.SequenceEqual(new[] { new ScoutedPlace(1, 2) })), Arg.Any<CancellationToken>());
+        Assert.Equal(["b"], list.Players.Select(p => p.Name));
+        Assert.Equal(2, list.Matching);
     }
 
     [Fact]
@@ -527,6 +552,17 @@ public class ScoutedPlayerStatsTests
             [GameConstants.UniqueId, .. PlayerStatConstants.PathsFor(Pressing, withUsage: true)],
             plugin.LastProps);
         Assert.DoesNotContain(ScoutingConstants.Grade, plugin.LastProps!);
+    }
+
+    [Fact]
+    public async Task A_scan_for_a_grade_ranking_reads_the_grade_too()
+    {
+        var plugin = new FakeSearch(total: 20);
+
+        var scan = await Client(plugin).ScanSearchAsync([], 1000, withGrade: true);
+
+        Assert.Contains(ScoutingConstants.Grade, plugin.LastProps!);
+        Assert.Equal(7 % 5, scan.Rows[7].Grade);
     }
 
     [Fact]
@@ -729,7 +765,7 @@ public class ScoutedPlayerStatsTests
             return "{\"UniqueId\":" + id + ",\"Minutes\":{\"PropertyValue\":" + (1000 + 10 * k) + ",\"Count\":10}," +
                    "\"Appearances\":20,\"DistanceRan\":{\"PropertyValue\":" + (k + 100) + ",\"Count\":10}," +
                    "\"PossessionLost\":{\"PropertyValue\":50,\"Count\":10},\"PressuresAttempted\":{\"PropertyValue\":" + (k + 1) + ",\"Count\":10}," +
-                   "\"PressuresCompleted\":{\"PropertyValue\":1,\"Count\":10}}";
+                   "\"PressuresCompleted\":{\"PropertyValue\":1,\"Count\":10},\"ScoutRecommendationGrade\":" + (k % 5) + "}";
         }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

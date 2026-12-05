@@ -100,7 +100,8 @@ public static class ScoutingTools
         [Description("Leave out players with fewer season minutes than this (0-10000; they and players with no " +
                      "minutes at all are dropped). Adds each player's 'usage'. 900 is the usual floor for rates that mean " +
                      "something. 0 keeps players with 0 minutes, but not those the game has no " +
-                     "minutes for. On the search, the cut applies to its first scanLimit results; matching says how many passed.")]
+                     "minutes for. On the search, the cut applies to its first scanLimit results and the best graded over it come " +
+                     "back; matching says how many passed.")]
         int? minMinutes = null,
         [Description("Order by a stat, highest first, players without it last (untracked or under 90 minutes): " +
                      "'group.stat' like 'pressing.pressuresAttemptedPer90' or 'passing.progressivePassesPer90', or the stat " +

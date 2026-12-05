@@ -158,12 +158,17 @@ internal sealed class ScoutingBridgeClient(
     }
 
     public async Task<ScoutedSearchScan> ScanSearchAsync(
-        IReadOnlyCollection<PlayerStatGroup> groups, int limit, CancellationToken cancellationToken = default)
+        IReadOnlyCollection<PlayerStatGroup> groups, int limit, bool withGrade = false, CancellationToken cancellationToken = default)
     {
         await FinishSearchAsync(cancellationToken);
 
         var scan = new ScoutedSearchScan();
         var paths = new[] { GameConstants.UniqueId }.Concat(PlayerStatConstants.PathsFor(groups, withUsage: true)).ToList();
+
+        if (withGrade)
+        {
+            paths.Add(ScoutingConstants.Grade);
+        }
 
         while (scan.Rows.Count < limit)
         {
@@ -181,7 +186,8 @@ internal sealed class ScoutingBridgeClient(
             }
 
             scan.Rows.AddRange(page.Items.Select((player, index) =>
-                new ScoutedSearchRow(start + index, player.Values.Id ?? 0, PlayerStatGroupsMapper.Read(player.Values, groups, withUsage: true))));
+                new ScoutedSearchRow(
+                    start + index, player.Values.Id ?? 0, PlayerStatGroupsMapper.Read(player.Values, groups, withUsage: true), player.Values.Grade)));
 
             if (scan.Rows.Count >= scan.Total)
             {
