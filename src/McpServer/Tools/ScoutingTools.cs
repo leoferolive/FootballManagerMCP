@@ -25,12 +25,12 @@ public static class ScoutingTools
                  "earlier under an id it has since given a newer focus: its details and players are the removed one's " +
                  "until the game refreshes its list. Text is in the game's display language. Returns an error when the " +
                  "game isn't running or no save is loaded.")]
-    public static async Task<string> GetScouting(IHttpClientFactory httpFactory)
+    public static async Task<string> GetScouting(IHttpClientFactory httpFactory, CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
-        var response = await http.GetAsync("/api/v1/scouting");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync("/api/v1/scouting", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "get_scouted_players", Title = "Scouted players", ReadOnly = true, OpenWorld = false)]
@@ -79,7 +79,8 @@ public static class ScoutingTools
         bool includeReport = false,
         [Description("At most this many players (1-200). The search reads its first 50 by default (about a second " +
                      "per 30 players); the other lists are short and come whole unless this is set.")]
-        int? limit = null)
+        int? limit = null,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
@@ -91,8 +92,8 @@ public static class ScoutingTools
                     $"&includeReport={includeReport.ToString().ToLowerInvariant()}" +
                     (limit is { } max ? $"&limit={max}" : string.Empty);
 
-        var response = await http.GetAsync($"/api/v1/scouting/players?{query}");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync($"/api/v1/scouting/players?{query}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "run_player_search", Title = "Run player search", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -133,15 +134,16 @@ public static class ScoutingTools
         string? interestLevel = null,
         [Description("False (the default) only checks and plans. True runs the search, replacing the user's filters: " +
                      "only once the user has agreed.")]
-        bool apply = false)
+        bool apply = false,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PutAsJsonAsync(
             $"/api/v1/scouting/search?apply={apply.ToString().ToLowerInvariant()}",
-            new { quickFilters, minAge, maxAge, positions, positionFamiliarity, minScoutingGrade, interestType, interestLevel });
+            new { quickFilters, minAge, maxAge, positions, positionFamiliarity, minScoutingGrade, interestType, interestLevel }, cancellationToken);
 
-        return await response.ReadContentOrError();
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "create_recruitment_focus", Title = "Create recruitment focus", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
@@ -175,15 +177,16 @@ public static class ScoutingTools
         [Description("The potential ability stars a player needs, on the same scale; the game's default otherwise.")]
         int? minPotentialStars = null,
         [Description("False (the default) only checks and plans. True creates the focus: only once the user has agreed.")]
-        bool apply = false)
+        bool apply = false,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
             $"/api/v1/scouting/focuses?apply={apply.ToString().ToLowerInvariant()}",
-            new { name, areas, positions, minAge, maxAge, minAbilityStars, minPotentialStars });
+            new { name, areas, positions, minAge, maxAge, minAbilityStars, minPotentialStars }, cancellationToken);
 
-        return await response.ReadContentOrError();
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "remove_recruitment_focus", Title = "Remove recruitment focus", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -195,12 +198,13 @@ public static class ScoutingTools
         [Description("The focus's id, from get_scouting.")]
         int focusId,
         [Description("False (the default) only checks. True removes the focus: only once the user has agreed.")]
-        bool apply = false)
+        bool apply = false,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
-        var response = await http.DeleteAsync($"/api/v1/scouting/focuses/{focusId}?apply={apply.ToString().ToLowerInvariant()}");
-        return await response.ReadContentOrError();
+        var response = await http.DeleteAsync($"/api/v1/scouting/focuses/{focusId}?apply={apply.ToString().ToLowerInvariant()}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "scout_player", Title = "Scout player", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
@@ -227,15 +231,16 @@ public static class ScoutingTools
                      "OneMatch, TwoMatches, ThreeMatches or FourMatches.")]
         string duration = "UntilFullKnowledge",
         [Description("False (the default) only checks. True sends the scout: only once the user has agreed.")]
-        bool apply = false)
+        bool apply = false,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
             $"/api/v1/scouting/players/{playerId}/scout?apply={apply.ToString().ToLowerInvariant()}",
-            new { scout, duration });
+            new { scout, duration }, cancellationToken);
 
-        return await response.ReadContentOrError();
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "scout_team", Title = "Scout team", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
@@ -267,15 +272,16 @@ public static class ScoutingTools
         [Description("False (the default) only checks. True sends the scouts: only once the user has agreed.")]
         bool apply = false,
         [Description("Needed with apply=true: the number of players the dry run listed (its count), as the user agreed to it.")]
-        int? expectedPlayers = null)
+        int? expectedPlayers = null,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
             $"/api/v1/scouting/teams/{teamId}/scout?apply={apply.ToString().ToLowerInvariant()}",
-            new { scout, duration, expectedPlayers });
+            new { scout, duration, expectedPlayers }, cancellationToken);
 
-        return await response.ReadContentOrError();
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "shortlist_player", Title = "Shortlist player", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -298,16 +304,17 @@ public static class ScoutingTools
         [Description("When adding, how long he stays: Indefinitely (the default), OneMonth, ThreeMonths, SixMonths or OneYear.")]
         string duration = "Indefinitely",
         [Description("False (the default) only checks. True changes the shortlist: only once the user has agreed.")]
-        bool apply = false)
+        bool apply = false,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
         var path = $"/api/v1/scouting/players/{playerId}/shortlist?apply={apply.ToString().ToLowerInvariant()}";
 
         var response = remove
-            ? await http.DeleteAsync(path)
-            : await http.PostAsJsonAsync(path, new { shortlist, duration });
+            ? await http.DeleteAsync(path, cancellationToken)
+            : await http.PostAsJsonAsync(path, new { shortlist, duration }, cancellationToken);
 
-        return await response.ReadContentOrError();
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "create_shortlist", Title = "Create shortlist", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
@@ -323,14 +330,15 @@ public static class ScoutingTools
         [Description("The new shortlist's name.")]
         string name,
         [Description("False (the default) only checks. True makes the shortlist: only once the user has agreed.")]
-        bool apply = false)
+        bool apply = false,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
             $"/api/v1/scouting/shortlists?apply={apply.ToString().ToLowerInvariant()}",
-            new { name });
+            new { name }, cancellationToken);
 
-        return await response.ReadContentOrError();
+        return await response.ReadContentOrError(cancellationToken);
     }
 }

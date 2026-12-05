@@ -27,12 +27,12 @@ public static class TacticsTools
                  "Settings, roles and recommendedStyles come with keys (the game's English identifiers, as set_tactic " +
                  "takes them) beside the game's labels, which are in its display language. Returns an error when the game " +
                  "isn't running or no save is loaded.")]
-    public static async Task<string> GetTactics(IHttpClientFactory httpFactory)
+    public static async Task<string> GetTactics(IHttpClientFactory httpFactory, CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
-        var response = await http.GetAsync("/api/v1/tactics");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync("/api/v1/tactics", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "get_role_fit", Title = "Role fit", ReadOnly = true, OpenWorld = false)]
@@ -49,7 +49,8 @@ public static class TacticsTools
         [Description("True for the in-possession roles, false for the out-of-possession ones.")]
         bool inPossession = true,
         [Description("How many players to list per role, best first (1-40).")]
-        int top = 5)
+        int top = 5,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
@@ -57,8 +58,8 @@ public static class TacticsTools
                     $"&inPossession={inPossession.ToString().ToLowerInvariant()}" +
                     $"&top={top}";
 
-        var response = await http.GetAsync($"/api/v1/tactics/role-fit?{query}");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync($"/api/v1/tactics/role-fit?{query}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "get_tactic_options", Title = "Tactic options", ReadOnly = true, OpenWorld = false)]
@@ -71,12 +72,12 @@ public static class TacticsTools
                  "5-2-3): go by the label. Which roles a position offers, and who suits them, comes from " +
                  "get_role_fit. Returns an error when the game isn't running, or until the tactics screen has been " +
                  "opened once in the game session.")]
-    public static async Task<string> GetTacticOptions(IHttpClientFactory httpFactory)
+    public static async Task<string> GetTacticOptions(IHttpClientFactory httpFactory, CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
-        var response = await http.GetAsync("/api/v1/tactics/options");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync("/api/v1/tactics/options", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "set_tactic", Title = "Set tactic", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -122,14 +123,15 @@ public static class TacticsTools
         List<int>? bench = null,
         [Description("False (the default) only checks and plans. True writes to the game: only once the user has " +
                      "agreed to the plan.")]
-        bool apply = false)
+        bool apply = false,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var response = await http.PostAsJsonAsync(
             $"/api/v1/tactics?apply={apply.ToString().ToLowerInvariant()}",
-            new { slot, style, mentality, teamInstructions, formation, lineup, bench });
+            new { slot, style, mentality, teamInstructions, formation, lineup, bench }, cancellationToken);
 
-        return await response.ReadContentOrError();
+        return await response.ReadContentOrError(cancellationToken);
     }
 }
