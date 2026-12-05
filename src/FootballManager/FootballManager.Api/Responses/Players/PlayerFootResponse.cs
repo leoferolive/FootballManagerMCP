@@ -4,8 +4,10 @@ namespace FootballManager.Api.Responses.Players;
 
 public class PlayerFootResponse
 {
-    /// <summary>LeftOnly, Left, RightOnly, Right or Either, whatever the game's language.</summary>
-    public PreferredFoot Preferred { get; set; }
+    /// <summary>
+    /// LeftOnly, Left, RightOnly, Right or Either, whatever the game's language; left out when the game gives none.
+    /// </summary>
+    public PreferredFoot? Preferred { get; set; }
 
     /// <summary>The game's name for it, in its display language.</summary>
     public string? Label { get; set; }

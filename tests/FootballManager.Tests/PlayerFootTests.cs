@@ -87,11 +87,48 @@ public class PlayerFootTests
     [InlineData(null)]
     [InlineData(5)]
     [InlineData(-1)]
-    public void A_player_read_without_a_preferred_foot_has_no_foot(int? value)
+    public void A_player_read_without_a_valid_preferred_foot_keeps_the_strengths_only(int? value)
     {
         var player = new BridgePlayerDto { Id = 1, Name = "Fixture", PreferredFoot = value, LeftFoot = 20, RightFoot = 8 }.Adapt<Player>(_config);
 
+        Assert.Null(player.Foot!.Preferred);
+        Assert.Equal(20, player.Foot.Left);
+        Assert.Null(player.Adapt<PlayerResponse>(_config).Foot!.Preferred);
+    }
+
+    [Theory]
+    [InlineData(1, 8, 20)]
+    [InlineData(0, 5, 20)]
+    [InlineData(3, 20, 8)]
+    [InlineData(2, 20, 5)]
+    public void A_preferred_foot_the_strengths_contradict_is_left_out_but_the_rest_stays(int value, int left, int right)
+    {
+        var player = new BridgePlayerDto { Id = 1, Name = "Fixture", PreferredFoot = value, PreferredFootLabel = "Esquerdo", LeftFoot = left, RightFoot = right }
+            .Adapt<Player>(_config);
+
+        Assert.Null(player.Foot!.Preferred);
+        Assert.Equal("Esquerdo", player.Foot.Label);
+        Assert.Equal(left, player.Foot.Left);
+        Assert.Equal(right, player.Foot.Right);
+    }
+
+    [Fact]
+    public void A_masked_label_and_strengths_leave_only_the_preferred_foot()
+    {
+        var player = new BridgePlayerDto { Id = 1, Name = "Fixture", PreferredFoot = 3, PreferredFootLabel = "-", LeftFoot = 0, RightFoot = 0 }
+            .Adapt<Player>(_config);
+
+        Assert.Equal(PreferredFoot.Right, player.Foot!.Preferred);
+        Assert.Null(player.Foot.Label);
+        Assert.Null(player.Foot.Left);
+        Assert.Null(player.Foot.Right);
+    }
+
+    [Fact]
+    public void Nothing_known_of_the_foot_leaves_it_out()
+    {
+        var player = new BridgePlayerDto { Id = 1, Name = "Fixture", PreferredFootLabel = "-", LeftFoot = 0, RightFoot = 0 }.Adapt<Player>(_config);
+
         Assert.Null(player.Foot);
-        Assert.Null(player.Adapt<PlayerResponse>(_config).Foot);
     }
 }

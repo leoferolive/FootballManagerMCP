@@ -3,7 +3,8 @@ namespace FootballManager.Domain.Players;
 /// <summary>A player's footedness: the foot he favours and how well he uses each, as the user's club knows it.</summary>
 public class PlayerFoot
 {
-    public PreferredFoot Preferred { get; set; }
+    /// <summary>Null when the game gives none, or when it contradicts the strengths (see the mapping).</summary>
+    public PreferredFoot? Preferred { get; set; }
 
     /// <summary>As the game names it, in its display language, e.g. "Só Esquerdo".</summary>
     public string? Label { get; set; }

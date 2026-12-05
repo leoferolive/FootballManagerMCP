@@ -24,6 +24,8 @@ using FootballManager.Infrastructure.Dtos.Tactics.Editing;
 using FootballManager.Infrastructure.Dtos.Tactics.Effectiveness;
 using FootballManager.Infrastructure.Dtos.Training;
 using Mapster;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FootballManager.Infrastructure.Mappings;
 
@@ -42,6 +44,9 @@ public class MappingConfig
     public const string IsHomeParameter = "isHome";
 
     private const string UnknownAmount = "-";
+
+    /// <summary>Where the mappings report what looks wrong in the game's data; set once the host has its logging.</summary>
+    public static ILogger Log { get; set; } = NullLogger.Instance;
 
     // What the game sends for a player it has never scouted: 30000 days since (about 82 years), a report dated 1900.
     private const int NeverScoutedDays = 30000;
@@ -170,21 +175,46 @@ public class MappingConfig
             .Map(dest => dest.CanEdit, src => src.CanEdit == true);
     }
 
-    // The game's footedness record. The preferred foot is 0-4 (anything else, or no answer, is no foot); each foot's
-    // strength is 1-20 and the game sends 0 for a strength it masks, so that reads as unknown rather than as a weak foot.
+    // The game's footedness record. The preferred foot is 0-4 and the strengths are 1-20; the game sends 0 for a strength
+    // it masks and "-" for a label it masks, which read as unknown rather than as a weak foot or a name. The order of
+    // the five values was inferred from their labels, so a preferred foot whose own strengths contradict it (a left-footed
+    // player whose right foot is the stronger) is left out with a warning, rather than mislead if a patch reorders them.
     private static PlayerFoot? Foot(int? preferred, string? label, int? left, int? right)
     {
-        if (preferred is not { } value || !Enum.IsDefined(typeof(PreferredFoot), value))
+        PreferredFoot? foot = preferred is { } value && Enum.IsDefined(typeof(PreferredFoot), value) ? (PreferredFoot)value : null;
+        var leftStrength = left > 0 ? left : null;
+        var rightStrength = right > 0 ? right : null;
+        var name = Text(label) is { } text && !text.StartsWith(UnknownAmount, StringComparison.Ordinal) ? text : null;
+
+        if (foot is { } known && Contradicts(known, leftStrength, rightStrength))
+        {
+            Log.LogWarning(
+                "Footedness.PreferredFoot {Value} ({Label}) contradicts the strengths (left {Left}, right {Right}); " +
+                "the game's values may have been reordered, so the preferred foot is left out",
+                preferred, name, leftStrength, rightStrength);
+            foot = null;
+        }
+
+        if (foot is null && name is null && leftStrength is null && rightStrength is null)
         {
             return null;
         }
 
-        return new PlayerFoot
+        return new PlayerFoot { Preferred = foot, Label = name, Left = leftStrength, Right = rightStrength };
+    }
+
+    private static bool Contradicts(PreferredFoot foot, int? left, int? right)
+    {
+        if (left is not { } leftValue || right is not { } rightValue)
         {
-            Preferred = (PreferredFoot)value,
-            Label = Text(label),
-            Left = left > 0 ? left : null,
-            Right = right > 0 ? right : null
+            return false;
+        }
+
+        return foot switch
+        {
+            PreferredFoot.LeftOnly or PreferredFoot.Left => leftValue < rightValue,
+            PreferredFoot.RightOnly or PreferredFoot.Right => rightValue < leftValue,
+            _ => false
         };
     }
 

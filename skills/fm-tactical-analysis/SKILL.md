@@ -73,12 +73,13 @@ passes, chances created, xA) and ask the user what they see in him.
 
 **Preferred foot**
 - `foot` in `get_squad`, in `get_team`'s squad, in `get_scouted_players` and in `get_competition_stats` gives
-  `preferred` (`LeftOnly`, `Left`, `RightOnly`, `Right`, `Either`) and `left`/`right`, how well he uses each foot (1-20;
-  left out when the game doesn't tell, and `foot` itself is left out when unknown). Use it for the side and the
-  shape of a role: an inverted winger or inverted full-back or wing-back is usually one whose stronger foot is the
-  opposite one (a right-footed player on the left), a classic winger or full-back plays on his own side so he
-  crosses with his stronger foot, and a left-footed centre-back on the left of a back line helps build-up. Back this
-  up with the position and the role, never with the foot alone.
+  `preferred` (`LeftOnly`, `Left`, `RightOnly`, `Right`, `Either`) and `left`/`right`, how well he uses each foot (1-20).
+  What the game doesn't tell is left out, and `foot` itself is left out when nothing is known.
+- A wide player who cuts inside (inverted winger, inside forward) usually has his stronger foot opposite to his side;
+  a classic winger or a full-back/wing-back who overlaps and crosses wants it on his side; a full-back who tucks
+  inside needs no particular foot. `Either`, or a weak foot of about 14+, works on both sides. A left-footed
+  centre-back on the left of a back line helps build-up. Back it up with the position and the role, never with the
+  foot alone.
 
 **Keys, labels and position codes**
 - Settings and roles come as keys, the game's English identifiers whatever language it runs in (`CentreForward`,
