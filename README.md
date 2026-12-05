@@ -605,6 +605,10 @@ pull request: o CI (a compilação e os testes) precisa passar, e um mantenedor 
 
 - Rode `dotnet test tests/FootballManager.Tests` antes de abrir um, e adicione testes para a lógica que roda sem o
   jogo.
+- Uma mudança nos parâmetros, descrições ou anotações de uma ferramenta MCP muda o `tools/list`, e o teste de
+  snapshot (`McpProtocolSnapshotTests`) falha de propósito. Regenere a fixture com `MCPFM_UPDATE_SNAPSHOTS=1 dotnet
+  test tests/FootballManager.Tests`, revise o diff de `tests/FootballManager.Tests/Fixtures/tools-list.json` e inclua-o
+  no pull request.
 - Uma mudança no plugin, ou em como uma ferramenta chega ao jogo, só pode ser verificada dentro do jogo: diga no pull
   request o que você testou, e em qual versão do jogo.
 - Siga o código ao redor: Mapster para todo mapeamento, um tipo por arquivo, chaves em todo `if`, e comentários que

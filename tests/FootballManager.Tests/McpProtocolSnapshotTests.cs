@@ -122,9 +122,12 @@ public class McpProtocolSnapshotTests
 
         public static McpStdioProcess Start()
         {
-            var exe = Path.Combine(AppContext.BaseDirectory, "McpServer", OperatingSystem.IsWindows() ? "McpServer.exe" : "McpServer");
-            var info = new ProcessStartInfo(exe)
+            // Run the framework-dependent dll through the dotnet host rather than the apphost, so the test does not depend
+            // on the platform's apphost name or on the executable bit surviving the copy into the test output.
+            var dll = Path.Combine(AppContext.BaseDirectory, "McpServer", "McpServer.dll");
+            var info = new ProcessStartInfo(DotnetHost())
             {
+                ArgumentList = { dll },
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -132,6 +135,19 @@ public class McpProtocolSnapshotTests
                 StandardOutputEncoding = Encoding.UTF8,
             };
             return new McpStdioProcess(Process.Start(info)!);
+        }
+
+        private static string DotnetHost()
+        {
+            // The dotnet CLI exports DOTNET_HOST_PATH to the processes it starts, including the test host.
+            var host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
+            if (!string.IsNullOrEmpty(host) && File.Exists(host))
+            {
+                return host;
+            }
+
+            var current = Environment.ProcessPath;
+            return current is not null && Path.GetFileNameWithoutExtension(current) == "dotnet" ? current : "dotnet";
         }
 
         public async Task NotifyAsync(string method)
