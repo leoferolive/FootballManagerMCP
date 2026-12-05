@@ -413,10 +413,12 @@ depois da tela de carregamento.
 
 **Como o cliente MCP mostra os erros**
 Toda falha da API (parâmetro inválido, partida inexistente, jogo fechado, API parada, erro interno) chega ao cliente como
-resultado com `isError: true` e uma mensagem curta, por exemplo `Invalid parameters - position: Unknown position 'XX'...`
-ou `No match was played on 1900-01-01. Use a date listed by get_matches.`. Se uma chamada passar de 3 minutos, a
-mensagem avisa que uma escrita pode ter sido aplicada em parte: confira o estado com `get_tactics` ou `get_training`
-antes de repetir.
+resultado com `isError: true` e uma mensagem curta. O SDK acrescenta o prefixo `An error occurred invoking '<tool>': `,
+então o cliente vê, por exemplo, `An error occurred invoking 'get_role_fit': Invalid parameters - position: Unknown
+position 'XX'...` ou `An error occurred invoking 'get_match': No match was played on 1900-01-01. Use a date listed by
+get_matches.`. Se uma chamada passar de 3 minutos, ou a API cair no meio de uma escrita, a mensagem avisa que a escrita
+pode ter sido aplicada em parte: confira o estado com `get_tactics`, `get_training` ou `get_scouting` (depois de
+escritas longas de olheiros) antes de repetir.
 
 **Uma alteração é recusada: "A match is being played"**
 Espere a partida terminar. As alterações são bloqueadas durante as partidas de propósito.

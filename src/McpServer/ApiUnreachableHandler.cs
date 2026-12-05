@@ -29,10 +29,15 @@ public sealed class ApiUnreachableHandler : DelegatingHandler
         }
         catch (HttpRequestException exception)
         {
+            // A write can fail half way (the connection drops after some steps), so say so before a retry.
+            var writeWarning = request.Method == HttpMethod.Get
+                ? ""
+                : " If this was a write, the game may have applied part of it: read the current state before repeating it.";
+
             return Problem(request, HttpStatusCode.ServiceUnavailable,
                 $"The Football Manager API isn't answering on {request.RequestUri?.GetLeftPart(UriPartial.Authority)}.",
                 "Start it (docker compose up -d in the repository, or dotnet run --project " +
-                "src/FootballManager/FootballManager.Api), then try again. " + exception.Message);
+                "src/FootballManager/FootballManager.Api), then try again. " + exception.Message + writeWarning);
         }
         catch (OperationCanceledException)
         {

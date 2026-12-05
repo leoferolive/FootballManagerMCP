@@ -12,6 +12,10 @@ public static class ProblemFormatter
 {
     private const int MaxTextLength = 500;
 
+    // A bare 404 means the route doesn't exist: an API older than this MCP server answers like that.
+    private const string NoDetailNotFound = "The API answered 404 NotFound with no detail. The API may be older than " +
+                                            "this MCP server (a route is missing): update and restart it.";
+
     public static string Describe(HttpStatusCode statusCode, string? content)
     {
         var problem = ParseProblem(content);
@@ -24,7 +28,7 @@ public static class ProblemFormatter
         return statusCode switch
         {
             HttpStatusCode.BadRequest => DescribeBadRequest(problem),
-            HttpStatusCode.NotFound => problem.Detail ?? "Not found; the API gave no further detail.",
+            HttpStatusCode.NotFound => problem.Detail ?? NoDetailNotFound,
             HttpStatusCode.InternalServerError => DescribeServerError(problem),
             _ => Join(problem.Title, problem.Detail) ?? $"The API answered {(int)statusCode} {statusCode}."
         };
@@ -52,13 +56,15 @@ public static class ProblemFormatter
 
         if (string.IsNullOrWhiteSpace(content))
         {
-            return $"{prefix} with no detail.";
+            return statusCode == HttpStatusCode.NotFound ? NoDetailNotFound : $"{prefix} with no detail.";
         }
 
         var text = content.Trim();
         if (text.Length > MaxTextLength)
         {
-            text = text[..MaxTextLength] + "...";
+            // Don't cut a surrogate pair (an emoji, say) in half.
+            var length = char.IsHighSurrogate(text[MaxTextLength - 1]) ? MaxTextLength - 1 : MaxTextLength;
+            text = text[..length] + "...";
         }
 
         return $"{prefix}: {text}";

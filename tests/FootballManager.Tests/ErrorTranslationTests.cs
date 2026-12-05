@@ -148,4 +148,35 @@ public class ErrorTranslationTests
         Assert.Contains("didn't answer within 3 minutes", message);
         Assert.Contains("get_tactics", message);
     }
+
+    [Fact]
+    public async Task A_long_text_body_is_not_cut_in_the_middle_of_a_surrogate_pair()
+    {
+        // The emoji's high surrogate lands on the last kept character.
+        var body = new string('x', 499) + "😀" + new string('y', 100);
+
+        var message = await ErrorOf(Respond(HttpStatusCode.BadGateway, body, "text/plain"));
+
+        Assert.DoesNotContain(message, char.IsHighSurrogate);
+        Assert.EndsWith("x...", message);
+    }
+
+    [Fact]
+    public async Task A_bare_404_hints_that_the_API_may_be_older_than_the_MCP_server()
+    {
+        var message = await ErrorOf(Respond(HttpStatusCode.NotFound));
+
+        Assert.Contains("older than this MCP server", message);
+    }
+
+    [Fact]
+    public async Task A_refused_write_warns_that_it_may_have_been_applied_in_part()
+    {
+        using var invoker = new HttpMessageInvoker(new ApiUnreachableHandler { InnerHandler = new RefusingHandler() });
+        using var write = await invoker.SendAsync(new HttpRequestMessage(HttpMethod.Post, "http://localhost:5120/api/v1/tactics"), CancellationToken.None);
+        using var read = await invoker.SendAsync(new HttpRequestMessage(HttpMethod.Get, "http://localhost:5120/api/v1/tactics"), CancellationToken.None);
+
+        Assert.Contains("applied part of it", await ErrorOf(write));
+        Assert.DoesNotContain("applied part of it", await ErrorOf(read));
+    }
 }
