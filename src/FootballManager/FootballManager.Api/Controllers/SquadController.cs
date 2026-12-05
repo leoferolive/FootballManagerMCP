@@ -19,7 +19,7 @@ public class SquadController(ISquadService squadService) : ControllerBase
     /// <param name="includeHidden">Add hidden attributes and current/potential ability (masked without the In-Game Editor).</param>
     /// <param name="includeStats">Add each player's numbers this season (goals, xG, key passes, ...).</param>
     [HttpGet]
-    public async Task<Results<Ok<SquadResponse>, BadRequest, NotFound, ProblemHttpResult>> GetAsync(
+    public async Task<Results<Ok<SquadResponse>, ProblemHttpResult>> GetAsync(
         [FromQuery] bool includeAttributes = false,
         [FromQuery] bool includeHidden = false,
         [FromQuery] bool includeStats = false,

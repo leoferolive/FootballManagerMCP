@@ -9,7 +9,8 @@ public static class SquadTools
     [McpServerTool(Name = "get_squad", Title = "Squad", ReadOnly = true, OpenWorld = false)]
     [Description("Get the user's first-team squad from their running Football Manager 27 save, read live from the game. " +
                  "For each player: FM id, name, age, positions (the game's label) with positionCodes (every position as FM's " +
-                 "English codes: GK, DL, WBL, DM, AMC, ST, ...), best role, personality, morale, condition (%, absent " +
+                 "English codes: GK, DL, WBL, DM, AMC, ST, ...), his preferred foot (foot: LeftOnly, Left, RightOnly, Right or " +
+                 "Either, with the game's label and how well he uses each foot, 1-20), best role, personality, morale, condition (%, absent " +
                  "while injured), match sharpness (%), injury status, average rating this season, and the statuses the " +
                  "game shows for them (its status icons), each with the game's English key, label and details: " +
                  "injuries and fitness tests, TransferListed, PlayerWaitingOnPromiseForHappiness (with the promise), " +

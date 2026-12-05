@@ -21,7 +21,7 @@ public class ScoutingController(
     /// judging ability and potential, and every recruitment focus with its brief and how many players it has found.
     /// </summary>
     [HttpGet]
-    public async Task<Results<Ok<ScoutingOverviewResponse>, BadRequest, NotFound, ProblemHttpResult>> GetAsync(
+    public async Task<Results<Ok<ScoutingOverviewResponse>, ProblemHttpResult>> GetAsync(
         CancellationToken cancellationToken = default)
     {
         var result = await scoutingService.GetOverviewAsync(cancellationToken);
@@ -37,7 +37,7 @@ public class ScoutingController(
     /// <param name="includeReport">Add each player's latest scout report: pros, cons, fee, wage demands and interest.</param>
     /// <param name="limit">At most this many players (1-200); the search reads 50 by default, in its own order.</param>
     [HttpGet("players")]
-    public async Task<Results<Ok<ScoutedPlayerListResponse>, BadRequest, NotFound, ProblemHttpResult>> GetPlayersAsync(
+    public async Task<Results<Ok<ScoutedPlayerListResponse>, ProblemHttpResult>> GetPlayersAsync(
         [FromQuery] ScoutingSource source = ScoutingSource.Recommendations,
         [FromQuery] int? focusId = null,
         [FromQuery] FocusPool pool = FocusPool.Recommended,
@@ -59,7 +59,7 @@ public class ScoutingController(
     /// holds now; writes only with apply=true. The results are then read with source=Search.
     /// </summary>
     [HttpPut("search")]
-    public async Task<Results<Ok<PlayerSearchChangeResponse>, BadRequest, NotFound, ProblemHttpResult>> RunSearchAsync(
+    public async Task<Results<Ok<PlayerSearchChangeResponse>, ProblemHttpResult>> RunSearchAsync(
         [FromBody] RunPlayerSearchRequest request,
         [FromQuery] bool apply = false,
         CancellationToken cancellationToken = default)
@@ -73,7 +73,7 @@ public class ScoutingController(
     /// ability and potential stars. Checks everything against the game first; writes only with apply=true.
     /// </summary>
     [HttpPost("focuses")]
-    public async Task<Results<Ok<FocusCreationResponse>, BadRequest, NotFound, ProblemHttpResult>> CreateFocusAsync(
+    public async Task<Results<Ok<FocusCreationResponse>, ProblemHttpResult>> CreateFocusAsync(
         [FromBody] CreateFocusRequest request,
         [FromQuery] bool apply = false,
         CancellationToken cancellationToken = default)
@@ -84,7 +84,7 @@ public class ScoutingController(
 
     /// <summary>Removes a recruitment focus; only with apply=true.</summary>
     [HttpDelete("focuses/{focusId:int}")]
-    public async Task<Results<Ok<FocusRemovalResponse>, BadRequest, NotFound, ProblemHttpResult>> RemoveFocusAsync(
+    public async Task<Results<Ok<FocusRemovalResponse>, ProblemHttpResult>> RemoveFocusAsync(
         int focusId,
         [FromQuery] bool apply = false,
         CancellationToken cancellationToken = default)
@@ -98,7 +98,7 @@ public class ScoutingController(
     /// game; only with apply=true.
     /// </summary>
     [HttpPost("players/{playerId:int}/scout")]
-    public async Task<Results<Ok<PlayerScoutingChangeResponse>, BadRequest, NotFound, ProblemHttpResult>> ScoutPlayerAsync(
+    public async Task<Results<Ok<PlayerScoutingChangeResponse>, ProblemHttpResult>> ScoutPlayerAsync(
         int playerId,
         [FromBody] ScoutPlayerRequest request,
         [FromQuery] bool apply = false,
@@ -113,7 +113,7 @@ public class ScoutingController(
     /// each player's menu in the game; only with apply=true and the dry run's count of players (expectedPlayers).
     /// </summary>
     [HttpPost("teams/{teamId:int}/scout")]
-    public async Task<Results<Ok<TeamScoutingChangeResponse>, BadRequest, NotFound, ProblemHttpResult>> ScoutTeamAsync(
+    public async Task<Results<Ok<TeamScoutingChangeResponse>, ProblemHttpResult>> ScoutTeamAsync(
         int teamId,
         [FromBody] ScoutTeamRequest request,
         [FromQuery] bool apply = false,
@@ -125,7 +125,7 @@ public class ScoutingController(
 
     /// <summary>Makes a new shortlist by name; only with apply=true.</summary>
     [HttpPost("shortlists")]
-    public async Task<Results<Ok<ShortlistCreationResponse>, BadRequest, NotFound, ProblemHttpResult>> CreateShortlistAsync(
+    public async Task<Results<Ok<ShortlistCreationResponse>, ProblemHttpResult>> CreateShortlistAsync(
         [FromBody] CreateShortlistRequest request,
         [FromQuery] bool apply = false,
         CancellationToken cancellationToken = default)
@@ -139,7 +139,7 @@ public class ScoutingController(
     /// shortlists; only with apply=true.
     /// </summary>
     [HttpPost("players/{playerId:int}/shortlist")]
-    public async Task<Results<Ok<PlayerScoutingChangeResponse>, BadRequest, NotFound, ProblemHttpResult>> ShortlistPlayerAsync(
+    public async Task<Results<Ok<PlayerScoutingChangeResponse>, ProblemHttpResult>> ShortlistPlayerAsync(
         int playerId,
         [FromBody] ShortlistPlayerRequest request,
         [FromQuery] bool apply = false,
@@ -151,7 +151,7 @@ public class ScoutingController(
 
     /// <summary>Takes a player off the shortlist; only with apply=true.</summary>
     [HttpDelete("players/{playerId:int}/shortlist")]
-    public async Task<Results<Ok<PlayerScoutingChangeResponse>, BadRequest, NotFound, ProblemHttpResult>> UnshortlistPlayerAsync(
+    public async Task<Results<Ok<PlayerScoutingChangeResponse>, ProblemHttpResult>> UnshortlistPlayerAsync(
         int playerId,
         [FromQuery] bool apply = false,
         CancellationToken cancellationToken = default)

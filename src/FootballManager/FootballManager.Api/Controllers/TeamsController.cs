@@ -20,7 +20,7 @@ public class TeamsController(ITeamsService teamsService) : ControllerBase
     /// </summary>
     /// <param name="team">The team's name as the game writes it (any case, accents optional), or its FM id.</param>
     [HttpGet("{team}")]
-    public async Task<Results<Ok<TeamReportResponse>, BadRequest, NotFound, ProblemHttpResult>> GetAsync(
+    public async Task<Results<Ok<TeamReportResponse>, ProblemHttpResult>> GetAsync(
         string team,
         CancellationToken cancellationToken = default)
     {
