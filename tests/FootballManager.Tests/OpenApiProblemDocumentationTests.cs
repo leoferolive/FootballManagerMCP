@@ -7,9 +7,7 @@ namespace FootballManager.Tests;
 
 /// <summary>
 /// The error answers are ProblemDetails bodies, so the OpenAPI doc says so instead of listing empty 400/404 responses.
-/// Same collection as the other API host tests: the API's request gate is static and shared.
 /// </summary>
-[Collection(GameGateCollection.Name)]
 public sealed class OpenApiProblemDocumentationTests : IClassFixture<ApiWithSwaggerFactory>
 {
     private readonly ApiWithSwaggerFactory _api;
