@@ -20,7 +20,6 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
       - InfrastructureSettings__GameBridgeBaseUrl=http://host.docker.internal:5121
       - InfrastructureSettings__GameBridgeHostHeader=localhost:5121
       - Seq__ServerUrl=http://seq:80
