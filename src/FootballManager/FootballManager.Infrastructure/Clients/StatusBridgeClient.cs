@@ -14,7 +14,7 @@ namespace FootballManager.Infrastructure.Clients;
 // Reads where the game stands from the plugin's /status, /session and a few /get paths. Every read is independent and
 // short: a closed game, a plugin that doesn't answer or a game too busy to answer (a processing Continue keeps its
 // main thread) leave that part out instead of failing the whole status. It uses the plugin's HTTP client directly
-// because /status is text, not JSON, and because the other clients' errors would make this one fail.
+// because /status may be text (a plugin older than ?format=json), not JSON, and because the other clients' errors would make this one fail.
 internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, ILogger<StatusBridgeClient> logger, OwnTeamState ownTeamState) : IStatusGameClient
 {
     // The continue root isn't one of BridgeQuery's: the Continue button's own state.
@@ -28,7 +28,7 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
         var http = httpClientFactory.CreateClient(GameBridge.HttpClientName);
 
         var text = await TryReadAsync(
-            http, StatusConstants.StatusEndpoint, (content, token) => content.ReadAsStringAsync(token)!, cancellationToken);
+            http, StatusConstants.StatusEndpoint + StatusText.Query, (content, token) => content.ReadAsStringAsync(token)!, cancellationToken);
 
         if (text is null)
         {
