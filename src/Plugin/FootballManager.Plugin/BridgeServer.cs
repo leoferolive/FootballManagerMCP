@@ -82,7 +82,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
             }
             else if (route is null)
             {
-                reply = Reply.Text(404, "Unknown endpoint. Try /status, /write-check, /ui, /find?text=, /table, /catalog?set=property|reference|context, "
+                reply = Reply.Text(404, "Unknown endpoint. Try /status (text; ?format=json for JSON), /write-check, /ui, /find?text=, /table, /catalog?set=property|reference|context, "
                     + "/bindings?path=&depth=, /schema?type=person|team|club, /names?ids=, /ids?set=property|reference|context&names=, /instructions, /player-instructions, "
                     + "/enums?types=FM.UI.InPossessionRole,..., /squad?props=, "
                     + "/player?index=&props=, or /get?root=Human&props= with optional base=, list=, itemAs=, index=, "
@@ -183,7 +183,9 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         "/quit" => Json(() => SaveSession.QuitAsync(investigationSave, SessionSend(query), AnswerTimeout(query))),
         "/write-check" => Json(() => WriteCheckAsync(AnswerTimeout(query))),
         "/continue" => Json(() => ContinueButton.PressAsync(query["confirm"] == "true", query["dryRun"] == "true", AnswerTimeout(query), NullIfEmpty(query["expectDate"]))),
-        "/status" => Text(GameStatus.Describe),
+        "/status" => query["format"] == "json"
+            ? Text(GameStatus.DescribeJson, "application/json; charset=utf-8")
+            : Text(GameStatus.Describe),
         "/ui" => Text(() => UiTreeDumper.Dump(query["visibleOnly"] != "false", ParseInt(query["maxDepth"], 500))),
         "/find" => Text(() => UiTreeDumper.Find(query["text"] ?? "")),
         "/table" => Text(() => TableReader.Read(query["path"])),
