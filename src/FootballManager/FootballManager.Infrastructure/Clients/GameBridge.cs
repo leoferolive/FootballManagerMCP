@@ -9,12 +9,12 @@ namespace FootballManager.Infrastructure.Clients;
 
 // The HTTP side of the MCPFM plugin inside the game: queries go out, the game's values come back as JSON. The plugin is
 // a generic pipe; which paths make up a player or a tactic lives in the clients using this.
-internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<GameBridge> logger, OwnTeamState? ownTeamState = null)
+internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<GameBridge> logger, OwnTeamState ownTeamState)
 {
     public const string HttpClientName = "GameBridge";
 
     // Whether a team read left another team as the game's current one; the process's, as the bridge lives per request.
-    public OwnTeamState OwnTeamState { get; } = ownTeamState ?? new OwnTeamState();
+    public OwnTeamState OwnTeamState { get; } = ownTeamState;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 

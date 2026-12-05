@@ -25,11 +25,11 @@ public class StatusBridgeClientTests
         new FootballManager.Infrastructure.Mappings.MappingConfig().Register(TypeAdapterConfig.GlobalSettings);
     }
 
-    private static StatusBridgeClient ClientFor(Func<string, (HttpStatusCode, string)> plugin)
+    private static StatusBridgeClient ClientFor(Func<string, (HttpStatusCode, string)> plugin, OwnTeamState? ownTeam = null)
     {
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(new Plugin(plugin)) { BaseAddress = new Uri("http://localhost:5121") });
-        return new StatusBridgeClient(factory, NullLogger<StatusBridgeClient>.Instance);
+        return new StatusBridgeClient(factory, NullLogger<StatusBridgeClient>.Instance, ownTeam ?? new OwnTeamState());
     }
 
     private static (HttpStatusCode, string) Ok(string body) => (HttpStatusCode.OK, body);
@@ -59,7 +59,7 @@ public class StatusBridgeClientTests
     {
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(new RefusingHandler()) { BaseAddress = new Uri("http://localhost:1") });
-        var client = new StatusBridgeClient(factory, NullLogger<StatusBridgeClient>.Instance);
+        var client = new StatusBridgeClient(factory, NullLogger<StatusBridgeClient>.Instance, new OwnTeamState());
 
         var readings = await client.ReadAsync();
 
@@ -87,6 +87,27 @@ public class StatusBridgeClientTests
         Assert.Equal("CanContinue", readings.ContinueState);
         Assert.False(readings.LiveMatch);
         Assert.Empty(readings.Unanswered);
+    }
+
+    // The team and live match are read from the human team, which may be another team while a restore is pending.
+    [Fact]
+    public async Task While_the_users_team_may_be_lost_the_career_is_not_read()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Other\",\"Team.NextFixture.IsLiveMatch\":null}}";
+        var paths = new List<string>();
+
+        var readings = await ClientFor(
+            path =>
+            {
+                paths.Add(path);
+                return Answer(path, career);
+            },
+            new OwnTeamState { IsLost = true }).ReadAsync();
+
+        Assert.Null(readings.Team);
+        Assert.Null(readings.LiveMatch);
+        Assert.Contains("the team and live match", readings.Unanswered);
+        Assert.DoesNotContain(paths, path => path.Contains("root=Human"));
     }
 
     [Fact]

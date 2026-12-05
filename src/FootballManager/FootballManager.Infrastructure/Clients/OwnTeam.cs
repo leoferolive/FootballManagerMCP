@@ -20,8 +20,11 @@ internal static class OwnTeam
 
             bridge.OwnTeamState.IsLost = false;
         }
-        catch
+        catch (Exception exception)
         {
+            bridge.OwnTeamState.LastError = exception.Message;
+            Interlocked.Increment(ref bridge.OwnTeamState.Failures);
+
             // The game may still have the other team as the current one: the bridge puts the user's back before it
             // serves the next request that relies on the human team.
             bridge.OwnTeamState.IsLost = true;
@@ -39,27 +42,45 @@ internal static class OwnTeam
             return;
         }
 
-        // Requests fan out in parallel: one restores, the others wait and find it done.
+        // Requests fan out in parallel: one restores, the others wait and find it done. One that waited through a
+        // failed attempt doesn't try again (each try can take the game's whole timeout): it's refused like that attempt.
+        var seen = Volatile.Read(ref state.Failures);
         await state.Gate.WaitAsync(cancellationToken);
 
         try
         {
-            if (state.IsLost)
+            if (!state.IsLost)
+            {
+                return;
+            }
+
+            if (Volatile.Read(ref state.Failures) != seen)
+            {
+                throw Refusal(state.LastError, null);
+            }
+
+            try
             {
                 await RestoreAsync(bridge, cancellationToken);
             }
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            throw new GameUnavailableException(
-                "The game's current team may still be another team (a previous team read couldn't put yours back, and " +
-                "trying again failed too). Nothing was read or changed: try again once the game answers.",
-                exception);
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                throw Refusal(exception.Message, exception);
+            }
         }
         finally
         {
             state.Gate.Release();
         }
+    }
+
+    private static GameUnavailableException Refusal(string? reason, Exception? inner)
+    {
+        return new GameUnavailableException(
+            "A previous team read couldn't put the user's team back as the game's current team, and trying again failed " +
+            $"too ({reason}). Nothing was read or changed. Tell the user to check which team is active in the game, " +
+            "and try again once the game answers.",
+            inner);
     }
 }
 
@@ -73,6 +94,10 @@ internal sealed class OwnTeamState
         get => _isLost;
         set => _isLost = value;
     }
+
+    // Restore failures so far and the last one's reason, so requests that waited through a failed one don't retry.
+    public int Failures;
+    public string? LastError;
 
     public SemaphoreSlim Gate { get; } = new(1, 1);
 }

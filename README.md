@@ -125,7 +125,7 @@ análise tática completa e um plano de jogo com essas ferramentas (veja o
   outra requisição e não foi consultado: a IA deve chamar de novo em instantes.
 - **Leituras não alteram o seu jogo.** Duas pequenas exceções: o `search_database` digita o texto na caixa de busca do
   jogo, e o `get_team` torna por um instante o time que ele lê o time atual do jogo, e depois volta para o seu. A API
-  atende uma requisição por vez, então nada mais lê ou escreve enquanto outro time é o atual.
+  atende uma requisição por vez, então nada mais lê ou escreve enquanto outro time é o atual. Se a volta falhar, a próxima requisição que usa o seu time tenta de novo antes de ler ou alterar e, se não conseguir, recusa sem tocar no jogo.
 - **Toda alteração é primeiro uma simulação.** As ferramentas que alteram algo (`set_tactic`, `run_player_search`,
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
   `create_shortlist`, `offer_trials`, `end_trials`, `set_training`) apenas verificam e descrevem a alteração, a menos
