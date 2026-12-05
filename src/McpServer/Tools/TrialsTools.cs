@@ -7,7 +7,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class TrialsTools
 {
-    [McpServerTool(Name = "offer_trials")]
+    [McpServerTool(Name = "offer_trials", Title = "Offer trials", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Offer players a trial at the user's club, of 1 to 4 weeks, through each player's own menu in the " +
                  "running game (\"Offer trial\"), as the user would one by one. Up to 50 players per call. Players come " +
                  "by FM id from get_scouted_players (any source: the player search's results after run_player_search, " +
@@ -46,7 +46,7 @@ public static class TrialsTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "end_trials")]
+    [McpServerTool(Name = "end_trials", Title = "End trials", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Let players go from a trial, through each player's own menu in the running game, as the user would " +
                  "one by one: for a player on trial at the club, \"End trial\" (he leaves the club shortly after); for " +
                  "one who hasn't answered the offer yet, the offer is withdrawn. Up to 50 players per call, by FM id: " +
