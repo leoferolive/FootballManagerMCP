@@ -21,9 +21,10 @@ public static class ResultExtensions
             return CreateBadRequestResult(validationErrors);
         }
 
-        if (serviceResult.HasError<EntityDoesNotExistError>())
+        // Say what is missing, so the caller knows what to ask for instead of getting a bare 404.
+        if (serviceResult.HasError<EntityDoesNotExistError>(out var missing))
         {
-            return TypedResults.NotFound();
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: missing.First().Message);
         }
 
         // The game being closed or busy is expected; say why so the caller can tell the user.

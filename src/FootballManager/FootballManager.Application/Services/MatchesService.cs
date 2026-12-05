@@ -64,6 +64,8 @@ public class MatchesService(IMatchesGameClient gameClient) : IMatchesService
             return Result.Fail<MatchDetail>(new GameUnavailableError(exception.Message));
         }
 
-        return match is null ? Result.Fail<MatchDetail>(new EntityDoesNotExistError()) : Result.Ok(match);
+        return match is null
+            ? Result.Fail<MatchDetail>(new EntityDoesNotExistError($"No match was played on {date}. Use a date listed by get_matches."))
+            : Result.Ok(match);
     }
 }

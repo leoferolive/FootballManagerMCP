@@ -22,7 +22,7 @@ public static class ScoutingTools
                  "assessing and narrowly rejected, and the scouts' comment on how it's going. Use the focus ids with " +
                  "get_scouted_players. A focus marked showsRemovedFocus is the game still showing a focus removed " +
                  "earlier under an id it has since given a newer focus: its details and players are the removed one's " +
-                 "until the game refreshes its list. Text is in the game's display language. Fails with a 503 when the " +
+                 "until the game refreshes its list. Text is in the game's display language. Returns an error when the " +
                  "game isn't running or no save is loaded.")]
     public static async Task<string> GetScouting(IHttpClientFactory httpFactory)
     {
@@ -50,7 +50,7 @@ public static class ScoutingTools
                  "the game's English key, label and details: FutureTransfer (a transfer agreed, with the club and " +
                  "date he joins), TransferListed and ListedForLoan (with the asking price), Wanted (the clubs watching " +
                  "him), injured, free agent, work permit, and so on. Text values are in the game's display language. " +
-                 "Fails with a 503 when the game isn't running or no save is loaded.")]
+                 "Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetScoutedPlayers(
         IHttpClientFactory httpFactory,
         [Description("Which list: 'recommendations' (the scouting centre's, across every focus), 'shortlist' (the " +

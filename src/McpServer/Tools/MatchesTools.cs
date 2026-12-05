@@ -14,7 +14,7 @@ public static class MatchesTools
                  "position, outcome, goals, xG, possession, shots and shots on target for and against, and the shape " +
                  "the user's team lined up in with the ball (e.g. '4-2-2-2'), which tells which of their tactics was " +
                  "used. Use get_match for one game in depth. Competition names and league positions are in the game's " +
-                 "display language. Fails with a 503 when the game isn't running or no save is loaded.")]
+                 "display language. Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetMatches(
         IHttpClientFactory httpFactory,
         [Description("Also list friendlies among the matches played. They never count in the record.")]
