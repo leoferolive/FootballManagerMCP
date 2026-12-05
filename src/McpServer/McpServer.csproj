@@ -13,4 +13,10 @@
     <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
   </ItemGroup>
 
+  <!-- Output schemas of the read tools with structured output, named after the tool (get_squad.json). Generated from the
+       API's response types by OutputSchemaContractTests. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Schemas\*.json" LogicalName="McpServer.Schemas.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

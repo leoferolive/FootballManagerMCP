@@ -257,6 +257,8 @@ sortBy: "defending.possessionWonPer90", limit: 20)` devolve os 20 melhores da bu
 Todas as ferramentas declaram *anotações MCP* (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) e
 um título, que o `tools/list` devolve ao cliente. Veja a classificação em [Segurança](#segurança).
 
+**Saída estruturada.** `get_game_status`, `get_squad`, `get_matches`, `get_match` e `get_player_percentiles` declaram `outputSchema` no `tools/list` e, numa chamada bem-sucedida, devolvem o mesmo JSON em `structuredContent` além do texto (o texto continua, para clientes que ignoram o campo). Erros (`isError`) ficam só em texto. Os esquemas são JSON Schema de objeto e valem nas versões de protocolo 2025-06-18 e 2025-11-25. As notas de efetividade e de papel continuam strings (`"56"` ou a faixa `"15-17"`): tipá-las muda o contrato da API e fica para depois. Cada esquema custa contexto em toda sessão (uns 21 KB no total, cerca de 20% do `tools/list`); por isso só as ferramentas de leitura de maior uso foram migradas, e as descrições em prosa foram mantidas.
+
 O repositório também traz duas **skills** para o Claude, que conduzem o modelo por um roteiro com essas ferramentas:
 `skills/fm-tactical-analysis` (análise tática completa e plano de jogo) e `skills/fm-moneyball-recruitment`
 (recrutamento e avaliação de jogadores por números: por 90, corte de minutos, comparação com o elenco; veja o
@@ -1009,6 +1011,7 @@ pull request: o CI (a compilação e os testes) precisa passar, e um mantenedor 
   `tools/list`, e o teste de snapshot (`McpProtocolSnapshotTests`) falha de propósito (as descrições ficam de fora).
   Regenere a fixture com `MCPFM_UPDATE_SNAPSHOTS=1 dotnet test tests/FootballManager.Tests`, revise o diff de
   `tests/FootballManager.Tests/Fixtures/tools-list.json` e inclua-o no pull request.
+  O snapshot só registra se a ferramenta tem `outputSchema`; o conteúdo dos esquemas (`src/McpServer/Schemas/<ferramenta>.json`, embutidos no McpServer, que não referencia a API) é gerado dos tipos de resposta da API e conferido por `OutputSchemaContractTests`. Ao mudar uma resposta, regenere com a mesma variável (rode duas vezes: a segunda compila o esquema novo). Para dar saída estruturada a outra ferramenta, adicione-a em `ResponseTypes` nesse teste e gere o arquivo.
   O teste roda o build completo do McpServer, copiado da saída do próprio projeto referenciado para `mcp-server/`;
   isso funciona também com `--artifacts-path`. O build falha se o `McpServer.dll` não existir; como a cópia vem da saída que o próprio build acabou de gerar, não há binário antigo de outro build.
 - Uma mudança no plugin, ou em como uma ferramenta chega ao jogo, só pode ser verificada dentro do jogo: diga no pull

@@ -1,0 +1,187 @@
+{
+  "type": "object",
+  "properties": {
+    "api": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "plugin": {
+      "type": "object",
+      "properties": {
+        "reachable": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "game": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "product": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unity": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "focused": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "save": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "loaded": {
+          "type": "boolean"
+        },
+        "loading": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "isInvestigationSave": {
+          "type": "boolean"
+        }
+      }
+    },
+    "career": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "team": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "flow": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "continueState": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "liveMatch": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "writes": {
+      "type": "object",
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "compatibility": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "gameVersionKnown": {
+          "type": "boolean"
+        },
+        "readsTested": {
+          "type": "boolean"
+        },
+        "writesTested": {
+          "type": "boolean"
+        },
+        "ids": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "idProblems": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
