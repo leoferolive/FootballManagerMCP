@@ -30,7 +30,8 @@ public static class DatabaseTools
                      "left out. Only the first 200 results are looked through for them.")]
         List<string>? kinds = null,
         [Description("At most this many results (1-50), 10 by default. A result is about 200 bytes.")]
-        int? limit = null)
+        int? limit = null,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
@@ -42,7 +43,7 @@ public static class DatabaseTools
             parameters.Add($"limit={max}");
         }
 
-        var response = await http.GetAsync($"/api/v1/database/search?{string.Join('&', parameters)}");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync($"/api/v1/database/search?{string.Join('&', parameters)}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 }

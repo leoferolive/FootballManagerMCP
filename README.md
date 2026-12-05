@@ -548,6 +548,22 @@ get_matches.`. Se uma chamada passar de 3 minutos, ou a API cair no meio de uma 
 pode ter sido aplicada em parte: confira o estado com `get_tactics`, `get_training` ou `get_scouting` (depois de
 escritas longas de olheiros) antes de repetir.
 
+### Cancelamento
+
+Cancelar uma chamada no cliente repassa o cancelamento até a API e o jogo (o servidor MCP passa o `CancellationToken`
+da ferramenta ao `HttpClient`). O cancelamento nunca vira o erro de timeout: o cliente só vê a mensagem de "a API não
+respondeu em N minutos" quando o limite do servidor MCP estourou de fato (3 minutos para leituras e, em separado, 3
+minutos para escritas).
+
+- **Leituras e simulações (`apply=false`)**: cancelam a qualquer momento e não mudam nada no jogo.
+- **Escritas (`apply=true`) antes da primeira alteração**: cancelam sem escrever nada.
+- **Escritas depois da primeira alteração** (`set_tactic`, `set_training`): a alteração em andamento termina, para que
+  nenhuma propriedade fique pela metade, e a API para entre um passo e o próximo. Os passos que já tinham sido aplicados
+  continuam aplicados e os restantes ficam como `Skipped`; como o cliente já desistiu da chamada, esse relatório não
+  chega a ele, então confira o estado com `get_tactics` ou `get_training` antes de repetir.
+- `offer_trials`, `end_trials` e as ferramentas de olheiros ainda param no meio de um jogador/passo ao cancelar.
+- Ainda não há notificações de progresso (`notifications/progress`) para escritas longas.
+
 O servidor usa o SDK C# do MCP (`ModelContextProtocol`) 2.4.0 e aceita os protocolos 2024-11-05, 2025-03-26,
 2025-06-18 e 2025-11-25, além do 2026-07-28 sem handshake (versão informada em `_meta`).
 

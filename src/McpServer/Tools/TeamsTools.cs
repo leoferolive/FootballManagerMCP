@@ -29,11 +29,12 @@ public static class TeamsTools
                      "game); case and accents don't matter, and part of the name works when it's unambiguous. Or the " +
                      "team's FM id, which also works for any club search_database has found. An unknown name returns the closest " +
                      "teams of the user's competitions with their ids.")]
-        string team)
+        string team,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
-        var response = await http.GetAsync($"/api/v1/teams/{Uri.EscapeDataString(team)}");
-        return await response.ReadContentOrError();
+        var response = await http.GetAsync($"/api/v1/teams/{Uri.EscapeDataString(team)}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
     }
 }

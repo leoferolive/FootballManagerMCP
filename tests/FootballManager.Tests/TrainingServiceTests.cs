@@ -147,6 +147,40 @@ public class TrainingServiceTests
         Assert.Contains(changes.Notes, note => note.Contains("didn't take"));
     }
 
+    [Fact]
+    public async Task Cancelled_between_changes_the_rest_isnt_sent_and_the_note_says_how_many_were()
+    {
+        using var client = new CancellationTokenSource();
+        _game.SetFocusAsync(Keeper, 31, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            client.Cancel();
+            return Task.CompletedTask;
+        });
+
+        var changes = (await _training.SetTrainingAsync(
+            Edits([new() { PlayerId = Keeper, Focus = 31 }], [new() { Date = Tuesday, Slot = 0, Session = 304 }]), apply: true, client.Token)).Value;
+
+        await _game.DidNotReceiveWithAnyArgs().SetSessionAsync(default!, default, default, default);
+        await _game.Received(1).SetFocusAsync(Keeper, 31, Arg.Is<CancellationToken>(token => !token.CanBeCanceled));
+        Assert.Contains(changes.Notes, note => note.Contains("cancelled after 1 of 2"));
+    }
+
+    [Fact]
+    public async Task Cancelled_before_the_first_change_it_cancels_and_sends_nothing()
+    {
+        using var client = new CancellationTokenSource();
+        _game.GetTrainingAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            client.Cancel();
+            return Training();
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _training.SetTrainingAsync(Edits([new() { PlayerId = Keeper, Focus = 31 }]), apply: true, client.Token));
+
+        await _game.DidNotReceiveWithAnyArgs().SetFocusAsync(default, default);
+    }
+
     private static TrainingEdits Edits(List<PlayerTrainingEdit>? players = null, List<SessionEdit>? sessions = null)
     {
         return new TrainingEdits { Players = players ?? [], Sessions = sessions ?? [] };

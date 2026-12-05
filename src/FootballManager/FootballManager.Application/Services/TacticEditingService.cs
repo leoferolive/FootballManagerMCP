@@ -67,6 +67,12 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
             {
                 await new EditRun(game, options, roles, edit, apply, cancellationToken).RunAsync(changes, tactic);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && edit.AnyDone)
+            {
+                // The client cancelled after the first write: a half-written tactic is worse than a stopped one, so
+                // report what was applied instead of throwing it away. (Before the first write, it just propagates.)
+                edit.Notes.Add(CancelledNote);
+            }
             catch (GameUnavailableException exception) when (edit.Steps.Any(step => step.Status == EditStepStatus.Done))
             {
                 // Some writes went through before a read between them failed: say which, rather than lose them behind
@@ -369,10 +375,18 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
         }
     }
 
+    private const string CancelledNote = "The request was cancelled after some writes had gone through. The steps marked " +
+                                         "Done were applied, the ones marked Skipped (or not listed) weren't: check get_tactics " +
+                                         "before trying again.";
+
     private sealed class EditRun(
         ITacticEditorGameClient game, TacticOptions options, RoleLookup roles, TacticEdit edit, bool apply,
         CancellationToken cancellationToken)
     {
+        // Writes never take the request's token: one that has started finishes (the game bounds it with its own
+        // timeout), so cancelling can't leave a single property half written. Cancellation is honoured between steps.
+        private static CancellationToken WriteToken => CancellationToken.None;
+
         private bool _stopped;
 
         public async Task RunAsync(TacticChanges changes, EditableTactic tactic)
@@ -385,7 +399,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
             {
                 await WriteAsync(Step("Switch slot", null, $"slot {tactic.ActiveSlot}", $"slot {changes.Slot}"), async () =>
                 {
-                    await game.SwitchSlotAsync(changes.Slot, cancellationToken);
+                    await game.SwitchSlotAsync(changes.Slot, WriteToken);
                     return null;
                 });
 
@@ -398,7 +412,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
             if (changes.Style is { } style && (settingsUnseen || tactic.Style != style))
             {
                 await WriteAsync(Step("Style", null, settingsUnseen ? null : tactic.Style, style),
-                    async () => (await game.SetStyleAsync(style, cancellationToken)).After);
+                    async () => (await game.SetStyleAsync(style, WriteToken)).After);
 
                 edit.Notes.Add("A new style resets the mentality and every team instruction to the style's own; the " +
                                "ones given here are set after it.");
@@ -409,7 +423,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
             if (changes.Mentality is { } mentality && (settingsUnseen || tactic.Mentality != mentality))
             {
                 await WriteAsync(Step("Mentality", null, settingsUnseen ? null : tactic.Mentality, mentality),
-                    async () => (await game.SetMentalityAsync(mentality, cancellationToken)).After);
+                    async () => (await game.SetMentalityAsync(mentality, WriteToken)).After);
             }
 
             await WriteAllAsync(changes.TeamInstructions
@@ -417,7 +431,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
                 .Where(change => settingsUnseen || change.Current != change.Option)
                 .Select(change => Write(
                     Step("Team instruction", change.Instruction, settingsUnseen ? null : change.Current, change.Option),
-                    async () => (await game.SetTeamInstructionAsync(change.Instruction, change.Option, cancellationToken)).After))
+                    async () => (await game.SetTeamInstructionAsync(change.Instruction, change.Option, WriteToken)).After))
                 .ToList());
 
             var formationChanged = false;
@@ -429,7 +443,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
                 if (changes.Formation?.For(inPossession) is { } formation && (settingsUnseen || current != formation))
                 {
                     await WriteAsync(Step("Formation", PhaseName(inPossession), settingsUnseen ? null : current, formation),
-                        async () => (await game.SetFormationAsync(inPossession, formation, cancellationToken)).After);
+                        async () => (await game.SetFormationAsync(inPossession, formation, WriteToken)).After);
                     formationChanged = true;
                 }
             }
@@ -510,7 +524,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
 
                 await WriteAsync(step, async () =>
                 {
-                    await game.PickAsync(place.Index, playerId, cancellationToken);
+                    await game.PickAsync(place.Index, playerId, WriteToken);
                     return null;
                 });
 
@@ -640,7 +654,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
 
                 await WriteAsync(step, async () =>
                 {
-                    await game.PickAsync(index, change.PlayerId, cancellationToken);
+                    await game.PickAsync(index, change.PlayerId, WriteToken);
                     return null;
                 });
 
@@ -698,7 +712,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
             {
                 await WriteAsync(Step("Move", $"{players[index]} ({PhaseName(inPossession)})", at[index].Code, to.Code), async () =>
                 {
-                    await game.MoveAsync(index, inPossession, to, cancellationToken);
+                    await game.MoveAsync(index, inPossession, to, WriteToken);
                     return null;
                 });
 
@@ -773,7 +787,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
 
                     step.Detail = await roles.RatingAsync(change.PlayerId, position, inPossession, role);
                     writes.Add(Write(step, async () =>
-                        (await game.SetRoleAsync(slot.Index, inPossession, role, cancellationToken)).After));
+                        (await game.SetRoleAsync(slot.Index, inPossession, role, WriteToken)).After));
                 }
             }
 
@@ -832,7 +846,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
                         // set (a channel midfielder moves into channels): that's the reset, not a failure.
                         writes.Add(Write(step, async () =>
                         {
-                            var after = (await game.SetPlayerInstructionAsync(index, inPossession, group.Key, wanted, cancellationToken)).After;
+                            var after = (await game.SetPlayerInstructionAsync(index, inPossession, group.Key, wanted, WriteToken)).After;
 
                             if (asked is not null || after == NoInstruction)
                             {
@@ -885,6 +899,22 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
 
             foreach (var (step, write) in writes)
             {
+                if (apply && !_stopped && cancellationToken.IsCancellationRequested)
+                {
+                    // Nothing written yet: cancel as any request would. Otherwise stop here and report.
+                    if (!edit.AnyDone)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+
+                    _stopped = true;
+
+                    if (!edit.Notes.Contains(CancelledNote))
+                    {
+                        edit.Notes.Add(CancelledNote);
+                    }
+                }
+
                 if (!apply || _stopped)
                 {
                     step.Status = apply ? EditStepStatus.Skipped : EditStepStatus.Planned;
