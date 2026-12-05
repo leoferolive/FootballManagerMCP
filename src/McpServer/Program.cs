@@ -13,8 +13,7 @@ builder.Services.AddHttpClient("FootballManagerApi", c =>
     // The API only accepts writes that carry this header; a web page can't send it. Keep it in step with
     // RequireMcpClientForWrites (HeaderName/HeaderValue) in the API, which this project doesn't reference.
     c.DefaultRequestHeaders.Add("X-MCPFM-Client", "mcp");
-    // A whole tactic written to the game, one write after another, takes up to a minute or two.
-    c.Timeout = TimeSpan.FromMinutes(3);
+    c.Timeout = ApiUnreachableHandler.RequestTimeout;
 }).AddHttpMessageHandler<ApiUnreachableHandler>();
 
 builder.Services

@@ -1,7 +1,13 @@
+using ModelContextProtocol;
+
 namespace McpServer.Tools;
 
 public static class HttpResponseExtensions
 {
+    /// <summary>
+    /// Returns the body of a successful response. Any other status throws <see cref="McpException"/>, which the SDK
+    /// reports to the client as a tool result with <c>isError: true</c> carrying exactly this message.
+    /// </summary>
     public static async Task<string> ReadContentOrError(this HttpResponseMessage response)
     {
         var content = await response.Content.ReadAsStringAsync();
@@ -11,8 +17,6 @@ public static class HttpResponseExtensions
             return string.IsNullOrWhiteSpace(content) ? "{}" : content;
         }
 
-        return string.IsNullOrWhiteSpace(content)
-            ? $"{{\"error\": \"{response.StatusCode}\", \"status\": {(int)response.StatusCode}}}"
-            : $"{{\"error\": \"{response.StatusCode}\", \"status\": {(int)response.StatusCode}, \"detail\": {content}}}";
+        throw new McpException(ProblemFormatter.Describe(response.StatusCode, content));
     }
 }

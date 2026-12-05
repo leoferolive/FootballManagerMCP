@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FootballManager.Api.Resources;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -15,6 +16,9 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             Title = ResponseMessages.Status500Title,
             Type = ResponseMessages.Status500Type
         };
+
+        // The one thing worth looking up in the API log; the MCP server passes it on in its 500 message.
+        problemDetails.Extensions["traceId"] = Activity.Current?.Id ?? httpContext.TraceIdentifier;
 
         httpContext.Response.StatusCode = problemDetails.Status.Value;
 

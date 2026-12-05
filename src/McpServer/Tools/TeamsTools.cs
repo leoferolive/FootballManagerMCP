@@ -21,7 +21,7 @@ public static class TeamsTools
                  "setting up a tactic. Some results the game only simulated have no numbers, so averages can cover " +
                  "fewer matches than the record. Team and player names are in the game's display language. Reading a " +
                  "team briefly makes it the game's current team, and the user's own is put back at the end: don't run " +
-                 "it alongside set_tactic. Fails with a 503 when the game isn't running.")]
+                 "it alongside set_tactic. Returns an error when the game isn't running.")]
     public static async Task<string> GetTeam(
         IHttpClientFactory httpFactory,
         [Description("The team's name as the game writes it, in its display language (e.g. 'Barcelone' in a French " +

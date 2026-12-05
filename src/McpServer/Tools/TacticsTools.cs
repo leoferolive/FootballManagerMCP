@@ -21,7 +21,7 @@ public static class TacticsTools
                  "index, which is what switching would do, so a player can look misplaced there. Positions use FM's " +
                  "English codes with L/R for the side of a central line (DCL, MCR). Settings and roles come with keys " +
                  "(the game's English identifiers, as set_tactic takes them) beside the game's labels, which are in its " +
-                 "display language. Fails with a 503 when the game isn't running or no save is loaded.")]
+                 "display language. Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetTactics(IHttpClientFactory httpFactory)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -64,7 +64,7 @@ public static class TacticsTools
                  "whatever language the game runs in), which is what set_tactic takes, and the game's label. Formation " +
                  "keys are the game's internal names and don't always match the shape it shows (343DMWide is labelled " +
                  "5-2-3): go by the label. Which roles a position offers, and who suits them, comes from " +
-                 "get_role_fit. Fails with a 503 when the game isn't running, or until the tactics screen has been " +
+                 "get_role_fit. Returns an error when the game isn't running, or until the tactics screen has been " +
                  "opened once in the game session.")]
     public static async Task<string> GetTacticOptions(IHttpClientFactory httpFactory)
     {

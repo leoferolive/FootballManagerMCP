@@ -20,7 +20,7 @@ public static class DatabaseTools
                  "Names are in the game's display language ('Écosse' in a French game), and clubs without a licence go " +
                  "by a short code (Corinthians is 'COR'). It types the text into the game's search box, which shows " +
                  "it afterwards; nothing else changes. The ids found work in the other tools: a club's (or a person's " +
-                 "clubId) in get_team, a player's in scout_player and shortlist_player. Fails with a 503 when the game " +
+                 "clubId) in get_team, a player's in scout_player and shortlist_player. Returns an error when the game " +
                  "isn't running.")]
     public static async Task<string> SearchDatabase(
         IHttpClientFactory httpFactory,
