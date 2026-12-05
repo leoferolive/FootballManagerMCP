@@ -435,6 +435,37 @@ Suba a API pelo `Iniciar-API.cmd`, não pelo `FootballManager.Api.exe` direto: o
 API sobe na 5000 e o servidor MCP não a encontra). A pasta de trabalho não importa: a API lê o `appsettings.json` da
 pasta do executável, então atalhos, tarefas agendadas e o auto-start do MCP podem iniciá-la de qualquer lugar.
 
+**Opção A4, o servidor MCP inicia a API sozinho (opt-in).** Com `MCPFM_API_AUTOSTART=true` no ambiente do servidor MCP,
+a primeira chamada de ferramenta com a API parada a inicia e repete a requisição, sem terminal aberto. O
+`.\scripts\publish.ps1 -Register` (e o `install.ps1`) já registram o servidor com essa variável; `-NoApiAutostart` a
+omite. Como funciona:
+
+- A API roda como **um único processo separado**, nunca dentro do servidor MCP: o bloqueio "uma requisição ao jogo por
+  vez" é por processo, e o Claude Code e o Claude Desktop têm um servidor MCP cada. Dois servidores iniciando juntos
+  não geram duas APIs (checagem de `/health`, mutex nomeado da sessão `Local\MCPFM.ApiLauncher.<porta>`, checagem de
+  novo e só então a inicialização).
+- Onde ele procura a API: `MCPFM_API_PATH` (um `FootballManager.Api.exe`, um `.dll`, um `.csproj` ou a pasta do exe);
+  senão `..\Api\FootballManager.Api.exe` em relação à pasta do `McpServer.exe` (o layout do `publish.ps1` e dos zips
+  da release); senão, rodando do código-fonte, o projeto da API encontrado subindo as pastas (`dotnet run`, que compila
+  antes e pode levar até 2 minutos na primeira vez).
+- A porta vem de `MCPFM_API_URL` (passada como `--urls`). Só endereços desta máquina (`localhost`, `127.0.0.1`,
+  `[::1]`); uma API em outro host nunca é iniciada.
+- A API **não herda** o stdin/stdout do servidor MCP (o stdout é o protocolo): sai com a entrada vazia e a saída em
+  `%LOCALAPPDATA%\MCPFM\logspi-AAAAMMDD.log`, sem janela. Ela é iniciada com `CREATE_BREAKAWAY_FROM_JOB`, fora do
+  job object do cliente, e **continua rodando** quando o cliente fecha (o outro cliente segue usando-a). Se o job não
+  permitir o breakaway, ela é iniciada dentro dele e morre junto com o servidor MCP; a próxima chamada a inicia de novo.
+  Para parar a API: encerre o processo `FootballManager.Api.exe`.
+- No Claude Desktop instalado pela Microsoft Store (MSIX), a escrita de arquivos novos em `%LOCALAPPDATA%` é
+  virtualizada: o log da API iniciada por ele fica em `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Local\MCPFM\logs`.
+  O servidor MCP detecta esse contexto e a mensagem de erro cita o caminho provável.
+- `dotnet` (para `.dll`, `.csproj` ou o código-fonte) é localizado por caminho completo: `DOTNET_HOST_PATH`, o próprio
+  processo, ou entradas absolutas do `PATH` (nunca a pasta atual). Se o job object do cliente não permitir o breakaway,
+  o servidor MCP avisa no stderr que a API morrerá junto com ele.
+- Se o início falhar (arquivo não encontrado, saiu logo, não respondeu em 30 s), a ferramenta recebe o 503 de sempre
+  com o motivo; não há nova tentativa por 20 s.
+- No início, o servidor MCP compara a versão da API em execução (cabeçalho `X-MCPFM-Version`) com a sua e avisa no
+  stderr se diferirem, por exemplo uma API antiga deixada rodando depois de atualizar.
+
 Rode o script de novo depois de atualizar o código. Ele recria as duas pastas (configurações locais da API vão em
 variáveis de ambiente, não no `appsettings.json` publicado) e falha, mantendo a instalação anterior, se algum arquivo
 estiver em uso. Antes de publicar de novo, pare a API, feche o Claude Desktop por completo (ícone na bandeja) e feche
@@ -629,6 +660,8 @@ A API escuta na porta 5120.
 | Configuração | Padrão | O que é |
 |---|---|---|
 | `MCPFM_API_URL` | `http://localhost:5120` | O endereço da API. Só precisa mudar se você subiu a API em outra porta (por exemplo, com `ASPNETCORE_URLS`). Tem de ser `esquema://host:porta`, sem caminho; um valor inválido impede o servidor de iniciar, com uma mensagem dizendo o motivo. Se usar outro nome além de `localhost`/`127.0.0.1`/`[::1]`, inclua-o em `AllowedHosts` da API (veja Segurança) |
+| `MCPFM_API_AUTOSTART` | desligado | `true` faz o servidor MCP iniciar a API (processo separado, único) quando ela não responde, e repetir a chamada. Aceita `true`/`false`, `1`/`0`, `yes`/`no`, `on`/`off`; outro valor impede o servidor de iniciar. O `publish.ps1 -Register` o liga; o padrão do código é desligado para não criar processos sem aviso (código-fonte, Docker). Veja a Opção A4 |
+| `MCPFM_API_PATH` | (automático) | Só com o auto-start: o que iniciar. Um `FootballManager.Api.exe`, `.dll` ou `.csproj`, ou a pasta do exe. Sem ele: `..\Api\FootballManager.Api.exe` ao lado da pasta do `McpServer.exe`, ou o projeto no código-fonte |
 
 No Claude Code, passe-a com `-e`, depois do nome do servidor:
 
@@ -645,6 +678,9 @@ No Claude Desktop, use o campo `env` da configuração do servidor (passo 7).
 **Uma ferramenta falha com "The Football Manager API isn't answering on http://localhost:5120"**
 O servidor MCP não consegue falar com a API. Inicie-a (passo 6): `docker compose up -d` na pasta do repositório, ou
 `dotnet run --project src\FootballManager\FootballManager.Api`. Confira se <http://localhost:5120/health> responde.
+Para que o servidor MCP a inicie sozinho, defina `MCPFM_API_AUTOSTART=true` (Opção A4). Se a mensagem disser que o
+auto-start tentou e falhou, ela traz o motivo; a saída da API iniciada por ele está em
+`%LOCALAPPDATA%\MCPFM\logs`.
 
 **Uma ferramenta falha com "Football Manager isn't answering on ..."**
 A API não consegue falar com o plugin. Confira se o jogo está aberto, se <http://localhost:5121/status> responde e se
