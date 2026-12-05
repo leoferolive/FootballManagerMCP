@@ -100,20 +100,35 @@ function Get-DotnetSdk {
 }
 
 # `--format Short` prints 'E <url>' / 'D <url>' (enabled/disabled) and is not localized, unlike the default output.
+# `--format Detailed` is localized but its shape is stable ('  1.  <name> [<state>]' then the URL on the next line);
+# it is only used to learn the NAME of each source (needed by `dotnet nuget enable source <name>`), matched by URL.
 # Runs from the repo root so the NuGet.config hierarchy is the one the build sees. NuGet itself may create the default
 # user NuGet.Config when listing sources.
 function Get-NuGetSource {
     Push-Location (Get-RepoRoot)
-    try { $lines = @(& dotnet nuget list source --format Short) }
+    try {
+        $lines = @(& dotnet nuget list source --format Short)
+        $detailed = @(& dotnet nuget list source --format Detailed)
+    }
     finally { Pop-Location }
+    $names = @{}
+    for ($i = 0; $i -lt $detailed.Count - 1; $i++) {
+        if ($detailed[$i] -match '^\s*\d+\.\s+(.+?)\s+\[[^\]]*\]\s*$') {
+            $name = $Matches[1]
+            $url = "$($detailed[$i + 1])".Trim()
+            if ($url -and -not $names.ContainsKey($url)) { $names[$url] = $name }
+        }
+    }
     return @($lines | Where-Object { $_ -match '^[ED]\s+\S' } | ForEach-Object {
-        [PSCustomObject]@{ Enabled = ($_ -match '^E'); Url = ($_ -replace '^[ED]\s+', '').Trim() }
+        $url = ($_ -replace '^[ED]\s+', '').Trim()
+        [PSCustomObject]@{ Enabled = ($_ -match '^E'); Url = $url; Name = $names[$url] }
     })
 }
 
 # Needs an ENABLED nuget.org source (the plugin build restores Microsoft.NETCore.App.Ref from it). A disabled one is
-# enabled; otherwise it is added; when enabling fails it is added. Returns $true when the source is in place,
-# $false when it is missing and nothing was changed (-WhatIf).
+# enabled by its own name (it may be registered as e.g. "Official"); otherwise, or when enabling fails, it is added.
+# Never throws: returns $null when the source is in place, or the manual command to run when it is still missing
+# (-WhatIf, declined, or dotnet failed), so the caller records it as pending and the rest of the install goes on.
 function Confirm-NuGetSource {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param([switch]$Force)
@@ -121,29 +136,36 @@ function Confirm-NuGetSource {
     $sources = @(Get-NuGetSource)
     $official = @($sources | Where-Object { $_.Url -match 'api\.nuget\.org' })
     $enabled = @($official | Where-Object Enabled)
-    if ($enabled.Count -gt 0) { Write-Host "NuGet: nuget.org enabled ($($enabled[0].Url))"; return $true }
+    if ($enabled.Count -gt 0) { Write-Host "NuGet: nuget.org enabled ($($enabled[0].Url))"; return $null }
 
+    $disabledSource = @($official | Where-Object { $_.Name } | Select-Object -First 1)
     $disabled = $official.Count -gt 0
-    $why = if ($disabled) { 'the nuget.org source is disabled' } elseif ($sources.Count -gt 0) { 'no nuget.org source is configured' } else { 'no NuGet source is configured' }
-    $manual = "dotnet nuget add source $script:NuGetUrl -n nuget.org"
+    $sourceName = if ($disabledSource.Count -gt 0) { $disabledSource[0].Name } else { 'nuget.org' }
+    $why = if ($disabled) { "the nuget.org source ('$sourceName') is disabled" } elseif ($sources.Count -gt 0) { 'no nuget.org source is configured' } else { 'no NuGet source is configured' }
+    $manual = if ($disabled) { "dotnet nuget enable source `"$sourceName`"" } else { "dotnet nuget add source $script:NuGetUrl -n nuget.org" }
     Write-Warning "NuGet: $why, so the plugin build can fail with NU1100."
-    $action = if ($disabled) { 'Enable source nuget.org' } else { "Add source nuget.org ($script:NuGetUrl)" }
-    if (-not $PSCmdlet.ShouldProcess('NuGet user config', $action)) { return $false }
+    $action = if ($disabled) { "Enable source '$sourceName'" } else { "Add source nuget.org ($script:NuGetUrl)" }
+    if (-not $PSCmdlet.ShouldProcess('NuGet user config', $action)) { return $manual }
     if (-not $Force) {
         $ok = $false
         try { $ok = $PSCmdlet.ShouldContinue("$action ($script:NuGetUrl)?", 'NuGet') } catch { $ok = $false }
-        if (-not $ok) { throw "Configure the NuGet source and run again (or pass -Force):`n  $manual" }
+        if (-not $ok) { Write-Warning "NuGet source left unchanged (pass -Force to allow it). Run: $manual"; return $manual }
     }
     $done = $false
     if ($disabled) {
-        & dotnet nuget enable source nuget.org | Out-Host
+        & dotnet nuget enable source $sourceName | Out-Host
         $done = ($LASTEXITCODE -eq 0)
     }
     if (-not $done) {
-        & dotnet nuget add source $script:NuGetUrl -n nuget.org | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw "Could not configure the NuGet source (exit code $LASTEXITCODE). Run: $manual" }
+        # A disabled source already uses the nuget.org URL, so adding it under another name would fail: only add
+        # when no source with that URL exists.
+        if (-not $disabled) {
+            & dotnet nuget add source $script:NuGetUrl -n nuget.org | Out-Host
+            $done = ($LASTEXITCODE -eq 0)
+        }
+        if (-not $done) { Write-Warning "Could not configure the NuGet source (exit code $LASTEXITCODE). Run: $manual"; return $manual }
     }
-    return $true
+    return $null
 }
 
 # ---------------------------------------------------------------- game detection
@@ -482,9 +504,8 @@ function Invoke-Install {
         throw ".NET 10 SDK not found (installed: $(if ($sdks) { $sdks -join ', ' } else { 'none' })). Install it: https://dotnet.microsoft.com/download/dotnet/10.0"
     }
     Write-Host ".NET SDK: $(($sdks | Where-Object { $_ -match '^10\.' } | Select-Object -Last 1))"
-    if (-not (Confirm-NuGetSource -Force:$Force -WhatIf:$WhatIfPreference)) {
-        $pending.Add("NuGet: add the nuget.org source ($script:NuGetUrl); the plugin build needs it.")
-    }
+    $nugetFix = Confirm-NuGetSource -Force:$Force -WhatIf:$WhatIfPreference
+    if ($nugetFix) { $pending.Add("NuGet: the plugin build needs an enabled nuget.org source ($script:NuGetUrl). Run: $nugetFix") }
 
     $game = $null
     if (-not $SkipPlugin) {
@@ -549,7 +570,8 @@ function Invoke-Install {
     }
 
     Write-Step 'Summary'
-    $api = Test-Endpoint -Url 'http://localhost:5120/health'
+    $base = if ($ApiUrl) { $ApiUrl.TrimEnd('/') } else { 'http://localhost:5120' }
+    $api = Test-Endpoint -Url "$base/health"
     $plug = Test-Endpoint -Url 'http://localhost:5121/status'
     $result.ApiHealth = $api; $result.PluginStatus = $plug
     Write-Host ("API    {0}: {1}{2}" -f $api.Url, $(if ($api.Ok) { 'up' } else { 'not responding' }), $(if ($api.Ok) { '' } else { " ($($api.Detail))" }))
@@ -574,6 +596,10 @@ if ($MyInvocation.InvocationName -ne '.') {
         $outcome = Invoke-Uninstall -GameRoot $root -InstallDir $installDir -WhatIf:$WhatIfPreference
     }
     else { $outcome = Invoke-Install }
+    if (-not $WhatIfPreference -and @($outcome.Pending).Count -gt 0) {
+        # `exit` would drop the object before the host formats it (e.g. under -File), so print the table first.
+        $outcome | Out-Host
+        exit 1
+    }
     $outcome
-    if (-not $WhatIfPreference -and @($outcome.Pending).Count -gt 0) { exit 1 }
 }
