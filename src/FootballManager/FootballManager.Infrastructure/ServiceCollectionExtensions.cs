@@ -1,8 +1,6 @@
 using FootballManager.Application.Interfaces;
 using FootballManager.Infrastructure.Clients;
-using FootballManager.Infrastructure.Mappings;
 using FootballManager.Infrastructure.Settings;
-using Mapster;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FootballManager.Infrastructure;
@@ -50,8 +48,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<DatabaseSearchBridgeClient>();
         services.AddScoped<IDatabaseSearchGameClient>(provider => provider.GetRequiredService<DatabaseSearchBridgeClient>());
 
-        var mappingConfig = new MappingConfig();
-        mappingConfig.Register(TypeAdapterConfig.GlobalSettings);
+        Mappings.MapsterSetup.Ensure();
 
         return services;
     }

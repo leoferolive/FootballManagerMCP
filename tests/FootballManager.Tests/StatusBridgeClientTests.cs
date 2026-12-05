@@ -22,7 +22,7 @@ public class StatusBridgeClientTests
     // The client adapts with the global config, as the app registers it at start.
     static StatusBridgeClientTests()
     {
-        new FootballManager.Infrastructure.Mappings.MappingConfig().Register(TypeAdapterConfig.GlobalSettings);
+        FootballManager.Api.Mappings.MapsterSetup.Ensure();
     }
 
     private static StatusBridgeClient ClientFor(Func<string, (HttpStatusCode, string)> plugin, OwnTeamState? ownTeam = null)
