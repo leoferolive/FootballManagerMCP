@@ -6,7 +6,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class MatchesTools
 {
-    [McpServerTool(Name = "get_matches")]
+    [McpServerTool(Name = "get_matches", Title = "Matches", ReadOnly = true, OpenWorld = false)]
     [Description("Get the user's season so far from their running Football Manager 27 save, read live from the game. " +
                  "Returns the record over competitive matches (played, won, drawn, lost, goals and xG for and " +
                  "against), overall and split home/away; every match played in date order; and the next few fixtures. " +
@@ -26,7 +26,7 @@ public static class MatchesTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "get_match")]
+    [McpServerTool(Name = "get_match", Title = "Match details", ReadOnly = true, OpenWorld = false)]
     [Description("Get one of the user's matches in depth: the summary (as in get_matches), both teams' numbers (xG, " +
                  "possession, shots, chances created, crosses, passes, progressive and final-third passes, PPDA, " +
                  "tackles, headers, offsides, cards, average rating), both sides' goals with minute, scorer and " +

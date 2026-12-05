@@ -6,7 +6,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class InboxTools
 {
-    [McpServerTool(Name = "get_inbox")]
+    [McpServerTool(Name = "get_inbox", Title = "Inbox", ReadOnly = true, OpenWorld = false)]
     [Description("Get the user's inbox from their running Football Manager 27 save, read live from the game, newest " +
                  "first: staff reports (injuries, fitness tests, training, scouting, opposition reports), the board, " +
                  "players asking to talk, press conferences, and press articles the staff forward. For each message: " +

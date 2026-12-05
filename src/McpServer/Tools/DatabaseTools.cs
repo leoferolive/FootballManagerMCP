@@ -6,7 +6,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class DatabaseTools
 {
-    [McpServerTool(Name = "search_database")]
+    [McpServerTool(Name = "search_database", Title = "Database search", ReadOnly = true, OpenWorld = false)]
     [Description("Search the whole Football Manager 27 database with the game's own search box, as the user would: " +
                  "players, staff, clubs, national teams, nations and competitions anywhere in the world, not only " +
                  "those the user's scouting knows. Returns the results from the closest match down, each with its kind " +

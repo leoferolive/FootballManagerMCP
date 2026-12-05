@@ -112,6 +112,9 @@ como `MDCD (MAA)`) ao lado de `position` (o código em inglês, como `DMR`). No 
 é lido do rótulo a partir do vocabulário do slot ativo e vem `null` quando não dá para saber (por exemplo, um ala-defensivo
 que a tática ativa não usa), caso em que vale o rótulo. `recommendedStyles` é uma lista de `{ key, label }`.
 
+Todas as ferramentas declaram *anotações MCP* (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) e
+um título, que o `tools/list` devolve ao cliente. Veja a classificação em [Segurança](#segurança).
+
 O repositório também traz uma **skill** para o Claude, `skills/fm-tactical-analysis`, que conduz o modelo por uma
 análise tática completa e um plano de jogo com essas ferramentas (veja o
 [passo 8](#8-opcional-instalar-a-skill-de-análise-tática)).
@@ -131,6 +134,24 @@ análise tática completa e um plano de jogo com essas ferramentas (veja o
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
   `create_shortlist`, `offer_trials`, `end_trials`, `set_training`) apenas verificam e descrevem a alteração, a menos
   que sejam chamadas com `apply: true`. As descrições delas instruem a IA a pedir a sua confirmação antes de aplicar.
+- **As ferramentas declaram o que fazem ao cliente.** Cada ferramenta leva anotações MCP, então um cliente pode liberar
+  sozinho as leituras e pedir a sua confirmação nas alterações. São *dicas*: o cliente pode ignorá-las, então elas não
+  substituem a regra de confirmar antes de `apply: true`. A anotação vale para a ferramenta inteira, não para cada
+  chamada, e por isso descreve o pior caso: toda ferramenta com `apply` é marcada como não somente leitura, mesmo que
+  a chamada padrão seja uma simulação. Por isso um cliente que segue as dicas pode pedir confirmação também na
+  simulação: simular e aplicar são duas confirmações, de propósito, por segurança. Todas têm `openWorldHint: false`
+  (o domínio é o seu save local).
+
+  | Ferramentas | Somente leitura | Destrutiva | Idempotente | Motivo |
+  |---|---|---|---|---|
+  | `get_*` (14, com `get_team`) e `search_database` | sim | | | Não alteram o save. `get_team` e `search_database` mexem só em estado de tela, como descrito acima |
+  | `set_tactic`, `set_training` | não | sim | sim | Sobrescrevem o slot, o XI e as sessões; repetir leva ao mesmo estado |
+  | `run_player_search` | não | sim | sim | Substitui os filtros da sua busca |
+  | `remove_recruitment_focus`, `end_trials` | não | sim | sim | Removem um foco; dispensam jogadores em teste |
+  | `shortlist_player` | não | sim | sim | Também retira jogadores da lista (`remove`) |
+  | `scout_player`, `scout_team` | não | sim | não | Gastam orçamento de observação, sem volta; repetir gasta de novo |
+  | `create_recruitment_focus`, `create_shortlist`, `offer_trials` | não | não | não | Acrescentam ao save (o `offer_trials` pode colocar o jogador no elenco na hora). Repetir falha por nome repetido ou pula quem já recebeu oferta. Ficam como não idempotentes por cautela |
+
 - **A observação mostra o custo antes.** A observação não tem preço antecipado: ela custa viagens e despesas conforme o
   olheiro trabalha. As simulações de `scout_player` e `scout_team` mostram o orçamento de observação da temporada
   (gasto e restante) e a mensagem de confirmação do próprio jogo, e os avisos do jogo bloqueiam a alteração.

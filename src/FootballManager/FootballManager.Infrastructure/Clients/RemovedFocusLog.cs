@@ -8,11 +8,11 @@ namespace FootballManager.Infrastructure.Clients;
 // entry that still reads as a focus removed here is that stale record, not a focus of the club.
 internal sealed class RemovedFocusLog
 {
-    private readonly ConcurrentDictionary<int, (string Name, string? Created)> _removed = new();
+    private readonly ConcurrentDictionary<int, (string Name, string? CreatedText)> _removed = new();
 
     public void Add(RecruitmentFocus focus)
     {
-        _removed[focus.Id] = (focus.Name, focus.Created);
+        _removed[focus.Id] = (focus.Name, focus.CreatedText);
     }
 
     /// <summary>
@@ -28,7 +28,7 @@ internal sealed class RemovedFocusLog
                 continue;
             }
 
-            if (removed.Name == focus.Name && removed.Created == focus.Created)
+            if (removed.Name == focus.Name && removed.CreatedText == focus.CreatedText)
             {
                 focus.ShowsRemovedFocus = true;
             }

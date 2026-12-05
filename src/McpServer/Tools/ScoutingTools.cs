@@ -7,7 +7,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class ScoutingTools
 {
-    [McpServerTool(Name = "get_scouting")]
+    [McpServerTool(Name = "get_scouting", Title = "Scouting setup", ReadOnly = true, OpenWorld = false)]
     [Description("Get the user's player recruitment set-up from their running Football Manager 27 save, read live from " +
                  "the game: how many players the scouting centre recommends (and how many highly), reports still being " +
                  "written, how many players the shortlists hold and how many the club's scouting knows; the user's " +
@@ -16,9 +16,10 @@ public static class ScoutingTools
                  "with what's been spent this season and this month, what's left and the share spent (in pounds " +
                  "sterling, the unit the game keeps money in, whatever currency its screens show); the club's scouts with " +
                  "their judging player ability and potential (1-20); and every recruitment focus (the standing briefs " +
-                 "the scouts work to) with its id, name, status, the areas and scouts covering it, who created it and " +
-                 "when, its age range, the minimum current and potential ability stars it asks for (0-20 scale, 20 = " +
-                 "five stars), its positions (none listed means any), how many players it recommends, is still " +
+                 "the scouts work to) with its id, name, status, the areas and scouts covering it, who created it and the day it was " +
+                 "created (an ISO date, null when the game's text leaves its day and month order open; createdText is " +
+                 "the date as the game shows it), its age range, the minimum current and potential ability stars it " +
+                 "asks for (0-20 scale, 20 = five stars), its positions (none listed means any), how many players it recommends, is still " +
                  "assessing and narrowly rejected, and the scouts' comment on how it's going. Use the focus ids with " +
                  "get_scouted_players. A focus marked showsRemovedFocus is the game still showing a focus removed " +
                  "earlier under an id it has since given a newer focus: its details and players are the removed one's " +
@@ -32,7 +33,7 @@ public static class ScoutingTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "get_scouted_players")]
+    [McpServerTool(Name = "get_scouted_players", Title = "Scouted players", ReadOnly = true, OpenWorld = false)]
     [Description("Get players from one of the user's scouting lists, as the club's scouting knows them (the game's fog " +
                  "of war: ranges where knowledge is partial, nothing the user's scouts haven't found out), best graded " +
                  "first. By default the scouting centre's recommended players; 'search' reads the results of the game's " +
@@ -93,7 +94,7 @@ public static class ScoutingTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "run_player_search")]
+    [McpServerTool(Name = "run_player_search", Title = "Run player search", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Run the game's player search (its search screen, over the whole player database) with these " +
                  "filters, in the user's running game. It replaces the rules and quick filters the user's search screen " +
                  "holds: whatever isn't given is switched off, conditions added by hand in the game's filter editor " +
@@ -142,7 +143,7 @@ public static class ScoutingTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "create_recruitment_focus")]
+    [McpServerTool(Name = "create_recruitment_focus", Title = "Create recruitment focus", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Create a recruitment focus in the user's running game, as the game's own focus wizard does: a " +
                  "standing brief for the club's scouts, who then look for players matching it and recommend them " +
                  "(the game assigns scouts to it itself). By default this is a dry run: it checks every value against " +
@@ -184,7 +185,7 @@ public static class ScoutingTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "remove_recruitment_focus")]
+    [McpServerTool(Name = "remove_recruitment_focus", Title = "Remove recruitment focus", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Remove one of the club's recruitment focuses in the running game, as the scouting screen's remove " +
                  "does: its scouts stop working on it. By default a dry run that names the focus; call again with " +
                  "apply=true once the user has agreed. Refused while a match is being played.")]
@@ -201,7 +202,7 @@ public static class ScoutingTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "scout_player")]
+    [McpServerTool(Name = "scout_player", Title = "Scout player", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Send a scout to watch a player, through the player's own menu in the running game (as the user " +
                  "would right-click him): a named scout or other member of staff, or any scout. The player must be in " +
                  "one of the user's scouting lists (get_scouted_players: the recommendations, the shortlist, a focus's " +
@@ -236,7 +237,7 @@ public static class ScoutingTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "scout_team")]
+    [McpServerTool(Name = "scout_team", Title = "Scout team", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Send scouts to watch every player of a team, one assignment per player, through each player's own " +
                  "menu in the running game, as scout_player does for one: a named scout or other member of staff, or any " +
                  "scout. Players already being scouted are skipped, as are those the game won't offer (each skip comes with " +
@@ -276,7 +277,7 @@ public static class ScoutingTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "shortlist_player")]
+    [McpServerTool(Name = "shortlist_player", Title = "Shortlist player", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Add a player to one of the user's shortlists ('sélections' in a French game), or take him off, " +
                  "through the player's own menu in the running game. The player must be in one of the user's scouting " +
                  "lists, the player search's results included (get_scouted_players), or have been listed by " +
@@ -308,7 +309,7 @@ public static class ScoutingTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "create_shortlist")]
+    [McpServerTool(Name = "create_shortlist", Title = "Create shortlist", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Make a new shortlist ('sélection' in a French game) in the running game, by name, as its 'new " +
                  "shortlist' dialog does, e.g. to gather players found with get_competition_stats; shortlist_player " +
                  "then adds players to it by name. By default a dry run that checks the name (1 to 100 characters, not " +

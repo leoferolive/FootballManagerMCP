@@ -6,7 +6,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class CompetitionsTools
 {
-    [McpServerTool(Name = "get_competitions")]
+    [McpServerTool(Name = "get_competitions", Title = "Competitions", ReadOnly = true, OpenWorld = false)]
     [Description("List the leagues whose stats screens get_competition_stats can read, live from the user's running " +
                  "Football Manager 27 save: the user's league first, then every league the game plays out in the " +
                  "nations of the user's continent, each with its FM id, nation and the game's reputation for it (the " +
@@ -19,7 +19,7 @@ public static class CompetitionsTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "get_competition_stats")]
+    [McpServerTool(Name = "get_competition_stats", Title = "Competition player stats", ReadOnly = true, OpenWorld = false)]
     [Description("Rank a league's players by their numbers this season, from the competition's stats screen in the " +
                  "user's running Football Manager 27 save, and cross-check each one: the way to find players who did " +
                  "well in the user's league or a similar one. The game keeps each stat's top 100 players; the players " +

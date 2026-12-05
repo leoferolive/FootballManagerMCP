@@ -7,7 +7,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class TrainingTools
 {
-    [McpServerTool(Name = "get_training")]
+    [McpServerTool(Name = "get_training", Title = "Training", ReadOnly = true, OpenWorld = false)]
     [Description("Get the user's team's training from their running Football Manager 27 save, read live from the " +
                  "game. schedule: the schedule this week follows. weeks: this week and the next, Monday to Sunday, " +
                  "each day's sessions (slot 0-2, the session's id and name, its category, canEdit when the user can change " +
@@ -29,7 +29,7 @@ public static class TrainingTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "set_training")]
+    [McpServerTool(Name = "set_training", Title = "Set training", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Change the user's team's training in the running game, as its training screens do: players' " +
                  "additional focus and intensity (or rest), and sessions of this week's or next week's schedule. Ids " +
                  "come from get_training. Each change is checked against what the game offers that player or session " +
