@@ -298,8 +298,9 @@ cd C:\Code\MCPFM
 Se o PowerShell bloquear o script (política de execução), rode
 `powershell -ExecutionPolicy Bypass -File .\scripts\publish.ps1`.
 
-Suba a API sempre pelo `Iniciar-API.cmd`, não pelo `FootballManager.Api.exe` direto: o `.cmd` define a porta 5120 e a
-pasta de trabalho de que a API precisa para achar o `appsettings.json` (fora dela, a API não sobe).
+Suba a API pelo `Iniciar-API.cmd`, não pelo `FootballManager.Api.exe` direto: o `.cmd` define a porta 5120 (sem ele a
+API sobe na 5000 e o servidor MCP não a encontra). A pasta de trabalho não importa: a API lê o `appsettings.json` da
+pasta do executável, então atalhos, tarefas agendadas e o auto-start do MCP podem iniciá-la de qualquer lugar.
 
 Rode o script de novo depois de atualizar o código. Ele recria as duas pastas (configurações locais da API vão em
 variáveis de ambiente, não no `appsettings.json` publicado) e falha, mantendo a instalação anterior, se algum arquivo
@@ -350,8 +351,12 @@ Depois adicione-o ao seu cliente. O próprio cliente inicia o servidor.
 **Claude Code:**
 
 ```powershell
-claude mcp add --scope user football-manager -- dotnet run --project C:\Code\MCPFM\src\McpServer
+claude mcp add --scope user football-manager -- dotnet run --project C:\Code\MCPFM\src\McpServer --no-build
 ```
+
+O `--no-build` é importante: sem ele, cada início do servidor roda o MSBuild, o que atrasa a conexão e pode colidir com
+o Claude Desktop (ou outra sessão) usando o mesmo `bin\Debug`. Por isso, recompile (`dotnet build src\McpServer`)
+depois de atualizar o código. O executável publicado (Opção A2/A3 e `-Register`) evita esse problema.
 
 **Claude Desktop:** adicione isto ao `%APPDATA%\Claude\claude_desktop_config.json`:
 
@@ -382,11 +387,11 @@ claude mcp add --scope user football-manager -- dotnet run --project C:\Code\MCP
 ```toml
 [mcp_servers.football-manager]
 command = "dotnet"
-args = ["run", "--project", "C:\\Code\\MCPFM\\src\\McpServer"]
+args = ["run", "--project", "C:\\Code\\MCPFM\\src\\McpServer", "--no-build"]
 ```
 
 **Outros clientes:** registre um servidor stdio com o comando `dotnet` e os argumentos
-`run --project C:\Code\MCPFM\src\McpServer`.
+`run --project C:\Code\MCPFM\src\McpServer --no-build` (ou o `McpServer.exe` publicado).
 
 Algumas alterações demoram: gravar uma tática inteira pode levar um ou dois minutos. Se o seu cliente limita quanto
 tempo uma chamada de ferramenta pode durar, permita pelo menos três minutos.
@@ -421,8 +426,10 @@ Com o jogo aberto, o seu save carregado e a API iniciada, peça ao seu assistent
 
 1. Feche o jogo e compile o plugin de novo (passo 4).
 2. Reinicie a API: pare e rode o `dotnet run` de novo, ou rode de novo `docker compose up -d --build footballmanager-api`.
+   Com a Opção A2, pare a API, feche o Claude Desktop (bandeja) e as sessões do Claude Code e rode
+   `.\scripts\publish.ps1` de novo (republica API e servidor MCP); com a A3, baixe os zips da nova release.
 3. Reconecte o servidor MCP no seu cliente (no Claude Code: `/mcp`, depois reconecte o `football-manager`). Se você usa
-   `--no-build` no Claude Desktop, rode `dotnet build src\McpServer` antes.
+   `--no-build`, rode `dotnet build src\McpServer` antes.
 
 **Depois de uma atualização do jogo:** o BepInEx gera de novo os assemblies de interop na próxima abertura, o que leva
 alguns minutos outra vez. Depois feche o jogo e compile o plugin de novo (passo 4). Uma atualização do jogo pode mudar
@@ -438,7 +445,9 @@ abertura:
 | `[Bridge] Port` | `5121` | A porta em localhost pela qual a API conversa com o jogo |
 | `[Session] InvestigationSave` | `MCPFM investigation` | O único save que o endpoint `/load` do plugin abre e o `/quit` fecha: uma cópia de uma carreira na sua pasta de jogos salvos, com o nome sem `.fm`, para uma IA fazer experimentos sozinha. Os seus outros saves nunca são abertos nem fechados |
 
-**A API** lê `src\FootballManager\FootballManager.Api\appsettings.json`, ou variáveis de ambiente:
+**A API** lê `src\FootballManager\FootballManager.Api\appsettings.json` (com `dotnet run`, a cópia em `bin\`; reinicie
+o `dotnet run` depois de editar; um arquivo apagado do fonte continua em `bin\` até `dotnet clean`), ou variáveis de
+ambiente:
 
 | Configuração | Padrão | O que é |
 |---|---|---|
@@ -463,7 +472,8 @@ sobrevive:
 - **Release (`Iniciar-API.cmd`):** um `appsettings.Production.json` ao lado do executável da API, com a mesma seção. O zip
   não traz esse arquivo, então ele não é sobrescrito.
 - **A partir do código-fonte (`dotnet run`):** um `appsettings.Development.json`, porque os perfis de launch usam o
-  ambiente Development.
+  ambiente Development (com `dotnet run`, a cópia em `bin\`; reinicie o `dotnet run` depois de editar; um arquivo
+  apagado do fonte continua em `bin\` até `dotnet clean`).
 - **Docker:** as variáveis `KnownGameVersions__0__Version`, `KnownGameVersions__0__ReadsTested`,
   `KnownGameVersions__0__WritesTested` e `KnownGameVersions__0__Note` em `environment:` no `docker-compose.yml` (os
   arquivos de configuração ficam dentro da imagem).
@@ -559,10 +569,16 @@ O contêiner chega ao jogo por `host.docker.internal`, e o plugin só responde a
 O `docker-compose.yml` configura as duas coisas; mantenha essas duas linhas se for editá-lo.
 
 **O seu cliente não lista as ferramentas, ou estoura o tempo limite ao iniciar o servidor**
-Compile o servidor MCP antes (`dotnet build src\McpServer`), confira o caminho na configuração do seu cliente e depois
-reconecte ou reinicie o cliente. No Claude Desktop, use o caminho completo do `dotnet.exe`, confira se está editando o
+Compile o servidor MCP antes (`dotnet build src\McpServer`), use `--no-build` no `dotnet run` (ou registre o
+`McpServer.exe` publicado, passo 7), confira o caminho na configuração do seu cliente e depois reconecte ou reinicie o
+cliente. No Claude Desktop, use o caminho completo do `dotnet.exe`, confira se está editando o
 arquivo de configuração certo (a versão da Microsoft Store usa outro caminho) e feche o app pela bandeja do sistema
 antes de abrir de novo (veja o [passo 7](#7-conectar-o-seu-cliente-de-ia)).
+
+**`dotnet test` ou `dotnet build` falha com MSB3027 / MSB3021 (arquivo bloqueado)**
+A API (ou o servidor MCP) está rodando a partir de `bin\Debug` e mantém as DLLs bloqueadas, então o MSBuild não
+consegue sobrescrevê-las. Pare a API (e feche as sessões que usam o servidor MCP via `dotnet run`) e rode de novo, ou
+rode a API pelo executável publicado (passo 6, Opção A2/A3) ou pelo Docker (Opção B), que não usam o `bin`.
 
 **Porta já em uso**
 Mude a porta do plugin no `mcpfm.bridge.cfg` e o `InfrastructureSettings__GameBridgeBaseUrl` para combinar.
@@ -632,6 +648,8 @@ as ferramentas.
   contagem, itens pulados, execuções parciais, verificações do banco de reservas, e se as gravações chegam ao plugin do
   jeito que ele exige. Nada precisa do jogo. O CI (`.github/workflows/ci.yml`) compila e testa tudo menos o plugin, e
   gera a imagem Docker da API, a cada push na main e a cada pull request.
+  Se a API estiver rodando de `bin\Debug`, o build falha com MSB3027; veja
+  [Solução de problemas](#solução-de-problemas).
 
 ## Roteiro
 
