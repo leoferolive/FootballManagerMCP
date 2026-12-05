@@ -114,11 +114,12 @@ internal static class PlayerStatConstants
     /// The paths to read for these groups: their stats, the minutes and appearances, what the tracking check and
     /// and the two-total rates need.
     /// </summary>
-    public static IEnumerable<string> PathsFor(IReadOnlyCollection<PlayerStatGroup> groups)
+    public static IEnumerable<string> PathsFor(IReadOnlyCollection<PlayerStatGroup> groups, bool withUsage = false)
     {
         var wanted = groups.Where(Groups.ContainsKey).Distinct().ToList();
 
-        if (wanted.Count == 0)
+        // With no group, the usage alone (what a minutes cut-off reads) still needs the minutes and the tracking check.
+        if (wanted.Count == 0 && !withUsage)
         {
             return [];
         }

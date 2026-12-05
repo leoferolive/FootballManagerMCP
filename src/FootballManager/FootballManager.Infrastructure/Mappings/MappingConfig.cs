@@ -44,6 +44,9 @@ public class MappingConfig
     /// <summary>The Mapster parameter naming the stat groups asked for (a <see cref="IReadOnlyCollection{PlayerStatGroup}"/>), which decides what a player's season is read in.</summary>
     public const string StatGroupsParameter = "statGroups";
 
+    /// <summary>The Mapster parameter saying (a bool) that a scouted player's season usage is wanted even when no stat group is.</summary>
+    public const string StatUsageParameter = "statUsage";
+
     /// <summary>The Mapster parameter saying whether the user's team was at home, for which side a match incident was.</summary>
     public const string IsHomeParameter = "isHome";
 
@@ -308,7 +311,9 @@ public class MappingConfig
             .Map(dest => dest.IsBeingScouted, src => src.IsBeingScouted == true)
             .Map(dest => dest.DaysSinceLastScouted, src => Days(src.DaysSinceLastScouted))
             .Map(dest => dest.Statuses, src => AllStatuses(src.Statuses, src.TeamStatuses))
-            .Map(dest => dest.Attributes, src => AttributeBoundsMapper.ToAttributes(src.AttributeBounds))
+            .Map(dest => dest.Attributes, src => AttributeBoundsMapper.ToAttributes(src.ExtraValues))
+            // The season's numbers: not masked by scouting, read for the groups given as StatGroupsParameter.
+            .Map(dest => dest.StatGroups, src => PlayerStatGroupsMapper.Read(src, RequestedStatGroups(), StatUsageRequested()))
             // The report's date always comes back when the report was asked for; a player never scouted has a blank one.
             .Map(dest => dest.Report, src => IsBlankDate(src.ReportDate) ? null : src);
 
@@ -753,6 +758,11 @@ public class MappingConfig
                && groups is IReadOnlyCollection<PlayerStatGroup> requested
             ? requested
             : [];
+    }
+
+    private static bool StatUsageRequested()
+    {
+        return MapContext.Current?.Parameters.TryGetValue(StatUsageParameter, out var usage) == true && usage is true;
     }
 
     // A status flag by the game's English name, given as StatusKeysParameter.

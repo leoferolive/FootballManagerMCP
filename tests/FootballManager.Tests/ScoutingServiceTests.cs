@@ -24,7 +24,7 @@ public class ScoutingServiceTests
 
     private void Page(PlayerSearchStatus? search = null, params ScoutedPlayer[] players)
     {
-        _game.GetPlayersAsync(default, default, default, default!, default, default, default, default)
+        _game.GetPlayersAsync(default, default, default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(new ScoutedPlayerPage { Players = [.. players], Total = players.Length, Search = search });
     }
 
@@ -60,7 +60,7 @@ public class ScoutingServiceTests
         var result = await _service.GetPlayersAsync(limit: limit);
 
         Assert.Equal("limit", Assert.IsType<ValidationError>(result.Errors.Single()).PropertyName);
-        await _game.DidNotReceiveWithAnyArgs().GetPlayersAsync(default, default, default, default!, default, default, default, default);
+        await _game.DidNotReceiveWithAnyArgs().GetPlayersAsync(default, default, default, default!, default, default, default, default, default, default);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public class ScoutingServiceTests
         var result = await _service.GetPlayersAsync(ScoutingSource.Focus, focusId: 4);
 
         Assert.Contains("removed focus 'Old'", Assert.IsType<ValidationError>(result.Errors.Single()).ErrorMessages.Single());
-        await _game.DidNotReceiveWithAnyArgs().GetPlayersAsync(default, default, default, default!, default, default, default, default);
+        await _game.DidNotReceiveWithAnyArgs().GetPlayersAsync(default, default, default, default!, default, default, default, default, default, default);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public class ScoutingServiceTests
         var list = (await _service.GetPlayersAsync(ScoutingSource.Shortlist, limit: 2)).Value;
 
         Assert.Equal(["High", "Mid"], list.Players.Select(p => p.Name));
-        await _game.Received(1).GetPlayersAsync(ScoutingSource.Shortlist, null, FocusPool.Recommended, Arg.Any<IReadOnlyCollection<FootballManager.Domain.Players.AttributeDefinition>>(), false, false, null, Arg.Any<CancellationToken>());
+        await _game.Received(1).GetPlayersAsync(ScoutingSource.Shortlist, null, FocusPool.Recommended, Arg.Any<IReadOnlyCollection<FootballManager.Domain.Players.AttributeDefinition>>(), false, false, null, null, null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class ScoutingServiceTests
         Assert.Same(filters, list.Search!.Filters);
         Assert.Null(list.Focus);
         Assert.Null(list.Pool);
-        await _game.Received(1).GetPlayersAsync(ScoutingSource.Search, null, FocusPool.Recommended, Arg.Any<IReadOnlyCollection<FootballManager.Domain.Players.AttributeDefinition>>(), false, false, ScoutingService.DefaultSearchLimit, Arg.Any<CancellationToken>());
+        await _game.Received(1).GetPlayersAsync(ScoutingSource.Search, null, FocusPool.Recommended, Arg.Any<IReadOnlyCollection<FootballManager.Domain.Players.AttributeDefinition>>(), false, false, ScoutingService.DefaultSearchLimit, null, null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -147,13 +147,13 @@ public class ScoutingServiceTests
         await _game.Received(1).GetPlayersAsync(
             Arg.Any<ScoutingSource>(), null, Arg.Any<FocusPool>(),
             Arg.Is<IReadOnlyCollection<FootballManager.Domain.Players.AttributeDefinition>>(a => a.Count > 0 && a.All(d => !d.IsHidden)),
-            false, false, null, Arg.Any<CancellationToken>());
+            false, false, null, null, null, Arg.Any<CancellationToken>());
 
         await _service.GetPlayersAsync(includeHidden: true, includeReport: true);
         await _game.Received(1).GetPlayersAsync(
             Arg.Any<ScoutingSource>(), null, Arg.Any<FocusPool>(),
             Arg.Is<IReadOnlyCollection<FootballManager.Domain.Players.AttributeDefinition>>(a => a.Count > 0 && a.All(d => d.IsHidden)),
-            true, true, null, Arg.Any<CancellationToken>());
+            true, true, null, null, null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public class ScoutingServiceTests
     [Fact]
     public async Task A_game_that_is_down_is_reported_as_unavailable_for_the_players()
     {
-        _game.GetPlayersAsync(default, default, default, default!, default, default, default, default).ThrowsAsyncForAnyArgs(new GameUnavailableException("down"));
+        _game.GetPlayersAsync(default, default, default, default!, default, default, default, default, default, default).ThrowsAsyncForAnyArgs(new GameUnavailableException("down"));
 
         Assert.IsType<GameUnavailableError>((await _service.GetPlayersAsync()).Errors.Single());
     }

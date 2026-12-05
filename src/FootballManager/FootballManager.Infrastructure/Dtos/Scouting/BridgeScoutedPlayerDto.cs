@@ -131,9 +131,10 @@ internal sealed class BridgeScoutedPlayerDto
     public BridgeTransferInfoDto? ReportTransfer { get; set; }
 
     /// <summary>
-    /// Every other requested path: the attribute range bounds, keyed like "AttributeFinishing.AttributeMinValue".
-    /// The game sends 0 for a bound it masks (attributes are 1-20).
+    /// Every other requested path: the attribute range bounds, keyed like "AttributeFinishing.AttributeMinValue"
+    /// (the game sends 0 for a bound it masks, attributes being 1-20), and the season numbers of the stat groups,
+    /// keyed by their property ("PressuresAttempted").
     /// </summary>
     [JsonExtensionData]
-    public Dictionary<string, JsonElement> AttributeBounds { get; set; } = [];
+    public Dictionary<string, JsonElement> ExtraValues { get; set; } = [];
 }

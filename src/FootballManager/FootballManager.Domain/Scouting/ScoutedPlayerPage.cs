@@ -8,6 +8,9 @@ public class ScoutedPlayerPage
     /// <summary>The list's size; more than <see cref="Players"/> when only its first players were read.</summary>
     public int Total { get; set; }
 
+    /// <summary>For a read by place: how many of the places no longer held the player expected there and he couldn't be found by his id either.</summary>
+    public int Moved { get; set; }
+
     /// <summary>The search screen's state, for the player search.</summary>
     public PlayerSearchStatus? Search { get; set; }
 }
