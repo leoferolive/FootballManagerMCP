@@ -48,7 +48,9 @@ By name: `search_database` gives a player's FM id.
 ## 3. Pull per-90 numbers
 
 **Primary path: `statGroups`** on `get_squad` (the user's squad) and `get_team` (any club; give the **team id** from a
-`get_competition_stats` row, because a name only resolves for the user's own competitions). Groups: `shooting`,
+`get_competition_stats` row, because a name only resolves for the user's own competitions). A club outside the user's
+competitions resolves only after `search_database` has listed it: search the club's or the player's name first (a
+player's result registers his club too), then call `get_team` with the id. Groups: `shooting`,
 `creating`, `passing`, `defending`, `pressing`, `aerial`, `physical`, `goalkeeping`. Ask only for the groups the role
 needs (about 0.15 KB per player per group).
 - Each player gets `usage` first: `appearances`, `minutes`, `detailed` (the game tracked his running and possession)
