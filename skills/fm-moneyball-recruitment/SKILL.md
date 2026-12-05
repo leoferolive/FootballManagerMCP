@@ -56,8 +56,8 @@ needs (about 0.15 KB per player per group).
 - **A zero is a real zero.** A group that is missing was not tracked (with `detailed: false`, `pressing`, `passing`,
   `physical` and `defending` are dropped) or was not asked for. Under 90 minutes only `usage` comes.
 - Three numbers are not in any group: `expectedGoalsOverperformance`, `expectedGoalsPerShot` and
-  `passCompletionPercentage`. Get them from `includeStats: true` on `get_squad`, or `seasonStats` in `get_team`, and
-  use those only for what the groups lack.
+  `passCompletionPercentage`. Get them from `includeStats: true` on `get_squad` or from `get_team`: both land in
+  each player's `seasonStats`. Use those only for what the groups lack.
 
 **Minimum minutes.** The community uses 900 (about ten full games) to 1,200. Below about 900 a rate misleads: show
 it, don't rank on it. Early in the season nobody has that: take 40 to 50% of the minutes available (rounds played x
@@ -142,8 +142,8 @@ the community: an effort index (pressures + tackles + interceptions + sprints, p
 ## 7. Observe and shortlist
 
 Only for the top few, in this order, each a dry run first and applied once the user agrees:
-1. `shortlist_player` (`playerId`, `shortlist` name once the user has several, `duration`); `create_shortlist` first for a new list, and
-   only while the game's shortlist screen is open (ask the user to open it).
+1. `shortlist_player` (`playerId`, `shortlist` name once the user has several, `duration`); `create_shortlist` first
+   for a new list, and only while the game's shortlist screen is open (ask the user to open it).
 2. `scout_player` (`playerId`, optional `scout`, `duration`). The player must be on one of the scouting lists or
    found with `search_database`. The dry run shows the scouting budget and the game's message; show both.
 3. `get_scouted_players` with `source: "shortlist"` and `includeReport: true`: the scout's view, likely fee and wage,
