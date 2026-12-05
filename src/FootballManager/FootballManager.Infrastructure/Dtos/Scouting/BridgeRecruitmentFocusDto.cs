@@ -37,6 +37,10 @@ internal sealed class BridgeRecruitmentFocusDto
     [JsonPropertyName(ScoutingConstants.FocusCreated)]
     public string? Created { get; set; }
 
+    /// <summary>The same date spelled with the month's name, e.g. "Started on 8 Jul 2028": it settles the short form's order.</summary>
+    [JsonPropertyName(ScoutingConstants.FocusCreatedLong)]
+    public string? CreatedLong { get; set; }
+
     [JsonPropertyName(ScoutingConstants.FocusMinAge)]
     public BridgeOptionDto? MinAge { get; set; }
 
