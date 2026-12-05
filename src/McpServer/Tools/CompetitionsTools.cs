@@ -27,7 +27,7 @@ public static class CompetitionsTools
                  "filters, and each also gets his value and rank in the other stats read where he's in their top 100 " +
                  "(left out otherwise). For each player: his club's team id, positions (FM's English codes), minutes " +
                  "for his club this season (all competitions), the stats; what the user's scouting " +
-                 "knows of him (as get_scouted_players gives it: age, club, nation, the scouts' ability and potential " +
+                 "knows of him (as get_scouted_players gives it: age, club, nation, preferred foot, the scouts' ability and potential " +
                  "stars on the 0-20 scale, grade and verdict, knowledge level, value and wage ranges, statuses such as " +
                  "amateur, transfer listed, unhappy); and his contract: its kind (amateur, part-time, full-time), its " +
                  "term (monthly rolling or fixed), end date (none for amateur terms), wage with its period, the game's " +

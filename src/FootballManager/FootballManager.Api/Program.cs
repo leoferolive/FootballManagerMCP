@@ -31,7 +31,7 @@ builder.Host.UseSerilog((context, loggerConfig) =>
 var mappingConfig = new MappingConfig();
 mappingConfig.Register(TypeAdapterConfig.GlobalSettings);
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(options => options.Conventions.Add(new ProblemResponsesConvention()))
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());

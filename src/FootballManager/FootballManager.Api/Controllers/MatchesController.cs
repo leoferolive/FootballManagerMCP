@@ -20,7 +20,7 @@ public class MatchesController(IMatchesService matchesService) : ControllerBase
     /// </summary>
     /// <param name="includeFriendlies">List friendlies among the matches played (they never count in the record).</param>
     [HttpGet]
-    public async Task<Results<Ok<SeasonMatchesResponse>, BadRequest, NotFound, ProblemHttpResult>> GetAsync(
+    public async Task<Results<Ok<SeasonMatchesResponse>, ProblemHttpResult>> GetAsync(
         [FromQuery] bool includeFriendlies = false,
         CancellationToken cancellationToken = default)
     {
@@ -31,7 +31,7 @@ public class MatchesController(IMatchesService matchesService) : ControllerBase
     /// <summary>One match in depth: both teams' numbers, the goals, and the user's players with positions, roles and stats.</summary>
     /// <param name="date">The match date, yyyy-MM-dd.</param>
     [HttpGet("{date}")]
-    public async Task<Results<Ok<MatchDetailResponse>, BadRequest, NotFound, ProblemHttpResult>> GetMatchAsync(
+    public async Task<Results<Ok<MatchDetailResponse>, ProblemHttpResult>> GetMatchAsync(
         string date,
         CancellationToken cancellationToken = default)
     {
