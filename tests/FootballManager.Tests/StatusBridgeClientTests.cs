@@ -46,6 +46,11 @@ public class StatusBridgeClientTests
             return Ok(LoadedSession);
         }
 
+        if (path.StartsWith("/write-check"))
+        {
+            return Ok("{\"allowed\":true,\"reason\":null,\"date\":\"2028-07-11\"}");
+        }
+
         if (path.Contains("root=continue"))
         {
             return Ok(ContinueBody);

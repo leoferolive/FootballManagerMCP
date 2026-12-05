@@ -18,9 +18,6 @@ public interface IStatusService
 
 public class StatusService(IStatusGameClient gameClient, KnownGameVersions knownVersions) : IStatusService
 {
-    // The Continue button's state while the game works through the days.
-    private const string ProcessingState = "Processing";
-
     public GameStatus BusyStatus()
     {
         return new GameStatus
@@ -139,12 +136,10 @@ public class StatusService(IStatusGameClient gameClient, KnownGameVersions known
         };
     }
 
-    // The plugin's WriteGuard refuses a change while a match is being played, and also when the game doesn't say
-    // whether one is (it fails closed). This applies the same rule to the answers read here; the guard itself runs on
-    // the game's main thread and only when a change is made, so it can't be asked without writing.
-    //
-    // It's stricter in one case: while the game is processing (the Continue button's state), changes are refused too,
-    // though the guard doesn't look at that yet. #17 moves the rule into the plugin, where it belongs.
+    // Whether a change would go through is the plugin's own verdict (its /write-check, the rule its write guard applies:
+    // the Continue state's allow-list, no match, a save loaded), so there's one rule and this only relays it. Without
+    // the plugin's answer (a plugin built before the endpoint, or a game too busy to answer) changes are reported
+    // refused: the status fails closed, as the guard does.
     private static WriteStatus WritesOf(GameReadings readings, bool loaded)
     {
         if (readings.Plugin.Reachable is not true)
@@ -162,17 +157,8 @@ public class StatusService(IStatusGameClient gameClient, KnownGameVersions known
             });
         }
 
-        if (readings.ContinueState == ProcessingState)
-        {
-            return Refused("The game is processing; wait for it to finish.");
-        }
-
-        return readings.LiveMatch switch
-        {
-            true => Refused("A match is being played; changes are refused until it's over."),
-            null => Refused("The game didn't say whether a match is being played, so a change would be refused."),
-            false => new WriteStatus { Allowed = true }
-        };
+        return readings.WriteCheck
+               ?? Refused("The plugin didn't say whether changes would be accepted (is it up to date? rebuild it), so they are reported refused.");
     }
 
     private static WriteStatus Refused(string reason)

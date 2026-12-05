@@ -62,6 +62,11 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
     {
         var date = TryGetAsync<BridgeGameDateDto>(http, BridgeQuery.FromGame().Props([StatusConstants.GameDate]).ToString(), cancellationToken);
         var flow = TryGetAsync<BridgeContinueDto>(http, ContinueQuery, cancellationToken);
+        var writeCheck = TryReadAsync(
+            http,
+            $"{StatusConstants.WriteCheckEndpoint}?timeoutMs={StatusConstants.GameAnswerTimeoutMs}",
+            (content, token) => content.ReadFromJsonAsync<BridgeWriteCheckDto>(JsonOptions, token),
+            cancellationToken);
 
         // The career is read from the human team: while the game may be on another team (a team read couldn't put the
         // user's back), it isn't read at all, so no team or live match is reported (fails closed).
@@ -71,7 +76,7 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
                 http, BridgeQuery.FromHuman().Props([StatusConstants.TeamName, StatusConstants.NextFixture, StatusConstants.LiveMatch]).ToString(),
                 cancellationToken);
 
-        await Task.WhenAll(date, flow, career);
+        await Task.WhenAll(date, flow, career, writeCheck);
 
         // A record without values is an answer the plugin shouldn't give: it counts as unanswered.
         var dateRecord = (await date)?.Values is null ? null : await date;
@@ -94,6 +99,15 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
         else
         {
             readings.ContinueState = flowRecord.Values.State;
+        }
+
+        if (await writeCheck is { Allowed: { } allowed } check)
+        {
+            readings.WriteCheck = new WriteStatus { Allowed = allowed, Reason = allowed ? null : check.Reason };
+        }
+        else
+        {
+            readings.Unanswered.Add("the write check");
         }
 
         if (careerRecord is null)

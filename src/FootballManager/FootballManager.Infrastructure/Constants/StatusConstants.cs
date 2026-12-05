@@ -7,6 +7,8 @@ internal static class StatusConstants
     public const string StatusEndpoint = "/status";
     public const string SessionEndpoint = "/session";
 
+    public const string WriteCheckEndpoint = "/write-check";
+
     public const string GameDate = "CurrentGameDate";
     public const string ContinueRoot = "continue";
     public const string ContinueState = "State";
