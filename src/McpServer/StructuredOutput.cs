@@ -32,9 +32,10 @@ public static class StructuredOutput
                 {
                     if (Schemas.TryGetValue(tool.Name, out var schema))
                     {
-                        // Assigned on every listing: the SDK builds the Tool list from its registered tools and offers no
-                        // hook to set OutputSchema once at registration (an [McpServerTool] method returning string
-                        // gets none). The Tool instances are shared by every listing and call, so this stays set afterwards.
+                        // Assigned on every listing: SDK 2.4.0 does allow McpServerTool.Create(..., new McpServerToolCreateOptions
+                        // { UseStructuredContent, OutputSchema }) with WithTools(IEnumerable<McpServerTool>), but
+                        // WithToolsFromAssembly takes no per-tool options, hence this list filter. The Tool instances are
+                        // shared by every listing and call, so this stays set afterwards.
                         tool.OutputSchema = JsonSerializer.SerializeToElement(schema);
                     }
                 }
@@ -72,14 +73,12 @@ public static class StructuredOutput
         try
         {
             using var document = JsonDocument.Parse(text);
-            if (document.RootElement.ValueKind == JsonValueKind.Object)
-            {
-                result.StructuredContent = document.RootElement.Clone();
-            }
+            result.StructuredContent = document.RootElement.ValueKind == JsonValueKind.Object ? document.RootElement.Clone() : null;
         }
         catch (JsonException)
         {
-            // Not JSON: the text is all there is.
+            // Not JSON: the text is all there is, so drop a non-object StructuredContent the SDK may have set.
+            result.StructuredContent = null;
         }
     }
 

@@ -70,7 +70,22 @@ public class StructuredOutputProtocolTests
         Assert.NotNull(result.StructuredContent);
         Assert.Equal(JsonValueKind.Object, result.StructuredContent.Value.ValueKind);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(StatusJson), JsonNode.Parse(result.StructuredContent.Value.GetRawText())));
-        Assert.Single(result.Content);
+        Assert.Equal(StatusJson, Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+    }
+
+    [Fact]
+    public void A_non_object_body_drops_a_non_object_structured_content()
+    {
+        var result = new CallToolResult
+        {
+            Content = [new TextContentBlock { Text = "plain text" }],
+            StructuredContent = JsonSerializer.SerializeToElement("plain text"),
+        };
+
+        StructuredOutput.AddStructuredContent(result);
+
+        Assert.Null(result.StructuredContent);
+        Assert.Equal("plain text", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
     }
 
     [Fact]
