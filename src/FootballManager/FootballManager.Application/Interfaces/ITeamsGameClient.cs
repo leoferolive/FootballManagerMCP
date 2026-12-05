@@ -1,3 +1,4 @@
+using FootballManager.Domain.Players;
 using FootballManager.Domain.Teams;
 
 namespace FootballManager.Application.Interfaces;
@@ -14,6 +15,10 @@ public interface ITeamsGameClient
     /// </summary>
     Task<KnownTeam?> GetSearchedTeamAsync(int clubId, CancellationToken cancellationToken = default);
 
-    /// <summary>A team's season, by its FM id (one of <see cref="GetTeamsAsync"/>'s or <see cref="GetSearchedTeamAsync"/>'s).</summary>
-    Task<TeamSeason> GetSeasonAsync(int teamId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// A team's season, by its FM id (one of <see cref="GetTeamsAsync"/>'s or <see cref="GetSearchedTeamAsync"/>'s),
+    /// with its players' numbers for the <paramref name="statGroups"/> asked for besides the usual ones.
+    /// </summary>
+    Task<TeamSeason> GetSeasonAsync(
+        int teamId, IReadOnlyCollection<PlayerStatGroup> statGroups, CancellationToken cancellationToken = default);
 }

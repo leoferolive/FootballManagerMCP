@@ -41,7 +41,8 @@ public class MappingConfig
 
         config.NewConfig<Player, PlayerResponse>()
             .Map(dest => dest.Statuses, src => src.Statuses.Count > 0 ? src.Statuses : null)
-            .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes));
+            .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes))
+            .Map(dest => dest.StatGroups, src => NameStatGroups(src.StatGroups));
 
         Rounded(config.NewConfig<PlayerSeasonStats, PlayerSeasonStatsResponse>());
 
@@ -320,6 +321,40 @@ public class MappingConfig
         return setter
             .AddDestinationTransform((double value) => Math.Round(value, 2))
             .AddDestinationTransform((double? value) => value.HasValue ? Math.Round(value.Value, 2) : value);
+    }
+
+    // "usage" first, then each group in camelCase, per-90 rates to three decimals and percentages to two.
+    public static Dictionary<string, object>? NameStatGroups(PlayerSeasonDetail? detail)
+    {
+        if (detail is null)
+        {
+            return null;
+        }
+
+        var named = new Dictionary<string, object>
+        {
+            ["usage"] = new PlayerUsageResponse
+            {
+                Appearances = detail.Usage.Appearances,
+                Minutes = detail.Usage.Minutes,
+                Detailed = detail.Usage.Detailed,
+                DistanceKmPer90 = detail.Usage.DistanceKmPer90 is { } km ? Math.Round(km, 2) : null
+            }
+        };
+
+        foreach (var (group, stats) in detail.Groups)
+        {
+            named[CamelCase(group.ToString())] = stats.ToDictionary(
+                stat => CamelCase(stat.Key),
+                stat => Math.Round(stat.Value, stat.Key.EndsWith("Percentage", StringComparison.Ordinal) ? 2 : 3));
+        }
+
+        return named;
+    }
+
+    private static string CamelCase(string name)
+    {
+        return char.ToLowerInvariant(name[0]) + name[1..];
     }
 
     // Grouped by category with FM's own notation, which is far more compact than one object per attribute when a
