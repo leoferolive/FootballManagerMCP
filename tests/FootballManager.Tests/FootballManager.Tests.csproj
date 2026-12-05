@@ -43,13 +43,28 @@
   </ItemGroup>
 
   <!-- McpServer is an exe: referencing it copies its dll but not its package dependencies. The protocol snapshot tests
-       run it as a process, so take its complete build output (same configuration) into a subfolder. The folder is not
-       named McpServer: on Linux the referenced project's apphost, a file called McpServer, already sits in OutDir. -->
-  <Target Name="CopyMcpServerForSnapshotTests" AfterTargets="Build">
+       run it as a process, so take its complete build output into a subfolder. The folder is not named McpServer: on
+       Linux the referenced project's apphost, a file called McpServer, already sits in OutDir. The output folder is asked
+       of the referenced project itself (GetTargetPath, same configuration and properties), so it is right wherever that
+       project builds: bin\<Configuration>, or the artifacts path (UseArtifactsOutput). A fixed relative path would copy
+       nothing, or binaries from an earlier build elsewhere. The copy comes from the output the build just produced. -->
+  <Target Name="CopyMcpServerForSnapshotTests" AfterTargets="CopyFilesToOutputDirectory">
+    <MSBuild Projects="..\..\src\McpServer\McpServer.csproj" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" PropertyName="McpServerTargetPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <McpServerOutDir>$([System.IO.Path]::GetDirectoryName('$(McpServerTargetPath)'))</McpServerOutDir>
+    </PropertyGroup>
+    <Error Condition="'$(McpServerTargetPath)' == '' Or !Exists('$(McpServerTargetPath)')"
+           Text="McpServer.dll not found at '$(McpServerTargetPath)': the protocol snapshot tests need the built McpServer." />
     <ItemGroup>
-      <McpServerOutput Include="..\..\src\McpServer\bin\$(Configuration)\net10.0\**" />
+      <!-- Exclude: with -o the referenced project's output folder is also this project's, and holds mcp-server/ already. -->
+      <McpServerOutput Include="$(McpServerOutDir)\**" Exclude="$(McpServerOutDir)\mcp-server\**" />
+      <!-- So dotnet clean removes the copy too (hence before IncrementalClean, which records FileWrites). -->
+      <FileWrites Include="@(McpServerOutput->'$(OutDir)mcp-server\%(RecursiveDir)%(Filename)%(Extension)')" />
     </ItemGroup>
     <Copy SourceFiles="@(McpServerOutput)" DestinationFiles="@(McpServerOutput->'$(OutDir)mcp-server\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Warning Condition="'$(BuildProjectReferences)' == 'false'" Text="McpServer was not rebuilt (BuildProjectReferences=false): mcp-server/ may hold an older build." />
   </Target>
 
 </Project>

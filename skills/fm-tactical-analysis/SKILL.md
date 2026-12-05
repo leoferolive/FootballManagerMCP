@@ -205,7 +205,7 @@ When the user asks for a tactic to be built or changed in the game:
    only what's left. When the game stopped answering or didn't show a step (Unknown), the text starts with "Not
    confirmed:": check with `get_tactics` before repeating anything. When nothing was written the call returns an error
    with the full report.
-7. **Check** with `get_tactics` (the game's effectiveness rating of the new slot is a useful verdict), and ask the user
+7. **Check** with `get_tactics(slot=N, includeRoleOptions=false)` (N = the slot just set, now the active one; the game's effectiveness rating of it is a useful verdict, and this is lighter than the full answer), and ask the user
    to confirm on screen.
 
 Lineup rules: to change who plays, list all eleven, each with a position in both phases; otherwise list only the

@@ -88,6 +88,9 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
 
         try
         {
+            // A dry run asks too: a plan whose ids the game lacks would promise what applying refuses.
+            await editor.EnsurePlayerMenuWritableAsync(cancellationToken);
+
             var found = await editor.FindPlayersAsync(ids, cancellationToken);
             var players = ids.Where(found.ContainsKey).Select(id => found[id]).ToList();
             var changes = new TrialChanges { Applied = apply, Weeks = weeks, NotFound = ids.Where(id => !found.ContainsKey(id)).ToList() };

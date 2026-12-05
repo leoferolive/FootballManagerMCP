@@ -1,3 +1,4 @@
+using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
 using FootballManager.Application.Services;
@@ -94,6 +95,27 @@ public class ShortlistTests
 
         await _editor.Received().RunMenuEntryAsync(
             Player, PlayerMenuAction.AddToShortlist, Arg.Is<IReadOnlyList<int>>(path => path.SequenceEqual(new[] { 0, 1, 3 })), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_dry_run_shortlisting_fails_when_the_game_lacks_the_ids_applying_needs()
+    {
+        _editor.EnsurePlayerMenuWritableAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException(new GameIncompatibleException("missing ids")));
+
+        await Assert.ThrowsAsync<GameIncompatibleException>(() =>
+            _editing.ShortlistPlayerAsync(Player, "Moneyball", ShortlistDuration.Indefinitely, apply: false));
+
+        await _editor.DidNotReceiveWithAnyArgs().FindPlayerAsync(default);
+    }
+
+    [Fact]
+    public async Task A_dry_run_unshortlisting_fails_when_the_game_lacks_the_ids_applying_needs()
+    {
+        _editor.EnsurePlayerMenuWritableAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException(new GameIncompatibleException("missing ids")));
+
+        await Assert.ThrowsAsync<GameIncompatibleException>(() => _editing.UnshortlistPlayerAsync(Player, apply: false));
+
+        await _editor.DidNotReceiveWithAnyArgs().FindPlayerAsync(default);
     }
 
     [Theory]

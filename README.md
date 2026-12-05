@@ -80,12 +80,12 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Área | Ferramenta | O que faz |
 |---|---|---|
 | Estado | `get_game_status` | O estado do jogo e da ponte, sem alterar nada: se o plugin responde, versões do jogo e do plugin, o save aberto, a data e o time da carreira, o estado do Continuar, se há partida ao vivo, se as alterações seriam aceitas e se esta versão do jogo foi testada. Nunca falha: com o jogo fechado ou sem save, devolve o que souber |
-| Elenco | `get_squad` | O seu time principal: posições, condição física, moral, números da temporada; atributos se pedir |
-| Táticas | `get_tactics` | Os seus três slots de tática com as avaliações de eficácia do jogo, e a tática ativa completa |
+| Elenco | `get_squad` | O seu time principal: posições, condição física, moral, números da temporada; atributos se pedir; só alguns jogadores (`playerIds`, `positions`) |
+| Táticas | `get_tactics` | Os seus três slots de tática com as avaliações de eficácia do jogo, e a tática ativa completa; um slot só (`slot`) ou sem as notas em outras funções (`includeRoleOptions`) |
 | | `get_role_fit` | Todas as funções de uma posição, e como cada um dos seus jogadores se sai em cada uma |
 | | `get_tactic_options` | Todos os estilos, mentalidades, formações e instruções que uma tática pode ter |
 | | `set_tactic` | Cria ou altera uma tática num slot: formação, funções, escalação, instruções |
-| Partidas | `get_matches` | A sua temporada até agora, jogo a jogo, com a formação usada |
+| Partidas | `get_matches` | A sua temporada até agora, jogo a jogo, com a formação usada; filtros `last`, `competition`, `from`, `to`, `includeUpcoming` |
 | | `get_match` | Uma partida em detalhe: os números dos dois times, gols, cartões vermelhos, disputas de pênaltis, substituições, a posição, função e estatísticas de cada jogador, e a análise pós-jogo do jogo |
 | Adversários | `get_team` | Um relatório de observação de qualquer time: campanha, estilo em casa e fora, formações e titulares habituais, elenco |
 | Comparação | `get_player_percentiles` | Percentis de jogadores (1 a 10) contra os pares da mesma posição nos clubes de uma competição, com mediana, `n` e métricas compostas |
@@ -187,6 +187,26 @@ mesmo grupo de posição (`GK`, `CB`, `FB`, `DM`, `CM`, `AM`, `W`, `ST`; lados j
   de outra liga volta em `notFound`. Percentis de ligas diferentes não são intercambiáveis. No início da temporada poucos
   jogadores têm 900 minutos: a resposta avisa em `warnings` e vale baixar `minMinutes` (uns 450).
 
+**Respostas menores (filtros opcionais).** As respostas entram inteiras no contexto do modelo, então três ferramentas
+aceitam filtros. Todos são opcionais e, sem eles, a resposta é a de sempre. Pesos medidos num save real (Ituano, 38
+jogadores, 44 partidas):
+
+| Ferramenta | Parâmetro | Efeito |
+|---|---|---|
+| `get_matches` | `last` | só as N partidas jogadas mais recentes (cerca de 0,4 KB cada; a lista toda tinha 16 KB) |
+| | `competition` | só essa competição, pelo nome que o jogo escreve (sem distinguir maiúsculas e acentos; um trecho único serve). Nome desconhecido ou ambíguo dá 400 com as competições que têm partidas |
+| | `from`, `to` | datas `yyyy-MM-dd`, inclusivas; `from` depois de `to` dá 400 |
+| | `includeUpcoming` | `false` tira os próximos jogos |
+| `get_tactics` | `slot` | 1 a 3: só esse slot é avaliado e listado (cerca de 3 KB em vez de 9 KB, e o jogo não calcula a eficácia dos outros dois). A tática ativa vem completa só se o slot pedido for o ativo; senão `active` é omitido. Slot fora de 1-3 ou que o jogo não tem dá 400 |
+| | `includeRoleOptions` | `false` esvazia `roleOptions` (a nota em cada outra função da posição, cerca de 14 KB dos 23 KB). A função e a nota da posição ficam; para comparar funções use `get_role_fit` |
+| `get_squad` | `playerIds` | só esses jogadores (ids do próprio `get_squad`); ids que não estão no elenco saem em `warnings`, sem erro |
+| | `positions` | só quem joga em alguma dessas posições (códigos FM, como `DL`, `WBL`, `ST`), pelo `positionCodes`; código desconhecido dá 400. Com `playerIds`, as duas condições valem |
+
+Com filtro, `get_matches` mantém `overall`, `home` e `away` sobre a temporada toda e acrescenta `filteredRecord`, o
+retrospecto das partidas oficiais listadas em `played` (amistosos nunca contam). No `get_squad`, o jogador custa cerca de
+0,5 KB, mais 0,9 KB com `includeAttributes` e 0,3 KB com `includeStats`. O filtro de `get_squad` reduz o que volta, não o
+que o jogo lê (o plugin lê o elenco inteiro numa chamada).
+
 **Recrutamento por números (listas de observação).** `get_scouted_players` aceita os mesmos `statGroups` (recomendações,
 lista de observação, focos e resultados da busca) e mais dois parâmetros, todos opcionais, de modo que a resposta padrão
 não muda:
@@ -248,7 +268,8 @@ O repositório também traz duas **skills** para o Claude, que conduzem o modelo
   jogo e a API registra um aviso no log (`Different`); se o plugin não responde, vale o número do código, sem
   verificação (`NotChecked`). Se o jogo responde e **não tem** o nome (`NotFound`, inclusive um nome que dois ids
   compartilham), as alterações que dependem dele (menu do jogador e treino) são recusadas com 422, pedindo para rodar
-  o relatório: o número do código não é confiável. O resumo aparece em `compatibility.ids` do `get_game_status`
+  o relatório: o número do código não é confiável. A simulação (`apply: false`) faz a mesma conferência e também falha
+  com 422, em vez de prometer um plano que a aplicação recusaria. O resumo aparece em `compatibility.ids` do `get_game_status`
   (`ok`, `divergent` ou `unverified`, com `compatibility.idProblems` e um aviso; consultado em até 5 segundos, como as
   outras leituras do status) e o detalhe, id por id, em `GET /api/v1/compatibility` (somente leitura). Ids que o jogo
   não nomeia (ids das estatísticas de competição, `DragDropExtraData3`, `Holidays`, o evento `1001` do calendário de
@@ -945,6 +966,8 @@ pull request: o CI (a compilação e os testes) precisa passar, e um mantenedor 
   `tools/list`, e o teste de snapshot (`McpProtocolSnapshotTests`) falha de propósito (as descrições ficam de fora).
   Regenere a fixture com `MCPFM_UPDATE_SNAPSHOTS=1 dotnet test tests/FootballManager.Tests`, revise o diff de
   `tests/FootballManager.Tests/Fixtures/tools-list.json` e inclua-o no pull request.
+  O teste roda o build completo do McpServer, copiado da saída do próprio projeto referenciado para `mcp-server/`;
+  isso funciona também com `--artifacts-path`. O build falha se o `McpServer.dll` não existir; como a cópia vem da saída que o próprio build acabou de gerar, não há binário antigo de outro build.
 - Uma mudança no plugin, ou em como uma ferramenta chega ao jogo, só pode ser verificada dentro do jogo: diga no pull
   request o que você testou, e em qual versão do jogo.
 - Siga o código ao redor: Mapster para todo mapeamento, um tipo por arquivo, chaves em todo `if`, e comentários que

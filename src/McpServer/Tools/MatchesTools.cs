@@ -14,16 +14,59 @@ public static class MatchesTools
                  "position, outcome, goals, xG, possession, shots and shots on target for and against, and the shape " +
                  "the user's team lined up in with the ball (e.g. '4-2-2-2'), which tells which of their tactics was " +
                  "used. Use get_match for one game in depth. Competition names and league positions are in the game's " +
-                 "display language. Returns an error when the game isn't running or no save is loaded.")]
+                 "display language. Each match played is about 0.4 KB (a whole season, 40-70 matches, 15-25 KB): to look at a " +
+                 "stretch of it, narrow with last, competition, from and to. Those narrow only played and upcoming; the " +
+                 "season record (overall, home, away) always covers the whole season, and filteredRecord then gives the " +
+                 "record over the matches listed. Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetMatches(
         IHttpClientFactory httpFactory,
         [Description("Also list friendlies among the matches played. They never count in the record.")]
         bool includeFriendlies = false,
+        [Description("Only the N most recent matches played, after the other filters (e.g. 5 for the last five). " +
+                     "Leave out for all of them.")]
+        int? last = null,
+        [Description("Only matches of this competition, named as the game writes it (in its language, e.g. from the " +
+                     "'competition' of a match; case and accents are ignored, and a unique part of the name will do). " +
+                     "An unknown name is refused with the competitions that have matches.")]
+        string? competition = null,
+        [Description("Only matches on or after this date (yyyy-MM-dd).")]
+        string? from = null,
+        [Description("Only matches on or before this date (yyyy-MM-dd).")]
+        string? to = null,
+        [Description("False leaves out the next fixtures (upcoming).")]
+        bool includeUpcoming = true,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
-        var response = await http.GetAsync($"/api/v1/matches?includeFriendlies={includeFriendlies.ToString().ToLowerInvariant()}", cancellationToken);
+        var query = new List<string> { $"includeFriendlies={includeFriendlies.ToString().ToLowerInvariant()}" };
+
+        if (last is not null)
+        {
+            query.Add($"last={last}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(competition))
+        {
+            query.Add($"competition={Uri.EscapeDataString(competition)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(from))
+        {
+            query.Add($"from={Uri.EscapeDataString(from)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(to))
+        {
+            query.Add($"to={Uri.EscapeDataString(to)}");
+        }
+
+        if (!includeUpcoming)
+        {
+            query.Add("includeUpcoming=false");
+        }
+
+        var response = await http.GetAsync($"/api/v1/matches?{string.Join('&', query)}", cancellationToken);
         return await response.ReadContentOrError(cancellationToken);
     }
 

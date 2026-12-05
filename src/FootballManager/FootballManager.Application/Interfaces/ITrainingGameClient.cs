@@ -8,6 +8,12 @@ namespace FootballManager.Application.Interfaces;
 /// </summary>
 public interface ITrainingGameClient
 {
+    /// <summary>
+    /// Throws <see cref="Exceptions.GameIncompatibleException"/> when the game has no name for an id a training change
+    /// sends, as every change does. A plan asks first, so a dry run doesn't promise what applying would refuse.
+    /// </summary>
+    Task EnsureWritableAsync(CancellationToken cancellationToken = default);
+
     /// <summary>This week's and next week's schedule, the session types, and each player's own training.</summary>
     Task<TrainingOverview> GetTrainingAsync(CancellationToken cancellationToken = default);
 
