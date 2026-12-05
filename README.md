@@ -298,8 +298,9 @@ cd C:\Code\MCPFM
 Se o PowerShell bloquear o script (política de execução), rode
 `powershell -ExecutionPolicy Bypass -File .\scripts\publish.ps1`.
 
-Suba a API sempre pelo `Iniciar-API.cmd`, não pelo `FootballManager.Api.exe` direto: o `.cmd` define a porta 5120 e a
-pasta de trabalho de que a API precisa para achar o `appsettings.json` (fora dela, a API não sobe).
+Suba a API pelo `Iniciar-API.cmd`, não pelo `FootballManager.Api.exe` direto: o `.cmd` define a porta 5120 (sem ele a
+API sobe na 5000 e o servidor MCP não a encontra). A pasta de trabalho não importa: a API lê o `appsettings.json` da
+pasta do executável, então atalhos, tarefas agendadas e o auto-start do MCP podem iniciá-la de qualquer lugar.
 
 Rode o script de novo depois de atualizar o código. Ele recria as duas pastas (configurações locais da API vão em
 variáveis de ambiente, não no `appsettings.json` publicado) e falha, mantendo a instalação anterior, se algum arquivo

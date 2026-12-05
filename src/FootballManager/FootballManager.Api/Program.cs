@@ -10,7 +10,15 @@ using FootballManager.Infrastructure.Settings;
 using Mapster;
 using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
+// Content root = the folder of the executable, not the working directory: a published API started from elsewhere (the
+// MCP server's auto-start, a logon task, a shortcut) must still find the appsettings.json next to it. The build and
+// publish both copy it there, so with `dotnet run` it is read from bin\ (rebuild after editing it); in Docker
+// (WORKDIR /app) both folders are the same.
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = AppContext.BaseDirectory
+});
 
 // No bootstrap logger: nothing logs before the host is built, and UseSerilog assigns the process-wide Log.Logger at
 // Build. A bootstrap (reloadable) logger would be frozen by UseSerilog, which races when several hosts start in one
