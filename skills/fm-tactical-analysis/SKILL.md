@@ -191,14 +191,20 @@ When the user asks for a tactic to be built or changed in the game:
    position offers and who suits them, and `get_squad` for player ids and attributes. Choose players on ability and
    role fit; condition recovers between matches.
 4. **Dry run.** Call `set_tactic` without `apply`. It checks every key, and every role against the player's role table
-   at the position, and returns the planned steps. A 400 lists what's wrong.
+   at the position, and returns the planned steps. A 400 lists what's wrong. When a step can't be applied, the dry run says so:
+   the call returns an error "The plan can't be applied: ..." with the full report (the steps after it are Skipped);
+   fix the cause and dry-run again.
 5. **Show the plan** in plain football terms (shape in each phase, XI with roles and ratings, mentality, instructions),
    with the effects worth knowing:
    - A new style resets the mentality and every team instruction to the style's own.
    - A formation change reshuffles players across slots and resets roles: give the full lineup in the same call.
    - Bringing players in changes the team's selection, which every slot shares.
-6. **Apply** with `apply: true` once the user agrees. Each step comes back Done, Failed or Skipped; the first failure
-   stops the rest. Fix the cause and send only what's left.
+6. **Apply** with `apply: true` once the user agrees. Each step comes back Done, Failed, Unknown or Skipped, with a
+   `summary` line ("3 Done, 1 Failed, 5 Skipped") first; the first failure stops the rest. When some steps were written
+   and one failed, the text starts with "Partially applied:": the Done steps are in the game, so fix the cause and send
+   only what's left. When the game stopped answering or didn't show a step (Unknown), the text starts with "Not
+   confirmed:": check with `get_tactics` before repeating anything. When nothing was written the call returns an error
+   with the full report.
 7. **Check** with `get_tactics` (the game's effectiveness rating of the new slot is a useful verdict), and ask the user
    to confirm on screen.
 

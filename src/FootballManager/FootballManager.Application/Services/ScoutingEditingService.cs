@@ -272,6 +272,7 @@ public class ScoutingEditingService(
 
                 change.Notes.Add($"The request was cancelled after {i} of {planned.Count} players; the rest weren't sent a " +
                                  "scout: check get_scouting before trying again.");
+                change.NotSent = change.Players.Count - i;
                 change.Players.RemoveRange(i, change.Players.Count - i);
                 break;
             }
@@ -281,6 +282,14 @@ public class ScoutingEditingService(
                 var after = await editor.RunMenuEntryAsync(planned[i].Player.Id, PlayerMenuAction.AssignScout, planned[i].Entry, CancellationToken.None);
                 change.Players[i].Applied = true;
                 change.Players[i].IsBeingScouted = after?.IsBeingScouted;
+
+                // Sent without a refusal, but the game doesn't show him being scouted: whether it took isn't known.
+                if (after?.IsBeingScouted != true)
+                {
+                    change.Players[i].Unconfirmed = true;
+                    change.Notes.Add($"The scout was sent for {planned[i].Player.Name}, but the game doesn't show him " +
+                                     "being scouted afterwards: check get_scouting before sending again.");
+                }
             }
             catch (Exception exception) when (exception is GameRejectedException or GameUnavailableException)
             {
@@ -288,6 +297,9 @@ public class ScoutingEditingService(
                 change.Notes.Add($"The game {why} {planned[i].Player.Name}: {exception.Message} The run stopped there; " +
                                  $"{change.Players.Count - i} players weren't sent a scout" +
                                  (exception is GameUnavailableException ? $", and whether {planned[i].Player.Name} was isn't known." : "."));
+                change.Failed = exception is GameRejectedException ? 1 : 0;
+                change.Unknown = exception is GameUnavailableException ? 1 : 0;
+                change.NotSent = change.Players.Count - i - 1;
                 change.Players.RemoveRange(i, change.Players.Count - i);
                 break;
             }
@@ -295,9 +307,9 @@ public class ScoutingEditingService(
 
         // Whatever ended the run (the last player finishing included), a client that cancelled never sees what was
         // written: log it.
-        if (cancellationToken.IsCancellationRequested && change.Players.Any(p => p.Applied))
+        if (cancellationToken.IsCancellationRequested && change.Counts.AnyWritten)
         {
-            CancelledWrites.Log(logger, "scout_team", change.Players.Where(p => p.Applied).Select(p => $"{p.PlayerName}: scouted"), change.Notes);
+            CancelledWrites.Log(logger, "scout_team", change.Summary, change.Players.Where(p => p.Applied).Select(p => $"{p.PlayerName}: scouted"), change.Notes);
         }
     }
 

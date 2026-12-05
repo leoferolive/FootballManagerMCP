@@ -98,6 +98,42 @@ public class TrialsServiceTests
 
         Assert.Equal(1, Assert.Single(trials.Players).PlayerId);
         Assert.Contains("stopped answering", Assert.Single(trials.Notes));
+        Assert.Equal("1 Done, 1 Unknown", trials.Summary);
+        Assert.Equal(1, trials.Unknown);
+        Assert.Equal(0, trials.Failed);
+    }
+
+    [Fact]
+    public async Task A_game_that_stops_answering_when_read_back_keeps_the_player_unconfirmed_not_failed()
+    {
+        Players(1, 2);
+        _editor.GetOfferedActionsAsync(1, Arg.Any<CancellationToken>())
+            .Returns(_ => Set(PlayerMenuAction.OfferTrial), _ => throw new GameUnavailableException("gone"));
+        _editor.GetOfferedActionsAsync(2, Arg.Any<CancellationToken>()).Returns(Set(PlayerMenuAction.OfferTrial));
+        TrialMenu(1);
+        TrialMenu(2);
+
+        var trials = (await _trials.OfferAsync([1, 2], weeks: 2, expectedPlayers: 2, apply: true)).Value;
+
+        Assert.Equal(1, Assert.Single(trials.Players).PlayerId);
+        Assert.Equal("1 Unknown, 1 NotSent", trials.Summary);
+        Assert.Contains("stopped answering when reading back", Assert.Single(trials.Notes));
+        await _editor.DidNotReceive().RunMenuEntryAsync(2, Arg.Any<PlayerMenuAction>(), Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_game_that_refuses_a_player_counts_him_as_failed()
+    {
+        Players(1, 2);
+        _editor.GetOfferedActionsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Set(PlayerMenuAction.OfferTrial));
+        TrialMenu(1);
+        TrialMenu(2);
+        _editor.RunMenuEntryAsync(1, PlayerMenuAction.OfferTrial, Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new GameRejectedException("no"));
+
+        var trials = (await _trials.OfferAsync([1, 2], weeks: 2, expectedPlayers: 2, apply: true)).Value;
+
+        Assert.Equal("1 Failed, 1 NotSent", trials.Summary);
     }
 
     [Fact]

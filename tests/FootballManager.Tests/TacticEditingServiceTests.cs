@@ -4,6 +4,7 @@ using FootballManager.Application.ResultErrors;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Tactics;
 using FootballManager.Domain.Tactics.Editing;
+using FootballManager.Domain.Writes;
 
 namespace FootballManager.Tests;
 
@@ -365,6 +366,8 @@ public class TacticEditingServiceTests
 
         Assert.Equal([EditStepStatus.Failed, EditStepStatus.Skipped], edit.Steps.Select(s => s.Status));
         Assert.Equal("The game holds Cautious instead.", edit.Steps[0].Detail);
+        Assert.Equal("1 Failed, 1 Skipped", edit.Summary);
+        Assert.Equal(0, edit.Counts.Done);
         Assert.Equal(["mentality:Positive"], _game.Writes);
     }
 
@@ -395,7 +398,9 @@ public class TacticEditingServiceTests
             c.Mentality = "Positive";
         }));
 
-        Assert.Equal(EditStepStatus.Done, edit.Steps.Single().Status);
+        Assert.Equal(EditStepStatus.Done, edit.Steps[0].Status);
+        Assert.Equal("Read tactic", edit.Steps[1].Action);
+        Assert.Equal("1 Done, 1 Failed", edit.Summary);
         Assert.Contains(edit.Notes, n => n.Contains("The game stopped answering partway") && n.Contains("check get_tactics"));
     }
 
@@ -406,7 +411,37 @@ public class TacticEditingServiceTests
 
         var edit = await Apply(Changes(c => c.Style = "Gegenpress"));
 
-        Assert.Equal(EditStepStatus.Failed, edit.Steps.Single().Status);
+        Assert.Equal(EditStepStatus.Unknown, edit.Steps.Single().Status);
+        Assert.Equal("1 Unknown", edit.Summary);
+    }
+
+    [Fact]
+    public async Task A_dry_run_that_finds_a_step_impossible_reports_it_failed_beside_the_planned_ones()
+    {
+        // Player 2 (DR) is told to play DL, which player 5 keeps: the shape would have two DL.
+        var edit = await Dry(Changes(c =>
+        {
+            c.Mentality = "Positive";
+            c.Lineup = [Player(2, "DL", outPosition: "DL")];
+        }));
+
+        Assert.False(edit.Applied);
+        Assert.Equal("1 Planned, 1 Failed", edit.Summary);
+    }
+
+    [Fact]
+    public async Task A_dry_run_skips_the_steps_after_one_it_finds_impossible()
+    {
+        // The positions fail as above; the bench comes after the lineup, so the plan can't reach it.
+        var edit = await Dry(Changes(c =>
+        {
+            c.Lineup = [Player(2, "DL", outPosition: "DL")];
+            c.Bench = [12];
+        }));
+
+        Assert.Equal([("Positions", EditStepStatus.Failed), ("Bench", EditStepStatus.Skipped)],
+            edit.Steps.Select(s => (s.Action, s.Status)));
+        Assert.Equal("1 Failed, 1 Skipped", edit.Summary);
     }
 
     // ---- lineups
