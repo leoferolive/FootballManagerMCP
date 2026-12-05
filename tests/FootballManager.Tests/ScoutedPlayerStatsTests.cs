@@ -176,22 +176,6 @@ public class ScoutedPlayerStatsTests
     }
 
     [Fact]
-    public void The_domains_names_are_the_ones_the_stat_groups_read_and_unique_across_groups()
-    {
-        foreach (var group in Enum.GetValues<PlayerStatGroup>())
-        {
-            var read = PlayerStatConstants.Groups[group].Select(stat => stat.Name)
-                .Concat(group == PlayerStatGroup.Shooting ? [PlayerStatConstants.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90] : [])
-                .Concat(group == PlayerStatGroup.Pressing ? [PlayerStatConstants.PressureSuccessPercentage] : []);
-
-            Assert.Equal(read.Order(), PlayerStatKeys.Names[group].Order());
-        }
-
-        var all = PlayerStatKeys.Names.Values.SelectMany(names => names).Concat(PlayerStatKeys.UsageNames).ToList();
-        Assert.Equal(all.Count, all.Distinct(StringComparer.OrdinalIgnoreCase).Count());
-    }
-
-    [Fact]
     public void The_paths_for_usage_alone_are_the_minutes_and_the_tracking_check()
     {
         Assert.Empty(PlayerStatConstants.PathsFor([]));

@@ -103,7 +103,7 @@ public static class PlayerStatKeys
         Defending.PossessionLostPer90, Defending.FoulsPer90, Defending.GoalMistakesPer90, Goalkeeping.ConcededPer90
     };
 
-    /// <summary>Group to its stats; the infrastructure's catalogue is checked against this in the tests.</summary>
+    /// <summary>Group to its stats; the infrastructure's catalogue is checked against this in the tests (Every_stat_name_of_the_domain_is_mapped_to_a_path_or_worked_out_from_totals).</summary>
     public static IReadOnlyDictionary<PlayerStatGroup, IReadOnlyList<string>> Names { get; } = new Dictionary<PlayerStatGroup, IReadOnlyList<string>>
     {
         [PlayerStatGroup.Shooting] =

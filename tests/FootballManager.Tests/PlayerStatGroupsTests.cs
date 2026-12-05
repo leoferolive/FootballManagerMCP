@@ -277,7 +277,7 @@ public class PlayerStatGroupsTests
             Assert.Equal(names.Order(), mapped.Order());
         }
 
-        var all = PlayerStatKeys.Names.Values.SelectMany(names => names).ToList();
+        var all = PlayerStatKeys.Names.Values.SelectMany(names => names).Concat(PlayerStatKeys.UsageNames).ToList();
         Assert.Equal(all.Count, all.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(PlayerStatKeys.LowerIsBetter, name => Assert.Contains(name, all));
     }
