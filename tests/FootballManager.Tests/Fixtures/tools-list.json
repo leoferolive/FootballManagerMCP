@@ -194,7 +194,8 @@
     "properties": {
       "includeAttributes": "boolean",
       "includeHidden": "boolean",
-      "includeStats": "boolean"
+      "includeStats": "boolean",
+      "statGroups": "array|null"
     },
     "required": []
   },
@@ -226,6 +227,7 @@
       "title": "Team scouting report"
     },
     "properties": {
+      "statGroups": "array|null",
       "team": "string"
     },
     "required": [
