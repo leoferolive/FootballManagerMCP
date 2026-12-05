@@ -439,7 +439,9 @@ abertura:
 | `[Bridge] Port` | `5121` | A porta em localhost pela qual a API conversa com o jogo |
 | `[Session] InvestigationSave` | `MCPFM investigation` | O único save que o endpoint `/load` do plugin abre e o `/quit` fecha: uma cópia de uma carreira na sua pasta de jogos salvos, com o nome sem `.fm`, para uma IA fazer experimentos sozinha. Os seus outros saves nunca são abertos nem fechados |
 
-**A API** lê `src\FootballManager\FootballManager.Api\appsettings.json`, ou variáveis de ambiente:
+**A API** lê `src\FootballManager\FootballManager.Api\appsettings.json` (com `dotnet run`, a cópia em `bin\`; reinicie
+o `dotnet run` depois de editar; um arquivo apagado do fonte continua em `bin\` até `dotnet clean`), ou variáveis de
+ambiente:
 
 | Configuração | Padrão | O que é |
 |---|---|---|
@@ -464,7 +466,8 @@ sobrevive:
 - **Release (`Iniciar-API.cmd`):** um `appsettings.Production.json` ao lado do executável da API, com a mesma seção. O zip
   não traz esse arquivo, então ele não é sobrescrito.
 - **A partir do código-fonte (`dotnet run`):** um `appsettings.Development.json`, porque os perfis de launch usam o
-  ambiente Development.
+  ambiente Development (com `dotnet run`, a cópia em `bin\`; reinicie o `dotnet run` depois de editar; um arquivo
+  apagado do fonte continua em `bin\` até `dotnet clean`).
 - **Docker:** as variáveis `KnownGameVersions__0__Version`, `KnownGameVersions__0__ReadsTested`,
   `KnownGameVersions__0__WritesTested` e `KnownGameVersions__0__Note` em `environment:` no `docker-compose.yml` (os
   arquivos de configuração ficam dentro da imagem).

@@ -259,8 +259,7 @@ function Invoke-Publish {
     $mcpExe = $exes[0]
     $apiExe = $exes[1]
 
-    # The start script (port 5120, the one the MCP server expects)
-    # is the same one the release zip ships.
+    # The start script (port 5120, the one the MCP server expects) is the same one the release zip ships.
     $startScript = Join-Path $apiDir 'Iniciar-API.cmd'
     if ($PSCmdlet.ShouldProcess($startScript, 'Write the API start script')) {
         Copy-Item -LiteralPath (Join-Path $root '.github\release\Iniciar-API.cmd') -Destination $startScript -Force
