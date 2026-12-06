@@ -1,3 +1,5 @@
+using FootballManager.Domain.Common;
+
 namespace FootballManager.Domain.Finances;
 
 /// <summary>

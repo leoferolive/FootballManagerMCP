@@ -1,3 +1,4 @@
+using FootballManager.Domain.Common;
 using FootballManager.Domain.Finances;
 
 namespace FootballManager.Infrastructure.Mappings;

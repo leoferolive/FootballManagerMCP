@@ -8,6 +8,7 @@ using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
 using FootballManager.Application.Services;
+using FootballManager.Domain.Common;
 using FootballManager.Domain.Finances;
 using FootballManager.Infrastructure.Clients;
 using Mapster;

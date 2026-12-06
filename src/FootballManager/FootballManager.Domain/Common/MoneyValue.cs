@@ -1,9 +1,9 @@
-namespace FootballManager.Domain.Finances;
+namespace FootballManager.Domain.Common;
 
 /// <summary>
-/// A sum of money as the game gives it: the raw number its code keeps, and, where the game has one, the text its
+/// The shared money convention: a sum of money as the game gives it: the raw number its code keeps, and, where the game has one, the text its
 /// screen shows (in the user's currency and period). The raw number's unit is NOT confirmed (see
-/// <see cref="ClubFinances.RawUnit"/>): never present it as the user's currency; prefer <see cref="Display"/>.
+/// <c>Finances.ClubFinances.RawUnit</c>): never present it as the user's currency; prefer <see cref="Display"/>.
 /// </summary>
 public class MoneyValue
 {

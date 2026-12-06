@@ -1,4 +1,4 @@
-namespace FootballManager.Api.Responses.Finances;
+namespace FootballManager.Api.Responses.Common;
 
 /// <summary>
 /// A sum from the game: <c>amount</c>, the raw number the game keeps (unit UNCONFIRMED: see ClubFinancesResponse.RawUnit,

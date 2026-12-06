@@ -1,3 +1,5 @@
+using FootballManager.Api.Responses.Common;
+
 namespace FootballManager.Api.Responses.Finances;
 
 /// <summary>
