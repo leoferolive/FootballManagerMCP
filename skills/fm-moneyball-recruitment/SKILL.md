@@ -157,8 +157,8 @@ the community: an effort index (pressures + tackles + interceptions + sprints, p
   missing group is not a bad player. Don't rank him on those.
 - **Not in a top-100 table is not bad**: only each stat's top 100 are kept, this season only.
 - **Attributes against numbers**: high Off the Ball or Anticipation but low `shotsPer90` or
-  `nonPenaltyExpectedGoalsPer90`. Read attributes (`includeAttributes: true`) only for the shortlist; a range like
-  "11-14" means incomplete scouting.
+  `nonPenaltyExpectedGoalsPer90`. Read attributes (`includeAttributes: true`) only for the shortlist; an attribute that is a
+  `{min, max}` range instead of a number means incomplete scouting (null: the game masks it).
 - **Fit and cost**: `foot` (`preferred`, `left` / `right` 1-20) for the side he plays; contract end, wage, value and
   asking price from the `get_competition_stats` rows; value and wage ranges and the scouts' grade from
   `get_scouted_players`. Finance and contract tools (#19, #20) and the cost-benefit view (#60) don't exist yet: when

@@ -18,8 +18,8 @@ public static class SquadTools
                  "talks, needing a rest, language courses, and so on. Players on trial at the club are in the squad " +
                  "too, with trialUntil, the day their trial ends (end_trials lets them go). Optionally each " +
                  "player's contract (includeContracts: end date, wage, value, asking price, transfer status, offers " +
-                 "received) and visible attributes (1-20), grouped as technical, mental, physical and goalkeeping; a range " +
-                 "like '11-14' means scouting is incomplete. Text values (positions, roles, morale, personality) are in " +
+                 "received) and visible attributes (1-20), grouped as technical, mental, physical and goalkeeping; a {min, max} " +
+                 "range instead of a number means scouting is incomplete. Text values (positions, roles, morale, personality) are in " +
                  "the game's display language; use positionCodes, not positions, to reason about where a player can play. " +
                  "Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetSquad(

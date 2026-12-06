@@ -56,6 +56,7 @@ builder.Services.AddSingleton<IApiLauncher>(new ApiLauncher(
     },
     Log));
 builder.Services.AddTransient<ApiUnreachableHandler>();
+builder.Services.AddTransient<NumericRatingsHandler>();
 builder.Services.AddHttpClient("FootballManagerApi", c =>
 {
     c.BaseAddress = apiUrl;
@@ -65,7 +66,7 @@ builder.Services.AddHttpClient("FootballManagerApi", c =>
     // The timeouts live in ApiUnreachableHandler (reads and writes apart); HttpClient's own would make a timeout
     // indistinguishable from a cancelled tool call.
     c.Timeout = Timeout.InfiniteTimeSpan;
-}).AddHttpMessageHandler<ApiUnreachableHandler>();
+}).AddHttpMessageHandler<NumericRatingsHandler>().AddHttpMessageHandler<ApiUnreachableHandler>();
 
 builder.Services
     .AddMcpServer(o => o.ServerInfo = new Implementation { Name = "McpServer", Version = BuildInfo.Version })

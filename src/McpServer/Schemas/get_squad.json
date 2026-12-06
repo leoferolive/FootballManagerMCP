@@ -257,9 +257,23 @@
               "type": "object",
               "additionalProperties": {
                 "type": [
-                  "string",
+                  "integer",
+                  "object",
                   "null"
-                ]
+                ],
+                "properties": {
+                  "min": {
+                    "type": "integer"
+                  },
+                  "max": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false
               }
             }
           },

@@ -1,4 +1,5 @@
 using FootballManager.Api.Requests.Scouting;
+using FootballManager.Api.Responses.Common;
 using FootballManager.Api.Responses.Competitions;
 using FootballManager.Api.Responses.CostBenefit;
 using FootballManager.Api.Requests.Tactics.Editing;
@@ -80,9 +81,11 @@ public class MappingConfig
             .Map(dest => dest.PerformancePercentileInSquad, src => src.PerformancePercentileInSquad == null ? null : (double?)Math.Round(src.PerformancePercentileInSquad.Value, 1))
             .Map(dest => dest.ValueGap, src => src.ValueGap == null ? null : (double?)Math.Round(src.ValueGap.Value, 1));
 
-        // Scores and positions as FM writes them: "17" or "15-17", "DCL". Mapster inlines these, null sources included.
-        config.NewConfig<Rating, string?>()
-            .MapWith(src => src == null ? null : src.Display);
+        // Scores as a rating: the game's text by default, a number or {min, max} with numericRatings=true (see RatingResponse).
+        // Positions as FM writes them: "DCL". Mapster inlines these, null sources included.
+        config.NewConfig<Rating, RatingResponse>()
+            .Map(dest => dest.Min, src => src.Min)
+            .Map(dest => dest.Max, src => src.Max);
 
         config.NewConfig<TacticalPosition, string?>()
             .MapWith(src => src == null ? null : src.Code);
@@ -400,8 +403,8 @@ public class MappingConfig
     }
 
     // Grouped by category with FM's own notation, which is far more compact than one object per attribute when a
-    // whole squad comes back.
-    public static Dictionary<string, Dictionary<string, string?>>? GroupAttributes(List<PlayerAttribute> attributes)
+    // whole squad comes back. A masked attribute is null.
+    public static Dictionary<string, Dictionary<string, RatingResponse?>>? GroupAttributes(List<PlayerAttribute> attributes)
     {
         if (attributes.Count == 0)
         {
@@ -412,6 +415,8 @@ public class MappingConfig
             .GroupBy(a => a.Category)
             .ToDictionary(
                 group => group.Key.ToString().ToLowerInvariant(),
-                group => group.ToDictionary(a => a.Name, a => a.Display));
+                group => group.ToDictionary(
+                    a => a.Name,
+                    a => a.IsKnown ? new RatingResponse { Min = a.Min!.Value, Max = a.Max!.Value } : null));
     }
 }

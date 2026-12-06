@@ -8,6 +8,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using FluentResults;
+using FootballManager.Api.Responses.Common;
 using FootballManager.Api.Responses.Matches;
 using FootballManager.Api.Responses.Percentiles;
 using FootballManager.Api.Responses.Players;
@@ -50,6 +51,9 @@ public class OutputSchemaContractTests(ApiFactory factory) : IClassFixture<ApiFa
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
+    // The same, with the rating converter the API registers: what a client that asked for numericRatings=true receives.
+    private static readonly JsonSerializerOptions NumericOptions = new(ApiOptions) { Converters = { new RatingResponseConverter() } };
+
     private static readonly string SchemasDirectory = Path.Combine(
         Path.GetDirectoryName(SourcePath())!, "..", "..", "src", "McpServer", "Schemas");
 
@@ -81,7 +85,8 @@ public class OutputSchemaContractTests(ApiFactory factory) : IClassFixture<ApiFa
     [MemberData(nameof(Tools))]
     public void A_fully_populated_response_validates_against_the_schema(string tool)
     {
-        var sample = JsonSerializer.SerializeToNode(Populate(ResponseTypes[tool], depth: 0), ApiOptions)!;
+        using var numeric = RatingFormat.Use(true);
+        var sample = JsonSerializer.SerializeToNode(Populate(ResponseTypes[tool], depth: 0), NumericOptions)!;
 
         var errors = new List<string>();
         Validate(sample, StructuredOutput.Schemas[tool], StructuredOutput.Schemas[tool], "$", errors);
@@ -124,11 +129,14 @@ public class OutputSchemaContractTests(ApiFactory factory) : IClassFixture<ApiFa
 
         using var custom = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(squad)));
         using var client = custom.CreateClient();
-        var text = await client.GetStringAsync("/api/v1/squad?includeAttributes=true");
+        var text = await client.GetStringAsync("/api/v1/squad?includeAttributes=true&numericRatings=true");
         var body = JsonNode.Parse(text)!;
 
-        // The masked attribute is on the wire as a null, which only the nullable value type of the schema accepts.
+        // The masked attribute is on the wire as a null, which only the nullable value type of the schema accepts; an exact
+        // one is a number and a range a {min, max} object.
         Assert.Contains("\"Consistency\":null", text);
+        Assert.Contains("\"Finishing\":12", text);
+        Assert.Contains("\"Passing\":{\"min\":11,\"max\":14}", text);
         var errors = new List<string>();
         Validate(body, StructuredOutput.Schemas["get_squad"], StructuredOutput.Schemas["get_squad"], "$", errors);
         Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
@@ -145,6 +153,13 @@ public class OutputSchemaContractTests(ApiFactory factory) : IClassFixture<ApiFa
             TreatNullObliviousAsNonNullable = true,
             TransformSchemaNode = (context, node) =>
             {
+                // A rating has a converter, which the exporter can't describe: in numeric mode (what the MCP server asks for) it is
+                // a number, or {min, max} for a range. Nullable where the property is (a masked value).
+                if (context.TypeInfo.Type == typeof(RatingResponse))
+                {
+                    return RatingSchema(node);
+                }
+
                 // The exporter can't see nullability of generic arguments (Dictionary<string, string?>, List<int?>):
                 // read it from the declaring property and allow null in the matching spot of the schema.
                 if (context.PropertyInfo?.AttributeProvider is PropertyInfo property && node is JsonObject)
@@ -157,6 +172,30 @@ public class OutputSchemaContractTests(ApiFactory factory) : IClassFixture<ApiFa
         });
         schema["type"] = "object";
         return schema.ToJsonString(new JsonSerializerOptions { WriteIndented = true }).ReplaceLineEndings("\n") + "\n";
+    }
+
+    /// <summary>The schema of a <see cref="RatingResponse"/> as numericRatings=true writes it; null is allowed when the exporter's node allowed it.</summary>
+    internal static JsonNode RatingSchema(JsonNode original)
+    {
+        var nullable = original is JsonObject { } o && o["type"] is { } t
+            && (t is JsonArray a ? a.Any(x => x!.GetValue<string>() == "null") : t.GetValue<string>() == "null");
+        var types = new JsonArray("integer", "object");
+        if (nullable)
+        {
+            types.Add("null");
+        }
+
+        return new JsonObject
+        {
+            ["type"] = types,
+            ["properties"] = new JsonObject
+            {
+                ["min"] = new JsonObject { ["type"] = "integer" },
+                ["max"] = new JsonObject { ["type"] = "integer" },
+            },
+            ["required"] = new JsonArray("min", "max"),
+            ["additionalProperties"] = false,
+        };
     }
 
     private static void ApplyGenericNullability(JsonNode node, NullabilityInfo info)
@@ -245,7 +284,13 @@ public class OutputSchemaContractTests(ApiFactory factory) : IClassFixture<ApiFa
                 dictionary.Add(Populate(arguments[0], depth + 1)!, Populate(arguments[1], depth + 1));
                 if (arguments[1] == typeof(string) && info?.GenericTypeArguments is { Length: 2 } nullability && nullability[1].ReadState == NullabilityState.Nullable)
                 {
-                    // A nullable string value (an attribute the game masks): the schema has to allow null.
+                    dictionary.Add("masked", null);
+                }
+
+                if (arguments[1] == typeof(RatingResponse))
+                {
+                    // An attribute map: besides the exact value, a range and a masked (null) one, which the schema has to allow.
+                    dictionary.Add("range", new RatingResponse { Min = 1, Max = 2 });
                     dictionary.Add("masked", null);
                 }
 

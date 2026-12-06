@@ -1,8 +1,10 @@
+using FootballManager.Api.Responses.Common;
+
 namespace FootballManager.Api.Responses.Tactics.Effectiveness;
 
 public class TacticalAreaResponse
 {
-    public string? Understanding { get; set; }
-    public string? MatchExposure { get; set; }
-    public string? TrainingContribution { get; set; }
+    public RatingResponse? Understanding { get; set; }
+    public RatingResponse? MatchExposure { get; set; }
+    public RatingResponse? TrainingContribution { get; set; }
 }

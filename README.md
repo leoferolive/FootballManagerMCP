@@ -55,6 +55,7 @@ ocultos continuam ocultos, a menos que você peça por eles.
 - **Testado no FM27 27.1.1.2511875** (Steam, Unity 6000.3.18f1), com o jogo em Português (Portugal): o plugin carrega
   e as leituras funcionam (elenco, táticas, partidas, detalhe de partida com a análise pós-jogo, caixa de entrada,
   observação). As alterações (`set_tactic`, `scout_player` etc.) ainda não foram testadas na 27.1.1.
+- **`numericRatings`, uma adição só deste fork à API.** Opt-in (`numericRatings=true`): notas e atributos como número, faixa `{min, max}` ou `null`, com o padrão da API inalterado (texto, como no upstream). O MCP liga o flag sozinho. Ainda depende de discussão com o upstream, já que muda o contrato; ver "Notas e atributos numéricos" na seção Ferramentas.
 - **Notas de instalação e solução de problemas** que surgiram nesses testes: configuração do Claude Desktop (inclusive
   a versão da Microsoft Store), fonte do NuGet, conflito com plugins de tradução e acentos no terminal.
 
@@ -307,12 +308,24 @@ sortBy: "defending.possessionWonPer90", limit: 20)` devolve os 20 melhores da bu
 Todas as ferramentas declaram *anotações MCP* (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) e
 um título, que o `tools/list` devolve ao cliente. Veja a classificação em [Segurança](#segurança).
 
-**Saída estruturada.** `get_game_status`, `get_squad`, `get_matches`, `get_match` e `get_player_percentiles` declaram `outputSchema` no `tools/list` e, numa chamada bem-sucedida, devolvem o mesmo JSON em `structuredContent` além do texto (o texto continua, para clientes que ignoram o campo). Erros (`isError`) ficam só em texto. Os esquemas são JSON Schema de objeto e valem nas versões de protocolo 2025-06-18 e 2025-11-25. As notas de efetividade e de papel continuam strings (`"56"` ou a faixa `"15-17"`): tipá-las muda o contrato da API e fica para depois. Cada esquema custa contexto em toda sessão (uns 13,5 KB no total, compactos, dos quais 6,6 KB do `get_match`; cerca de 14% do `tools/list`); por isso só as ferramentas de leitura de maior uso foram migradas, e as descrições em prosa foram mantidas.
+**Saída estruturada.** `get_game_status`, `get_squad`, `get_matches`, `get_match` e `get_player_percentiles` declaram `outputSchema` no `tools/list` e, numa chamada bem-sucedida, devolvem o mesmo JSON em `structuredContent` além do texto (o texto continua, para clientes que ignoram o campo). Erros (`isError`) ficam só em texto. Os esquemas são JSON Schema de objeto e valem nas versões de protocolo 2025-06-18 e 2025-11-25. Notas e atributos são numéricos nesses esquemas: o MCP pede `numericRatings=true` à API em toda chamada (ver abaixo). Cada esquema custa contexto em toda sessão (uns 13,5 KB no total, compactos, dos quais 6,6 KB do `get_match`; cerca de 14% do `tools/list`); por isso só as ferramentas de leitura de maior uso foram migradas, e as descrições em prosa foram mantidas.
 
 O repositório também traz duas **skills** para o Claude, que conduzem o modelo por um roteiro com essas ferramentas:
 `skills/fm-tactical-analysis` (análise tática completa e plano de jogo) e `skills/fm-moneyball-recruitment`
 (recrutamento e avaliação de jogadores por números: por 90, corte de minutos, comparação com o elenco; veja o
 [passo 8](#8-opcional-instalar-as-skills)).
+
+**Notas e atributos numéricos (`numericRatings`).** Por padrão a API continua devolvendo notas e atributos como o jogo os escreve, em texto: `"12"` quando exato, `"11-14"` quando o conhecimento do olheiro é parcial e `null` quando o jogo mascara o valor. Qualquer requisição à API aceita `numericRatings=true` (só esse valor liga; qualquer outro mantém o texto) e passa a devolver:
+
+| O jogo mostra | Padrão (texto) | `numericRatings=true` |
+|---|---|---|
+| valor exato | `"12"` | `12` |
+| faixa (conhecimento parcial) | `"11-14"` | `{"min": 11, "max": 14}` |
+| mascarado | `null` (ou ausente) | `null` (ou ausente) |
+
+Decisões de desenho: (1) não existe um "valor geral" para uma faixa: o campo é a própria faixa, para o cliente nunca confundir um ponto com um intervalo; (2) o campo é `número | {min, max}`, e não `{min, max}` sempre, porque a maioria dos valores é exata e `12` custa uns 2 bytes contra uns 20 de `{"min":12,"max":12}` (um elenco com atributos tem ~40 valores por jogador); o esquema fica simples: `type: ["integer", "object"]` (mais `null` onde o valor pode ser mascarado), com `min` e `max` inteiros; (3) mascarado segue o contrato atual: `null` dentro dos mapas de atributos e campo ausente nos demais (`WhenWritingNull`). O flag vale para tudo que carrega nota: atributos de `get_squad`, `get_team` e `get_scouted_players` (inclusive em `get_competition_stats`), `abilityStars`/`potentialStars`, `minAbilityStars`/`minPotentialStars` do foco de recrutamento, as notas de papel de `get_tactics` e `get_role_fit`, a efetividade por posição do onze e os escores de efetividade tática. As notas de olheiro em texto livre (`report.ability`, `report.potential`) e os pontos de nível 0-100 já inteiros não mudam.
+
+O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsHandler`) e o esquema de saída do `get_squad` descreve a forma numérica; as descrições das ferramentas só dizem que uma faixa `{min, max}` significa olheiro com conhecimento incompleto. Outros clientes da API (curl, Swagger) continuam recebendo o texto, byte a byte como antes.
 
 ## Segurança
 

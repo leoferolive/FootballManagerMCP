@@ -1,3 +1,5 @@
+using FootballManager.Api.Responses.Common;
+
 namespace FootballManager.Api.Responses.Scouting;
 
 public class RecruitmentFocusResponse
@@ -24,8 +26,8 @@ public class RecruitmentFocusResponse
     public int? MaxAge { get; set; }
 
     /// <summary>On the game's 0-20 star scale.</summary>
-    public string? MinAbilityStars { get; set; }
-    public string? MinPotentialStars { get; set; }
+    public RatingResponse? MinAbilityStars { get; set; }
+    public RatingResponse? MinPotentialStars { get; set; }
 
     /// <summary>Position codes; null means any position.</summary>
     public List<string>? Positions { get; set; }

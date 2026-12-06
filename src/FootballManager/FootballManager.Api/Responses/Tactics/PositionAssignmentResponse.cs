@@ -1,3 +1,5 @@
+using FootballManager.Api.Responses.Common;
+
 namespace FootballManager.Api.Responses.Tactics;
 
 public class PositionAssignmentResponse
@@ -12,7 +14,7 @@ public class PositionAssignmentResponse
     public string? RoleShortName { get; set; }
 
     /// <summary>0-20, the game's stars (20 = five).</summary>
-    public string? Rating { get; set; }
+    public RatingResponse? Rating { get; set; }
 
     public List<RoleRatingResponse> RoleOptions { get; set; } = [];
 }

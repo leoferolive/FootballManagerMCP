@@ -1,9 +1,11 @@
+using FootballManager.Api.Responses.Common;
+
 namespace FootballManager.Api.Responses.Tactics.Effectiveness;
 
 public class TacticalComplexityResponse
 {
-    public string? Overall { get; set; }
-    public string? TeamInstructions { get; set; }
-    public string? PlayerInstructions { get; set; }
-    public string? OppositionInstructions { get; set; }
+    public RatingResponse? Overall { get; set; }
+    public RatingResponse? TeamInstructions { get; set; }
+    public RatingResponse? PlayerInstructions { get; set; }
+    public RatingResponse? OppositionInstructions { get; set; }
 }

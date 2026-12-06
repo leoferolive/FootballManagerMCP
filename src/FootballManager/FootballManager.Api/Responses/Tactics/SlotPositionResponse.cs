@@ -1,3 +1,5 @@
+using FootballManager.Api.Responses.Common;
+
 namespace FootballManager.Api.Responses.Tactics;
 
 public class SlotPositionResponse
@@ -24,5 +26,5 @@ public class SlotPositionResponse
     public string? PlayerName { get; set; }
 
     /// <summary>The player's tactical effectiveness there, 0-100.</summary>
-    public string? Effectiveness { get; set; }
+    public RatingResponse? Effectiveness { get; set; }
 }

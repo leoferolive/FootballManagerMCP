@@ -1,3 +1,5 @@
+using FootballManager.Api.Responses.Common;
+
 namespace FootballManager.Api.Responses.Players;
 
 public class PlayerResponse
@@ -35,7 +37,7 @@ public class PlayerResponse
     public PlayerContractResponse? Contract { get; set; }
 
     /// <summary>Category ("technical", "mental", ...) to attribute name to value: "12", "11-14" or null if masked.</summary>
-    public Dictionary<string, Dictionary<string, string?>>? Attributes { get; set; }
+    public Dictionary<string, Dictionary<string, RatingResponse?>>? Attributes { get; set; }
 
     /// <summary>This season, all competitive matches for the club together.</summary>
     public PlayerSeasonStatsResponse? SeasonStats { get; set; }
