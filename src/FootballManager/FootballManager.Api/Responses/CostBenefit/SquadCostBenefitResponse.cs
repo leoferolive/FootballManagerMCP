@@ -60,7 +60,7 @@ public class PlayerCostBenefitResponse
     /// <summary>His wage's rank (0-100) among the squad's players with a known wage; absent under 5 of them.</summary>
     public double? WagePercentileInSquad { get; set; }
 
-    /// <summary>His performanceScore's rank (0-100) among the scored players of his positionGroup (5 or more), else of all those asked for; absent under 5.</summary>
+    /// <summary>His performanceScore's rank (0-100) among the scored players of his positionGroup (5 or more), else of the whole squad's; absent under 5.</summary>
     public double? PerformancePercentileInSquad { get; set; }
 
     /// <summary>Which players performancePercentileInSquad ranks him among.</summary>

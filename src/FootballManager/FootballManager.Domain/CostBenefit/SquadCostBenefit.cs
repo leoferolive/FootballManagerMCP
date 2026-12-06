@@ -19,7 +19,7 @@ public class SquadCostBenefit
         "peer has the same value (a league the game doesn't track in detail) are left out of the mean. wagePercentileInSquad = his " +
         "raw wage's rank (0-100, ties half) among the squad's players with a known wage; none under 5 known wages. " +
         "performancePercentileInSquad = his performanceScore's rank (0-100, ties half) among the scored players, within his own " +
-        "positionGroup when it has 5 or more, else among all those asked for (performanceRankBasis says which; none under 5). " +
+        "positionGroup when it has 5 or more, else among the whole squad's scored players (performanceRankBasis says which; none under 5), also when only some players are asked for. " +
         "valueGap = performancePercentileInSquad - wagePercentileInSquad: both are ranks, so positive = he ranks higher on the " +
         "pitch than on the wage scale; indicative only. wageVsSquadMedian = raw wage / the squad's median " +
         "raw wage (1 = typical). Wages are ranks and ratios, so the unit of the raw money (unconfirmed) cancels and they hold only " +
@@ -84,7 +84,7 @@ public class PlayerCostBenefit
 
     /// <summary>
     /// His PerformanceScore's rank (0-100, ties half) among the scored players: of his own position group when it has 5 or
-    /// more, else of all those asked for (<see cref="PerformanceRankBasis"/>); null under 5 scored players.
+    /// more, else of the whole squad's scored players (<see cref="PerformanceRankBasis"/>); null under 5 scored players.
     /// </summary>
     public double? PerformancePercentileInSquad { get; set; }
 

@@ -315,7 +315,7 @@ public class CostBenefitServiceTests
 
         var report = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery())).Value;
 
-        Assert.All(report.Players, p => Assert.Equal("all the scored players asked for", p.PerformanceRankBasis));
+        Assert.All(report.Players, p => Assert.Equal("the whole squad", p.PerformanceRankBasis));
         Assert.Equal(100 * 5.5 / 6, report.Players.Single(p => p.PlayerId == 6).PerformancePercentileInSquad!.Value, 6);
     }
 
@@ -331,6 +331,22 @@ public class CostBenefitServiceTests
             Assert.Null(p.PerformancePercentileInSquad);
             Assert.Null(p.ValueGap);
         });
+    }
+
+    [Fact]
+    public async Task One_player_asked_out_of_a_squad_still_gets_his_rank_and_gap_against_the_squad()
+    {
+        var players = Enumerable.Range(1, 7).Select(i => Squad(i, $"P{i}", 25, 100 * i, null)).ToList();
+        var service = Service(players, Enumerable.Range(1, 7).Select(i => Ranked(i, 40 + i * 5)).ToArray());
+
+        var report = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery(Players: [7]))).Value;
+
+        var best = Assert.Single(report.Players);
+        Assert.Equal(7, best.PlayerId);
+        Assert.Equal(100 * 6.5 / 7, best.PerformancePercentileInSquad!.Value, 6);
+        Assert.Equal(best.PerformancePercentileInSquad, best.WagePercentileInSquad);
+        Assert.Equal(0, best.ValueGap);
+        Assert.Equal("position group CM", best.PerformanceRankBasis);
     }
 
     [Fact]

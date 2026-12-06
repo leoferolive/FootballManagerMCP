@@ -12,7 +12,7 @@ public static class CostBenefitTools
                  "group, as get_player_percentiles; NOT a percentile, bunched toward 50; compare within a positionGroup), wage " +
                  "({ amount, display }), age and ageStage, contractEndDate, contractMonthsLeft and expiringSoon (6 months or " +
                  "fewer). Cost: wagePercentileInSquad (0-100 rank among the squad's known wages), performancePercentileInSquad " +
-                 "(his score's rank among scored players of his positionGroup, else the squad; performanceRankBasis), valueGap = " +
+                 "(his score's rank among scored players of his positionGroup, else the whole squad, even when only some players are asked for; performanceRankBasis), valueGap = " +
                  "performancePercentileInSquad - wagePercentileInSquad (positive = ranks higher on the pitch than on the wage scale; " +
                  "indicative) and " +
                  "wageVsSquadMedian (1 = typical). THE UNIT OF THE RAW AMOUNTS IS NOT CONFIRMED (rawUnit; NOT the user's " +

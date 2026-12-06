@@ -38,6 +38,9 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
     /// <summary>Under this many known wages in the squad, a wage's rank isn't given.</summary>
     public const int MinWages = 5;
 
+    /// <summary>Under this many scored players in a pool (a position group, else the squad), a score's rank isn't given.</summary>
+    public const int MinRanked = 5;
+
     public async Task<Result<SquadCostBenefit>> GetSquadCostBenefitAsync(CostBenefitQuery query, CancellationToken cancellationToken = default)
     {
         var squad = await squadService.GetSquadAsync(includeContracts: true, cancellationToken: cancellationToken);
@@ -72,9 +75,10 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
             return Result.Fail<SquadCostBenefit>(new ValidationError("players", ["The squad has no players to look at."]));
         }
 
-        // One read of the peer pool for every player: the same peers for all, and its warnings said once.
+        // One read of the peer pool for the WHOLE squad, whoever was asked for: the same peers for all, its warnings said once,
+        // and the squad to rank each player's score in (so a single player still gets a rank and a gap).
         var percentiles = await percentilesService.GetPercentilesForManyAsync(
-            new PercentilesQuery(chosen.Select(p => p.Id).ToList(), query.Competition, query.PositionGroup, query.MinMinutes, query.Metrics),
+            new PercentilesQuery(all.Select(p => p.Id).ToList(), query.Competition, query.PositionGroup, query.MinMinutes, query.Metrics),
             cancellationToken);
 
         if (percentiles.IsFailed)
@@ -97,12 +101,10 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
             ? parsed
             : (DateOnly?)null;
 
-        foreach (var player in chosen)
-        {
-            report.Players.Add(Build(player, ranked.GetValueOrDefault(player.Id), median, wageValues, today));
-        }
-
-        RankPerformance(report.Players);
+        var built = all.Select(player => Build(player, ranked.GetValueOrDefault(player.Id), median, wageValues, today)).ToList();
+        RankPerformance(built);
+        var wanted = chosen.Select(p => p.Id).ToHashSet();
+        report.Players = built.Where(p => wanted.Contains(p.PlayerId)).ToList();
 
         if (median is null)
         {
@@ -178,21 +180,23 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
         return item;
     }
 
-    // The score is a mean of percentiles, which bunches toward 50, so it is ranked among the scored players before it is set
-    // against the wage's rank: within the player's own position group when it has MinWages scored players, else among all
-    // the scored players asked for (the basis is said per player). Without MinWages of those, no rank and no gap.
+    // The score is a mean of percentiles, which bunches toward 50, so it is ranked among the squad's scored players before it
+    // is set against the wage's rank: within the player's own position group when it has MinRanked scored players, else among
+    // the whole squad's (the basis is said per player). Without MinRanked of those, no rank and no gap.
     internal static void RankPerformance(List<PlayerCostBenefit> players)
     {
         var scored = players.Where(p => p.PerformanceScore is not null).ToList();
 
+        var groups = scored.GroupBy(p => p.PositionGroup).ToDictionary(g => g.Key, g => g.ToList());
+
         foreach (var item in scored)
         {
-            var group = scored.Where(p => p.PositionGroup == item.PositionGroup).ToList();
-            var (pool, basis) = group.Count >= MinWages
+            var group = groups[item.PositionGroup];
+            var (pool, basis) = group.Count >= MinRanked
                 ? (group, $"position group {item.PositionGroup}")
-                : (scored, "all the scored players asked for");
+                : (scored, "the whole squad");
 
-            if (pool.Count < MinWages)
+            if (pool.Count < MinRanked)
             {
                 continue;
             }

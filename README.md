@@ -236,7 +236,7 @@ os de `get_player_percentiles` (a primeira chamada de uma data do jogo lê os cl
   por isso o dinheiro cru só entra como posto e razão, nunca como valor. `wagePercentileInSquad` = posto (0 a 100, empate
   vale meio) do salário entre os jogadores do elenco com salário conhecido (sem valor com menos de 5). 
   `performancePercentileInSquad` = posto da `performanceScore` entre os jogadores com nota do mesmo `positionGroup` (com 5 ou
-  mais; senão entre todos os pedidos; `performanceRankBasis` diz qual; sem valor com menos de 5), porque a média se concentra
+  mais; senão entre todos do elenco com nota, mesmo que só alguns jogadores sejam pedidos; `performanceRankBasis` diz qual; sem valor com menos de 5), porque a média se concentra
   perto de 50 e não se compara direto com um posto salarial. `valueGap` = `performancePercentileInSquad` -
   `wagePercentileInSquad`: os dois são postos, então positivo = ocupa posto mais alto em campo do que na escala salarial;
   indicativo. `wageVsSquadMedian` = salário cru / mediana do elenco (1 = típico). Tudo vale
