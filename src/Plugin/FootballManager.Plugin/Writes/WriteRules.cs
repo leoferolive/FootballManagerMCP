@@ -68,6 +68,23 @@ internal static class WriteRules
         };
     }
 
+    // The check repeated at the moment of the write, from the guard's bindings read synchronously then (a save is
+    // loaded: the write got this far). Returns why the write must stop, or null to go ahead. A Continue clicked
+    // between the guard and the write shows as a state off the allow-list, a live match or a date other than the one
+    // the write began on; a binding with no answer fails closed like everywhere else.
+    public static string? Revalidate(string? continueState, bool? liveMatch, string? expectedDate, string? currentDate)
+    {
+        var verdict = Evaluate(true, continueState, liveMatch);
+
+        if (!verdict.Allowed)
+        {
+            return "The game changed while this write was being prepared; nothing was written. " + verdict.Reason;
+        }
+
+        // Without an expected date there's nothing to compare the current one with, and the guard always supplies one.
+        return DateChange(expectedDate, currentDate);
+    }
+
     // For a long write that carries the date it began on: a Continue pressed meanwhile advanced the game, so what is
     // left of the work may now be meant for another day. A date the game didn't give refuses (fails closed).
     public static string? DateChange(string? expectedDate, string? currentDate)

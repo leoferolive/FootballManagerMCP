@@ -10,7 +10,7 @@ internal static class PropertyWriter
     // Frames for the game to take the value before the binding it came through goes away.
     private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(500);
 
-    public static async Task<string> SetAsync(DataQuery query, string path, ValueSource value, TimeSpan timeout)
+    public static async Task<string> SetAsync(DataQuery query, string path, ValueSource value, TimeSpan timeout, WriteLatch latch)
     {
         var (source, contexts) = await DataQueries.ResolveSourceAsync(query, timeout);
         var resolved = await ValueSources.ResolveAsync(source, contexts, new Dictionary<string, ValueSource> { ["value"] = value }, timeout);
@@ -36,6 +36,7 @@ internal static class PropertyWriter
                 }
 
                 var current = binding.Value;
+                latch.Verify();
                 request.Write(binding, TypedValue.CreateCopyFrom(newValue));
                 return current;
             });

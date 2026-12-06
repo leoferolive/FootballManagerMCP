@@ -379,7 +379,7 @@ O repositório também traz duas **skills** para o Claude, que conduzem o modelo
   de um erro; e se o plugin não souber o estado ou se há partida, recusa também. Em alterações longas (`set_tactic`,
   `set_training`, trials), a API lê a data do jogo antes do primeiro passo e a envia (`expectDate`) em cada escrita: se
   você clicar em Continuar no meio e a data mudar, o plugin recusa o resto, que aparece como `Skipped`/falha no
-  relatório, sem apagar o que já foi feito. O `get_game_status` (`writes.allowed`) repete o veredito do plugin, lido do
+  relatório, sem apagar o que já foi feito. A checagem também é repetida no instante exato da escrita, na thread principal do jogo (o plugin mantém o estado do Continuar, a partida ao vivo e a data vinculados durante a operação): um Continuar clicado entre a checagem e a escrita faz o passo ser recusado em vez de gravado. Isso só vale com o plugin recompilado (a mesma versão 0.14.0; com o plugin antigo tudo segue funcionando, apenas com a janela curta de antes). O `get_game_status` (`writes.allowed`) repete o veredito do plugin, lido do
   endpoint `GET /write-check` (somente leitura), então há uma única regra. Um plugin antigo, sem esse endpoint, faz as
   alterações serem recusadas, com a mensagem de que o plugin é anterior à API (versão 0.14.0 ou mais nova é necessária): recompile o plugin e feche e abra o jogo de novo. Isso vale também para `search_database` e `run_player_search`, que digitam no jogo por `/set` e `/native` e passam pelo mesmo guard.
 - **Páginas da web não conseguem alterar o seu jogo.** O plugin só aceita uma alteração como POST com um cabeçalho

@@ -9,6 +9,11 @@ namespace FootballManager.Plugin.Writes;
 // repeating it. A write that carries expectDate (a long one, begun on that day) is also refused once the game's date
 // differs: the user pressed Continue meanwhile.
 //
+// The check runs a few frames before the write, and the write itself prepares over more frames (resolving the source
+// and the value, opening its request). So the guard's bindings stay bound for the whole operation in a WriteLatch, and
+// the main-thread callback that mutates calls latch.Verify() right before writing: the bound values are read
+// synchronously then, so a Continue clicked inside that window is caught and nothing is written.
+//
 // The game answers the next fixture's IsLiveMatch with true during its match and null otherwise (not false). Without
 // a next fixture the path runs through an empty record, which the game never answers: the fixture itself, answered
 // as empty, says there's no match then. It comes as null, or after the season's last match as the game's null
@@ -34,20 +39,46 @@ internal static class WriteGuard
     // What the guard read and decided; also the /write-check answer (a read, it writes nothing).
     public sealed record Check(WriteVerdict Verdict, bool SaveLoaded, string? ContinueState, bool? LiveMatch, string? Date);
 
-    public static async Task EnsureAllowedAsync(bool confirmed, TimeSpan timeout, string? expectDate = null)
+    /// <summary>
+    /// Checks that a write is allowed now and returns the latch that keeps the guard's bindings bound until disposed.
+    /// The write calls <see cref="WriteLatch.Verify"/> on the main thread right before it mutates the game.
+    /// </summary>
+    public static async Task<WriteLatch> AcquireAsync(bool confirmed, TimeSpan timeout, string? expectDate = null)
     {
         EnsureConfirmed(confirmed);
 
-        var check = await CheckAsync(timeout);
+        Check check;
+        GuardReads? reads;
 
-        if (!check.Verdict.Allowed)
+        try
         {
-            throw new ArgumentException(check.Verdict.Reason);
+            (check, reads) = await ReadAsync(timeout, keep: true);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
+        {
+            throw new ArgumentException(LoadingReason(exception));
         }
 
-        if (WriteRules.DateChange(expectDate, check.Date) is { } changed)
+        var latch = new WriteLatch(reads, expectDate ?? check.Date);
+
+        try
         {
-            throw new ArgumentException(changed);
+            if (!check.Verdict.Allowed)
+            {
+                throw new ArgumentException(check.Verdict.Reason);
+            }
+
+            if (WriteRules.DateChange(expectDate, check.Date) is { } changed)
+            {
+                throw new ArgumentException(changed);
+            }
+
+            return latch;
+        }
+        catch
+        {
+            await latch.DisposeAsync();
+            throw;
         }
     }
 
@@ -55,19 +86,23 @@ internal static class WriteGuard
     {
         try
         {
-            return await ReadAsync(timeout);
+            return (await ReadAsync(timeout, keep: false)).Check;
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
         {
-            // The binding tree or its roots aren't there yet: the game is still starting or loading a save. What the
-            // game said goes in the text, so any other cause of the same exception types isn't passed off as loading.
-            return new Check(
-                WriteVerdict.Refuse($"The game is still loading (its data isn't up yet: {exception.Message}); try again once the save is open."),
-                SaveLoaded: false, ContinueState: null, LiveMatch: null, Date: null);
+            return new Check(WriteVerdict.Refuse(LoadingReason(exception)), SaveLoaded: false, ContinueState: null, LiveMatch: null, Date: null);
         }
     }
 
-    private static async Task<Check> ReadAsync(TimeSpan timeout)
+    // The binding tree or its roots aren't there yet: the game is still starting or loading a save. What the game said
+    // goes in the text, so any other cause of the same exception types isn't passed off as loading.
+    private static string LoadingReason(Exception exception)
+    {
+        return $"The game is still loading (its data isn't up yet: {exception.Message}); try again once the save is open.";
+    }
+
+    // With keep, the reads stay bound for the caller (a WriteLatch) to dispose; otherwise they're disposed here.
+    private static async Task<(Check Check, GuardReads? Reads)> ReadAsync(TimeSpan timeout, bool keep)
     {
         var saveLoaded = await MainThreadDispatcher.RunAsync(() =>
         {
@@ -79,32 +114,43 @@ internal static class WriteGuard
 
         if (!saveLoaded)
         {
-            return new Check(WriteRules.Evaluate(false, null, null), false, null, null, null);
+            return (new Check(WriteRules.Evaluate(false, null, null), false, null, null, null), null);
         }
 
-        var (noFixture, liveAnswered, live, state, date) = await MainThreadDispatcher.RunAcrossFramesAsync(
+        var (reads, state, date) = await MainThreadDispatcher.RunAcrossFramesAsync(
             StartReads,
             reads => reads.State.PathBindings[0].Received && reads.Date.PathBindings[0].Received
                      && (reads.Human.PathBindings[1].Received || NoFixture(reads.Human.PathBindings[0])),
             reads =>
             {
                 var answer = (
-                    NoFixture(reads.Human.PathBindings[0]),
-                    reads.Human.PathBindings[1].Received,
-                    reads.Human.PathBindings[1].Value,
+                    reads,
                     reads.State.PathBindings[0].Received ? reads.State.PathBindings[0].Value as string : null,
                     reads.Date.PathBindings[0].Received ? reads.Date.PathBindings[0].Value as string : null);
-                reads.Dispose();
+
+                if (!keep)
+                {
+                    reads.Dispose();
+                }
+
                 return answer;
             },
             timeout);
 
-        // The game answers true during its match and null otherwise; with no answer and no fixture it's no match.
-        bool? liveMatch = liveAnswered ? live is true : noFixture ? false : null;
-        return new Check(WriteRules.Evaluate(true, state, liveMatch), true, state, liveMatch, date);
+        var liveMatch = LiveMatchOf(reads);
+        return (new Check(WriteRules.Evaluate(true, state, liveMatch), true, state, liveMatch, date), keep ? reads : null);
     }
 
-    private static Reads StartReads()
+    // The game answers true during its match and null otherwise; with no answer and no fixture it's no match.
+    // Reads the bindings' current values: main thread only (after a plain read the bindings are already disposed, but
+    // their last values stay readable).
+    internal static bool? LiveMatchOf(GuardReads reads)
+    {
+        var live = reads.Human.PathBindings[1];
+        return live.Received ? live.Value is true : NoFixture(reads.Human.PathBindings[0]) ? false : null;
+    }
+
+    private static GuardReads StartReads()
     {
         var human = PropertyRequest.Start(
             GameBindings.ValueOf(GameBindings.FindRoot(DataQueries.HumanRoot)), [NextFixturePath, LiveMatchPath], []);
@@ -116,7 +162,7 @@ internal static class WriteGuard
             try
             {
                 var date = PropertyRequest.Start(GameBindings.ValueOf(GameBindings.FindRoot(GameRoot)), [DatePath], []);
-                return new Reads(human, state, date);
+                return new GuardReads(human, state, date);
             }
             catch
             {
@@ -131,17 +177,7 @@ internal static class WriteGuard
         }
     }
 
-    private sealed record Reads(PropertyRequest Human, PropertyRequest State, PropertyRequest Date) : IDisposable
-    {
-        public void Dispose()
-        {
-            Human.Dispose();
-            State.Dispose();
-            Date.Dispose();
-        }
-    }
-
-    private static bool NoFixture(PropertyBinding fixture)
+    internal static bool NoFixture(PropertyBinding fixture)
     {
         return fixture.Received
                && (fixture.Value is null
@@ -149,5 +185,75 @@ internal static class WriteGuard
                    && record.Count == 1
                    && record.TryGetValue("$type", out var type)
                    && type as string == NullReferenceType);
+    }
+}
+
+// The guard's bindings, kept bound for the whole write so the callback that mutates the game can read what the game
+// holds at that very moment. None (a dry run, which writes nothing) verifies nothing.
+internal sealed class WriteLatch : IAsyncDisposable
+{
+    public static readonly WriteLatch None = new(null, null);
+
+    private readonly GuardReads? _reads;
+    private readonly string? _expectedDate;
+    private bool _disposed;
+
+    public WriteLatch(GuardReads? reads, string? expectedDate)
+    {
+        _reads = reads;
+        _expectedDate = expectedDate;
+    }
+
+    /// <summary>
+    /// Call from the main-thread callback that mutates the game, right before it does: reads the bound Continue state,
+    /// live-match flag and date synchronously and throws (so nothing is written) if the write would no longer be let
+    /// through, or the date is no longer the one the write began on. A binding that no longer holds an answer refuses.
+    /// </summary>
+    public void Verify()
+    {
+        if (_reads is null)
+        {
+            return;
+        }
+
+        var state = _reads.State.PathBindings[0];
+        var date = _reads.Date.PathBindings[0];
+
+        var reason = WriteRules.Revalidate(
+            state.Received ? state.Value as string : null,
+            WriteGuard.LiveMatchOf(_reads),
+            _expectedDate,
+            date.Received ? date.Value as string : null);
+
+        if (reason is not null)
+        {
+            throw new ArgumentException(reason);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_reads is null || _disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+
+        await MainThreadDispatcher.RunTeardownAsync(() =>
+        {
+            _reads.Dispose();
+            return true;
+        });
+    }
+}
+
+internal sealed record GuardReads(PropertyRequest Human, PropertyRequest State, PropertyRequest Date) : IDisposable
+{
+    public void Dispose()
+    {
+        Human.Dispose();
+        State.Dispose();
+        Date.Dispose();
     }
 }

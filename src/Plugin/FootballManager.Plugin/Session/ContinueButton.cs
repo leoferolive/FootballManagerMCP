@@ -13,15 +13,13 @@ internal static class ContinueButton
 {
     public static async Task<string> PressAsync(bool confirmed, bool dryRun, TimeSpan timeout, string? expectDate = null)
     {
-        if (!dryRun)
-        {
-            await WriteGuard.EnsureAllowedAsync(confirmed, timeout, expectDate);
-        }
+        await using var latch = dryRun ? WriteLatch.None : await WriteGuard.AcquireAsync(confirmed, timeout, expectDate);
 
         await MainThreadDispatcher.RunAsync(() =>
         {
             if (!dryRun)
             {
+                latch.Verify();
                 Subsystems.Get<EventSubsystem>().SendEvent(new ContinueGameEvent());
             }
 

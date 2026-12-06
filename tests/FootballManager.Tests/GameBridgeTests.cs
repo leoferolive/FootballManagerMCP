@@ -58,6 +58,24 @@ public class GameBridgeTests
         Assert.Equal(["/write-check?timeoutMs=3000"], _routes.Paths);
     }
 
+    // The plugin re-checks at the moment of the write (a Continue clicked after the first check) and refuses with a 400:
+    // that reaches the caller as the game's reason, not as an unreachable game.
+    [Fact]
+    public async Task A_refusal_at_the_moment_of_the_write_is_the_plugins_reason()
+    {
+        var reason = "The game changed while this write was being prepared; nothing was written. The game is in the state 'Processing'.";
+        var handler = new RouteHandler(path => path.StartsWith("/write-check") ? AllowedCheck : reason,
+            path => path.StartsWith("/write-check") ? System.Net.HttpStatusCode.OK : System.Net.HttpStatusCode.BadRequest);
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5121") });
+        var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
+
+        var exception = await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameRejectedException>(
+            () => bridge.WriteAsync<JsonElement>("/set?path=X&value=1&confirm=true", CancellationToken.None));
+
+        Assert.Equal(reason, exception.Message);
+    }
+
     [Fact]
     public async Task A_plugin_that_cannot_say_fails_closed()
     {
