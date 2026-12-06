@@ -204,9 +204,9 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
                 gapsExpected: true);
 
             // One empty row (the game busy processing) spoils a peer pool: the club is read as failed, not as short.
-            var (items, _) = await ListIdentity.RequireAsync(bridge, squad.Items, $"players of {team.Name}", tolerateSome: false, cancellationToken);
+            var identity = await ListIdentity.RequireAsync(bridge, squad.Items, $"players of {team.Name}", tolerateSome: false, cancellationToken);
 
-            return items
+            return identity.Kept
                 .Select(player => player.Values.BuildAdapter().AddParameters(MappingConfig.StatGroupsParameter, groups).AdaptToType<Player>())
                 .ToList();
         }

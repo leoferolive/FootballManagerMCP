@@ -92,14 +92,16 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
             return null;
         }
 
+        // The plugin gives up after GameAnswerTimeoutMs; the client waits longer, as the status read does, so the plugin's
+        // own answer (not a client timeout racing it) is what comes back.
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(StatusConstants.GameAnswerTimeoutMs);
+        timeout.CancelAfter(StatusConstants.ReadTimeoutMs);
 
         try
         {
             var http = httpClientFactory.CreateClient(HttpClientName);
             using var response = await http.GetAsync(
-                $"/get?root={StatusConstants.ContinueRoot}&props={StatusConstants.ContinueState}", timeout.Token);
+                $"{StatusConstants.ContinueQuery}&timeoutMs={StatusConstants.GameAnswerTimeoutMs}", timeout.Token);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -249,7 +251,15 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
             // A read the game failed (e.g. a list it didn't send in time) while it processes: say so, not a bare server error.
             var busy = !write && explainBusy && (int)response.StatusCode >= 500 ? await BusyMessageAsync(cancellationToken) : null;
 
-            throw new GameUnavailableException(busy ?? $"The game couldn't answer ({(int)response.StatusCode}): {reason}");
+            if (busy is not null)
+            {
+                logger.LogWarning("The game answered {Status} to {Path} while busy: {Reason}", (int)response.StatusCode, path.Split('?')[0], reason);
+                var nothingWritten = path.StartsWith(StatusConstants.WriteCheckEndpoint, StringComparison.Ordinal) ? " Nothing was written." : "";
+
+                throw new GameUnavailableException($"{busy}{nothingWritten} (the game said: {reason})");
+            }
+
+            throw new GameUnavailableException($"The game couldn't answer ({(int)response.StatusCode}): {reason}");
         }
 
         return await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken)

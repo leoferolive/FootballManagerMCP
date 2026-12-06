@@ -44,7 +44,7 @@ public class ReadsWhileProcessingTests
         var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Client(plugin).GetSquadAsync([], false, false, [], false, CancellationToken.None));
 
         Assert.Contains("2 of 3", exception.Message);
-        Assert.Contains("without a name or id", exception.Message);
+        Assert.Contains("without a name", exception.Message);
     }
 
     [Fact]
@@ -56,6 +56,83 @@ public class ReadsWhileProcessingTests
 
         Assert.Equal(["Saulo", "Bruno", "Caio"], squad.Players.Select(p => p.Name));
         Assert.Contains("1 player(s) without a name or id", Assert.Single(squad.Warnings!));
+    }
+
+    // Seen live: the rows had their UniqueId but no Name, and an empty contract.
+    private const string IdOnly = """{"UniqueId":7}""";
+
+    [Fact]
+    public async Task Rows_with_an_id_but_no_name_while_the_game_processes_fail_as_busy()
+    {
+        var plugin = new FakeGame(squad: [IdOnly], continueState: "Processing");
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Client(plugin).GetSquadAsync([], false, false, [], true, CancellationToken.None));
+
+        Assert.Contains("busy (Processing)", exception.Message);
+        Assert.Contains("1 of 1", exception.Message);
+        Assert.Contains("timeoutMs=3000", plugin.Paths.Last(p => p.StartsWith("/get?root=continue")));
+    }
+
+    [Fact]
+    public async Task A_player_with_an_id_but_no_name_while_the_game_is_not_busy_is_kept_under_his_id_with_a_warning()
+    {
+        var plugin = new FakeGame(squad: [Named, """{"UniqueId":2,"Name":"Bruno"}""", """{"UniqueId":3,"Name":"Caio"}""", IdOnly, Empty], continueState: "CanContinue");
+
+        var squad = await Client(plugin).GetSquadAsync([], false, false, [], false, CancellationToken.None);
+
+        Assert.Equal(["Saulo", "Bruno", "Caio", "player 7"], squad.Players.Select(p => p.Name));
+        Assert.Equal(7, squad.Players[^1].Id);
+        Assert.Equal(2, squad.Warnings!.Count);
+        Assert.Contains("name of player 7", squad.Warnings[0]);
+        Assert.Contains("1 player(s) without a name or id", squad.Warnings[1]);
+    }
+
+    [Fact]
+    public async Task A_name_listed_as_unanswered_counts_as_missing_even_when_a_value_arrived()
+    {
+        var plugin = new FakeGame(squad: ["""{"UniqueId":1,"Name":"Saulo"}"""], continueState: "Processing", pending: ["Name"]);
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Client(plugin).GetSquadAsync([], false, false, [], false, CancellationToken.None));
+
+        Assert.Contains("busy (Processing)", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_busy_plugin_error_says_what_the_game_said_and_a_write_check_adds_that_nothing_was_written()
+    {
+        var handler = new RouteHandler(
+            path => path.StartsWith("/get?root=continue") ? """{"values":{"State":"Processing"}}""" : "The game didn't send it.",
+            path => path.StartsWith("/get?root=continue") ? HttpStatusCode.OK : HttpStatusCode.InternalServerError);
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(
+            () => Bridge(handler).WriteAsync<System.Text.Json.JsonElement>("/set?path=X&confirm=true", CancellationToken.None));
+
+        Assert.Contains("Nothing was written.", exception.Message);
+        Assert.Contains("(the game said: The game didn't send it.)", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_failed_write_and_a_failed_team_restore_never_ask_for_the_continue_state()
+    {
+        var restore = new RouteHandler(_ => "boom", _ => HttpStatusCode.InternalServerError);
+        var write = new RouteHandler(
+            path => path.StartsWith("/write-check") ? """{"allowed":true,"date":"2028-07-11"}""" : "boom",
+            path => path.StartsWith("/write-check") ? HttpStatusCode.OK : HttpStatusCode.InternalServerError);
+
+        // The write itself (after its /write-check allowed it) fails, and so does the restore read: neither probes.
+        await Assert.ThrowsAsync<GameUnavailableException>(() => Bridge(write).WriteAsync<System.Text.Json.JsonElement>("/set?path=X&confirm=true", CancellationToken.None));
+        await Assert.ThrowsAsync<GameUnavailableException>(() => OwnTeam.RestoreAsync(Bridge(restore)));
+
+        Assert.DoesNotContain(write.Paths, p => p.StartsWith("/get?root=continue"));
+        Assert.DoesNotContain(restore.Paths, p => p.StartsWith("/get?root=continue"));
+    }
+
+    private static GameBridge Bridge(HttpMessageHandler handler)
+    {
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5121") });
+
+        return new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
     }
 
     [Fact]
@@ -149,9 +226,10 @@ public class ReadsWhileProcessingTests
         return new SquadBridgeClient(bridge, new GameVocabulary(bridge));
     }
 
-    private static string Rows(string[] rows)
+    private static string Rows(string[] rows, string[]? pending)
     {
-        var items = rows.Select(row => "{\"source\":{\"$ref\":\"Person\",\"index\":1},\"values\":" + row + "}");
+        var items = rows.Select(row => "{\"source\":{\"$ref\":\"Person\",\"index\":1},\"values\":" + row
+            + (pending is null ? "" : ",\"pending\":[" + string.Join(',', pending.Select(p => "\"" + p + "\"")) + "]") + "}");
 
         return "{\"count\":" + rows.Length + ",\"items\":[" + string.Join(',', items) + "]}";
     }
@@ -159,13 +237,16 @@ public class ReadsWhileProcessingTests
     // The plugin: a squad of the given rows (or an error, or no answer), and the Continue button's state.
     private sealed class FakeGame(
         string[]? squad = null, HttpStatusCode squadStatus = HttpStatusCode.OK, string squadBody = "", bool squadTimesOut = false,
-        string? continueState = "CanContinue") : HttpMessageHandler
+        string? continueState = "CanContinue", string[]? pending = null) : HttpMessageHandler
     {
         public int ContinueReads { get; private set; }
+
+        public List<string> Paths { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.PathAndQuery;
+            Paths.Add(path);
             var status = HttpStatusCode.OK;
             string body;
 
@@ -177,7 +258,7 @@ public class ReadsWhileProcessingTests
                 }
 
                 status = squadStatus;
-                body = squadBody.Length > 0 ? squadBody : Rows(squad!);
+                body = squadBody.Length > 0 ? squadBody : Rows(squad!, pending);
             }
             else if (path.StartsWith("/get?root=continue"))
             {
