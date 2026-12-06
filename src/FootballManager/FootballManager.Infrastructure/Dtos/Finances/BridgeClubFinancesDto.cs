@@ -3,7 +3,7 @@ using FootballManager.Infrastructure.Constants;
 
 namespace FootballManager.Infrastructure.Dtos.Finances;
 
-/// <summary>The club's finances that the game answers (raw numbers, unit unconfirmed), read from the user's manager.</summary>
+/// <summary>The club's finances (raw numbers, unit unconfirmed), read from the user's manager.</summary>
 internal sealed class BridgeClubFinancesDto
 {
     [JsonPropertyName(FinanceConstants.RemainingWageBudget)]
@@ -35,4 +35,14 @@ internal sealed class BridgeClubFinancesDto
 
     [JsonPropertyName(FinanceConstants.CanViewBudgets)]
     public bool? CanViewBudgets { get; set; }
+
+    // The finance screen's totals: pending without contexts in issue #19, not confirmed readable.
+    [JsonPropertyName(FinanceConstants.TotalTransferBudget)]
+    public decimal? TotalTransferBudget { get; set; }
+
+    [JsonPropertyName(FinanceConstants.RemainingTransferBudget)]
+    public decimal? RemainingTransferBudget { get; set; }
+
+    [JsonPropertyName(FinanceConstants.TotalWageBudget)]
+    public decimal? TotalWageBudget { get; set; }
 }

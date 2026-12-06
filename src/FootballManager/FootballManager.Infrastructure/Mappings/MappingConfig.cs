@@ -270,16 +270,18 @@ public class MappingConfig
     private static void RegisterFinances(TypeAdapterConfig config)
     {
         config.NewConfig<BridgeClubFinancesDto, ClubFinances>()
-            .Map(dest => dest.CanViewBudgets, src => src.CanViewBudgets)
             .Map(dest => dest.Balance, src => FinanceMoney.Of(src.OverallBalance, null))
             .Map(dest => dest.LastYearTransferFeesPaid, src => FinanceMoney.Of(src.LastYearFeesPaid, null))
             .Map(dest => dest.TransferBudget, src => new TransferBudget
             {
                 Initial = FinanceMoney.Of(src.OriginalTransferBudget, null),
-                Purchased = FinanceMoney.Of(src.PurchasedTransferBudget, null)
+                Purchased = FinanceMoney.Of(src.PurchasedTransferBudget, null),
+                Total = FinanceMoney.Of(src.TotalTransferBudget, null),
+                Remaining = FinanceMoney.Of(src.RemainingTransferBudget, null)
             })
             .Map(dest => dest.WageBudget, src => new WageBudget
             {
+                Total = FinanceMoney.Of(src.TotalWageBudget, null),
                 Remaining = FinanceMoney.Of(src.RemainingWageBudget, src.RemainingWageBudgetText),
                 Purchased = FinanceMoney.Of(src.PurchasedWageBudget, null),
                 CurrentSpending = FinanceMoney.Of(src.CurrentWageSpending, null),

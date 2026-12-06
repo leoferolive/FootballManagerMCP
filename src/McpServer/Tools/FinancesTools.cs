@@ -19,9 +19,9 @@ public static class FinancesTools
                  "the working hypothesis is pounds sterling, wages per week, which is NOT the user's currency or period. " +
                  "Never show an amount as money in the user's currency, never compare it with a figure in another unit, and " +
                  "use display whenever there is one; if the user needs a number, say it's the game's raw figure of unconfirmed " +
-                 "unit. A value the game didn't answer is null (with a warning), not zero: in particular transferBudget.remaining " +
-                 "can be null, and then it must not be worked out from transferBudget.initial. If canViewBudgets is false the " +
-                 "board hides the budgets and every value is null. Use it to check what the club can afford before " +
+                 "unit. A value the game didn't answer is left out of the JSON (with a warning), never a zero: in particular transferBudget.remaining " +
+                 "can be absent, and then it must not be worked out from transferBudget.initial. If canViewBudgets is false the " +
+                 "board hides the budgets: transferBudget comes as {} and wageBudget keeps only the spending (not yet confirmed live); an unanswered canViewBudgets is left out and treated as visible. Use it to check what the club can afford before " +
                  "discussing a signing or a contract. Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetFinances(IHttpClientFactory httpFactory, CancellationToken cancellationToken = default)
     {

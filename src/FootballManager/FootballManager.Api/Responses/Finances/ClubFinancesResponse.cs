@@ -1,15 +1,15 @@
 namespace FootballManager.Api.Responses.Finances;
 
 /// <summary>
-/// The user's club's finances. Each value is a null (the game didn't answer, or the board hides budgets) or a
-/// <see cref="MoneyResponse"/>.
+/// The user's club's finances. A value the game didn't answer, or that the board hides, is left out of the JSON;
+/// the rest are <see cref="MoneyResponse"/>.
 /// </summary>
 public class ClubFinancesResponse
 {
     /// <summary>What the raw amounts are: not confirmed in the game (hypothesis: pounds, wages per week). Read it before using one.</summary>
     public required string RawUnit { get; set; }
 
-    /// <summary>Whether the board lets the user see the budgets; false leaves every value null.</summary>
+    /// <summary>Whether the board lets the user see the budgets; false leaves transferBudget and wageBudget as {} apart from the wage spending (to be confirmed live). Left out when the game didn't answer, and then budgets are treated as visible.</summary>
     public bool? CanViewBudgets { get; set; }
 
     public TransferBudgetResponse TransferBudget { get; set; } = new();

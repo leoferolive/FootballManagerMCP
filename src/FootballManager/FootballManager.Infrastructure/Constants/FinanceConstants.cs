@@ -17,8 +17,8 @@ internal static class FinanceConstants
     public const string LastYearFeesPaid = "Club.LastYearTransferStatsFeesPaid";
     public const string CanViewBudgets = "Club.CanViewRecruitmentBudgets";
 
-    // Came back pending when read without contexts (issue #19); asked again with them, in a read of their own so that a
-    // slow answer never holds the verified values up. Whatever is still unanswered stays null.
+    // Came back pending when read without contexts (issue #19); asked with them in the same read. Not confirmed readable:
+    // whatever the game leaves unanswered is left out of the answer.
     public const string TotalTransferBudget = "Club.FinanceTotalsTransferBudget";
     public const string RemainingTransferBudget = "Club.FinanceTotalsTransferBudgetRemaining";
     public const string TotalWageBudget = "Club.FinanceTotalsWageBudget";

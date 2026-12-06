@@ -25,15 +25,12 @@ namespace FootballManager.Tests;
 // aren't relabelled and that what the game didn't answer stays null.
 public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
-    private const string Verified = """
+    private const string WithPendingTotals = """
         {"values":{"Club.RemainingWageBudget":681,"Club.RemainingWageBudgetWithText":"18m R$ p/m","Club.OriginalTransferBudget":4335,
         "Club.OverallBalance":294536,"Club.CurrentWageSpending":49291,"Club.CommittedWageSpending":47572,
         "Club.HumanPurchasedTransferBudget":0,"Club.HumanPurchasedWageBudget":0,"Club.LastYearTransferStatsFeesPaid":1101597,
-        "Club.CanViewRecruitmentBudgets":true}}
-        """;
-
-    private const string Pending = """
-        {"values":{},"pending":["Club.FinanceTotalsTransferBudget","Club.FinanceTotalsTransferBudgetRemaining","Club.FinanceTotalsWageBudget"]}
+        "Club.CanViewRecruitmentBudgets":true},
+        "pending":["Club.FinanceTotalsTransferBudget","Club.FinanceTotalsTransferBudgetRemaining","Club.FinanceTotalsWageBudget"]}
         """;
 
     static FinancesTests()
@@ -50,12 +47,10 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
         return (new FinancesBridgeClient(bridge), handler);
     }
 
-    private static string Answer(string path, string totals) => path.Contains("FinanceTotals", StringComparison.Ordinal) ? totals : Verified;
-
     [Fact]
     public async Task The_verified_values_map_raw_with_the_games_text_only_where_it_has_one()
     {
-        var (client, handler) = Client(path => Answer(path, Pending));
+        var (client, handler) = Client(_ => WithPendingTotals);
 
         var finances = await client.GetFinancesAsync();
 
@@ -83,7 +78,7 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
     [Fact]
     public async Task The_totals_the_game_leaves_pending_stay_null_and_are_listed()
     {
-        var (client, _) = Client(path => Answer(path, Pending));
+        var (client, _) = Client(_ => WithPendingTotals);
 
         var finances = await client.GetFinancesAsync();
 
@@ -98,24 +93,25 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
     [Fact]
     public async Task The_totals_are_read_when_the_game_answers_them()
     {
-        var (client, _) = Client(path => Answer(
-            path,
-            """{"values":{"Club.FinanceTotalsTransferBudget":5000,"Club.FinanceTotalsTransferBudgetRemaining":3200.5,"Club.FinanceTotalsWageBudget":50000}}"""));
+        var (client, _) = Client(_ => """
+            {"values":{"Club.FinanceTotalsTransferBudget":5000,"Club.FinanceTotalsTransferBudgetRemaining":3200.5,"Club.FinanceTotalsWageBudget":50000}}
+            """);
 
         var finances = await client.GetFinancesAsync();
 
         Assert.Equal(5000, finances.TransferBudget.Total!.Amount);
         Assert.Equal(3200.5m, finances.TransferBudget.Remaining!.Amount);
         Assert.Equal(50000, finances.WageBudget.Total!.Amount);
+        Assert.Null(finances.CanViewBudgets);
         Assert.Empty(finances.Unanswered);
     }
 
     [Fact]
     public async Task A_value_the_game_rejects_or_leaves_out_is_null_and_listed()
     {
-        var (client, _) = Client(path => path.Contains("FinanceTotals", StringComparison.Ordinal)
-            ? """{"values":{},"errors":{"Club.FinanceTotalsWageBudget":"no such property"}}"""
-            : """{"values":{"Club.OverallBalance":10},"pending":["Club.RemainingWageBudget"]}""");
+        var (client, _) = Client(_ => """
+            {"values":{"Club.OverallBalance":10},"pending":["Club.RemainingWageBudget"],"errors":{"Club.FinanceTotalsWageBudget":"no such property"}}
+            """);
 
         var finances = await client.GetFinancesAsync();
 
@@ -138,41 +134,67 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task A_hidden_budget_gives_nothing_and_says_why()
+    public async Task A_hidden_budget_blanks_only_the_budgets_and_says_why()
     {
         var game = Substitute.For<IFinancesGameClient>();
         game.GetFinancesAsync(default).ReturnsForAnyArgs(new ClubFinances
         {
             CanViewBudgets = false,
             Balance = new MoneyValue { Amount = 1 },
+            LastYearTransferFeesPaid = new MoneyValue { Amount = 5 },
             TransferBudget = new TransferBudget { Initial = new MoneyValue { Amount = 2 } },
-            WageBudget = new WageBudget { Remaining = new MoneyValue { Amount = 3 } }
+            WageBudget = new WageBudget
+            {
+                Remaining = new MoneyValue { Amount = 3 },
+                Total = new MoneyValue { Amount = 4 },
+                CurrentSpending = new MoneyValue { Amount = 6 }
+            }
         });
 
         var finances = (await new FinancesService(game).GetFinancesAsync()).Value;
 
-        Assert.Null(finances.Balance);
         Assert.Null(finances.TransferBudget.Initial);
         Assert.Null(finances.WageBudget.Remaining);
+        Assert.Null(finances.WageBudget.Total);
+        Assert.Equal(1, finances.Balance!.Amount);
+        Assert.Equal(5, finances.LastYearTransferFeesPaid!.Amount);
+        Assert.Equal(6, finances.WageBudget.CurrentSpending!.Amount);
         Assert.Contains(finances.Warnings, warning => warning.Contains("canViewBudgets", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task A_missing_remaining_budget_warns_not_to_work_it_out_and_names_what_was_unanswered()
+    public async Task An_unanswered_permission_is_treated_as_visible()
+    {
+        var game = Substitute.For<IFinancesGameClient>();
+        game.GetFinancesAsync(default).ReturnsForAnyArgs(new ClubFinances
+        {
+            CanViewBudgets = null,
+            TransferBudget = new TransferBudget { Initial = new MoneyValue { Amount = 2 }, Remaining = new MoneyValue { Amount = 1 } }
+        });
+
+        var finances = (await new FinancesService(game).GetFinancesAsync()).Value;
+
+        Assert.Equal(2, finances.TransferBudget.Initial!.Amount);
+        Assert.Empty(finances.Warnings);
+    }
+
+    [Fact]
+    public async Task A_missing_remaining_budget_gives_one_warning_and_the_rest_are_named()
     {
         var game = Substitute.For<IFinancesGameClient>();
         game.GetFinancesAsync(default).ReturnsForAnyArgs(new ClubFinances
         {
             CanViewBudgets = true,
             TransferBudget = new TransferBudget { Initial = new MoneyValue { Amount = 4335 } },
-            Unanswered = ["Club.FinanceTotalsTransferBudgetRemaining"]
+            Unanswered = ["Club.FinanceTotalsTransferBudgetRemaining", "Club.FinanceTotalsWageBudget"]
         });
 
         var finances = (await new FinancesService(game).GetFinancesAsync()).Value;
 
         Assert.Equal(2, finances.Warnings.Count);
-        Assert.Contains("Club.FinanceTotalsTransferBudgetRemaining", finances.Warnings[0], StringComparison.Ordinal);
-        Assert.Contains("don't work it out", finances.Warnings[1], StringComparison.Ordinal);
+        Assert.Single(finances.Warnings, warning => warning.Contains("don't work it out", StringComparison.Ordinal));
+        Assert.Single(finances.Warnings, warning => warning.Contains("total wage budget", StringComparison.Ordinal));
+        Assert.DoesNotContain(finances.Warnings, warning => warning.Contains("Club.FinanceTotalsTransferBudgetRemaining", StringComparison.Ordinal));
     }
 
     [Fact]
