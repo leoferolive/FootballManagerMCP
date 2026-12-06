@@ -120,8 +120,9 @@ internal static class WriteGuard
             return (new Check(WriteRules.Evaluate(false, null, null), false, null, null, null), null);
         }
 
-        // Kept apart from the result so that a failure while polling (the request expired, the main thread stalled)
-        // still disposes what was started: RunAcrossFramesAsync discards finish's result when polling throws.
+        // Kept apart from the result so that a failure while polling (the request expired) still disposes what was
+        // started: RunAcrossFramesAsync discards finish's result when polling throws. The teardown is queued on the
+        // main thread, so it runs once that thread does (right away unless the game is stalled).
         GuardReads? started = null;
         (GuardReads Reads, string? State, string? Date, bool? LiveMatch) read;
 
@@ -134,18 +135,21 @@ internal static class WriteGuard
                     && (reads.Human.PathBindings[1].Received || NoFixture(reads.Human.PathBindings[0])),
                 reads =>
                 {
-                    var answer = (
-                        reads,
-                        reads.State.PathBindings[0].Received ? reads.State.PathBindings[0].Value as string : null,
-                        reads.Date.PathBindings[0].Received ? reads.Date.PathBindings[0].Value as string : null,
-                        LiveMatchOf(reads));
-
-                    if (!keep)
+                    try
                     {
-                        reads.Dispose();
+                        return (
+                            reads,
+                            reads.State.PathBindings[0].Received ? reads.State.PathBindings[0].Value as string : null,
+                            reads.Date.PathBindings[0].Received ? reads.Date.PathBindings[0].Value as string : null,
+                            LiveMatchOf(reads));
                     }
-
-                    return answer;
+                    finally
+                    {
+                        if (!keep)
+                        {
+                            reads.Dispose();
+                        }
+                    }
                 },
                 timeout);
         }
@@ -153,11 +157,19 @@ internal static class WriteGuard
         {
             if (keep && started is { } orphan)
             {
-                await MainThreadDispatcher.RunTeardownAsync(() =>
+                try
                 {
-                    orphan.Dispose();
-                    return true;
-                });
+                    await MainThreadDispatcher.RunTeardownAsync(() =>
+                    {
+                        orphan.Dispose();
+                        return true;
+                    });
+                }
+                catch (Exception exception)
+                {
+                    // The polling error below is the one worth reporting.
+                    WriteLatch.Log.LogWarning($"Couldn't release the write guard's bindings: {exception.Message}");
+                }
             }
 
             throw;
@@ -281,7 +293,7 @@ internal sealed class WriteLatch : IAsyncDisposable
         }
     }
 
-    private static readonly BepInEx.Logging.ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("MCPFM.WriteLatch");
+    internal static readonly BepInEx.Logging.ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("MCPFM.WriteLatch");
 }
 
 internal sealed record GuardReads(PropertyRequest Human, PropertyRequest State, PropertyRequest Date) : IDisposable

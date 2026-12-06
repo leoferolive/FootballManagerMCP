@@ -32,11 +32,18 @@ internal static class PropertyWriter
         {
             if (started is { } orphan)
             {
-                await MainThreadDispatcher.RunTeardownAsync(() =>
+                try
                 {
-                    orphan.Dispose();
-                    return true;
-                });
+                    await MainThreadDispatcher.RunTeardownAsync(() =>
+                    {
+                        orphan.Dispose();
+                        return true;
+                    });
+                }
+                catch
+                {
+                    // The polling error is the one worth reporting; a failed teardown must not replace it.
+                }
             }
 
             throw;
