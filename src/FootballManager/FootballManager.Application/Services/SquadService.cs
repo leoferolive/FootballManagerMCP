@@ -16,7 +16,7 @@ public interface ISquadService
         IReadOnlyCollection<string>? statGroups = null,
         IReadOnlyCollection<int>? playerIds = null,
         IReadOnlyCollection<string>? positions = null,
-        bool includeContract = false,
+        bool includeContracts = false,
         CancellationToken cancellationToken = default);
 }
 
@@ -29,7 +29,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         IReadOnlyCollection<string>? statGroups = null,
         IReadOnlyCollection<int>? playerIds = null,
         IReadOnlyCollection<string>? positions = null,
-        bool includeContract = false,
+        bool includeContracts = false,
         CancellationToken cancellationToken = default)
     {
         // Hidden values are never fetched unless asked for, so they can't leak into an answer by accident.
@@ -63,7 +63,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
 
         try
         {
-            squad = await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, groups.Value, includeContract, cancellationToken);
+            squad = await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, groups.Value, includeContracts, cancellationToken);
         }
         catch (GameUnavailableException exception)
         {
@@ -97,6 +97,14 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
             {
                 squad.Warnings = [.. squad.Warnings ?? [], $"Position not read for {string.Join(", ", unread)}, so they're left out of the positions filter."];
             }
+        }
+
+        // Said after the filters, so it only names the players in the answer.
+        var incomplete = squad.Players.Where(p => p.ContractIncomplete).Select(p => p.Name).ToList();
+
+        if (includeContracts && incomplete.Count > 0)
+        {
+            squad.Warnings = [.. squad.Warnings ?? [], $"The game hadn't sent all of the contract for {string.Join(", ", incomplete)}: a missing value there is unknown, not zero. Ask again in a moment."];
         }
 
         return Result.Ok(squad);

@@ -74,7 +74,7 @@ internal sealed class BridgePlayerDto
     [JsonPropertyName(GameConstants.TrialEndDate)]
     public string? TrialEndDate { get; set; }
 
-    // The contract, only present when asked for (the squad's includeContract).
+    // The contract, only present when asked for (the squad's includeContracts).
     [JsonPropertyName(ContractConstants.EndDate)]
     public string? ContractEndDate { get; set; }
 

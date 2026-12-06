@@ -152,15 +152,18 @@ o corte de minutos e a comparação com os pares.
 - **Fora.** Os números que a tela de estatísticas tem mas o jogo não entrega por jogador (`TacklesWonPer90`,
   `ClearCutChances`, `FinalThirdPasses`, `PlayerOfTheMatchAwards`).
 
-**Contratos do elenco.** `get_squad` aceita `includeContract=true` (padrão `false`; a resposta padrão não muda) e traz, em
-`contract` por jogador: `status` (tipo do contrato) e `type` (prazo), `endDate` (some quando não há término), `wage` (o
-salário como o jogo escreve, na moeda do usuário e com o período), `wageRaw` (o número interno do jogo), `value` (estimativa
-de valor), `askingPrice` (preço pedido, número interno; some quando o clube não definiu), `transferStatus`,
-`canBeOfferedContract` (dá para oferecer renovação) e `activeTransferOffersCount` (quantas propostas outros clubes têm pelo
-jogador). Custa uns 0,25 KB por jogador.
+**Contratos do elenco.** `get_squad` aceita `includeContracts=true` (padrão `false`; a resposta padrão não muda) e traz, em
+`contract` por jogador: `status` (tipo do contrato) e `type` (prazo), `endDate` (some quando não há término), `wage`
+(`{amount, display}`: `display` é o salário como o jogo escreve, na moeda do usuário e com o período; `amount` é o número
+cru), `value` (estimativa de valor, em texto), `askingPrice` (`{amount}`: preço pedido, só o número cru; some quando o clube
+não definiu), `transferStatus`, `canBeOfferedContract` (dá para oferecer renovação) e `activeTransferOffersCount` (quantas
+propostas outros clubes têm pelo jogador). Custa uns 0,3 KB por jogador. Ainda não há `get_transfer_status`: ver a
+issue #114.
 
-- **Dinheiro.** `wageRaw` e `askingPrice` são o número cru do jogo, que parece ser libras esterlinas (por semana, no salário),
-  mas a unidade não foi confirmada e **não é a moeda do usuário**: cite `wage` e `value`, que vêm no texto da tela.
+- **Dinheiro.** `amount` segue a convenção de `get_finances` (`amount` cru, `display` na moeda do usuário). Parece ser libras
+  esterlinas (por semana, no salário), mas a unidade não foi confirmada e **não é a moeda do usuário**: cite `display` e
+  `value`. O `askingPrice` só tem `amount`. O mesmo formato de `wage` e `askingPrice` vale no `contract` de
+  `get_competition_stats` (antes eram texto e número soltos).
 - **Valores pendentes.** O jogo só envia alguns valores depois que uma tela os pede. O que não chegou fica de fora do JSON e
   o `warnings` da resposta cita os jogadores afetados: ausente quer dizer desconhecido, não zero. Pergunte de novo.
 - **Ainda não.** Os detalhes das propostas recebidas (clube, data, valor, tipo) e as propostas feitas pelo usuário ainda não

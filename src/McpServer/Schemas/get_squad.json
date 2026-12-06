@@ -184,15 +184,23 @@
               },
               "wage": {
                 "type": [
-                  "string",
+                  "object",
                   "null"
-                ]
-              },
-              "wageRaw": {
-                "type": [
-                  "integer",
-                  "null"
-                ]
+                ],
+                "properties": {
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "display": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
               },
               "value": {
                 "type": [
@@ -202,9 +210,23 @@
               },
               "askingPrice": {
                 "type": [
-                  "integer",
+                  "object",
                   "null"
-                ]
+                ],
+                "properties": {
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "display": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
               },
               "canBeOfferedContract": {
                 "type": [

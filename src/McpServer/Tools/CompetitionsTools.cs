@@ -30,8 +30,10 @@ public static class CompetitionsTools
                  "knows of him (as get_scouted_players gives it: age, club, nation, preferred foot, the scouts' ability and potential " +
                  "stars on the 0-20 scale, grade and verdict, knowledge level, value and wage ranges, statuses such as " +
                  "amateur, transfer listed, unhappy); and his contract: its kind (amateur, part-time, full-time), its " +
-                 "term (monthly rolling or fixed), end date (none for amateur terms), wage with its period, the game's " +
-                 "value estimate, asking price, transfer status. Amateurs on monthly terms can be approached without a " +
+                 "term (monthly rolling or fixed), end date (none for amateur terms), wage {amount, display} with its " +
+                 "period, the game's value estimate, asking price {amount}, transfer status. Money: display is the game's " +
+                 "text in the user's currency (quote it); amount is the game's raw number, unit UNCONFIRMED (looks like " +
+                 "pounds sterling, wages per week), NOT the user's currency, and the asking price only has amount. Amateurs on monthly terms can be approached without a " +
                  "fee. Stars stay unknown until a player is scouted (scout_player). Per90 stats are the game's own; " +
                  "percentages run 0-100. The tables cover this season only and likely reset when the next one starts. " +
                  "This only reads.")]

@@ -25,9 +25,8 @@ public class SquadController(ISquadService squadService) : ControllerBase
     /// </param>
     /// <param name="playerIds">Only these players, by FM id (repeat the parameter); ids not in the squad come back as a warning.</param>
     /// <param name="positions">Only players who can play one of these positions, by FM's English codes (repeat the parameter).</param>
-    /// <param name="includeContract">
-    /// Add each player's contract and transfer situation: its kind and term, end date, wage (as the game writes it and
-    /// as a raw number), value, asking price, transfer status, whether a renewal can be offered and how many offers
+    /// <param name="includeContracts">
+    /// Add each player's contract and transfer situation: its kind and term, end date, wage ({amount, display}), value, asking price ({amount}), transfer status, whether a renewal can be offered and how many offers
     /// other clubs have on him.
     /// </param>
     [HttpGet]
@@ -38,11 +37,11 @@ public class SquadController(ISquadService squadService) : ControllerBase
         [FromQuery] List<string>? statGroups = null,
         [FromQuery] List<int>? playerIds = null,
         [FromQuery] List<string>? positions = null,
-        [FromQuery] bool includeContract = false,
+        [FromQuery] bool includeContracts = false,
         CancellationToken cancellationToken = default)
     {
         var result = await squadService.GetSquadAsync(
-            includeAttributes, includeHidden, includeStats, statGroups, playerIds, positions, includeContract, cancellationToken);
+            includeAttributes, includeHidden, includeStats, statGroups, playerIds, positions, includeContracts, cancellationToken);
         return result.ToGetResult<Squad, SquadResponse>(s => s.Adapt<SquadResponse>());
     }
 }

@@ -12,7 +12,7 @@ using NSubstitute;
 
 namespace FootballManager.Tests;
 
-// The contract get_squad adds with includeContract. The values are shaped like the plugin's answers for squad players
+// The contract get_squad adds with includeContracts. The values are shaped like the plugin's answers for squad players
 // of an FM27 27.1.1 save (wage as a number with its written form, status and type as sorted values).
 public class SquadContractTests
 {
@@ -35,7 +35,7 @@ public class SquadContractTests
         Assert.Null(Assert.Single(without.Players).Contract);
         Assert.Null(without.Warnings);
 
-        await Client(plugin).GetSquadAsync([], false, false, [], includeContract: true, CancellationToken.None);
+        await Client(plugin).GetSquadAsync([], false, false, [], includeContracts: true, CancellationToken.None);
         Assert.All(ContractConstants.SquadProperties, path => Assert.Contains(path, plugin.Props!));
         Assert.Equal(plugin.Props!.Count, plugin.Props.Distinct().Count());
     }
@@ -49,8 +49,8 @@ public class SquadContractTests
         Assert.Equal("Contrato profissional", contract.Status);
         Assert.Equal("Prazo fixo", contract.Type);
         Assert.Equal("2028-07-07", contract.EndDate);
-        Assert.Equal("R$ 24.000 p/m", contract.Wage);
-        Assert.Equal(3500, contract.WageRaw);
+        Assert.Equal("R$ 24.000 p/m", contract.Wage!.Display);
+        Assert.Equal(3500m, contract.Wage.Amount);
         Assert.Equal("R$ 1,2M - R$ 2M", contract.Value);
         Assert.Null(contract.AskingPrice);
         Assert.Equal("Indefinido", contract.TransferStatus);
@@ -67,8 +67,8 @@ public class SquadContractTests
         var contract = squad.Players[0].Contract!;
         Assert.Null(contract.EndDate);
         Assert.Null(contract.Wage);
-        Assert.Null(contract.WageRaw);
-        Assert.Equal(7500, contract.AskingPrice);
+        Assert.Equal(7500m, contract.AskingPrice!.Amount);
+        Assert.Null(contract.AskingPrice.Display);
         Assert.Equal("Na lista", contract.TransferStatus);
         Assert.False(contract.CanBeOfferedContract);
         Assert.Equal(0, contract.ActiveTransferOffersCount);
@@ -85,10 +85,43 @@ public class SquadContractTests
 
         var contract = squad.Players[0].Contract!;
         Assert.Null(contract.Wage);
-        Assert.Null(contract.WageRaw);
         Assert.Null(contract.ActiveTransferOffersCount);
         Assert.Equal("2028-07-07", contract.EndDate);
-        Assert.Contains("Saulo", Assert.Single(squad.Warnings!));
+        Assert.True(squad.Players[0].ContractIncomplete);
+    }
+
+    [Fact]
+    public async Task A_path_the_game_rejected_counts_as_unanswered_too()
+    {
+        var plugin = new FakeSquadGame(FullTime, errors: new() { [ContractConstants.ActiveOffersCount] = "unknown property" });
+
+        var squad = await Client(plugin).GetSquadAsync([], false, false, [], true, CancellationToken.None);
+
+        Assert.True(squad.Players[0].ContractIncomplete);
+    }
+
+    [Fact]
+    public async Task The_warning_names_only_the_players_left_in_the_answer()
+    {
+        var game = Substitute.For<ISquadGameClient>();
+        game.GetSquadAsync(default!, default, default, default!, default, default).ReturnsForAnyArgs(_ => new Squad
+        {
+            TeamName = "Ituano",
+            Players =
+            [
+                new Player { Id = 1, Name = "Shown", ContractIncomplete = true },
+                new Player { Id = 2, Name = "Filtered", ContractIncomplete = true },
+            ]
+        });
+
+        var service = new SquadService(game);
+        var squad = (await service.GetSquadAsync(includeContracts: true, playerIds: [1])).Value;
+        var without = (await service.GetSquadAsync(includeContracts: false)).Value;
+
+        var warning = Assert.Single(squad.Warnings!);
+        Assert.Contains("Shown", warning);
+        Assert.DoesNotContain("Filtered", warning);
+        Assert.Null(without.Warnings);
     }
 
     [Fact]
@@ -98,7 +131,7 @@ public class SquadContractTests
         game.GetSquadAsync(default!, default, default, default!, default, default)
             .ReturnsForAnyArgs(new Squad { TeamName = "Ituano", Players = [new Player { Id = 1, Name = "A" }], Warnings = ["from the game"] });
 
-        var squad = (await new SquadService(game).GetSquadAsync(includeContract: true, playerIds: [1, 99])).Value;
+        var squad = (await new SquadService(game).GetSquadAsync(includeContracts: true, playerIds: [1, 99])).Value;
 
         await game.Received(1).GetSquadAsync(
             Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), true, Arg.Any<CancellationToken>());
@@ -114,10 +147,10 @@ public class SquadContractTests
         factory.CreateClient("FootballManagerApi").Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5120") });
 
         await SquadTools.GetSquad(factory);
-        await SquadTools.GetSquad(factory, includeContract: true);
+        await SquadTools.GetSquad(factory, includeContracts: true);
 
-        Assert.DoesNotContain("includeContract", handler.Requests[0].Uri!.Query);
-        Assert.Contains("includeContract=true", handler.Requests[1].Uri!.Query);
+        Assert.DoesNotContain("includeContracts", handler.Requests[0].Uri!.Query);
+        Assert.Contains("includeContracts=true", handler.Requests[1].Uri!.Query);
     }
 
     private static SquadBridgeClient Client(FakeSquadGame plugin)
@@ -129,7 +162,7 @@ public class SquadContractTests
     }
 
     // The plugin with one player in the squad, keeping the paths the squad read asked for.
-    private sealed class FakeSquadGame(string player, string[]? pending = null) : HttpMessageHandler
+    private sealed class FakeSquadGame(string player, string[]? pending = null, Dictionary<string, string>? errors = null) : HttpMessageHandler
     {
         public List<string>? Props { get; private set; }
 
@@ -142,7 +175,8 @@ public class SquadContractTests
             {
                 Props = [.. System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["props"]!.Split(',')];
                 var pendingJson = pending is null ? "null" : "[" + string.Join(',', pending.Select(p => $"\"{p}\"")) + "]";
-                body = $$"""{"count":1,"items":[{"source":{"$ref":"Person","index":1},"values":{{player}},"pending":{{pendingJson}}}]}""";
+                var errorsJson = errors is null ? "null" : System.Text.Json.JsonSerializer.Serialize(errors);
+                body = $$"""{"count":1,"items":[{"source":{"$ref":"Person","index":1},"values":{{player}},"pending":{{pendingJson}},"errors":{{errorsJson}}}]}""";
             }
             else
             {

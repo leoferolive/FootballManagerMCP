@@ -17,7 +17,8 @@ public static class SquadTools
                  "Wanted (the clubs watching them), AvailableForReserveTeam, reactions to press conferences and team " +
                  "talks, needing a rest, language courses, and so on. Players on trial at the club are in the squad " +
                  "too, with trialUntil, the day their trial ends (end_trials lets them go). Optionally each " +
-                 "player's visible attributes (1-20), grouped as technical, mental, physical and goalkeeping; a range " +
+                 "player's contract (includeContracts: end date, wage, value, asking price, transfer status, offers " +
+                 "received) and visible attributes (1-20), grouped as technical, mental, physical and goalkeeping; a range " +
                  "like '11-14' means scouting is incomplete. Text values (positions, roles, morale, personality) are in " +
                  "the game's display language; use positionCodes, not positions, to reason about where a player can play. " +
                  "Returns an error when the game isn't running or no save is loaded.")]
@@ -68,16 +69,17 @@ public static class SquadTools
                      "is listed. Combined with playerIds, both must hold.")]
         List<string>? positions = null,
         [Description("Include each player's contract and transfer situation, as a 'contract' block: its kind and term, " +
-                     "end date (absent when it has none), wage as the game writes it (in the user's currency, with its " +
-                     "period) and wageRaw (the game's internal number, which looks like pounds sterling per week but " +
-                     "isn't the user's currency: quote wage, not wageRaw, to the user), value, asking price (raw " +
-                     "number, same caveat), transfer status, canBeOfferedContract (a renewal can be offered) and " +
-                     "activeTransferOffersCount (offers other clubs have on him). Use it for 'who's out of contract " +
-                     "soon?', 'what does he earn?', 'who's listed?' or 'did anyone get an offer?' (the offers' " +
+                     "end date (absent when it has none), wage {amount, display}, value (the game's estimate, as text), " +
+                     "askingPrice {amount}, transfer status, canBeOfferedContract (a renewal can be offered) and " +
+                     "activeTransferOffersCount (offers other clubs have on him). Money: display is the game's text in " +
+                     "the user's currency (quote this); amount is the game's raw number, unit UNCONFIRMED (looks like " +
+                     "pounds sterling, wages per week), NOT the user's currency: never present it as such, and " +
+                     "askingPrice has no display, so say it's in the game's internal unit. Use it for 'who's out of " +
+                     "contract soon?', 'what does he earn?', 'who's listed?' or 'did anyone get an offer?' (the offers' " +
                      "details aren't readable yet). A value the game hadn't sent is left out, and the answer's warnings " +
-                     "name the players it happened to: a missing value is then unknown, not zero. About 0.25 KB more " +
+                     "name the players it happened to: a missing value is then unknown, not zero. About 0.3 KB more " +
                      "per player.")]
-        bool includeContract = false,
+        bool includeContracts = false,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -86,9 +88,9 @@ public static class SquadTools
                     $"&includeHidden={includeHidden.ToString().ToLowerInvariant()}" +
                     $"&includeStats={includeStats.ToString().ToLowerInvariant()}";
 
-        if (includeContract)
+        if (includeContracts)
         {
-            query += "&includeContract=true";
+            query += "&includeContracts=true";
         }
 
         foreach (var group in statGroups ?? [])

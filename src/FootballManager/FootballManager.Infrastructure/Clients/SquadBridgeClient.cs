@@ -17,7 +17,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         bool includeAbility,
         bool includeStats,
         IReadOnlyCollection<PlayerStatGroup> statGroups,
-        bool includeContract = false,
+        bool includeContracts = false,
         CancellationToken cancellationToken = default)
     {
         var human = await bridge.GetRecordAsync<BridgeHumanDto>(
@@ -25,7 +25,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
         var statusKeys = vocabulary.StatusKeysAsync(cancellationToken);
         var squad = await bridge.GetSquadAsync<BridgePlayerDto>(
-            PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContract), cancellationToken);
+            PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContracts), cancellationToken);
 
         var players = squad.Items
             .Select(p => p.Values)
@@ -41,41 +41,30 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             players.ForEach(player => player.SeasonStats = null);
         }
 
-        List<string>? warnings = null;
-
-        if (includeContract)
+        if (includeContracts)
         {
-            // The game sends some values only once a screen asks for them (the wage needs the team's context): a path it
-            // hadn't answered stays null, which reads as "doesn't apply", so say which players it happened for.
-            var unanswered = new List<string>();
-
+            // The game sends some values only once a screen asks for them (the wage needs the team's context), and
+            // rejects a path it doesn't know: either way the value stays null, which reads as "doesn't apply". The
+            // player is flagged so the answer can say so.
             for (var index = 0; index < players.Count; index++)
             {
-                players[index].Contract = squad.Items[index].Values.Adapt<PlayerContract>();
-
-                if (squad.Items[index].Pending?.Intersect(ContractConstants.SquadProperties).Any() == true)
-                {
-                    unanswered.Add(players[index].Name);
-                }
-            }
-
-            if (unanswered.Count > 0)
-            {
-                warnings = [$"The game hadn't sent all of the contract for {string.Join(", ", unanswered)}: a missing value there is unknown, not zero. Ask again in a moment."];
+                var item = squad.Items[index];
+                players[index].Contract = item.Values.Adapt<PlayerContract>();
+                players[index].ContractIncomplete = (item.Pending ?? []).Concat((IEnumerable<string>?)item.Errors?.Keys ?? [])
+                    .Intersect(ContractConstants.SquadProperties).Any();
             }
         }
 
         return new Squad
         {
             TeamName = human.Values.TeamName ?? string.Empty,
-            Players = players,
-            Warnings = warnings
+            Players = players
         };
     }
 
     private static List<string> PlayerPaths(
         IReadOnlyCollection<AttributeDefinition> attributes, bool includeAbility, bool includeStats,
-        IReadOnlyCollection<PlayerStatGroup> statGroups, bool includeContract)
+        IReadOnlyCollection<PlayerStatGroup> statGroups, bool includeContracts)
     {
         var paths = new List<string>(GameConstants.PlayerBasics) { GameConstants.TrialIsValid, GameConstants.TrialEndDate };
 
@@ -98,7 +87,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
         paths.AddRange(PlayerStatConstants.PathsFor(statGroups));
 
-        if (includeContract)
+        if (includeContracts)
         {
             paths.AddRange(ContractConstants.SquadProperties);
         }

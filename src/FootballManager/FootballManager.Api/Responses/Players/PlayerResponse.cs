@@ -29,7 +29,7 @@ public class PlayerResponse
     public string? TrialUntil { get; set; }
 
     /// <summary>
-    /// His contract and transfer situation; only with includeContract. A field is left out when the game didn't send it
+    /// His contract and transfer situation; only with includeContracts. A field is left out when the game didn't send it
     /// (see the squad's warnings).
     /// </summary>
     public PlayerContractResponse? Contract { get; set; }
