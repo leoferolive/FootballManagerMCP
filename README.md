@@ -343,6 +343,11 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
   atualizada junto com as notas de teste deste README; você também pode marcar a sua versão como testada sem recompilar
   (veja `KnownGameVersions` em [Configuração](#configuração)). Se `plugin.reachable` vier `null`, o jogo estava ocupado com
   outra requisição e não foi consultado: a IA deve chamar de novo em instantes.
+- **Leituras com o jogo processando falham de forma clara.** Se o jogo está em `Processing` (ou salvando), uma leitura que
+  vem vazia (jogadores sem nome nem id) ou que não chega a tempo vira um erro 503 dizendo que o jogo está ocupado e que
+  é para tentar de novo quando ele voltar a `CanContinue`, em vez de devolver jogadores em branco ou um erro 500. O
+  estado do jogo só é consultado quando a leitura falha ou vem estranha, nunca numa leitura normal. Poucas linhas
+  vazias soltas ficam de fora, com um aviso.
 - **Os números que o MCPFM manda ao jogo são conferidos pelo nome.** Os ids das ações do menu de um jogador
   (observar, lista de interesse, período de testes), o evento nativo `EventFmxDoAction`, os ids dos campos `Date` e
   `IndividualTrainingType` (treino) e os nomes dos eventos e propriedades das escritas de treino são procurados pelo
