@@ -16,6 +16,7 @@ public interface ISquadService
         IReadOnlyCollection<string>? statGroups = null,
         IReadOnlyCollection<int>? playerIds = null,
         IReadOnlyCollection<string>? positions = null,
+        bool includeContract = false,
         CancellationToken cancellationToken = default);
 }
 
@@ -28,6 +29,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         IReadOnlyCollection<string>? statGroups = null,
         IReadOnlyCollection<int>? playerIds = null,
         IReadOnlyCollection<string>? positions = null,
+        bool includeContract = false,
         CancellationToken cancellationToken = default)
     {
         // Hidden values are never fetched unless asked for, so they can't leak into an answer by accident.
@@ -61,7 +63,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
 
         try
         {
-            squad = await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, groups.Value, cancellationToken);
+            squad = await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, groups.Value, includeContract, cancellationToken);
         }
         catch (GameUnavailableException exception)
         {
@@ -81,7 +83,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
 
             if (unknown.Count > 0)
             {
-                squad.Warnings = [$"No player with id {string.Join(", ", unknown)} is in the squad, so they're left out. Ids come from get_squad."];
+                squad.Warnings = [.. squad.Warnings ?? [], $"No player with id {string.Join(", ", unknown)} is in the squad, so they're left out. Ids come from get_squad."];
             }
         }
 

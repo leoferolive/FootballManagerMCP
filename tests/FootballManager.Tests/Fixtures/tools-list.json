@@ -238,6 +238,7 @@
     },
     "properties": {
       "includeAttributes": "boolean",
+      "includeContract": "boolean",
       "includeHidden": "boolean",
       "includeStats": "boolean",
       "playerIds": "array|null",

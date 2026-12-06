@@ -80,6 +80,20 @@ public class MappingConfig
             // Appearances always comes back when the season's numbers were asked for.
             .Map(dest => dest.SeasonStats, src => src.Appearances == null ? null : src);
 
+        // A contract read with the squad: the same fields as a competition's, from the player's own record. Left unset
+        // (null) for any value the game didn't send; the client drops the whole contract when it wasn't asked for.
+        config.NewConfig<BridgePlayerDto, PlayerContract>()
+            .Map(dest => dest.Status, src => src.ContractStatus == null ? null : Text(src.ContractStatus.DisplayValue))
+            .Map(dest => dest.Type, src => src.ContractType == null ? null : Text(src.ContractType.DisplayValue))
+            .Map(dest => dest.EndDate, src => src.ContractHasEndDate == true && !IsBlankDate(src.ContractEndDate) ? src.ContractEndDate : null)
+            .Map(dest => dest.Wage, src => src.ContractWage != null && src.ContractWage.PropertyValue > 0 ? Text(src.ContractWage.DisplayValue) : null)
+            .Map(dest => dest.WageRaw, src => src.ContractWage != null && src.ContractWage.PropertyValue > 0 ? src.ContractWage.PropertyValue : null)
+            .Map(dest => dest.Value, src => src.ContractValue == null ? null : Text(src.ContractValue.TransferValueRangeString))
+            .Map(dest => dest.AskingPrice, src => src.ContractValue != null && src.ContractValue.AskingPrice > 0 ? src.ContractValue.AskingPrice : null)
+            .Map(dest => dest.TransferStatus, src => src.ContractTransferStatus == null || src.ContractTransferStatus.TransferStatusDescription == null
+                ? null
+                : Text(src.ContractTransferStatus.TransferStatusDescription.Text));
+
         config.NewConfig<BridgePlayerDto, PlayerSeasonStats>();
 
         RegisterTactics(config);
@@ -119,6 +133,7 @@ public class MappingConfig
             .Map(dest => dest.Type, src => src.Type == null ? null : Text(src.Type.DisplayValue))
             .Map(dest => dest.EndDate, src => src.HasEndDate == true && !IsBlankDate(src.EndDate) ? src.EndDate : null)
             .Map(dest => dest.Wage, src => src.Wage != null && src.Wage.PropertyValue > 0 ? Text(src.Wage.DisplayValue) : null)
+            .Map(dest => dest.WageRaw, src => src.Wage != null && src.Wage.PropertyValue > 0 ? src.Wage.PropertyValue : null)
             .Map(dest => dest.Value, src => src.Value == null ? null : Text(src.Value.TransferValueRangeString))
             .Map(dest => dest.AskingPrice, src => src.Value != null && src.Value.AskingPrice > 0 ? src.Value.AskingPrice : null)
             .Map(dest => dest.TransferStatus, src => src.TransferStatus == null || src.TransferStatus.TransferStatusDescription == null

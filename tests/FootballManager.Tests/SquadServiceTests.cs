@@ -40,7 +40,7 @@ public class SquadServiceTests
         await _service.GetSquadAsync();
 
         await _game.Received(1).GetSquadAsync(
-            Arg.Is<IReadOnlyCollection<AttributeDefinition>>(a => a.Count == 0), false, false, Arg.Is<IReadOnlyCollection<PlayerStatGroup>>(g => g.Count == 0), Arg.Any<CancellationToken>());
+            Arg.Is<IReadOnlyCollection<AttributeDefinition>>(a => a.Count == 0), false, false, Arg.Is<IReadOnlyCollection<PlayerStatGroup>>(g => g.Count == 0), false, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class SquadServiceTests
 
         await _game.Received(1).GetSquadAsync(
             Arg.Is<IReadOnlyCollection<AttributeDefinition>>(a => a.Count == PlayerAttributes.Visible.Count && a.All(d => !d.IsHidden)),
-            false, true, Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<CancellationToken>());
+            false, true, Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), false, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class SquadServiceTests
 
         await _game.Received(1).GetSquadAsync(
             Arg.Is<IReadOnlyCollection<AttributeDefinition>>(a => a.Count == PlayerAttributes.Hidden.Count && a.All(d => d.IsHidden)),
-            true, false, Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<CancellationToken>());
+            true, false, Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), false, Arg.Any<CancellationToken>());
     }
 
     [Fact]

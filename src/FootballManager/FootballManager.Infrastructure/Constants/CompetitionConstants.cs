@@ -54,22 +54,6 @@ internal static class CompetitionConstants
         RowPlayerId, RowName, RowAge, RowPositions, RowMinutes, RowTeamId, RowTeam, RowValue, RowRank
     ];
 
-    // On a player: his contract with his club, and what he'd cost.
-    public const string ContractEndDate = "FullContract.EndDate";
-    public const string ContractHasEndDate = "FullContract.HasEndDate";
-    public const string ContractType = "FullContract.ContractType";
-    // The status with the contract's kind ("Amateur contract", "Part-time contract"); the type is its term ("Monthly",
-    // or a fixed-term contract).
-    public const string ContractStatus = "FullContract.ContractStatusWithType";
-    public const string Wage = "ContextContractWeeklyWage";
-    public const string TransferValue = "TransferValueRange";
-    public const string TransferStatus = "TransferStatusDetails";
-
-    public static readonly string[] ContractProperties =
-    [
-        ContractEndDate, ContractHasEndDate, ContractType, ContractStatus, Wage, TransferValue, TransferStatus
-    ];
-
     public static string Row(int index)
     {
         return TeamConstants.Item(Rows, index) + ".Player";

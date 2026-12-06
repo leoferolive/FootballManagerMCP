@@ -67,6 +67,17 @@ public static class SquadTools
                      "DR, DL, DC, WBR, WBL, DM, MR, ML, MC, AMR, AML, AMC, ST. A player counts if any of his positionCodes " +
                      "is listed. Combined with playerIds, both must hold.")]
         List<string>? positions = null,
+        [Description("Include each player's contract and transfer situation, as a 'contract' block: its kind and term, " +
+                     "end date (absent when it has none), wage as the game writes it (in the user's currency, with its " +
+                     "period) and wageRaw (the game's internal number, which looks like pounds sterling per week but " +
+                     "isn't the user's currency: quote wage, not wageRaw, to the user), value, asking price (raw " +
+                     "number, same caveat), transfer status, canBeOfferedContract (a renewal can be offered) and " +
+                     "activeTransferOffersCount (offers other clubs have on him). Use it for 'who's out of contract " +
+                     "soon?', 'what does he earn?', 'who's listed?' or 'did anyone get an offer?' (the offers' " +
+                     "details aren't readable yet). A value the game hadn't sent is left out, and the answer's warnings " +
+                     "name the players it happened to: a missing value is then unknown, not zero. About 0.25 KB more " +
+                     "per player.")]
+        bool includeContract = false,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -74,6 +85,11 @@ public static class SquadTools
         var query = $"includeAttributes={includeAttributes.ToString().ToLowerInvariant()}" +
                     $"&includeHidden={includeHidden.ToString().ToLowerInvariant()}" +
                     $"&includeStats={includeStats.ToString().ToLowerInvariant()}";
+
+        if (includeContract)
+        {
+            query += "&includeContract=true";
+        }
 
         foreach (var group in statGroups ?? [])
         {

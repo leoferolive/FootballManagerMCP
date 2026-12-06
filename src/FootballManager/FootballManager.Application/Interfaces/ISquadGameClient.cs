@@ -9,6 +9,7 @@ public interface ISquadGameClient
     /// Returns the user's first-team squad with the given <paramref name="attributes"/> for each player, plus current
     /// and potential ability when <paramref name="includeAbility"/> is set and this season's numbers when
     /// <paramref name="includeStats"/> is and the <paramref name="statGroups"/> asked for.
+    /// <paramref name="includeContract"/> adds each player's contract and transfer situation.
     /// Only what is asked for is fetched.
     /// </summary>
     Task<Squad> GetSquadAsync(
@@ -16,5 +17,6 @@ public interface ISquadGameClient
         bool includeAbility,
         bool includeStats,
         IReadOnlyCollection<PlayerStatGroup> statGroups,
+        bool includeContract = false,
         CancellationToken cancellationToken = default);
 }

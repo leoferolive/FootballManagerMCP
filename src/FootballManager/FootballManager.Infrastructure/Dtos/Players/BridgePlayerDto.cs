@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FootballManager.Infrastructure.Constants;
+using FootballManager.Infrastructure.Dtos.Competitions;
+using FootballManager.Infrastructure.Dtos.Scouting;
 using FootballManager.Infrastructure.Serialization;
 
 namespace FootballManager.Infrastructure.Dtos.Players;
@@ -71,6 +73,34 @@ internal sealed class BridgePlayerDto
     // yyyy-MM-dd, as the plugin writes the game's dates.
     [JsonPropertyName(GameConstants.TrialEndDate)]
     public string? TrialEndDate { get; set; }
+
+    // The contract, only present when asked for (the squad's includeContract).
+    [JsonPropertyName(ContractConstants.EndDate)]
+    public string? ContractEndDate { get; set; }
+
+    [JsonPropertyName(ContractConstants.HasEndDate)]
+    public bool? ContractHasEndDate { get; set; }
+
+    [JsonPropertyName(ContractConstants.Type)]
+    public BridgeSortedValueDto? ContractType { get; set; }
+
+    [JsonPropertyName(ContractConstants.Status)]
+    public BridgeSortedValueDto? ContractStatus { get; set; }
+
+    [JsonPropertyName(ContractConstants.Wage)]
+    public BridgeOptionDto? ContractWage { get; set; }
+
+    [JsonPropertyName(ContractConstants.TransferValue)]
+    public BridgeTransferValueDto? ContractValue { get; set; }
+
+    [JsonPropertyName(ContractConstants.TransferStatus)]
+    public BridgeTransferStatusDto? ContractTransferStatus { get; set; }
+
+    [JsonPropertyName(ContractConstants.CanBeOffered)]
+    public bool? CanBeOfferedContract { get; set; }
+
+    [JsonPropertyName(ContractConstants.ActiveOffersCount)]
+    public int? ActiveTransferOffersCount { get; set; }
 
     [JsonPropertyName(GameConstants.CurrentAbility)]
     public int? CurrentAbility { get; set; }

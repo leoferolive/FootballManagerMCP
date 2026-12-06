@@ -42,6 +42,9 @@ public class Player
     /// <summary>For a player on trial at the club: the day his trial ends (yyyy-MM-dd). Null for the club's own players.</summary>
     public string? TrialUntil { get; set; }
 
+    /// <summary>His contract and transfer situation. Only filled when asked for (includeContract).</summary>
+    public PlayerContract? Contract { get; set; }
+
     public List<PlayerAttribute> Attributes { get; set; } = [];
 
     /// <summary>Only filled when asked for.</summary>

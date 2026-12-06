@@ -158,6 +158,74 @@
               "null"
             ]
           },
+          "contract": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "status": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "endDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wageRaw": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "askingPrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "canBeOfferedContract": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "activeTransferOffersCount": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "transferStatus": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
           "attributes": {
             "type": [
               "object",
