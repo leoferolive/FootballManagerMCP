@@ -1,5 +1,6 @@
 using FootballManager.Api.Requests.Scouting;
 using FootballManager.Api.Responses.Competitions;
+using FootballManager.Api.Responses.CostBenefit;
 using FootballManager.Api.Requests.Tactics.Editing;
 using FootballManager.Api.Requests.Training;
 using FootballManager.Api.Responses.Database;
@@ -15,7 +16,9 @@ using FootballManager.Api.Responses.Teams;
 using FootballManager.Api.Responses.Trials;
 using FootballManager.Api.Responses.Tactics.Effectiveness;
 using FootballManager.Api.Responses.Training;
+using FootballManager.Domain.Common;
 using FootballManager.Domain.Competitions;
+using FootballManager.Domain.CostBenefit;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Finances;
 using FootballManager.Domain.Matches;
@@ -63,6 +66,19 @@ public class MappingConfig
             .Map(dest => dest.Percentile, src => src.Percentile == null ? null : (double?)Math.Round(src.Percentile.Value, 1))
             .Map(dest => dest.LowerIsBetter, src => src.LowerIsBetter ? true : (bool?)null)
             .Map(dest => dest.Rough, src => src.Rough ? true : (bool?)null);
+
+        config.NewConfig<SquadCostBenefit, SquadCostBenefitResponse>()
+            .Map(dest => dest.RawUnit, src => MoneyValue.RawUnit)
+            .Map(dest => dest.Method, src => SquadCostBenefit.Method)
+            .Map(dest => dest.AgeStages, src => AgeStages.Description)
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
+        config.NewConfig<PlayerCostBenefit, PlayerCostBenefitResponse>()
+            .Map(dest => dest.PerformanceScore, src => src.PerformanceScore == null ? null : (double?)Math.Round(src.PerformanceScore.Value, 1))
+            .Map(dest => dest.WageVsSquadMedian, src => src.WageVsSquadMedian == null ? null : (double?)Math.Round(src.WageVsSquadMedian.Value, 4))
+            .Map(dest => dest.WagePercentileInSquad, src => src.WagePercentileInSquad == null ? null : (double?)Math.Round(src.WagePercentileInSquad.Value, 1))
+            .Map(dest => dest.PerformancePercentileInSquad, src => src.PerformancePercentileInSquad == null ? null : (double?)Math.Round(src.PerformancePercentileInSquad.Value, 1))
+            .Map(dest => dest.ValueGap, src => src.ValueGap == null ? null : (double?)Math.Round(src.ValueGap.Value, 1));
 
         // Scores and positions as FM writes them: "17" or "15-17", "DCL". Mapster inlines these, null sources included.
         config.NewConfig<Rating, string?>()

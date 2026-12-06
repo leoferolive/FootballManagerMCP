@@ -260,6 +260,23 @@
     "hasOutputSchema": true
   },
   {
+    "name": "get_squad_cost_benefit",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Squad cost-benefit"
+    },
+    "properties": {
+      "competition": "string|null",
+      "metrics": "array|null",
+      "minMinutes": "integer|null",
+      "players": "array|null",
+      "positionGroup": "string|null"
+    },
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_tactic_options",
     "annotations": {
       "openWorldHint": false,

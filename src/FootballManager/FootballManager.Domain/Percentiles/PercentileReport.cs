@@ -80,4 +80,7 @@ public class PercentileMetric
 
     /// <summary>Fewer than 10 values (the player's own included): the percentile is rough.</summary>
     public bool Rough { get; set; }
+
+    /// <summary>Every value of the stat is the same (a league the game doesn't track in detail gives zeros): it says nothing about him.</summary>
+    public bool AllEqual { get; set; }
 }

@@ -1,0 +1,63 @@
+using System.ComponentModel;
+using ModelContextProtocol.Server;
+
+namespace McpServer.Tools;
+
+[McpServerToolType]
+public static class CostBenefitTools
+{
+    [McpServerTool(Name = "get_squad_cost_benefit", Title = "Squad cost-benefit", ReadOnly = true, OpenWorld = false)]
+    [Description("Set the user's OWN squad's performance beside what each player costs, read live from the game, changing " +
+                 "nothing. Per player: performanceScore (plain mean of his percentiles over metricsUsed stats of his position " +
+                 "group, as get_player_percentiles; NOT a percentile, bunched toward 50; compare within a positionGroup), wage " +
+                 "({ amount, display }), age and ageStage, contractEndDate, contractMonthsLeft and expiringSoon (6 months or " +
+                 "fewer). Cost: wagePercentileInSquad (0-100 rank among the squad's known wages), performancePercentileInSquad " +
+                 "(his score's rank among scored players of his positionGroup, else the whole squad, even when only some players are asked for; performanceRankBasis), valueGap = " +
+                 "performancePercentileInSquad - wagePercentileInSquad (positive = ranks higher on the pitch than on the wage scale; " +
+                 "indicative) and " +
+                 "wageVsSquadMedian (1 = typical). THE UNIT OF THE RAW AMOUNTS IS NOT CONFIRMED (rawUnit; NOT the user's " +
+                 "currency): these are ranks and ratios within this squad in this save, never money; quote wage.display. " +
+                 "costConfidence 'unknown' (no wage above zero) has no cost figures; a player without a score says why in " +
+                 "performanceNote. method has the formulas and caveats (overlapping stats, untracked leagues, loaned-in wages). " +
+                 "No buy/sell advice. Own squad only: other clubs and scouted players aren't covered. The first call of a game " +
+                 "date reads every club's squad like get_player_percentiles (tens of seconds, then kept). Errors when the game " +
+                 "isn't running.")]
+    public static async Task<string> GetSquadCostBenefit(
+        IHttpClientFactory httpFactory,
+        [Description("FM ids of squad players to include (from get_squad); the whole squad when left out.")]
+        List<int>? players = null,
+        [Description("The competition whose clubs are the peers, as for get_player_percentiles; the user's league when left out.")]
+        string? competition = null,
+        [Description("GK, CB, FB, DM, CM, AM, W or ST. Left out: each player's default group.")]
+        string? positionGroup = null,
+        [Description("Season minutes the player and his peers need, 0-5000; default 900.")]
+        int? minMinutes = null,
+        [Description("Stats whose percentiles are averaged, up to 30 (keys or composites as in get_player_percentiles). Left out: each group's default set.")]
+        List<string>? metrics = null,
+        CancellationToken cancellationToken = default)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+
+        var parts = (players ?? []).Select(id => $"players={id}")
+            .Concat((metrics ?? []).Select(metric => $"metrics={Uri.EscapeDataString(metric)}"))
+            .ToList();
+
+        if (!string.IsNullOrWhiteSpace(competition))
+        {
+            parts.Add($"competition={Uri.EscapeDataString(competition)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(positionGroup))
+        {
+            parts.Add($"positionGroup={Uri.EscapeDataString(positionGroup)}");
+        }
+
+        if (minMinutes is { } minutes)
+        {
+            parts.Add($"minMinutes={minutes}");
+        }
+
+        var response = await http.GetAsync($"/api/v1/squad/cost-benefit?{string.Join('&', parts)}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
+    }
+}
