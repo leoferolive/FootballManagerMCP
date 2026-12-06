@@ -13,7 +13,7 @@ public class SquadCostBenefitResponse
 
     public int MinMinutes { get; set; }
 
-    /// <summary>The raw unit of every amount here is NOT confirmed (hypothesis: pounds sterling, wages per week), not the user's currency; cost ratios are relative within this save.</summary>
+    /// <summary>The raw unit of every amount here is pounds sterling (wages per week), verified live; not the user's currency; cost ratios are relative within this save.</summary>
     public required string RawUnit { get; set; }
 
     /// <summary>How performanceScore, wageVsSquadMedian and performancePerWage are worked out.</summary>
@@ -45,8 +45,11 @@ public class PlayerCostBenefitResponse
     public int MetricsUsed { get; set; }
     public string? PerformanceNote { get; set; }
 
-    /// <summary>display is the game's text (quote it); amount is the raw number, unit unconfirmed.</summary>
+    /// <summary>His cost: display is the game's text (quote it); amount is the raw number (pounds sterling per week). See wageBasis.</summary>
     public MoneyResponse? Wage { get; set; }
+
+    /// <summary>"club" (what the user's club pays) or "fullContract" (the game gave no club wage, so the whole contract's wage stands in); absent when no wage is known.</summary>
+    public string? WageBasis { get; set; }
 
     /// <summary>The game's own text for his value.</summary>
     public string? Value { get; set; }

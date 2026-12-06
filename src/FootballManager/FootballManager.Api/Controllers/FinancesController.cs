@@ -17,7 +17,7 @@ public class FinancesController(IFinancesService financesService) : ControllerBa
     /// <summary>
     /// The user's club's finances, read live from the running game: transfer budget (initial, remaining when the game
     /// answers it), wage budget (remaining, spending, committed) and balance. Each value is the game's raw number
-    /// (amount, unit unconfirmed: see rawUnit) and, where the game has one, its own text (display).
+    /// (amount, pounds sterling: see rawUnit) and, where the game has one, its own text (display).
     /// </summary>
     [HttpGet]
     public async Task<Results<Ok<ClubFinancesResponse>, ProblemHttpResult>> GetAsync(CancellationToken cancellationToken = default)

@@ -1,15 +1,22 @@
 using FootballManager.Domain.Common;
 using FootballManager.Domain.Finances;
 using FootballManager.Infrastructure.Dtos;
+using FootballManager.Infrastructure.Dtos.Scouting;
 
 namespace FootballManager.Infrastructure.Mappings;
 
 internal static class Money
 {
-    /// <summary>A wage the game keeps as a number and writes as text; 0 and "N/A" mean it doesn't apply.</summary>
+    /// <summary>A wage the game keeps as a number and writes as text; 0 and "N/A" or "N/D" mean it doesn't apply (absent, not zero).</summary>
     public static MoneyValue? Wage(BridgeOptionDto? wage)
     {
         return wage is { PropertyValue: > 0 } ? Of(wage.PropertyValue, wage.DisplayValue) : null;
+    }
+
+    /// <summary>The whole contract's wage: the sort value is the raw number; 0 or none means it doesn't apply.</summary>
+    public static MoneyValue? FullWage(BridgeSortedValueDto? wage)
+    {
+        return wage is { SortValue: > 0 } ? Of((decimal)wage.SortValue, wage.DisplayValue) : null;
     }
 
     /// <summary>A price the club may not have set (the game sends -1): the raw number only.</summary>

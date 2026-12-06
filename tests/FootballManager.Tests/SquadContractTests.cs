@@ -29,6 +29,42 @@ public class SquadContractTests
         {"Name":"Garoto","FullContract.EndDate":"1900-01-01","FullContract.HasEndDate":false,"FullContract.ContractType":{"SortValue":0,"DisplayValue":"Mensal"},"FullContract.ContractStatusWithType":{"SortValue":0,"DisplayValue":"Contrato amador"},"ContextContractWeeklyWage":{"PropertyValue":0,"DisplayValue":"N/A"},"TransferValueRange":{"AskingPrice":7500,"TransferValueRangeString":"0 R$"},"TransferStatusDetails":{"TransferStatusDescription":{"Text":"Na lista"}},"CanBeOfferedContract":false,"ActiveTransferOffersCount":0}
         """;
 
+    // Real shapes from FM27 27.1.1 (Ituano): a loanee's club share differs from the whole contract's wage, and for some own
+    // players the club's wage is "N/D" with 0 while the whole contract's wage has a value.
+    private const string Loanee = """
+        {"Name":"Evertow","FullContract.EndDate":"2027-12-31","FullContract.HasEndDate":true,"FullContract.Wage":{"DisplayValue":"13m R$ p/m","SortValue":481},"ContextContractWeeklyWage":{"DisplayValue":"2,8m R$ p/m","PropertyValue":104}}
+        """;
+
+    private const string NoClubWage = """
+        {"Name":"Diego Minete","FullContract.EndDate":"2027-12-31","FullContract.HasEndDate":true,"FullContract.Wage":{"DisplayValue":"15m R$ p/m","SortValue":561},"ContextContractWeeklyWage":{"DisplayValue":"N/D","PropertyValue":0}}
+        """;
+
+    [Fact]
+    public async Task The_whole_contracts_wage_is_read_beside_what_the_club_pays()
+    {
+        var plugin = new FakeSquadGame(Loanee);
+
+        var squad = await Client(plugin).GetSquadAsync([], false, false, [], true, CancellationToken.None);
+
+        Assert.Contains(ContractConstants.FullWage, plugin.Props!);
+        var contract = Assert.Single(squad.Players).Contract!;
+        Assert.Equal(104m, contract.Wage!.Amount);
+        Assert.Equal("2,8m R$ p/m", contract.Wage.Display);
+        Assert.Equal(481m, contract.FullWage!.Amount);
+        Assert.Equal("13m R$ p/m", contract.FullWage.Display);
+    }
+
+    [Fact]
+    public async Task A_club_wage_of_N_D_is_absent_not_zero_and_the_whole_contracts_wage_is_kept()
+    {
+        var squad = await Client(new FakeSquadGame(NoClubWage)).GetSquadAsync([], false, false, [], true, CancellationToken.None);
+
+        var contract = Assert.Single(squad.Players).Contract!;
+        Assert.Null(contract.Wage);
+        Assert.Equal(561m, contract.FullWage!.Amount);
+        Assert.Equal("15m R$ p/m", contract.FullWage.Display);
+    }
+
     [Fact]
     public async Task The_contract_paths_are_asked_for_only_with_includeContracts_and_nothing_else_changes()
     {

@@ -17,7 +17,7 @@ public class CostBenefitController(ICostBenefitService costBenefitService) : Con
 {
     /// <summary>
     /// The user's squad's performance (mean percentile against position-group peers) beside each player's wage, contract
-    /// end and age. Ratios only: the raw money's unit is unconfirmed.
+    /// end and age. Ratios only: the raw money is pounds sterling, not the user's currency.
     /// </summary>
     [HttpGet]
     public async Task<Results<Ok<SquadCostBenefitResponse>, ProblemHttpResult>> GetAsync(

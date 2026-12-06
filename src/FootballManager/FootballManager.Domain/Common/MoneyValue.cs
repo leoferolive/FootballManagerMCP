@@ -2,20 +2,19 @@ namespace FootballManager.Domain.Common;
 
 /// <summary>
 /// The shared money convention: a sum of money as the game gives it: the raw number its code keeps, and, where the game has one, the text its
-/// screen shows (in the user's currency and period). The raw number's unit is NOT confirmed (see
-/// <c>Finances.ClubFinances.RawUnit</c>): never present it as the user's currency; prefer <see cref="Display"/>.
+/// screen shows (in the user's currency and period). The raw number is in pounds sterling (see
+/// <see cref="RawUnit"/>), not the user's currency: prefer <see cref="Display"/>.
 /// </summary>
 public class MoneyValue
 {
     /// <summary>
-    /// What the raw numbers are, which has NOT been confirmed in the game. Hypothesis (from the ratio between a raw
-    /// wage and the game's own text for it): pounds sterling, wages per week, while the game's text is in the user's
-    /// currency and period. Only the text (display) is in the user's currency.
+    /// What the raw numbers are, verified live against the game's own display (38 raw/display pairs in a R$ save).
     /// </summary>
     public const string RawUnit =
-        "UNCONFIRMED. Hypothesis: raw amounts are pounds sterling (GBP), wage figures per week, while display is the game's "
-        + "own text in the user's currency and period (e.g. R$ per month). Never present an amount as the user's currency; "
-        + "quote display where there is one, and don't compare amounts with figures of another unit.";
+        "Raw amounts are pounds sterling (GBP): wages per week, fees and balances in pounds. Verified live against the game's "
+        + "display: in a save in R$ the display is about 27 times the raw wage (the exchange rate to R$ times the 4.33 weeks per "
+        + "month the game shows), so the factor depends on the save's currency. Quote display (the user's currency and period); "
+        + "convert the raw amount only with care, and don't compare it with figures of another unit.";
 
     public decimal? Amount { get; set; }
 

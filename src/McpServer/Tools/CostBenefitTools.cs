@@ -15,8 +15,10 @@ public static class CostBenefitTools
                  "(his score's rank among scored players of his positionGroup, else the whole squad, even when only some players are asked for; performanceRankBasis), valueGap = " +
                  "performancePercentileInSquad - wagePercentileInSquad (positive = ranks higher on the pitch than on the wage scale; " +
                  "indicative) and " +
-                 "wageVsSquadMedian (1 = typical). THE UNIT OF THE RAW AMOUNTS IS NOT CONFIRMED (rawUnit; NOT the user's " +
+                 "wageVsSquadMedian (1 = typical). THE RAW AMOUNTS ARE POUNDS STERLING (wages per week; rawUnit; NOT the user's " +
                  "currency): these are ranks and ratios within this squad in this save, never money; quote wage.display. " +
+                 "wage is what the user's club pays (a loaned-in player's may be only its share); when the game gives none (N/D) " +
+                 "but the whole contract's wage is known, that stands in and the player has wageBasis 'fullContract' (flagged in warnings; it counts in the ranks all the same). " +
                  "costConfidence 'unknown' (no wage above zero) has no cost figures; a player without a score says why in " +
                  "performanceNote. method has the formulas and caveats (overlapping stats, untracked leagues, loaned-in wages). " +
                  "No buy/sell advice. Own squad only: other clubs and scouted players aren't covered. The first call of a game " +

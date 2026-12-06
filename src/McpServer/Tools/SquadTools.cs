@@ -72,8 +72,10 @@ public static class SquadTools
                      "end date (absent when it has none), wage {amount, display}, value (the game's estimate, as text), " +
                      "askingPrice {amount}, transfer status, canBeOfferedContract (a renewal can be offered) and " +
                      "activeTransferOffersCount (offers other clubs have on him). Money: display is the game's text in " +
-                     "the user's currency (quote this); amount is the game's raw number, unit UNCONFIRMED (looks like " +
-                     "pounds sterling, wages per week), NOT the user's currency: never present it as such, and " +
+                     "the user's currency (quote this); amount is the game's raw number, in pounds sterling " +
+                     "(wages per week; verified live), NOT the user's currency: never present it as such, and " +
+                     "wage is what the user's club pays (only its share for a loaned-in player; absent, not zero, when the game says N/D) and fullWage " +
+                     "is the whole contract's wage ({amount, display}, same unit), so a loanee's fullWage is above his wage; " +
                      "askingPrice has no display, so say it's in the game's internal unit. Use it for 'who's out of " +
                      "contract soon?', 'what does he earn?', 'who's listed?' or 'did anyone get an offer?' (the offers' " +
                      "details aren't readable yet). A value the game hadn't sent is left out, and the answer's warnings " +
