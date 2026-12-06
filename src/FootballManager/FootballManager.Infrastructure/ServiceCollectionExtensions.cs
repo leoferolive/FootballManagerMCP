@@ -47,6 +47,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IScoutingEditorGameClient, ScoutingEditorBridgeClient>();
         services.AddScoped<IPlayerSearchGameClient, PlayerSearchBridgeClient>();
         services.AddScoped<IInboxGameClient, InboxBridgeClient>();
+        services.AddScoped<IFinancesGameClient, FinancesBridgeClient>();
         services.AddScoped<ITrainingGameClient, TrainingBridgeClient>();
         services.AddScoped<ICompetitionsGameClient, CompetitionsBridgeClient>();
         services.AddScoped<IStatusGameClient, StatusBridgeClient>();
