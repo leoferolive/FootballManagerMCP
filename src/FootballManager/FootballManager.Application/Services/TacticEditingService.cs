@@ -146,6 +146,12 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
                 Add($"teamInstructions.{key}",
                     $"Unknown team instruction. Use one of: {string.Join(", ", options.TeamInstructions.Select(i => i.Key))}.");
             }
+            else if (option is null)
+            {
+                // A tactic can hold no option (null in get_tactics), which isn't something to write.
+                Add($"teamInstructions.{key}",
+                    $"No option given. Use one of: {string.Join(", ", instruction.Options.Select(o => o.Key))}.");
+            }
             else
             {
                 Check($"teamInstructions.{key}", option, instruction.Options);

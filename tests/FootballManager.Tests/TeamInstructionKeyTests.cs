@@ -97,6 +97,37 @@ public class TeamInstructionKeyTests
     }
 
     [Fact]
+    public void A_held_value_the_screen_does_not_list_is_named_for_the_write_to_compare()
+    {
+        var entry = Entry("CrossingStyle");
+        var names = new Dictionary<string, string?> { ["9001"] = "CrossingStyleNone", ["9002"] = "SomethingElse", ["9003"] = null };
+
+        Assert.Equal("CrossingNone", TeamInstructionReader.Written(entry, 9001, names));
+        Assert.Equal("SomethingElse", TeamInstructionReader.Written(entry, 9002, names));
+        Assert.Equal("9003", TeamInstructionReader.Written(entry, 9003, names));
+        Assert.Equal("FloatCrosses", TeamInstructionReader.Written(entry, 2, names));
+        Assert.Null(TeamInstructionReader.Written(entry, null, names));
+        Assert.Equal([9001UL, 9002UL], TeamInstructionReader.Unlisted(entry, [9001, 2, null, 9002]));
+    }
+
+    [Fact]
+    public void A_held_reset_with_no_none_option_still_reads_as_something_a_write_does_not_match()
+    {
+        var entry = Entry("DefensiveLine");
+        var names = new Dictionary<string, string?> { ["9001"] = "DefensiveLineNone" };
+
+        // Read: no instruction. Written: the name, so it is never taken for the option that was asked for.
+        Assert.Null(TeamInstructionReader.Key(entry, 9001, names));
+        Assert.Equal("DefensiveLineNone", TeamInstructionReader.Written(entry, 9001, names));
+    }
+
+    [Fact]
+    public void An_id_the_game_names_nothing_reads_as_no_instruction()
+    {
+        Assert.Null(TeamInstructionReader.Key(Entry("CrossingStyle"), 9003, new Dictionary<string, string?> { ["9003"] = null }));
+    }
+
+    [Fact]
     public void A_none_with_no_none_option_on_the_screen_reads_as_no_instruction()
     {
         Assert.Null(TeamInstructionReader.Listed(Entry("DefensiveLine"), "DefensiveLineNone"));

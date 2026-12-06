@@ -60,6 +60,29 @@ public class TacticsBridgeClientTests
     }
 
     [Fact]
+    public async Task A_style_reset_the_screen_lists_under_another_name_reads_as_the_screens_option()
+    {
+        var game = new Game();
+        game.Edit("instruction-values", values => values["items"]![26]!["values"]!["SelectedTeamInstructionOption"] = 9001);
+        game.Edit("names", names => names.AsObject()["9001"] = "CrossingStyleNone");
+
+        var active = (await game.Client().GetTacticsAsync()).Active!;
+
+        Assert.Equal("CrossingNone", active.TeamInstructions["CrossingStyle"]);
+    }
+
+    [Fact]
+    public async Task A_held_option_the_game_names_nothing_reads_as_no_instruction()
+    {
+        var game = new Game();
+        game.Edit("instruction-values", values => values["items"]![26]!["values"]!["SelectedTeamInstructionOption"] = 9002);
+
+        var active = (await game.Client().GetTacticsAsync()).Active!;
+
+        Assert.Null(active.TeamInstructions["CrossingStyle"]);
+    }
+
+    [Fact]
     public async Task Team_instructions_fall_back_to_the_games_names_until_its_tactics_screen_was_opened()
     {
         var game = new Game();
