@@ -90,8 +90,9 @@ public class CompetitionMappingTests
         }.Adapt<PlayerContract>(_config);
 
         Assert.Equal("2027-05-31", contract.EndDate);
-        Assert.Equal("180 € - 290 € p/m", contract.Wage);
-        Assert.Equal(5000, contract.AskingPrice);
+        Assert.Equal("180 € - 290 € p/m", contract.Wage!.Display);
+        Assert.Equal(180m, contract.Wage.Amount);
+        Assert.Equal(5000m, contract.AskingPrice!.Amount);
         Assert.Null(contract.TransferStatus);
     }
 

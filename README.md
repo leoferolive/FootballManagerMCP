@@ -80,7 +80,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Área | Ferramenta | O que faz |
 |---|---|---|
 | Estado | `get_game_status` | O estado do jogo e da ponte, sem alterar nada: se o plugin responde, versões do jogo e do plugin, o save aberto, a data e o time da carreira, o estado do Continuar, se há partida ao vivo, se as alterações seriam aceitas e se esta versão do jogo foi testada. Nunca falha: com o jogo fechado ou sem save, devolve o que souber |
-| Elenco | `get_squad` | O seu time principal: posições, condição física, moral, números da temporada; atributos se pedir; só alguns jogadores (`playerIds`, `positions`) |
+| Elenco | `get_squad` | O seu time principal: posições, condição física, moral, números da temporada; atributos e contratos se pedir; só alguns jogadores (`playerIds`, `positions`) |
 | Táticas | `get_tactics` | Os seus três slots de tática com as avaliações de eficácia do jogo, e a tática ativa completa; um slot só (`slot`) ou sem as notas em outras funções (`includeRoleOptions`) |
 | | `get_role_fit` | Todas as funções de uma posição, e como cada um dos seus jogadores se sai em cada uma |
 | | `get_tactic_options` | Todos os estilos, mentalidades, formações e instruções que uma tática pode ter |
@@ -151,6 +151,23 @@ o corte de minutos e a comparação com os pares.
   `includeStats` continua dando os totais da temporada (gols, xG, xA, passes-chave), sem repetição aqui.
 - **Fora.** Os números que a tela de estatísticas tem mas o jogo não entrega por jogador (`TacklesWonPer90`,
   `ClearCutChances`, `FinalThirdPasses`, `PlayerOfTheMatchAwards`).
+
+**Contratos do elenco.** `get_squad` aceita `includeContracts=true` (padrão `false`; a resposta padrão não muda) e traz, em
+`contract` por jogador: `status` (tipo do contrato) e `type` (prazo), `endDate` (some quando não há término), `wage`
+(`{amount, display}`: `display` é o salário como o jogo escreve, na moeda do usuário e com o período; `amount` é o número
+cru), `value` (estimativa de valor, em texto), `askingPrice` (`{amount}`: preço pedido, só o número cru; some quando o clube
+não definiu), `transferStatus`, `canBeOfferedContract` (dá para oferecer renovação) e `activeTransferOffersCount` (quantas
+propostas outros clubes têm pelo jogador). Custa uns 0,3 KB por jogador. Ainda não há `get_transfer_status`: ver a
+issue #114.
+
+- **Dinheiro.** `amount` segue a convenção de `get_finances` (`amount` cru, `display` na moeda do usuário). Parece ser libras
+  esterlinas (por semana, no salário), mas a unidade não foi confirmada e **não é a moeda do usuário**: cite `display` e
+  `value`. O `askingPrice` só tem `amount`. O mesmo formato de `wage` e `askingPrice` vale no `contract` de
+  `get_competition_stats` (antes eram texto e número soltos).
+- **Valores pendentes.** O jogo só envia alguns valores depois que uma tela os pede. O que não chegou fica de fora do JSON e
+  o `warnings` da resposta cita os jogadores afetados: ausente quer dizer desconhecido, não zero. Pergunte de novo.
+- **Ainda não.** Os detalhes das propostas recebidas (clube, data, valor, tipo) e as propostas feitas pelo usuário ainda não
+  são lidos; o `activeTransferOffersCount` só diz quantas existem.
 
 **Percentis contra os pares (`get_player_percentiles`).** `players` (1 a 10 ids de jogador do FM) dá, para cada estatística,
 o valor, o percentil, a mediana e o `n` (os valores por trás do percentil: os dos pares que têm a estatística e o do próprio

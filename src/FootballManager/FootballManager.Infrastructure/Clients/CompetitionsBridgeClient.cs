@@ -172,7 +172,7 @@ internal sealed class CompetitionsBridgeClient(GameBridge bridge, GameVocabulary
         var players = rows.Select(row => bridge.GetRecordAsync<BridgeScoutedPlayerDto>(
             OnPlayer(path, row).Props(ScoutingConstants.PlayerBasics), cancellationToken)).ToList();
         var contracts = rows.Select(row => bridge.GetRecordAsync<BridgePlayerContractDto>(
-            OnPlayer(path, row).Props(CompetitionConstants.ContractProperties), cancellationToken)).ToList();
+            OnPlayer(path, row).Props(ContractConstants.Properties), cancellationToken)).ToList();
 
         await Task.WhenAll(players.Cast<Task>().Concat(contracts).Append(keys).Append(statusKeys));
 

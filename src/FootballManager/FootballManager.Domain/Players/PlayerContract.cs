@@ -1,3 +1,5 @@
+using FootballManager.Domain.Common;
+
 namespace FootballManager.Domain.Players;
 
 /// <summary>
@@ -15,14 +17,23 @@ public class PlayerContract
     /// <summary>yyyy-MM-dd; null when the contract has no end date (amateur and non-contract terms).</summary>
     public string? EndDate { get; set; }
 
-    /// <summary>His wage as the game writes it, with its period (e.g. "280 € p/m"); null when it doesn't apply.</summary>
-    public string? Wage { get; set; }
+    /// <summary>
+    /// His weekly wage: the game's text (in the user's currency, with its period) as display, and the raw number as
+    /// amount (unit unconfirmed, see <see cref="MoneyValue.RawUnit"/>). Null when it doesn't apply or wasn't sent.
+    /// </summary>
+    public MoneyValue? Wage { get; set; }
 
     /// <summary>The game's estimate of his value, e.g. "0 €" or "40K € - 55K €".</summary>
     public string? Value { get; set; }
 
-    /// <summary>His club's asking price, when it has set one.</summary>
-    public long? AskingPrice { get; set; }
+    /// <summary>His club's asking price, when it has set one: the raw number only (see <see cref="MoneyValue.RawUnit"/>).</summary>
+    public MoneyValue? AskingPrice { get; set; }
+
+    /// <summary>Whether the user can offer him a new contract (a renewal); null when it wasn't read.</summary>
+    public bool? CanBeOfferedContract { get; set; }
+
+    /// <summary>How many transfer offers other clubs have on him now; null when it wasn't read.</summary>
+    public int? ActiveTransferOffersCount { get; set; }
 
     /// <summary>E.g. "Not set", "Listed for transfer".</summary>
     public string? TransferStatus { get; set; }

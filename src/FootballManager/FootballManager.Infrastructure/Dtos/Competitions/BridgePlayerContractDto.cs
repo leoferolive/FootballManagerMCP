@@ -8,25 +8,25 @@ namespace FootballManager.Infrastructure.Dtos.Competitions;
 internal sealed class BridgePlayerContractDto
 {
     /// <summary>yyyy-MM-dd; the game dates a contract without an end 1900.</summary>
-    [JsonPropertyName(CompetitionConstants.ContractEndDate)]
+    [JsonPropertyName(ContractConstants.EndDate)]
     public string? EndDate { get; set; }
 
-    [JsonPropertyName(CompetitionConstants.ContractHasEndDate)]
+    [JsonPropertyName(ContractConstants.HasEndDate)]
     public bool? HasEndDate { get; set; }
 
-    [JsonPropertyName(CompetitionConstants.ContractType)]
+    [JsonPropertyName(ContractConstants.Type)]
     public BridgeSortedValueDto? Type { get; set; }
 
-    [JsonPropertyName(CompetitionConstants.ContractStatus)]
+    [JsonPropertyName(ContractConstants.Status)]
     public BridgeSortedValueDto? Status { get; set; }
 
     /// <summary>The weekly wage as a number and as written ("N/A" with 0 when it doesn't apply).</summary>
-    [JsonPropertyName(CompetitionConstants.Wage)]
+    [JsonPropertyName(ContractConstants.Wage)]
     public BridgeOptionDto? Wage { get; set; }
 
-    [JsonPropertyName(CompetitionConstants.TransferValue)]
+    [JsonPropertyName(ContractConstants.TransferValue)]
     public BridgeTransferValueDto? Value { get; set; }
 
-    [JsonPropertyName(CompetitionConstants.TransferStatus)]
+    [JsonPropertyName(ContractConstants.TransferStatus)]
     public BridgeTransferStatusDto? TransferStatus { get; set; }
 }

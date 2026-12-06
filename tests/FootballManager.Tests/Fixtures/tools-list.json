@@ -249,6 +249,7 @@
     },
     "properties": {
       "includeAttributes": "boolean",
+      "includeContracts": "boolean",
       "includeHidden": "boolean",
       "includeStats": "boolean",
       "playerIds": "array|null",

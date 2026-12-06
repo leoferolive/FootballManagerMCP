@@ -82,6 +82,19 @@ public class MappingConfig
             // Appearances always comes back when the season's numbers were asked for.
             .Map(dest => dest.SeasonStats, src => src.Appearances == null ? null : src);
 
+        // A contract read with the squad: the same fields as a competition's, from the player's own record. Left unset
+        // (null) for any value the game didn't send; the client drops the whole contract when it wasn't asked for.
+        config.NewConfig<BridgePlayerDto, PlayerContract>()
+            .Map(dest => dest.Status, src => ContractText(src.ContractStatus))
+            .Map(dest => dest.Type, src => ContractText(src.ContractType))
+            .Map(dest => dest.EndDate, src => ContractEnd(src.ContractHasEndDate, src.ContractEndDate))
+            .Map(dest => dest.Wage, src => Money.Wage(src.ContractWage))
+            .Map(dest => dest.Value, src => ContractValue(src.ContractValue))
+            .Map(dest => dest.AskingPrice, src => Money.Price(src.ContractValue == null ? null : src.ContractValue.AskingPrice))
+            .Map(dest => dest.TransferStatus, src => src.ContractTransferStatus == null || src.ContractTransferStatus.TransferStatusDescription == null
+                ? null
+                : Text(src.ContractTransferStatus.TransferStatusDescription.Text));
+
         config.NewConfig<BridgePlayerDto, PlayerSeasonStats>();
 
         RegisterTactics(config);
@@ -118,12 +131,12 @@ public class MappingConfig
         // A contract without an end (amateur and non-contract terms) is dated 1900; a wage that doesn't apply reads "N/A"
         // with 0, and a club that hasn't set an asking price sends -1.
         config.NewConfig<BridgePlayerContractDto, PlayerContract>()
-            .Map(dest => dest.Status, src => src.Status == null ? null : Text(src.Status.DisplayValue))
-            .Map(dest => dest.Type, src => src.Type == null ? null : Text(src.Type.DisplayValue))
-            .Map(dest => dest.EndDate, src => src.HasEndDate == true && !IsBlankDate(src.EndDate) ? src.EndDate : null)
-            .Map(dest => dest.Wage, src => src.Wage != null && src.Wage.PropertyValue > 0 ? Text(src.Wage.DisplayValue) : null)
-            .Map(dest => dest.Value, src => src.Value == null ? null : Text(src.Value.TransferValueRangeString))
-            .Map(dest => dest.AskingPrice, src => src.Value != null && src.Value.AskingPrice > 0 ? src.Value.AskingPrice : null)
+            .Map(dest => dest.Status, src => ContractText(src.Status))
+            .Map(dest => dest.Type, src => ContractText(src.Type))
+            .Map(dest => dest.EndDate, src => ContractEnd(src.HasEndDate, src.EndDate))
+            .Map(dest => dest.Wage, src => Money.Wage(src.Wage))
+            .Map(dest => dest.Value, src => ContractValue(src.Value))
+            .Map(dest => dest.AskingPrice, src => Money.Price(src.Value == null ? null : src.Value.AskingPrice))
             .Map(dest => dest.TransferStatus, src => src.TransferStatus == null || src.TransferStatus.TransferStatusDescription == null
                 ? null
                 : Text(src.TransferStatus.TransferStatusDescription.Text));
@@ -270,22 +283,22 @@ public class MappingConfig
     private static void RegisterFinances(TypeAdapterConfig config)
     {
         config.NewConfig<BridgeClubFinancesDto, ClubFinances>()
-            .Map(dest => dest.Balance, src => FinanceMoney.Of(src.OverallBalance, null))
-            .Map(dest => dest.LastYearTransferFeesPaid, src => FinanceMoney.Of(src.LastYearFeesPaid, null))
+            .Map(dest => dest.Balance, src => Money.Of(src.OverallBalance, null))
+            .Map(dest => dest.LastYearTransferFeesPaid, src => Money.Of(src.LastYearFeesPaid, null))
             .Map(dest => dest.TransferBudget, src => new TransferBudget
             {
-                Initial = FinanceMoney.Of(src.OriginalTransferBudget, null),
-                Purchased = FinanceMoney.Of(src.PurchasedTransferBudget, null),
-                Total = FinanceMoney.Of(src.TotalTransferBudget, null),
-                Remaining = FinanceMoney.Of(src.RemainingTransferBudget, null)
+                Initial = Money.Of(src.OriginalTransferBudget, null),
+                Purchased = Money.Of(src.PurchasedTransferBudget, null),
+                Total = Money.Of(src.TotalTransferBudget, null),
+                Remaining = Money.Of(src.RemainingTransferBudget, null)
             })
             .Map(dest => dest.WageBudget, src => new WageBudget
             {
-                Total = FinanceMoney.Of(src.TotalWageBudget, null),
-                Remaining = FinanceMoney.Of(src.RemainingWageBudget, src.RemainingWageBudgetText),
-                Purchased = FinanceMoney.Of(src.PurchasedWageBudget, null),
-                CurrentSpending = FinanceMoney.Of(src.CurrentWageSpending, null),
-                CommittedSpending = FinanceMoney.Of(src.CommittedWageSpending, null)
+                Total = Money.Of(src.TotalWageBudget, null),
+                Remaining = Money.Of(src.RemainingWageBudget, src.RemainingWageBudgetText),
+                Purchased = Money.Of(src.PurchasedWageBudget, null),
+                CurrentSpending = Money.Of(src.CurrentWageSpending, null),
+                CommittedSpending = Money.Of(src.CommittedWageSpending, null)
             });
     }
 
@@ -808,6 +821,21 @@ public class MappingConfig
         return Text(text) is { } value
             ? string.Join(' ', value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             : null;
+    }
+
+    private static string? ContractText(BridgeSortedValueDto? value)
+    {
+        return value == null ? null : Text(value.DisplayValue);
+    }
+
+    private static string? ContractEnd(bool? hasEndDate, string? endDate)
+    {
+        return hasEndDate == true && !IsBlankDate(endDate) ? endDate : null;
+    }
+
+    private static string? ContractValue(BridgeTransferValueDto? value)
+    {
+        return value == null ? null : Text(value.TransferValueRangeString);
     }
 
     // The game dates what never happened 1 January 1900, written in the display language's format.

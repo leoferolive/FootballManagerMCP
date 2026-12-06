@@ -375,7 +375,7 @@ public class PlayerStatGroupsTests
         var plugin = new FakeSquadGame(LeftBack);
         var client = SquadClient(plugin);
 
-        var squad = await client.GetSquadAsync([], false, false, [PlayerStatGroup.Pressing], CancellationToken.None);
+        var squad = await client.GetSquadAsync([], false, false, [PlayerStatGroup.Pressing], false, CancellationToken.None);
 
         var asked = plugin.SquadProps!;
         Assert.Contains("PressuresAttempted", asked);
@@ -389,11 +389,11 @@ public class PlayerStatGroupsTests
         Assert.Equal(181.0 / 2098 * 90, player.StatGroups!.Groups[PlayerStatGroup.Pressing]["PressuresAttemptedPer90"], 9);
 
         var withSeason = await SquadClient(new FakeSquadGame(LeftBack))
-            .GetSquadAsync([], false, true, [PlayerStatGroup.Pressing], CancellationToken.None);
+            .GetSquadAsync([], false, true, [PlayerStatGroup.Pressing], false, CancellationToken.None);
         Assert.Equal(32, withSeason.Players[0].SeasonStats!.Appearances);
 
         var plain = new FakeSquadGame(LeftBack);
-        var none = await SquadClient(plain).GetSquadAsync([], false, false, [], CancellationToken.None);
+        var none = await SquadClient(plain).GetSquadAsync([], false, false, [], false, CancellationToken.None);
         Assert.DoesNotContain("PressuresAttempted", plain.SquadProps!);
         Assert.Null(none.Players[0].StatGroups);
     }

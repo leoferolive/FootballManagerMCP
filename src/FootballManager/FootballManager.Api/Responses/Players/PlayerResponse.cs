@@ -28,6 +28,12 @@ public class PlayerResponse
     /// <summary>Only for a player on trial at the club: the day his trial ends.</summary>
     public string? TrialUntil { get; set; }
 
+    /// <summary>
+    /// His contract and transfer situation; only with includeContracts. A field is left out when the game didn't send it
+    /// (see the squad's warnings).
+    /// </summary>
+    public PlayerContractResponse? Contract { get; set; }
+
     /// <summary>Category ("technical", "mental", ...) to attribute name to value: "12", "11-14" or null if masked.</summary>
     public Dictionary<string, Dictionary<string, string?>>? Attributes { get; set; }
 

@@ -42,6 +42,12 @@ public class Player
     /// <summary>For a player on trial at the club: the day his trial ends (yyyy-MM-dd). Null for the club's own players.</summary>
     public string? TrialUntil { get; set; }
 
+    /// <summary>His contract and transfer situation. Only filled when asked for (includeContracts).</summary>
+    public PlayerContract? Contract { get; set; }
+
+    /// <summary>True when the game hadn't sent (or rejected) some of the contract's values: a missing one is unknown, not zero.</summary>
+    public bool ContractIncomplete { get; set; }
+
     public List<PlayerAttribute> Attributes { get; set; } = [];
 
     /// <summary>Only filled when asked for.</summary>
