@@ -16,6 +16,11 @@ namespace FootballManager.Tests;
 // of an FM27 27.1.1 save (wage as a number with its written form, status and type as sorted values).
 public class SquadContractTests
 {
+    static SquadContractTests()
+    {
+        FootballManager.Infrastructure.Mappings.MapsterSetup.Ensure();
+    }
+
     private const string FullTime = """
         {"Name":"Saulo","FullContract.EndDate":"2028-07-07","FullContract.HasEndDate":true,"FullContract.ContractType":{"SortValue":2,"DisplayValue":"Prazo fixo"},"FullContract.ContractStatusWithType":{"SortValue":1,"DisplayValue":"Contrato profissional"},"ContextContractWeeklyWage":{"PropertyValue":3500,"DisplayValue":"R$ 24.000 p/m"},"TransferValueRange":{"AskingPrice":-1,"TransferValueRangeString":"R$ 1,2M - R$ 2M"},"TransferStatusDetails":{"TransferStatusCategory":2,"TransferStatusDescription":{"Text":"Indefinido"}},"CanBeOfferedContract":true,"ActiveTransferOffersCount":1}
         """;
@@ -25,7 +30,7 @@ public class SquadContractTests
         """;
 
     [Fact]
-    public async Task The_contract_paths_are_asked_for_only_with_includeContract_and_nothing_else_changes()
+    public async Task The_contract_paths_are_asked_for_only_with_includeContracts_and_nothing_else_changes()
     {
         var plugin = new FakeSquadGame(FullTime);
 
@@ -125,7 +130,7 @@ public class SquadContractTests
     }
 
     [Fact]
-    public async Task The_service_passes_includeContract_on_and_keeps_the_clients_warnings_with_its_own()
+    public async Task The_service_passes_includeContracts_on_and_keeps_the_clients_warnings_with_its_own()
     {
         var game = Substitute.For<ISquadGameClient>();
         game.GetSquadAsync(default!, default, default, default!, default, default)
@@ -140,7 +145,7 @@ public class SquadContractTests
     }
 
     [Fact]
-    public async Task The_MCP_tool_sends_includeContract_only_when_asked()
+    public async Task The_MCP_tool_sends_includeContracts_only_when_asked()
     {
         var handler = new RecordingHandler("{}");
         var factory = Substitute.For<IHttpClientFactory>();

@@ -823,7 +823,6 @@ public class MappingConfig
             : null;
     }
 
-    // The game dates what never happened 1 January 1900, written in the display language's format.
     private static string? ContractText(BridgeSortedValueDto? value)
     {
         return value == null ? null : Text(value.DisplayValue);
@@ -839,6 +838,7 @@ public class MappingConfig
         return value == null ? null : Text(value.TransferValueRangeString);
     }
 
+    // The game dates what never happened 1 January 1900, written in the display language's format.
     private static bool IsBlankDate(string? date)
     {
         return string.IsNullOrWhiteSpace(date) || date.Contains(BlankYear, StringComparison.Ordinal);
