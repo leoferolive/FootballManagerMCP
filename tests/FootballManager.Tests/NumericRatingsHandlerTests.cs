@@ -8,6 +8,8 @@ public class NumericRatingsHandlerTests
     [InlineData("http://localhost:5120/api/v1/squad?includeAttributes=true", "http://localhost:5120/api/v1/squad?includeAttributes=true&numericRatings=true")]
     [InlineData("http://localhost:5120/api/v1/scouting", "http://localhost:5120/api/v1/scouting?numericRatings=true")]
     [InlineData("http://localhost:5120/api/v1/squad?numericRatings=false", "http://localhost:5120/api/v1/squad?numericRatings=false")]
+    [InlineData("http://localhost:5120/api/v1/squad?x=numericRatings%3Dtrue", "http://localhost:5120/api/v1/squad?x=numericRatings%3Dtrue&numericRatings=true")]
+    [InlineData("http://localhost:5120/api/v1/squad?notnumericRatings=1", "http://localhost:5120/api/v1/squad?notnumericRatings=1&numericRatings=true")]
     [InlineData("http://localhost:5120/health", "http://localhost:5120/health")]
     public void Every_api_call_asks_for_numeric_ratings_unless_it_says_otherwise(string uri, string expected)
     {

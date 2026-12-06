@@ -55,6 +55,7 @@ ocultos continuam ocultos, a menos que você peça por eles.
 - **Testado no FM27 27.1.1.2511875** (Steam, Unity 6000.3.18f1), com o jogo em Português (Portugal): o plugin carrega
   e as leituras funcionam (elenco, táticas, partidas, detalhe de partida com a análise pós-jogo, caixa de entrada,
   observação). As alterações (`set_tactic`, `scout_player` etc.) ainda não foram testadas na 27.1.1.
+- **`numericRatings`, uma adição só deste fork à API.** Opt-in (`numericRatings=true`): notas e atributos como número, faixa `{min, max}` ou `null`, com o padrão da API inalterado (texto, como no upstream). O MCP liga o flag sozinho. Ainda depende de discussão com o upstream, já que muda o contrato; ver "Notas e atributos numéricos" na seção Ferramentas.
 - **Notas de instalação e solução de problemas** que surgiram nesses testes: configuração do Claude Desktop (inclusive
   a versão da Microsoft Store), fonte do NuGet, conflito com plugins de tradução e acentos no terminal.
 

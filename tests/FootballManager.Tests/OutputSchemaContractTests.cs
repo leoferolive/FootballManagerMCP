@@ -284,7 +284,13 @@ public class OutputSchemaContractTests(ApiFactory factory) : IClassFixture<ApiFa
                 dictionary.Add(Populate(arguments[0], depth + 1)!, Populate(arguments[1], depth + 1));
                 if (arguments[1] == typeof(string) && info?.GenericTypeArguments is { Length: 2 } nullability && nullability[1].ReadState == NullabilityState.Nullable)
                 {
-                    // A nullable string value (an attribute the game masks): the schema has to allow null.
+                    dictionary.Add("masked", null);
+                }
+
+                if (arguments[1] == typeof(RatingResponse))
+                {
+                    // An attribute map: besides the exact value, a range and a masked (null) one, which the schema has to allow.
+                    dictionary.Add("range", new RatingResponse { Min = 1, Max = 2 });
                     dictionary.Add("masked", null);
                 }
 

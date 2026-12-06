@@ -7,6 +7,7 @@ using FootballManager.Application.Services;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Scouting;
 using FootballManager.Domain.Tactics;
+using FootballManager.Domain.Tactics.Effectiveness;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
@@ -76,6 +77,10 @@ public class NumericRatingsTests : IClassFixture<ApiFactory>
     [InlineData("\"abc\"")]
     [InlineData("{\"min\":1}")]
     [InlineData("true")]
+    [InlineData("1.5")]
+    [InlineData("{\"min\":1.5,\"max\":2}")]
+    [InlineData("{\"min\":5,\"max\":2}")]
+    [InlineData("\"14-11\"")]
     public void Something_that_is_not_a_rating_is_refused(string json)
     {
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<RatingResponse>(json, Options));
@@ -187,5 +192,117 @@ public class NumericRatingsTests : IClassFixture<ApiFactory>
         var numeric = await client.GetStringAsync("/api/v1/tactics/role-fit?position=DC&numericRatings=true");
         Assert.Contains("\"rating\":18", numeric);
         Assert.Contains("\"rating\":{\"min\":15,\"max\":17}", numeric);
+    }
+
+    [Fact]
+    public async Task Tactics_effectiveness_and_lineup_ratings_follow_the_format_and_a_missing_one_is_absent()
+    {
+        var tactics = Substitute.For<ITacticsService>();
+        tactics.GetTacticsAsync(default, default, default).ReturnsForAnyArgs(Result.Ok(new TeamTactics
+        {
+            TeamName = "Ituano",
+            Slots =
+            [
+                new TacticSlot
+                {
+                    Slot = 1,
+                    Name = "A",
+                    Effectiveness = new TacticalEffectiveness
+                    {
+                        Overall = new Rating(56, 56),
+                        PlayerAbility = new PlayerAbilityScores { Overall = new Rating(40, 55), Capability = null },
+                    },
+                    Lineup =
+                    [
+                        new SlotPosition { Index = 0, PlayerId = 1, Effectiveness = new Rating(18, 18) },
+                        new SlotPosition { Index = 1, PlayerId = 2, Effectiveness = null },
+                    ],
+                },
+            ],
+        }));
+        using var custom = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(tactics)));
+        using var client = custom.CreateClient();
+
+        var text = JsonNode.Parse(await client.GetStringAsync("/api/v1/tactics"))!["slots"]![0]!;
+        Assert.Equal("56", text["effectiveness"]!["overall"]!.GetValue<string>());
+        Assert.Equal("40-55", text["effectiveness"]!["playerAbility"]!["overall"]!.GetValue<string>());
+        Assert.Equal("18", text["lineup"]![0]!["effectiveness"]!.GetValue<string>());
+
+        var numeric = JsonNode.Parse(await client.GetStringAsync("/api/v1/tactics?numericRatings=true"))!["slots"]![0]!;
+        Assert.Equal(56, numeric["effectiveness"]!["overall"]!.GetValue<int>());
+        Assert.Equal(40, numeric["effectiveness"]!["playerAbility"]!["overall"]!["min"]!.GetValue<int>());
+        Assert.Equal(55, numeric["effectiveness"]!["playerAbility"]!["overall"]!["max"]!.GetValue<int>());
+        Assert.Equal(18, numeric["lineup"]![0]!["effectiveness"]!.GetValue<int>());
+
+        foreach (var slot in new[] { text, numeric })
+        {
+            Assert.False(slot["effectiveness"]!["playerAbility"]!.AsObject().ContainsKey("capability"));
+            Assert.False(slot["lineup"]![1]!.AsObject().ContainsKey("effectiveness"));
+        }
+    }
+
+    [Fact]
+    public async Task A_recruitment_focus_minimum_stars_follow_the_format_and_a_missing_one_is_absent()
+    {
+        var scouting = Substitute.For<IScoutingService>();
+        scouting.GetOverviewAsync(default).ReturnsForAnyArgs(Result.Ok(new ScoutingOverview
+        {
+            Focuses =
+            [
+                new RecruitmentFocus { Id = 1, Name = "F", MinAbilityStars = new Rating(12, 12), MinPotentialStars = new Rating(14, 16) },
+                new RecruitmentFocus { Id = 2, Name = "G" },
+            ],
+        }));
+        using var custom = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(scouting)));
+        using var client = custom.CreateClient();
+
+        var text = JsonNode.Parse(await client.GetStringAsync("/api/v1/scouting"))!["focuses"]!;
+        Assert.Equal("12", text[0]!["minAbilityStars"]!.GetValue<string>());
+        Assert.Equal("14-16", text[0]!["minPotentialStars"]!.GetValue<string>());
+
+        var numeric = JsonNode.Parse(await client.GetStringAsync("/api/v1/scouting?numericRatings=true"))!["focuses"]!;
+        Assert.Equal(12, numeric[0]!["minAbilityStars"]!.GetValue<int>());
+        Assert.Equal(14, numeric[0]!["minPotentialStars"]!["min"]!.GetValue<int>());
+        Assert.Equal(16, numeric[0]!["minPotentialStars"]!["max"]!.GetValue<int>());
+
+        foreach (var focus in new[] { text, numeric })
+        {
+            Assert.False(focus[1]!.AsObject().ContainsKey("minAbilityStars"));
+        }
+    }
+
+    [Fact]
+    public async Task Parallel_requests_each_get_their_own_format()
+    {
+        var squad = Substitute.For<ISquadService>();
+        squad.GetSquadAsync(default, default, default, default, default, default, default).ReturnsForAnyArgs(Result.Ok(new Squad
+        {
+            TeamName = "Ituano",
+            Players = [new Player { Id = 1, Name = "A", Attributes = [new PlayerAttribute { Name = "Passing", Category = AttributeCategory.Technical, Min = 11, Max = 14 }] }],
+        }));
+        using var custom = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(squad)));
+        using var client = custom.CreateClient();
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 40).Select(async i =>
+        {
+            var numeric = i % 2 == 0;
+            var body = await client.GetStringAsync("/api/v1/squad?includeAttributes=true" + (numeric ? "&numericRatings=true" : ""));
+            return (numeric, body);
+        }));
+
+        Assert.All(results, r => Assert.Equal(r.numeric, r.body.Contains("{\"min\":11,\"max\":14}")));
+        Assert.All(results, r => Assert.Equal(!r.numeric, r.body.Contains("\"11-14\"")));
+    }
+
+    [Fact]
+    public void Swagger_describes_a_rating_as_text_number_or_range_and_documents_the_parameter()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var document = scope.ServiceProvider.GetRequiredService<Swashbuckle.AspNetCore.Swagger.ISwaggerProvider>().GetSwagger("v1");
+
+        var rating = document.Components.Schemas["ScoutedPlayerResponse"].Properties["abilityStars"];
+        Assert.Equal(["string", "integer", "object"], rating.OneOf.Select(o => o.Type));
+        Assert.All(document.Paths.Values.SelectMany(p => p.Operations.Values),
+            operation => Assert.Contains(operation.Parameters, parameter => parameter.Name == "numericRatings"));
     }
 }

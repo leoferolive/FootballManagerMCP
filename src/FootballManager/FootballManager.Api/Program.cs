@@ -57,7 +57,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddEndpointsApiExplorer();
 // The controllers' and models' XML docs, in the Swagger page.
 builder.Services.AddSwaggerGen(options =>
-    options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, $"{typeof(Program).Assembly.GetName().Name}.xml")));
+{
+    options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, $"{typeof(Program).Assembly.GetName().Name}.xml"));
+    NumericRatingsSwagger.Configure(options);
+});
 
 // Add health checks
 builder.Services.AddSingleton<GameGate>();

@@ -40,7 +40,7 @@ wants, write a tactic into the game with `set_tactic`. Every tool reads the live
 **Scales**
 - Effectiveness scores run 0-100.
 - Role ratings run 0-20. These are the game's stars, so 20 = five stars and each star is 4 points.
-- A value like "15-17" is a range: the game's knowledge is incomplete.
+- A number is exact. A `{min, max}` object (e.g. `{"min": 15, "max": 17}`) is a range: the game's knowledge is incomplete.
 
 **Rough reading of role ratings**
 

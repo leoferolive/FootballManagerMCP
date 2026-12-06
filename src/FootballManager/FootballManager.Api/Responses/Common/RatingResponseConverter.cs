@@ -34,7 +34,7 @@ public sealed class RatingResponseConverter : JsonConverter<RatingResponse>
         switch (reader.TokenType)
         {
             case JsonTokenType.Number:
-                var exact = reader.GetInt32();
+                var exact = ReadInt(ref reader);
                 return new RatingResponse { Min = exact, Max = exact };
             case JsonTokenType.String:
                 return ParseText(reader.GetString());
@@ -46,11 +46,11 @@ public sealed class RatingResponseConverter : JsonConverter<RatingResponse>
                     reader.Read();
                     if (string.Equals(name, "min", StringComparison.OrdinalIgnoreCase))
                     {
-                        min = reader.GetInt32();
+                        min = ReadInt(ref reader);
                     }
                     else if (string.Equals(name, "max", StringComparison.OrdinalIgnoreCase))
                     {
-                        max = reader.GetInt32();
+                        max = ReadInt(ref reader);
                     }
                     else
                     {
@@ -59,7 +59,7 @@ public sealed class RatingResponseConverter : JsonConverter<RatingResponse>
                 }
 
                 return min is { } low && max is { } high
-                    ? new RatingResponse { Min = low, Max = high }
+                    ? Checked(low, high)
                     : throw new JsonException("A rating range needs both min and max.");
             default:
                 throw new JsonException("A rating is a number, a {min, max} object or the game's text.");
@@ -73,9 +73,17 @@ public sealed class RatingResponseConverter : JsonConverter<RatingResponse>
             && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var min)
             && int.TryParse(parts[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var max))
         {
-            return new RatingResponse { Min = min, Max = max };
+            return Checked(min, max);
         }
 
         throw new JsonException($"'{text}' is not a rating.");
     }
+
+    private static int ReadInt(ref Utf8JsonReader reader) =>
+        reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var value)
+            ? value
+            : throw new JsonException("A rating is made of whole numbers.");
+
+    private static RatingResponse Checked(int min, int max) =>
+        min <= max ? new RatingResponse { Min = min, Max = max } : throw new JsonException("A rating range can't have min above max.");
 }

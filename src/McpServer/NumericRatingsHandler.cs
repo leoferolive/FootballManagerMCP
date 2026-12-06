@@ -24,7 +24,7 @@ public sealed class NumericRatingsHandler : DelegatingHandler
     public static Uri WithNumericRatings(Uri uri)
     {
         if (!uri.AbsolutePath.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
-            || uri.Query.Contains("numericRatings=", StringComparison.OrdinalIgnoreCase))
+            || HasParameter(uri.Query))
         {
             return uri;
         }
@@ -33,4 +33,8 @@ public sealed class NumericRatingsHandler : DelegatingHandler
         builder.Query = uri.Query.Length > 1 ? uri.Query[1..] + "&" + Parameter : Parameter;
         return builder.Uri;
     }
+
+    // By key, not substring: "someNumericRatings=1" or a value containing the text is not the parameter.
+    private static bool HasParameter(string query) =>
+        query.TrimStart('?').Split('&').Any(pair => pair.Split('=')[0].Equals("numericRatings", StringComparison.OrdinalIgnoreCase));
 }
