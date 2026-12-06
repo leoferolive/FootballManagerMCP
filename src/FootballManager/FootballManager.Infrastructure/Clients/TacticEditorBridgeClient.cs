@@ -239,8 +239,11 @@ internal sealed class TacticEditorBridgeClient(
             OnTacticForWrite().Context(TacticConstants.TeamInstructionId, entry.TeamInstructionId ?? -1),
             TacticConstants.SelectedTeamInstruction, Format(choice), cancellationToken);
 
-        return new WriteOutcome(
-            TeamInstructionReader.OptionKey(entry, ValueOf(result.Before)), TeamInstructionReader.OptionKey(entry, ValueOf(result.After)));
+        // A value the screen doesn't list is named like the reader does, so one other than the one asked for is seen.
+        var (before, after) = (ValueOf(result.Before), ValueOf(result.After));
+        var names = await bridge.GetNamesAsync(TeamInstructionReader.Unlisted(entry, [before, after]), cancellationToken);
+
+        return new WriteOutcome(TeamInstructionReader.Written(entry, before, names), TeamInstructionReader.Written(entry, after, names));
     }
 
     public async Task<WriteOutcome> SetFormationAsync(bool inPossession, string formation, CancellationToken cancellationToken = default)

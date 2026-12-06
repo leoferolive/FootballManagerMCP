@@ -166,6 +166,9 @@ internal sealed class TacticsBridgeClient(
         }
     }
 
+    // Without the tactics screen's catalog (it exists only once the screen has been opened) the instructions are the
+    // overview's eleven main ones, named by the game's property names: not always a key set_tactic accepts (a style's
+    // "...None" reset, say), which only the catalog can map. They are right again once the screen has been opened.
     private async Task<Dictionary<string, string?>> PlainTeamInstructionsAsync(
         BridgeTacticOverviewDto settings, CancellationToken cancellationToken)
     {

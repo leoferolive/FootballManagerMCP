@@ -28,7 +28,9 @@ internal sealed class TeamInstructionReader(GameBridge bridge, GameVocabulary vo
         var chosen = entries.ToDictionary(entry => entry, entry => held.ElementAtOrDefault(entry.TeamInstructionId!.Value)?.Values.TeamInstruction);
 
         // A tactic can hold an option the screen lists under another name (a style's reset sets CrossingStyleNone where
-        // the screen offers CrossingNone): those go by the game's property name.
+        // the screen offers CrossingNone): those go by the game's property name, then by the key the screen offers. A
+        // "...None" the screen has no option for, or an id the game names nothing, reads as null: no instruction set,
+        // which set_tactic can't write.
         var unlisted = chosen.Values.OfType<ulong>().Where(id => !entries.Any(entry => entry.Options.Any(option => option.Id == id))).ToList();
         var names = await bridge.GetNamesAsync(unlisted, cancellationToken);
 
@@ -36,7 +38,7 @@ internal sealed class TeamInstructionReader(GameBridge bridge, GameVocabulary vo
         {
             var instruction = entry.Adapt<TeamInstructionOptions>();
             var id = chosen[entry];
-            instruction.Current = OptionKey(entry, id) ?? (id is { } value ? names.GetValueOrDefault(Format(value)) ?? Format(value) : null);
+            instruction.Current = Key(entry, id, names);
             return instruction;
         }).ToList();
     }
@@ -45,6 +47,51 @@ internal sealed class TeamInstructionReader(GameBridge bridge, GameVocabulary vo
     public static string? OptionKey(BridgeTeamInstructionDto entry, ulong? id)
     {
         return id is null ? null : entry.Options.FirstOrDefault(option => option.Id == id)?.Option;
+    }
+
+    /// <summary>
+    /// The key for the option id a tactic holds: the screen's option, else the game's name for the id taken through
+    /// <see cref="Listed"/>; null when the id is null, has no name, or means no instruction.
+    /// </summary>
+    public static string? Key(BridgeTeamInstructionDto entry, ulong? id, Dictionary<string, string?> names)
+    {
+        if (OptionKey(entry, id) is { } listed)
+        {
+            return listed;
+        }
+
+        return id is { } value && names.GetValueOrDefault(Format(value)) is { } name ? Listed(entry, name) : null;
+    }
+
+    /// <summary>
+    /// What a write left in the tactic, for comparing with what was asked: <see cref="Key"/>, or when that is null for a
+    /// value the tactic holds, the game's name for it (or the id), so an option other than the one asked for never reads
+    /// as "nothing held" (which a write treats as success).
+    /// </summary>
+    public static string? Written(BridgeTeamInstructionDto entry, ulong? id, Dictionary<string, string?> names)
+    {
+        return Key(entry, id, names) ?? (id is { } value ? names.GetValueOrDefault(Format(value)) ?? Format(value) : null);
+    }
+
+    /// <summary>The ids of <paramref name="ids"/> the entry's options don't list.</summary>
+    public static List<ulong> Unlisted(BridgeTeamInstructionDto entry, IEnumerable<ulong?> ids)
+    {
+        return ids.OfType<ulong>().Where(id => entry.Options.All(option => option.Id != id)).ToList();
+    }
+
+    /// <summary>
+    /// The key tactic edits take for a property name the tactic holds but the screen doesn't list: the screen's own
+    /// "none" option when the name is a "...None" one (the game's reset), else the name itself. A "...None" name with
+    /// no "none" option on the screen means no instruction (null).
+    /// </summary>
+    public static string? Listed(BridgeTeamInstructionDto entry, string? name)
+    {
+        if (name is null || !name.EndsWith("None", StringComparison.Ordinal))
+        {
+            return name;
+        }
+
+        return entry.Options.FirstOrDefault(option => option.Option?.EndsWith("None", StringComparison.Ordinal) == true)?.Option;
     }
 
     private static string Format(ulong value)

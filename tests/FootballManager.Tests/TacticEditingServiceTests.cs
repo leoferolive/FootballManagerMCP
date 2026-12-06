@@ -354,6 +354,27 @@ public class TacticEditingServiceTests
     }
 
     [Fact]
+    public async Task A_team_instruction_without_an_option_is_refused_in_a_dry_run_too()
+    {
+        var changes = Changes(c => c.TeamInstructions["Tempo"] = null!);
+
+        Assert.Contains("No option given", Messages(await _editing.SetTacticAsync(changes, apply: false)));
+        Assert.Contains("No option given", Messages(await _editing.SetTacticAsync(changes, apply: true)));
+        Assert.Empty(_game.Writes);
+    }
+
+    [Fact]
+    public async Task A_team_instruction_the_game_holds_as_another_option_fails()
+    {
+        _game.Overrides["teamInstruction"] = "Slow";
+
+        var edit = await Apply(Changes(c => c.TeamInstructions["Tempo"] = "Fast"));
+
+        Assert.Equal(EditStepStatus.Failed, edit.Steps.Single().Status);
+        Assert.Equal("The game holds Slow instead.", edit.Steps.Single().Detail);
+    }
+
+    [Fact]
     public async Task A_write_the_game_answers_with_another_value_fails_and_stops_the_rest()
     {
         _game.Overrides["mentality"] = "Cautious";

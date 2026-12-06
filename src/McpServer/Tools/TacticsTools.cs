@@ -25,7 +25,10 @@ public static class TacticsTools
                  "true: check it against the formation's name) and is null when it " +
                  "can't be told (e.g. a wing-back the active tactic gives no clue to), so then go by the label. " +
                  "Settings, roles and recommendedStyles come with keys (the game's English identifiers, as set_tactic " +
-                 "takes them) beside the game's labels, which are in its display language. Returns an error when the game " +
+                 "takes them) beside the game's labels, which are in its display language. A team instruction is null when " +
+                 "the tactic holds no option for it; that can't be written back with set_tactic. Until the game's tactics " +
+                 "screen has been opened, team instructions come as the game's property names (and only the main ones), " +
+                 "which set_tactic may not accept. Returns an error when the game " +
                  "isn't running or no save is loaded. The whole answer is about 23 KB and takes a couple of seconds: slot " +
                  "and includeRoleOptions narrow it, the second by about 14 KB.")]
     public static async Task<string> GetTactics(
@@ -131,7 +134,8 @@ public static class TacticsTools
         [Description("Mentality key: VeryDefensive, Defensive, Cautious, Balanced, Positive, Attacking or VeryAttacking.")]
         string? mentality = null,
         [Description("Team instruction key to option key, e.g. {\"Tempo\": \"HigherTempo\", \"LineOfEngagement\": " +
-                     "\"LineOfEngagementHigh\"}. Instructions not given keep their option.")]
+                     "\"LineOfEngagementHigh\"}. Instructions not given keep their option. Give an option key, never null: " +
+                     "an instruction get_tactics shows as null has no option set, and none can be written for it.")]
         Dictionary<string, string>? teamInstructions = null,
         [Description("Formation keys for each phase, e.g. 433DMWide in possession and 4141DM out of it.")]
         PhaseValues? formation = null,
