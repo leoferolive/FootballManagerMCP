@@ -18,7 +18,6 @@ namespace FootballManager.Infrastructure.Clients;
 internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, ILogger<StatusBridgeClient> logger, OwnTeamState ownTeamState) : IStatusGameClient
 {
     // The continue root isn't one of BridgeQuery's: the Continue button's own state.
-    private static readonly string ContinueQuery = $"/get?root={StatusConstants.ContinueRoot}&props={StatusConstants.ContinueState}";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -61,7 +60,7 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
     private async Task ReadCareerAsync(HttpClient http, GameReadings readings, CancellationToken cancellationToken)
     {
         var date = TryGetAsync<BridgeGameDateDto>(http, BridgeQuery.FromGame().Props([StatusConstants.GameDate]).ToString(), cancellationToken);
-        var flow = TryGetAsync<BridgeContinueDto>(http, ContinueQuery, cancellationToken);
+        var flow = TryGetAsync<BridgeContinueDto>(http, StatusConstants.ContinueQuery, cancellationToken);
         var writeCheck = ReadWriteCheckAsync(http, cancellationToken);
 
         // The career is read from the human team: while the game may be on another team (a team read couldn't put the

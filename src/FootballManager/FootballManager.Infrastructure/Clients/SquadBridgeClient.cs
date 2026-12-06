@@ -27,7 +27,22 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         var squad = await bridge.GetSquadAsync<BridgePlayerDto>(
             PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContracts), cancellationToken);
 
-        var players = squad.Items
+        var identity = await ListIdentity.RequireAsync(bridge, squad.Items, "players of the squad", tolerateSome: true, cancellationToken);
+        var items = identity.Kept;
+        var warnings = new List<string>();
+
+        if (identity.Labelled.Count > 0)
+        {
+            warnings.Add(
+                $"The game didn't send the name of player {string.Join(", ", identity.Labelled)} (it may be busy), so only the id is given and the rest of the row may be empty. Ask again in a moment.");
+        }
+
+        if (identity.Dropped > 0)
+        {
+            warnings.Add($"The game sent {identity.Dropped} player(s) without a name or id, so they're left out. Ask again in a moment.");
+        }
+
+        var players = items
             .Select(p => p.Values)
             .ToList()
             .BuildAdapter()
@@ -48,7 +63,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             // player is flagged so the answer can say so.
             for (var index = 0; index < players.Count; index++)
             {
-                var item = squad.Items[index];
+                var item = items[index];
                 players[index].Contract = item.Values.Adapt<PlayerContract>();
                 var unanswered = (item.Pending ?? []).Concat((IEnumerable<string>?)item.Errors?.Keys ?? []).ToList();
                 players[index].ContractIncomplete = unanswered.Intersect(ContractConstants.SquadProperties).Any();
@@ -59,7 +74,8 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         return new Squad
         {
             TeamName = human.Values.TeamName ?? string.Empty,
-            Players = players
+            Players = players,
+            Warnings = warnings.Count > 0 ? warnings : null
         };
     }
 

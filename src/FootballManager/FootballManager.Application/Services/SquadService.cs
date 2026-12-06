@@ -89,7 +89,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
 
         if (wanted.Value.Count > 0)
         {
-            var unread = squad.Players.Where(p => p.PositionCodes is null).Select(p => p.Name).ToList();
+            var unread = squad.Players.Where(p => p.PositionCodes is null).Select(Label).ToList();
 
             squad.Players = squad.Players.Where(p => p.PositionCodes?.Intersect(wanted.Value).Any() == true).ToList();
 
@@ -100,7 +100,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         }
 
         // Said after the filters, so it only names the players in the answer.
-        var incomplete = squad.Players.Where(p => p.ContractIncomplete).Select(p => p.Name).ToList();
+        var incomplete = squad.Players.Where(p => p.ContractIncomplete).Select(Label).ToList();
 
         if (includeContracts && incomplete.Count > 0)
         {
@@ -109,6 +109,9 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
 
         return Result.Ok(squad);
     }
+
+    // A warning never names a player with an empty string ("contract for , :"): without a name, his id says who.
+    private static string Label(Player player) => string.IsNullOrWhiteSpace(player.Name) ? $"player {player.Id}" : player.Name;
 
     private static Result<List<PitchPosition>> ParsePositions(IEnumerable<string>? names)
     {

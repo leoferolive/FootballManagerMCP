@@ -31,7 +31,8 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
             await OwnTeam.EnsureAsync(this, cancellationToken);
         }
 
-        var record = await GetAsync<BridgeRecordDto<TValues>>(query.ToString(), cancellationToken);
+        // Putting the user's team back is bookkeeping, refused on its own terms: it doesn't ask the game what it is doing.
+        var record = await GetAsync<BridgeRecordDto<TValues>>(query.ToString(), cancellationToken, explainBusy: healOwnTeam);
         LogUnanswered([record]);
         return record;
     }
@@ -74,6 +75,50 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
         return list.Length == 0
             ? []
             : await GetAsync<Dictionary<string, string?>>($"/names?ids={list}", cancellationToken);
+    }
+
+    // The Continue button's states in which the game works or saves: its answers to reads are then empty or late.
+    private static readonly HashSet<string> BusyStates = new(StringComparer.Ordinal) { "Processing", "Saving", "NeedHumanManagerAndSaving" };
+
+    /// <summary>
+    /// For a read that failed or came back empty: a message saying the game is busy processing (so the caller asks again
+    /// when it is idle), or null when it isn't, or couldn't say. A cheap read of the Continue button's state, made only on
+    /// these failure paths, never on a healthy read. It never throws.
+    /// </summary>
+    public async Task<string?> BusyMessageAsync(CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+
+        // The plugin gives up after GameAnswerTimeoutMs; the client waits longer, as the status read does, so the plugin's
+        // own answer (not a client timeout racing it) is what comes back.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(StatusConstants.ReadTimeoutMs);
+
+        try
+        {
+            var http = httpClientFactory.CreateClient(HttpClientName);
+            using var response = await http.GetAsync(
+                $"{StatusConstants.ContinueQuery}&timeoutMs={StatusConstants.GameAnswerTimeoutMs}", timeout.Token);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var record = await response.Content.ReadFromJsonAsync<BridgeRecordDto<BridgeContinueDto>>(JsonOptions, timeout.Token);
+
+            return record?.Values.State is { } state && BusyStates.Contains(state)
+                ? $"The game is busy ({state}): ask again when it is idle (the Continue button back to CanContinue)."
+                : null;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException or NotSupportedException)
+        {
+            logger.LogDebug(exception, "The game didn't say its Continue state after a failed read");
+            return null;
+        }
     }
 
     /// <summary>A plugin endpoint that answers text, e.g. /status.</summary>
@@ -155,7 +200,7 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
     private const string WriteHeader = "X-MCPFM-Write";
 
     private async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken, bool rejectionThrows = false, bool write = false,
-        string? notFoundMessage = null)
+        string? notFoundMessage = null, bool explainBusy = true)
     {
         var http = httpClientFactory.CreateClient(HttpClientName);
         HttpResponseMessage response;
@@ -182,7 +227,8 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
         }
         catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new GameUnavailableException("The game didn't answer in time (it may be busy processing).", exception);
+            throw new GameUnavailableException(
+                (write || !explainBusy ? null : await BusyMessageAsync(cancellationToken)) ?? "The game didn't answer in time (it may be busy processing).", exception);
         }
 
         if (!response.IsSuccessStatusCode)
@@ -200,6 +246,17 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
             if (rejectionThrows && response.StatusCode == HttpStatusCode.BadRequest)
             {
                 throw new GameRejectedException(reason);
+            }
+
+            // A read the game failed (e.g. a list it didn't send in time) while it processes: say so, not a bare server error.
+            var busy = !write && explainBusy && (int)response.StatusCode >= 500 ? await BusyMessageAsync(cancellationToken) : null;
+
+            if (busy is not null)
+            {
+                logger.LogWarning("The game answered {Status} to {Path} while busy: {Reason}", (int)response.StatusCode, path.Split('?')[0], reason);
+                var nothingWritten = path.StartsWith(StatusConstants.WriteCheckEndpoint, StringComparison.Ordinal) ? " Nothing was written." : "";
+
+                throw new GameUnavailableException($"{busy}{nothingWritten} (the game said: {reason})");
             }
 
             throw new GameUnavailableException($"The game couldn't answer ({(int)response.StatusCode}): {reason}");

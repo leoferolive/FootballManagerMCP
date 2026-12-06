@@ -73,6 +73,20 @@ public class TeamsBridgeClientTests
         Assert.Equal(1800, player.StatGroups!.Usage.Minutes);
     }
 
+    // A club whose row came without a name (the game busy) isn't read short: that club fails, and the percentiles report it.
+    [Fact]
+    public async Task A_club_with_a_row_the_game_sent_without_a_name_fails_instead_of_being_read_short()
+    {
+        await _teams.GetCompetitionTeamsAsync();
+        _game.NamelessPlayer = true;
+
+        var exception = await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(() => _teams.GetSquadAsync(2));
+
+        Assert.Contains("without a name", exception.Message);
+        // The own team is put back all the same.
+        Assert.Contains("ref=team:Club.MainTeam", _game.Requests[^1], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_cup_teams_squad_is_read_with_the_fixture_list_sized_as_when_it_was_listed()
     {
@@ -123,6 +137,8 @@ public class TeamsBridgeClientTests
 
         public bool GoalsPending { get; set; }
 
+        public bool NamelessPlayer { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
@@ -134,7 +150,11 @@ public class TeamsBridgeClientTests
 
             string body;
 
-            if (GoalsPending && path.Contains("list=Club.MainTeam.Division.TeamList[1].Players", StringComparison.Ordinal))
+            if (NamelessPlayer && path.Contains("list=Club.MainTeam.Division.TeamList[1].Players", StringComparison.Ordinal))
+            {
+                body = "{\"count\":1,\"items\":[{\"values\":{\"UniqueId\":7},\"pending\":[\"Name\"]}]}";
+            }
+            else if (GoalsPending && path.Contains("list=Club.MainTeam.Division.TeamList[1].Players", StringComparison.Ordinal))
             {
                 body = "{\"count\":1,\"items\":[{\"values\":{\"UniqueId\":7,\"Name\":\"Lateral\",\"PositionCombined\":4,\"ExpectedGoals\":{\"PropertyValue\":9.0,\"Count\":20},\"Minutes\":{\"PropertyValue\":1800,\"Count\":20}},\"pending\":[\"Goals\"]}]}";
             }

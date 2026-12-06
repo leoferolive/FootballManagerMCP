@@ -17,6 +17,9 @@ internal static class StatusConstants
         "The MCPFM plugin in the game predates this API (no /write-check): update/rebuild the plugin (>= 0.14.0), "
         + "close and reopen the game. Nothing was written.";
 
+    /// <summary>The Continue button's own state, as a plugin query (without its timeoutMs).</summary>
+    public static readonly string ContinueQuery = $"/get?root={ContinueRoot}&props={ContinueState}";
+
     public const string GameDate = "CurrentGameDate";
     public const string ContinueRoot = "continue";
     public const string ContinueState = "State";
