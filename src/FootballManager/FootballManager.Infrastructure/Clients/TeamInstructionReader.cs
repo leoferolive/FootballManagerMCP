@@ -28,7 +28,7 @@ internal sealed class TeamInstructionReader(GameBridge bridge, GameVocabulary vo
         var chosen = entries.ToDictionary(entry => entry, entry => held.ElementAtOrDefault(entry.TeamInstructionId!.Value)?.Values.TeamInstruction);
 
         // A tactic can hold an option the screen lists under another name (a style's reset sets CrossingStyleNone where
-        // the screen offers CrossingNone): those go by the game's property name.
+        // the screen offers CrossingNone): those go by the game's property name, then by the key the screen offers.
         var unlisted = chosen.Values.OfType<ulong>().Where(id => !entries.Any(entry => entry.Options.Any(option => option.Id == id))).ToList();
         var names = await bridge.GetNamesAsync(unlisted, cancellationToken);
 
@@ -36,7 +36,7 @@ internal sealed class TeamInstructionReader(GameBridge bridge, GameVocabulary vo
         {
             var instruction = entry.Adapt<TeamInstructionOptions>();
             var id = chosen[entry];
-            instruction.Current = OptionKey(entry, id) ?? (id is { } value ? names.GetValueOrDefault(Format(value)) ?? Format(value) : null);
+            instruction.Current = OptionKey(entry, id) ?? (id is { } value ? Unlisted(entry, value, names) : null);
             return instruction;
         }).ToList();
     }
@@ -45,6 +45,26 @@ internal sealed class TeamInstructionReader(GameBridge bridge, GameVocabulary vo
     public static string? OptionKey(BridgeTeamInstructionDto entry, ulong? id)
     {
         return id is null ? null : entry.Options.FirstOrDefault(option => option.Id == id)?.Option;
+    }
+
+    private static string? Unlisted(BridgeTeamInstructionDto entry, ulong id, Dictionary<string, string?> names)
+    {
+        return names.GetValueOrDefault(Format(id)) is { } name ? Listed(entry, name) : Format(id);
+    }
+
+    /// <summary>
+    /// The key tactic edits take for a property name the tactic holds but the screen doesn't list: the screen's own
+    /// "none" option when the name is a "...None" one (the game's reset), else the name itself. A "...None" name with
+    /// no "none" option on the screen means no instruction (null).
+    /// </summary>
+    public static string? Listed(BridgeTeamInstructionDto entry, string? name)
+    {
+        if (name is null || !name.EndsWith("None", StringComparison.Ordinal))
+        {
+            return name;
+        }
+
+        return entry.Options.FirstOrDefault(option => option.Option?.EndsWith("None", StringComparison.Ordinal) == true)?.Option;
     }
 
     private static string Format(ulong value)
