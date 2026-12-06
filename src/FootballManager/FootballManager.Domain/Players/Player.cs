@@ -48,6 +48,9 @@ public class Player
     /// <summary>True when the game hadn't sent (or rejected) some of the contract's values: a missing one is unknown, not zero.</summary>
     public bool ContractIncomplete { get; set; }
 
+    /// <summary>True when the wage the club pays (not the whole contract's) is pending or was rejected: then "no wage" can't be read as N/D.</summary>
+    public bool ClubWageUnanswered { get; set; }
+
     public List<PlayerAttribute> Attributes { get; set; } = [];
 
     /// <summary>Only filled when asked for.</summary>

@@ -23,7 +23,9 @@ public class SquadCostBenefit
         "valueGap = performancePercentileInSquad - wagePercentileInSquad: both are ranks, so positive = he ranks higher on the " +
         "pitch than on the wage scale; indicative only. wageVsSquadMedian = raw wage / the squad's median " +
         "raw wage (1 = typical). Wages are ranks and ratios, so the unit of the raw money cancels and they hold only " +
-        "within this squad in this save. The cost is the wage the club pays (a loaned-in player's may be only this club's share); where the game gives none (N/D) and the whole contract's wage is known, that is used instead and the player has wageBasis fullContract (it counts in the ranks and median all the same, so read those players with care). Goalkeepers peak later than the " +
+        "within this squad in this save. The cost is the wage the club pays (a loaned-in player's may be only this club's share); " +
+        "where the game gives none (N/D) and the whole contract's wage is known, that is used instead and the player has " +
+        "wageBasis fullContract (it counts in the ranks and median all the same, so read those players with care). Goalkeepers peak later than the " +
         "ageStage table says. Contract months are whole months from the game's date to the end date; expiringSoon is 6 or fewer.";
 
     public required string Competition { get; set; }

@@ -15,7 +15,7 @@ public static class FinancesTools
                  "for the other (purchased), the club's overall balance and the transfer fees paid last year. Each value is " +
                  "{ amount, display }: amount is the raw number the game keeps and display is the game's own text in the " +
                  "user's currency and period (e.g. '18m R$ p/m', where m is a thousand), which the game has only for " +
-                 "wageBudget.remaining; the others have amount only. amount IS IN POUNDS STERLING (wages per week; verified live against the game's display, rawUnit): " +
+                 "wageBudget.remaining; the others have amount only. amount is in pounds sterling (wages per week verified live against the game's display; the other figures are assumed to be in pounds too, not verified; see rawUnit): " +
                  "NOT the user's currency or period (in a R$ save the display is about 27 times the raw wage: exchange rate times 4.33 weeks per month; the factor depends on the save's currency). " +
                  "Never show an amount as money in the user's currency, never compare it with a figure in another unit, and " +
                  "use display whenever there is one; convert a raw amount only with care, saying it is the game's raw figure in pounds. A value the game didn't answer is left out of the JSON (with a warning), never a zero: in particular transferBudget.remaining " +

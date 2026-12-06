@@ -165,8 +165,9 @@ propostas outros clubes têm pelo jogador). Custa uns 0,3 KB por jogador. Ainda 
 issue #114.
 
 - **Dinheiro.** `amount` segue a convenção de `get_finances` (`amount` cru, `display` na moeda do usuário). São libras
-  esterlinas (por semana, no salário; em fees e saldo, libras), conferido ao vivo contra o `display` do jogo: num save em R$
-  o `display` é cerca de 27 vezes o `amount` (câmbio para R$ vezes 4,33 semanas por mês; o fator depende da moeda do save).
+  esterlinas por semana no salário, conferido ao vivo contra o `display` do jogo (38 pares cru/texto): num save em R$ o
+  `display` é cerca de 27 vezes o `amount` (câmbio para R$ vezes 4,33 semanas por mês; o fator depende da moeda do save).
+  Só os salários foram conferidos: fees, preço pedido, saldo e orçamentos presumem-se na mesma unidade (libras), sem conferência.
   **Não é a moeda do usuário**: cite `display` e `value`, e converta o número cru só com cuidado. O `askingPrice` só tem `amount`. O mesmo formato de `wage` e `askingPrice` vale no `contract` de
   `get_competition_stats` (antes eram texto e número soltos); lá o `fullWage` ainda precisa de conferência ao vivo.
 - **Valores pendentes.** O jogo só envia alguns valores depois que uma tela os pede. O que não chegou fica de fora do JSON e

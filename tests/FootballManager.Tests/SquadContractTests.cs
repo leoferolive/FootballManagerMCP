@@ -129,6 +129,7 @@ public class SquadContractTests
         Assert.Null(contract.ActiveTransferOffersCount);
         Assert.Equal("2028-07-07", contract.EndDate);
         Assert.True(squad.Players[0].ContractIncomplete);
+        Assert.True(squad.Players[0].ClubWageUnanswered);
     }
 
     [Fact]

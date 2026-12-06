@@ -28,7 +28,7 @@ public class PlayerContractResponse
     /// <summary>The game's estimate of his value.</summary>
     public string? Value { get; set; }
 
-    /// <summary>His club's asking price, when it has set one: only amount, the raw number (pounds sterling, not the user's currency).</summary>
+    /// <summary>His club's asking price, when it has set one: only amount, the raw number (pounds sterling, inferred, not verified; not the user's currency).</summary>
     public MoneyResponse? AskingPrice { get; set; }
 
     /// <summary>Only in get_squad: whether a new contract can be offered (a renewal).</summary>

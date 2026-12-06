@@ -75,8 +75,8 @@ public static class SquadTools
                      "the user's currency (quote this); amount is the game's raw number, in pounds sterling " +
                      "(wages per week; verified live), NOT the user's currency: never present it as such, and " +
                      "wage is what the user's club pays (only its share for a loaned-in player; absent, not zero, when the game says N/D) and fullWage " +
-                     "is the whole contract's wage ({amount, display}, same unit), so a loanee's fullWage is above his wage; " +
-                     "askingPrice has no display, so say it's in the game's internal unit. Use it for 'who's out of " +
+                     "is the whole contract's wage ({amount, display}, same unit), so a loanee's fullWage is normally above his wage; " +
+                     "askingPrice has no display and its unit is inferred (pounds sterling), so say so. Use it for 'who's out of " +
                      "contract soon?', 'what does he earn?', 'who's listed?' or 'did anyone get an offer?' (the offers' " +
                      "details aren't readable yet). A value the game hadn't sent is left out, and the answer's warnings " +
                      "name the players it happened to: a missing value is then unknown, not zero. About 0.3 KB more " +

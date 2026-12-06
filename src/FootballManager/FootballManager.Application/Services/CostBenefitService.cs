@@ -119,12 +119,20 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
         RankPerformance(built);
 
         var fallback = built.Where(p => p.WageBasis == WageBases.FullContract && wanted.Contains(p.PlayerId)).Select(p => p.Name).ToList();
+        var outside = built.Count(p => p.WageBasis == WageBases.FullContract && !wanted.Contains(p.PlayerId));
 
         if (fallback.Count > 0)
         {
             report.Warnings.Add(
                 $"The game gave no wage the club pays (N/D) for {string.Join(", ", fallback)}: their cost is the whole contract's wage " +
-                "(wageBasis fullContract), which may differ from what the club pays and counts in the squad's ranks and median all the same.");
+                "(wageBasis fullContract), which may differ from what the club pays and counts in the squad's ranks and median all the same." +
+                (outside > 0 ? $" {outside} more player(s) outside the ones asked for are in the same case and shift those ranks too." : ""));
+        }
+        else if (outside > 0)
+        {
+            report.Warnings.Add(
+                $"{outside} player(s) outside the ones asked for have no wage the club pays (N/D) and count with the whole contract's " +
+                "wage in the squad's ranks and median.");
         }
 
         report.Players = built.Where(p => wanted.Contains(p.PlayerId)).ToList();
@@ -237,18 +245,19 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
         }
     }
 
-    // A wage counts as known when the game sent a raw amount above zero and the contract wasn't half-sent: what the club pays,
-    // else (the game says "N/D") the whole contract's wage, flagged as such.
+    // A wage counts as known when the game sent a raw amount above zero: what the club pays, else (the game says "N/D") the
+    // whole contract's wage, flagged as such. The fallback is only safe when the club's wage was answered: if it is pending or
+    // rejected, a missing wage is unknown, not N/D. Other half-sent values of the contract don't matter for the cost.
     private static (MoneyValue Wage, string Basis)? CostWage(Player player)
     {
-        if (player.ContractIncomplete)
-        {
-            return null;
-        }
-
         if (player.Contract?.Wage is { Amount: > 0 } paid)
         {
             return (paid, WageBases.Club);
+        }
+
+        if (player.ClubWageUnanswered)
+        {
+            return null;
         }
 
         return player.Contract?.FullWage is { Amount: > 0 } full ? (full, WageBases.FullContract) : null;
