@@ -104,6 +104,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | | `set_training` | Altera o foco adicional e a intensidade dos jogadores (ou os coloca em descanso), e as sessões do cronograma |
 | Banco de dados | `search_database` | A caixa de busca do jogo: qualquer jogador, membro da comissão técnica, clube, competição ou país do mundo |
 | Caixa de entrada | `get_inbox` | As suas mensagens, das mais novas para as mais antigas, com as matérias de imprensa encaminhadas se pedir |
+| Finanças | `get_finances` | Só leitura: orçamentos de transferências e salarial, gasto e comprometido em salários e saldo do clube. Cada valor traz `amount` (número cru do jogo) e, quando o jogo tem, `display` (o texto dele, na sua moeda e período). **A unidade do `amount` não está confirmada** (hipótese: libras, salários por semana): veja `rawUnit`. O que o jogo não responde é omitido, com aviso; com `canViewBudgets` falso os orçamentos vêm `{}` |
 
 Nomes e rótulos vêm no idioma de exibição do jogo (confirmado com o jogo em Português de Portugal). Configurações e
 funções também vêm com as chaves em inglês do jogo (`CentreForward`, `MuchHigherTempo`), que é o que o `set_tactic`

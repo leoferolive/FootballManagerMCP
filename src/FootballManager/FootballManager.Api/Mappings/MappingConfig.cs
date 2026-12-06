@@ -3,6 +3,7 @@ using FootballManager.Api.Responses.Competitions;
 using FootballManager.Api.Requests.Tactics.Editing;
 using FootballManager.Api.Requests.Training;
 using FootballManager.Api.Responses.Database;
+using FootballManager.Api.Responses.Finances;
 using FootballManager.Api.Responses.Matches;
 using FootballManager.Api.Responses.Messages;
 using FootballManager.Api.Responses.Percentiles;
@@ -16,6 +17,7 @@ using FootballManager.Api.Responses.Tactics.Effectiveness;
 using FootballManager.Api.Responses.Training;
 using FootballManager.Domain.Competitions;
 using FootballManager.Domain.Database;
+using FootballManager.Domain.Finances;
 using FootballManager.Domain.Matches;
 using FootballManager.Domain.Percentiles;
 using FootballManager.Domain.Messages;
@@ -83,6 +85,7 @@ public class MappingConfig
         RegisterTraining(config);
         RegisterCompetitions(config);
         RegisterStatus(config);
+        RegisterFinances(config);
 
         config.NewConfig<DatabaseSearch, DatabaseSearchResponse>()
             .Map(dest => dest.Count, src => src.Results.Count);
@@ -134,6 +137,13 @@ public class MappingConfig
             .Map(dest => dest.Stats, src => src.Stats.ToDictionary(
                 stat => stat.Stat.ToString(),
                 stat => stat.Adapt<CompetitionStatValueResponse>()));
+    }
+
+    // The raw numbers' unit isn't confirmed: the response says so next to them.
+    private static void RegisterFinances(TypeAdapterConfig config)
+    {
+        config.NewConfig<ClubFinances, ClubFinancesResponse>()
+            .Map(dest => dest.RawUnit, src => ClubFinances.RawUnit);
     }
 
     // A message's flags are left out when false, except whether it's been read.

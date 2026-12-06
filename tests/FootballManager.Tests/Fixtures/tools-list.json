@@ -98,6 +98,17 @@
     "hasOutputSchema": false
   },
   {
+    "name": "get_finances",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Club finances"
+    },
+    "properties": {},
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_game_status",
     "annotations": {
       "openWorldHint": false,
