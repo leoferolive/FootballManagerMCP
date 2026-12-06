@@ -35,6 +35,8 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
     /// <summary>A contract with this many months left or fewer counts as expiring.</summary>
     public const int ExpiringMonths = 6;
 
+    private const string NotInClubsPrefix = "Not in the clubs of ";
+
     /// <summary>Under this many known wages in the squad, a wage's rank isn't given.</summary>
     public const int MinWages = 5;
 
@@ -88,7 +90,18 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
 
         var last = percentiles.Value;
         var ranked = last.Players.ToDictionary(p => p.PlayerId);
-        warnings.AddRange(last.Warnings.Where(w => !warnings.Contains(w)));
+        // The percentile read warns about every squad player it couldn't place (loaned out, say): only those asked for are said.
+        warnings.AddRange(last.Warnings.Where(w => !w.StartsWith(NotInClubsPrefix, StringComparison.Ordinal) && !warnings.Contains(w)));
+        var wanted = chosen.Select(p => p.Id).ToHashSet();
+        var missing = last.NotFound.Where(wanted.Contains).ToList();
+
+        if (missing.Count > 0)
+        {
+            warnings.Add(
+                $"{NotInClubsPrefix}{last.Competition}: {string.Join(", ", missing)}. They have no performance score, " +
+                "rank or gap (loaned out or in another competition, say).");
+        }
+
         var report = new SquadCostBenefit { Competition = "", MinMinutes = 0 };
 
         report.Competition = last.Competition;
@@ -103,7 +116,6 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
 
         var built = all.Select(player => Build(player, ranked.GetValueOrDefault(player.Id), median, wageValues, today)).ToList();
         RankPerformance(built);
-        var wanted = chosen.Select(p => p.Id).ToHashSet();
         report.Players = built.Where(p => wanted.Contains(p.PlayerId)).ToList();
 
         if (median is null)

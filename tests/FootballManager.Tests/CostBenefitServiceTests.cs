@@ -285,6 +285,35 @@ public class CostBenefitServiceTests
     }
 
     [Fact]
+    public async Task Not_in_clubs_warning_names_only_the_players_asked_for_and_pool_warnings_stay()
+    {
+        var players = Enumerable.Range(1, 6).Select(i => Squad(i, $"P{i}", 25, 100 + i, null)).ToList();
+        var squad = Substitute.For<ISquadService>();
+        squad.GetSquadAsync(default, default, default, default, default, default, default, default)
+            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Ituano", Players = players }));
+        var percentiles = Substitute.For<IPercentilesService>();
+        percentiles.GetPercentilesForManyAsync(default!, default).ReturnsForAnyArgs(_ =>
+        {
+            var report = new PercentileReport { Competition = "Serie B", Date = "2027-01-15", MinMinutes = 900 };
+            report.Players.AddRange(players.Where(p => p.Id <= 4).Select(p => Ranked(p.Id, p.Id * 10)));
+            report.NotFound.AddRange([5, 6]);
+            report.Warnings.Add("17 of 20 clubs read");
+            report.Warnings.Add("Not in the clubs of Serie B: 5, 6. Peers come from the clubs of one competition.");
+            return Result.Ok(report);
+        });
+        var service = new CostBenefitService(squad, percentiles);
+
+        var one = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery([1]))).Value;
+        Assert.DoesNotContain(one.Warnings, w => w.Contains("Not in the clubs"));
+        Assert.Contains(one.Warnings, w => w.Contains("17 of 20"));
+
+        var loaned = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery([1, 5]))).Value;
+        var warning = Assert.Single(loaned.Warnings, w => w.Contains("Not in the clubs"));
+        Assert.Contains("5", warning);
+        Assert.DoesNotContain("6", warning.Replace("Serie B", ""));
+    }
+
+    [Fact]
     public async Task The_best_paid_player_with_the_best_score_has_a_non_negative_gap()
     {
         // Scores bunch near 50 but the star's is the highest of the five: ranked as a score, not set against a 0-100 wage rank.
