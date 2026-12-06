@@ -5,6 +5,7 @@ using FootballManager.Api.ExceptionHandler;
 using FootballManager.Api.Extensions;
 using FootballManager.Api.Mappings;
 using FootballManager.Api.PlanTokens;
+using FootballManager.Api.Responses.Common;
 using FootballManager.Application;
 using FootballManager.Application.Status;
 using FootballManager.Infrastructure;
@@ -41,6 +42,7 @@ builder.Services.AddControllers(options => options.Conventions.Add(new ProblemRe
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        options.JsonSerializerOptions.Converters.Add(new RatingResponseConverter());
     });
 
 // TypedResults serialise with the HTTP JSON options, not the MVC ones above. Unrequested fields (attributes, hidden
@@ -48,6 +50,7 @@ builder.Services.AddControllers(options => options.Conventions.Add(new ProblemRe
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    options.SerializerOptions.Converters.Add(new RatingResponseConverter());
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
 });
 
@@ -127,6 +130,9 @@ app.Use((context, next) =>
 app.UseSerilogRequestLogging();
 
 app.UseExceptionHandler();
+
+// numericRatings=true writes ratings and attributes as numbers and ranges instead of the game's text.
+app.UseMiddleware<NumericRatingsQuery>();
 
 // Writes come only from the MCP server (see the middleware); the Host filter (AllowedHosts) comes before this one.
 app.UseMiddleware<RequireMcpClientForWrites>();

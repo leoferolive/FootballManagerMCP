@@ -46,7 +46,7 @@ public static class ScoutingTools
                  "foot's strength, 1-20, left out when the game doesn't tell), the scouts' best position and role in and out of possession (the game's English " +
                  "role keys, as get_role_fit and set_tactic use them), grade (0 'needs watching' to 12 'priority', " +
                  "with the game's label) and verdict, current and potential ability stars (0-20 scale, 20 = five " +
-                 "stars, relative to the user's squad; a range like '17-20' while knowledge is partial), knowledge " +
+                 "stars, relative to the user's squad; a {min, max} range while knowledge is partial), knowledge " +
                  "level (out of 5), estimated value and wage, strongest and weakest areas, whether he's " +
                  "shortlisted or being scouted, and the statuses the game shows for him (its status icons), each with " +
                  "the game's English key, label and details: FutureTransfer (a transfer agreed, with the club and " +
@@ -73,7 +73,7 @@ public static class ScoutingTools
                      "have found and are still assessing) or 'nearMiss' (players that narrowly missed its criteria).")]
         string pool = "recommended",
         [Description("Include each player's visible attributes (1-20), grouped as technical, mental, physical and " +
-                     "goalkeeping; a range like '11-14' means scouting is incomplete. About 1.5 KB more per player.")]
+                     "goalkeeping; a {min, max} range means scouting is incomplete. About 1.5 KB more per player.")]
         bool includeAttributes = false,
         [Description("Include hidden data: personality attributes (professionalism, ambition, loyalty, pressure, " +
                      "temperament, ...) and current/potential ability. FM keeps these hidden on purpose and seeing them " +

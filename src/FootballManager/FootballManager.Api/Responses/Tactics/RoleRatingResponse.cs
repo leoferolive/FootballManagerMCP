@@ -1,3 +1,5 @@
+using FootballManager.Api.Responses.Common;
+
 namespace FootballManager.Api.Responses.Tactics;
 
 public class RoleRatingResponse
@@ -7,5 +9,5 @@ public class RoleRatingResponse
 
     public required string Role { get; set; }
     public string? ShortName { get; set; }
-    public string? Rating { get; set; }
+    public RatingResponse? Rating { get; set; }
 }

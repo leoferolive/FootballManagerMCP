@@ -1,3 +1,4 @@
+using FootballManager.Api.Responses.Common;
 using FootballManager.Api.Responses.Players;
 
 namespace FootballManager.Api.Responses.Scouting;
@@ -27,8 +28,8 @@ public class ScoutedPlayerResponse
     public string? Recommendation { get; set; }
 
     /// <summary>The scouts' stars on the game's 0-20 scale: "16", or "14-16" while knowledge is partial.</summary>
-    public string? AbilityStars { get; set; }
-    public string? PotentialStars { get; set; }
+    public RatingResponse? AbilityStars { get; set; }
+    public RatingResponse? PotentialStars { get; set; }
 
     /// <summary>"5/5", with the game's name for it.</summary>
     public string? KnowledgeLevel { get; set; }
@@ -48,7 +49,7 @@ public class ScoutedPlayerResponse
     public List<PlayerStatusResponse>? Statuses { get; set; }
 
     /// <summary>Category ("technical", "mental", ...) to attribute name to value: "12", "11-14" or null if masked.</summary>
-    public Dictionary<string, Dictionary<string, string?>>? Attributes { get; set; }
+    public Dictionary<string, Dictionary<string, RatingResponse?>>? Attributes { get; set; }
 
     /// <summary>
     /// This season's numbers, only when statGroups, minMinutes or sortBy was given: "usage" (appearances, minutes,
