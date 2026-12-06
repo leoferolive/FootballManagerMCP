@@ -154,4 +154,47 @@ public class WriteRulesTests
     {
         Assert.NotNull(WriteRules.DateChange("2028-07-11", null));
     }
+
+    // The check repeated at the moment of the write (the plugin's WriteLatch.Verify): a Continue clicked between the
+    // guard and the write.
+    [Fact]
+    public void Revalidate_lets_the_write_through_while_nothing_changed()
+    {
+        Assert.Null(WriteRules.Revalidate("Tactics", false, "2028-07-11", "2028-07-11"));
+    }
+
+    [Theory]
+    [InlineData("Processing")]
+    [InlineData("Saving")]
+    [InlineData("MatchLoading")]
+    [InlineData(null)]
+    public void Revalidate_stops_the_write_when_the_continue_state_left_the_allow_list(string? state)
+    {
+        var reason = WriteRules.Revalidate(state, false, "2028-07-11", "2028-07-11");
+
+        Assert.NotNull(reason);
+        Assert.Contains("nothing was written", reason);
+    }
+
+    [Fact]
+    public void Revalidate_stops_the_write_when_a_match_started()
+    {
+        Assert.Contains("match", WriteRules.Revalidate("Tactics", true, "2028-07-11", "2028-07-11"));
+        Assert.NotNull(WriteRules.Revalidate("Tactics", null, "2028-07-11", "2028-07-11"));
+    }
+
+    [Fact]
+    public void Revalidate_stops_the_write_when_the_date_moved_or_is_unknown()
+    {
+        var moved = WriteRules.Revalidate("CanContinue", false, "2028-07-11", "2028-07-12");
+
+        Assert.Contains("2028-07-12", moved);
+        Assert.NotNull(WriteRules.Revalidate("CanContinue", false, "2028-07-11", null));
+    }
+
+    [Fact]
+    public void Revalidate_checks_the_state_before_the_date()
+    {
+        Assert.Contains("Processing", WriteRules.Revalidate("Processing", false, "2028-07-11", "2028-07-12"));
+    }
 }

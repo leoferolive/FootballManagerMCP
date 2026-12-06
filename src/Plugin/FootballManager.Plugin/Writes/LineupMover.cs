@@ -32,7 +32,7 @@ internal static class LineupMover
 
     /// <summary>Moves lineup position <paramref name="index"/> to the spot <paramref name="to"/> (a position mask), or
     /// swaps it with lineup position <paramref name="with"/>. Only describes what it would send unless told to send.</summary>
-    public static async Task<string> MoveAsync(int index, uint? to, int? with, bool inPossession, bool send, TimeSpan timeout)
+    public static async Task<string> MoveAsync(int index, uint? to, int? with, bool inPossession, bool send, TimeSpan timeout, WriteLatch latch)
     {
         if (index is < 0 or >= LineupSize || with is < 0 or >= LineupSize)
         {
@@ -85,6 +85,7 @@ internal static class LineupMover
 
             if (send)
             {
+                latch.Verify();
                 Subsystems.Get<GameInteropSubsystem>().SendEvent((uint)Event, tacticRecord, data);
             }
 

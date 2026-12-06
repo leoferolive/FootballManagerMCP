@@ -23,11 +23,11 @@ internal static class NativeEventSender
 
     public static async Task<string> SendAsync(
         DataQuery query, string eventText, IReadOnlyDictionary<string, ValueSource> given, string? dataJson, bool useTemplate,
-        bool send, TimeSpan? hold, TimeSpan timeout)
+        bool send, TimeSpan? hold, TimeSpan timeout, WriteLatch latch)
     {
         if (hold is null)
         {
-            return Json.Serialize(await SendOnceAsync(query, eventText, given, dataJson, useTemplate, send, null, timeout));
+            return Json.Serialize(await SendOnceAsync(query, eventText, given, dataJson, useTemplate, send, null, timeout, latch));
         }
 
         var (_, contexts) = await DataQueries.ResolveSourceAsync(query, timeout);
@@ -45,7 +45,7 @@ internal static class NativeEventSender
             var before = await MainThreadDispatcher.RunAsync(watch.Snapshot);
             var bound = watch.PathBindings[0].CapturedValue
                         ?? throw new InvalidOperationException($"The game didn't send '{query.BasePath}' in time.");
-            var answer = await SendOnceAsync(query, eventText, given, dataJson, useTemplate, send, bound, timeout);
+            var answer = await SendOnceAsync(query, eventText, given, dataJson, useTemplate, send, bound, timeout, latch);
 
             await Task.Delay(hold.Value);
 
@@ -67,7 +67,7 @@ internal static class NativeEventSender
     // The target is the bound record when one is given (it is the query's base), else the base read afresh.
     private static async Task<Dictionary<string, object?>> SendOnceAsync(
         DataQuery query, string eventText, IReadOnlyDictionary<string, ValueSource> given, string? dataJson, bool useTemplate,
-        bool send, TypedValue? bound, TimeSpan timeout)
+        bool send, TypedValue? bound, TimeSpan timeout, WriteLatch latch)
     {
         var eventId = ParseEvent(eventText);
         var name = InteropRecorder.EventName(eventId);
@@ -152,6 +152,7 @@ internal static class NativeEventSender
 
             if (send)
             {
+                latch.Verify();
                 Subsystems.Get<GameInteropSubsystem>().SendEvent(eventId, target, data);
             }
 

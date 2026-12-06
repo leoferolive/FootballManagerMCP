@@ -29,7 +29,7 @@ internal static class EventSender
     public static IReadOnlyCollection<string> Types => Fields.Keys;
 
     public static async Task<string> SendAsync(
-        DataQuery query, string type, IReadOnlyDictionary<string, ValueSource> given, bool useTemplate, bool send, TimeSpan timeout)
+        DataQuery query, string type, IReadOnlyDictionary<string, ValueSource> given, bool useTemplate, bool send, TimeSpan timeout, WriteLatch latch)
     {
         if (!Fields.TryGetValue(type, out var fields))
         {
@@ -118,6 +118,7 @@ internal static class EventSender
 
             if (send)
             {
+                latch.Verify();
                 Subsystems.Get<EventSubsystem>().SendEvent(evt);
             }
 

@@ -252,8 +252,8 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         var value = NullIfEmpty(query["value"]) ?? throw new ArgumentException("Give the value: value=5, value=@Path or value=@List[Field=value].");
         var timeout = AnswerTimeout(query);
 
-        await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout, NullIfEmpty(query["expectDate"]));
-        return await PropertyWriter.SetAsync(GetQuery(query), path, ValueSource.Parse(path, value), timeout);
+        await using var latch = await WriteGuard.AcquireAsync(query["confirm"] == "true", timeout, NullIfEmpty(query["expectDate"]));
+        return await PropertyWriter.SetAsync(GetQuery(query), path, ValueSource.Parse(path, value), timeout, latch);
     }
 
     private static async Task<string> SendEventAsync(NameValueCollection query)
@@ -263,12 +263,8 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         var fields = Fields(query);
         var send = query["dryRun"] != "true";
 
-        if (send)
-        {
-            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout, NullIfEmpty(query["expectDate"]));
-        }
-
-        return await EventSender.SendAsync(GetQuery(query), type, fields, query["template"] != "none", send, timeout);
+        await using var latch = await AcquireIfSendingAsync(query, send, timeout);
+        return await EventSender.SendAsync(GetQuery(query), type, fields, query["template"] != "none", send, timeout, latch);
     }
 
     private static async Task<string> SendNativeEventAsync(NameValueCollection query)
@@ -278,17 +274,14 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         var fields = Fields(query);
         var send = query["dryRun"] != "true";
 
-        if (send)
-        {
-            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout, NullIfEmpty(query["expectDate"]));
-        }
+        await using var latch = await AcquireIfSendingAsync(query, send, timeout);
 
         var hold = ParseOptionalInt(query["hold"]) is { } milliseconds
             ? TimeSpan.FromMilliseconds(Math.Clamp(milliseconds, 0, (int)MaxAnswerTimeout.TotalMilliseconds))
             : (TimeSpan?)null;
 
         return await NativeEventSender.SendAsync(
-            GetQuery(query), name, fields, NullIfEmpty(query["data"]), query["template"] != "none", send, hold, timeout);
+            GetQuery(query), name, fields, NullIfEmpty(query["data"]), query["template"] != "none", send, hold, timeout, latch);
     }
 
     private static async Task<string> MoveAsync(NameValueCollection query)
@@ -301,12 +294,8 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         var send = query["dryRun"] != "true";
         var timeout = AnswerTimeout(query);
 
-        if (send)
-        {
-            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout, NullIfEmpty(query["expectDate"]));
-        }
-
-        return await LineupMover.MoveAsync(index, to, ParseOptionalInt(query["with"]), inPossession, send, timeout);
+        await using var latch = await AcquireIfSendingAsync(query, send, timeout);
+        return await LineupMover.MoveAsync(index, to, ParseOptionalInt(query["with"]), inPossession, send, timeout, latch);
     }
 
     private static async Task<string> PickAsync(NameValueCollection query)
@@ -316,12 +305,17 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         var send = query["dryRun"] != "true";
         var timeout = AnswerTimeout(query);
 
-        if (send)
-        {
-            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout, NullIfEmpty(query["expectDate"]));
-        }
+        await using var latch = await AcquireIfSendingAsync(query, send, timeout);
+        return await LineupPicker.PickAsync(index, player, send, timeout, latch);
+    }
 
-        return await LineupPicker.PickAsync(index, player, send, timeout);
+    // The write guard for a route that may only be built (dryRun=true), which writes nothing and so isn't guarded.
+    // The latch keeps the guard's bindings bound until the route is done; the writer verifies it right before it writes.
+    private static async Task<WriteLatch> AcquireIfSendingAsync(NameValueCollection query, bool send, TimeSpan timeout)
+    {
+        return send
+            ? await WriteGuard.AcquireAsync(query["confirm"] == "true", timeout, NullIfEmpty(query["expectDate"]))
+            : WriteLatch.None;
     }
 
     // Loading and quitting change what the game runs, so they need confirm=true unless only built (dryRun=true).

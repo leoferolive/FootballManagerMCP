@@ -30,7 +30,7 @@ internal static class LineupPicker
 
     /// <summary>Puts the player with database index <paramref name="player"/> in lineup position
     /// <paramref name="index"/>. Only describes what it would send unless told to send.</summary>
-    public static async Task<string> PickAsync(int index, int player, bool send, TimeSpan timeout)
+    public static async Task<string> PickAsync(int index, int player, bool send, TimeSpan timeout, WriteLatch latch)
     {
         if (index is < 0 or >= LineupSize)
         {
@@ -83,6 +83,7 @@ internal static class LineupPicker
 
             if (send)
             {
+                latch.Verify();
                 Subsystems.Get<GameInteropSubsystem>().SendEvent((uint)Event, tacticRecord, data);
             }
 
