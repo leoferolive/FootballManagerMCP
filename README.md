@@ -89,6 +89,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | | `get_match` | Uma partida em detalhe: os números dos dois times, gols, cartões vermelhos, disputas de pênaltis, substituições, a posição, função e estatísticas de cada jogador, e a análise pós-jogo do jogo |
 | Adversários | `get_team` | Um relatório de observação de qualquer time: campanha, estilo em casa e fora, formações e titulares habituais, elenco |
 | Comparação | `get_player_percentiles` | Percentis de jogadores (1 a 10) contra os pares da mesma posição nos clubes de uma competição, com mediana, `n` e métricas compostas |
+| | `get_squad_cost_benefit` | Só leitura: o desempenho (média dos percentis) de cada jogador do **seu elenco** ao lado de salário, fim de contrato e idade, com razões de custo relativas ao elenco. Veja a seção abaixo |
 | Observação | `get_scouting` | A sua estrutura de recrutamento: olheiros, focos, orçamento |
 | | `get_scouted_players` | Jogadores de uma lista de observação (recomendações, lista de observação/shortlist, um foco, a busca de jogadores) |
 | | `run_player_search` | Faz a busca de jogadores do jogo com filtros (idade, posições, nota, filtros rápidos, interesse) |
@@ -217,6 +218,28 @@ grupos) e têm `minMinutes` de temporada (0 a 5000, padrão 900). Vale a liga in
   de outra liga volta em `notFound`. Percentis de ligas diferentes não são intercambiáveis. No início da temporada poucos
   jogadores chegam a 900 minutos: se o corte passa da metade do maior número de minutos de alguém, a resposta avisa em
   `warnings` e vale baixar `minMinutes`.
+
+**Custo-benefício do elenco (`get_squad_cost_benefit`).** Cruza o desempenho de cada jogador **do seu elenco** com o que ele
+custa. Não dá nota única nem recomendação de compra ou venda: mostra as entradas e as razões, e a decisão fica com você.
+`players` (ids do elenco) restringe; sem ele vale o elenco todo. `competition`, `positionGroup`, `minMinutes` e `metrics` são
+os de `get_player_percentiles` (a primeira chamada de uma data do jogo lê os clubes da competição, com o mesmo custo e cache).
+
+- **Desempenho.** `performanceScore` = média dos percentis (0 a 100) das `metricsUsed` estatísticas do grupo de posição do
+  jogador, as mesmas de `get_player_percentiles`. Sem percentis (poucos minutos, fora dos clubes da competição) não há nota, e
+  `performanceNote` diz por quê.
+- **Custo.** `wage` traz `display` (o texto do jogo, na sua moeda e período: cite este) e `amount` (número cru).
+  **A unidade do `amount` não está confirmada** (hipótese: libras, salário por semana; `rawUnit`) e **não é a sua moeda**:
+  por isso o dinheiro cru só entra como razão. `wageVsSquadMedian` = salário cru / mediana do salário cru dos jogadores do
+  elenco com salário conhecido (1 = salário típico; a unidade se cancela). `performancePerWage` = `performanceScore` /
+  `wageVsSquadMedian`: pontos de percentil por salário típico do elenco. Vale **só para comparar jogadores deste elenco neste
+  save**; não é preço, não vale entre saves nem se compara com valores de transferência.
+- **Confiança do custo.** `costConfidence` é `known` só quando o jogo deu um salário acima de zero; `unknown` (amador, sem
+  contrato, contrato enviado pela metade) fica sem razões, nunca com zero. A mediana é do elenco todo mesmo com `players`.
+- **Contrato e idade.** `contractMonthsLeft` = meses inteiros da data do jogo até `contractEndDate` (0 se já passou);
+  `expiringSoon` é verdadeiro com 6 meses ou menos. `ageStage`: `young` até 21, `developing` 22-23, `peak` 24-29, `veteran`
+  30-32, `late` 33+ (uma tabela só, para todas as posições; escolha de desenho, não verdade do jogo). `value` é o texto do jogo.
+- **Ainda não.** Jogadores de outros clubes e da lista de observação (o salário deles ainda não é lido) e a "auditoria de
+  substituição" ficam para uma próxima etapa.
 
 **Respostas menores (filtros opcionais).** As respostas entram inteiras no contexto do modelo, então três ferramentas
 aceitam filtros. Todos são opcionais e, sem eles, a resposta é a de sempre. Pesos medidos num save real (Ituano, 38
@@ -354,7 +377,7 @@ O repositório também traz duas **skills** para o Claude, que conduzem o modelo
 
   | Ferramentas | Somente leitura | Destrutiva | Idempotente | Motivo |
   |---|---|---|---|---|
-  | `get_*` (15, com `get_team` e `get_player_percentiles`) e `search_database` | sim | | | Não alteram o save. `get_team` e `search_database` mexem só em estado de tela, como descrito acima |
+  | `get_*` (16, com `get_team`, `get_player_percentiles` e `get_squad_cost_benefit`) e `search_database` | sim | | | Não alteram o save. `get_team` e `search_database` mexem só em estado de tela, como descrito acima |
   | `set_tactic`, `set_training` | não | sim | sim | Sobrescrevem o slot, o XI e as sessões; repetir leva ao mesmo estado |
   | `run_player_search` | não | sim | sim | Substitui os filtros da sua busca |
   | `remove_recruitment_focus`, `end_trials` | não | sim | sim | Removem um foco; dispensam jogadores em teste |

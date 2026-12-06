@@ -1,0 +1,68 @@
+using FootballManager.Api.Responses.Common;
+using FootballManager.Domain.Players;
+
+namespace FootballManager.Api.Responses.CostBenefit;
+
+public class SquadCostBenefitResponse
+{
+    /// <summary>The competition whose clubs' players are the peers.</summary>
+    public required string Competition { get; set; }
+
+    /// <summary>The game's date (yyyy-MM-dd) the numbers were read on.</summary>
+    public string? Date { get; set; }
+
+    public int MinMinutes { get; set; }
+
+    /// <summary>The raw unit of every amount here is NOT confirmed (hypothesis: pounds sterling, wages per week), not the user's currency; cost ratios are relative within this save.</summary>
+    public required string RawUnit { get; set; }
+
+    /// <summary>How performanceScore, wageVsSquadMedian and performancePerWage are worked out.</summary>
+    public required string Method { get; set; }
+
+    /// <summary>The age bands of ageStage.</summary>
+    public required string AgeStages { get; set; }
+
+    /// <summary>The median raw wage of the squad's players with a known wage (amount only).</summary>
+    public MoneyResponse? SquadMedianWage { get; set; }
+
+    public List<PlayerCostBenefitResponse> Players { get; set; } = [];
+
+    public List<string>? Warnings { get; set; }
+}
+
+public class PlayerCostBenefitResponse
+{
+    public int PlayerId { get; set; }
+    public required string Name { get; set; }
+    public int? Age { get; set; }
+    public string? AgeStage { get; set; }
+    public PositionGroup? PositionGroup { get; set; }
+    public int Minutes { get; set; }
+
+    /// <summary>Mean percentile (0-100) over metricsUsed stats; absent when he has none.</summary>
+    public double? PerformanceScore { get; set; }
+
+    public int MetricsUsed { get; set; }
+    public string? PerformanceNote { get; set; }
+
+    /// <summary>display is the game's text (quote it); amount is the raw number, unit unconfirmed.</summary>
+    public MoneyResponse? Wage { get; set; }
+
+    /// <summary>The game's own text for his value.</summary>
+    public string? Value { get; set; }
+
+    /// <summary>"known" or "unknown": whether the game gave a wage above zero.</summary>
+    public required string CostConfidence { get; set; }
+
+    /// <summary>Raw wage / the squad's median raw wage (1 = typical); a unit-free ratio.</summary>
+    public double? WageVsSquadMedian { get; set; }
+
+    /// <summary>performanceScore / wageVsSquadMedian; relative to this squad only.</summary>
+    public double? PerformancePerWage { get; set; }
+
+    public string? ContractEndDate { get; set; }
+    public int? ContractMonthsLeft { get; set; }
+
+    /// <summary>Present (true) when the contract has 6 months or fewer left; false otherwise when the end is known.</summary>
+    public bool? ExpiringSoon { get; set; }
+}
