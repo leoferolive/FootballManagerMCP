@@ -1,6 +1,7 @@
 using System.Globalization;
 using FootballManager.Domain.Competitions;
 using FootballManager.Domain.Database;
+using FootballManager.Domain.Finances;
 using FootballManager.Domain.Matches;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
@@ -14,6 +15,7 @@ using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Competitions;
 using FootballManager.Infrastructure.Dtos.Database;
+using FootballManager.Infrastructure.Dtos.Finances;
 using FootballManager.Infrastructure.Dtos.Matches;
 using FootballManager.Infrastructure.Dtos.Messages;
 using FootballManager.Infrastructure.Dtos.Players;
@@ -87,6 +89,7 @@ public class MappingConfig
         RegisterScouting(config);
         RegisterMessages(config);
         RegisterStatus(config);
+        RegisterFinances(config);
         RegisterDatabase(config);
         RegisterTraining(config);
         RegisterCompetitions(config);
@@ -260,6 +263,30 @@ public class MappingConfig
     {
         config.NewConfig<BridgeSessionDto, SaveStatus>()
             .Map(dest => dest.Name, src => src.LoadedSave);
+    }
+
+    // The game's numbers stay raw (unit unconfirmed); only the remaining wage budget has the game's own text. A value
+    // the game didn't send is null, never a zero.
+    private static void RegisterFinances(TypeAdapterConfig config)
+    {
+        config.NewConfig<BridgeClubFinancesDto, ClubFinances>()
+            .Map(dest => dest.Balance, src => FinanceMoney.Of(src.OverallBalance, null))
+            .Map(dest => dest.LastYearTransferFeesPaid, src => FinanceMoney.Of(src.LastYearFeesPaid, null))
+            .Map(dest => dest.TransferBudget, src => new TransferBudget
+            {
+                Initial = FinanceMoney.Of(src.OriginalTransferBudget, null),
+                Purchased = FinanceMoney.Of(src.PurchasedTransferBudget, null),
+                Total = FinanceMoney.Of(src.TotalTransferBudget, null),
+                Remaining = FinanceMoney.Of(src.RemainingTransferBudget, null)
+            })
+            .Map(dest => dest.WageBudget, src => new WageBudget
+            {
+                Total = FinanceMoney.Of(src.TotalWageBudget, null),
+                Remaining = FinanceMoney.Of(src.RemainingWageBudget, src.RemainingWageBudgetText),
+                Purchased = FinanceMoney.Of(src.PurchasedWageBudget, null),
+                CurrentSpending = FinanceMoney.Of(src.CurrentWageSpending, null),
+                CommittedSpending = FinanceMoney.Of(src.CommittedWageSpending, null)
+            });
     }
 
     // Every message attaches something: a forwarded one the article it passes on, any other itself. Only a forwarded
