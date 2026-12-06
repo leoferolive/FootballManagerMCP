@@ -16,11 +16,31 @@ internal static class PropertyWriter
         var resolved = await ValueSources.ResolveAsync(source, contexts, new Dictionary<string, ValueSource> { ["value"] = value }, timeout);
         var newValue = resolved["value"];
 
-        var request = await MainThreadDispatcher.RunAcrossFramesAsync(
-            () => PropertyRequest.Start(source, [path], contexts),
-            pending => pending.IsComplete,
-            pending => pending,
-            timeout);
+        // Kept apart from the result: if polling throws, RunAcrossFramesAsync discards what finish returned.
+        PropertyRequest? started = null;
+        PropertyRequest request;
+
+        try
+        {
+            request = await MainThreadDispatcher.RunAcrossFramesAsync(
+                () => started = PropertyRequest.Start(source, [path], contexts),
+                pending => pending.IsComplete,
+                pending => pending,
+                timeout);
+        }
+        catch
+        {
+            if (started is { } orphan)
+            {
+                await MainThreadDispatcher.RunTeardownAsync(() =>
+                {
+                    orphan.Dispose();
+                    return true;
+                });
+            }
+
+            throw;
+        }
 
         object? before;
 

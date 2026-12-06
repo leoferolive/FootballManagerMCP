@@ -11,8 +11,10 @@ namespace FootballManager.Plugin.Writes;
 //
 // The check runs a few frames before the write, and the write itself prepares over more frames (resolving the source
 // and the value, opening its request). So the guard's bindings stay bound for the whole operation in a WriteLatch, and
-// the main-thread callback that mutates calls latch.Verify() right before writing: the bound values are read
-// synchronously then, so a Continue clicked inside that window is caught and nothing is written.
+// the main-thread callback that mutates calls latch.Verify() right before writing. Verify reads, synchronously, the
+// last values the game sent to those bindings (they update through the game's callbacks, a few frames after a
+// change), so the window shrinks to that update delay rather than closing: a Continue clicked in the last frames
+// before the write may still get through.
 //
 // The game answers the next fixture's IsLiveMatch with true during its match and null otherwise (not false). Without
 // a next fixture the path runs through an empty record, which the game never answers: the fixture itself, answered
@@ -77,6 +79,7 @@ internal static class WriteGuard
         }
         catch
         {
+            // DisposeAsync never throws, so the refusal below it isn't hidden.
             await latch.DisposeAsync();
             throw;
         }
@@ -117,33 +120,54 @@ internal static class WriteGuard
             return (new Check(WriteRules.Evaluate(false, null, null), false, null, null, null), null);
         }
 
-        var (reads, state, date) = await MainThreadDispatcher.RunAcrossFramesAsync(
-            StartReads,
-            reads => reads.State.PathBindings[0].Received && reads.Date.PathBindings[0].Received
-                     && (reads.Human.PathBindings[1].Received || NoFixture(reads.Human.PathBindings[0])),
-            reads =>
-            {
-                var answer = (
-                    reads,
-                    reads.State.PathBindings[0].Received ? reads.State.PathBindings[0].Value as string : null,
-                    reads.Date.PathBindings[0].Received ? reads.Date.PathBindings[0].Value as string : null);
+        // Kept apart from the result so that a failure while polling (the request expired, the main thread stalled)
+        // still disposes what was started: RunAcrossFramesAsync discards finish's result when polling throws.
+        GuardReads? started = null;
+        (GuardReads Reads, string? State, string? Date, bool? LiveMatch) read;
 
-                if (!keep)
+        try
+        {
+            read = await MainThreadDispatcher.RunAcrossFramesAsync(
+                () => started = StartReads(),
+                reads =>
+                    reads.State.PathBindings[0].Received && reads.Date.PathBindings[0].Received
+                    && (reads.Human.PathBindings[1].Received || NoFixture(reads.Human.PathBindings[0])),
+                reads =>
                 {
-                    reads.Dispose();
-                }
+                    var answer = (
+                        reads,
+                        reads.State.PathBindings[0].Received ? reads.State.PathBindings[0].Value as string : null,
+                        reads.Date.PathBindings[0].Received ? reads.Date.PathBindings[0].Value as string : null,
+                        LiveMatchOf(reads));
 
-                return answer;
-            },
-            timeout);
+                    if (!keep)
+                    {
+                        reads.Dispose();
+                    }
 
-        var liveMatch = LiveMatchOf(reads);
-        return (new Check(WriteRules.Evaluate(true, state, liveMatch), true, state, liveMatch, date), keep ? reads : null);
+                    return answer;
+                },
+                timeout);
+        }
+        catch
+        {
+            if (keep && started is { } orphan)
+            {
+                await MainThreadDispatcher.RunTeardownAsync(() =>
+                {
+                    orphan.Dispose();
+                    return true;
+                });
+            }
+
+            throw;
+        }
+
+        return (new Check(WriteRules.Evaluate(true, read.State, read.LiveMatch), true, read.State, read.LiveMatch, read.Date), keep ? read.Reads : null);
     }
 
     // The game answers true during its match and null otherwise; with no answer and no fixture it's no match.
-    // Reads the bindings' current values: main thread only (after a plain read the bindings are already disposed, but
-    // their last values stay readable).
+    // Reads the bindings' last values: main thread only.
     internal static bool? LiveMatchOf(GuardReads reads)
     {
         var live = reads.Human.PathBindings[1];
@@ -207,7 +231,9 @@ internal sealed class WriteLatch : IAsyncDisposable
     /// <summary>
     /// Call from the main-thread callback that mutates the game, right before it does: reads the bound Continue state,
     /// live-match flag and date synchronously and throws (so nothing is written) if the write would no longer be let
-    /// through, or the date is no longer the one the write began on. A binding that no longer holds an answer refuses.
+    /// through, or the date is no longer the one the write began on. They are the last values the game sent, which
+    /// trail a click by a few frames, so this narrows the window rather than closing it. A binding the game never
+    /// answered refuses.
     /// </summary>
     public void Verify()
     {
@@ -240,12 +266,22 @@ internal sealed class WriteLatch : IAsyncDisposable
 
         _disposed = true;
 
-        await MainThreadDispatcher.RunTeardownAsync(() =>
+        // Cleanup after a write that already happened (or after a refusal) must not turn into an error of its own.
+        try
         {
-            _reads.Dispose();
-            return true;
-        });
+            await MainThreadDispatcher.RunTeardownAsync(() =>
+            {
+                _reads.Dispose();
+                return true;
+            });
+        }
+        catch (Exception exception)
+        {
+            Log.LogWarning($"Couldn't release the write guard's bindings: {exception.Message}");
+        }
     }
+
+    private static readonly BepInEx.Logging.ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("MCPFM.WriteLatch");
 }
 
 internal sealed record GuardReads(PropertyRequest Human, PropertyRequest State, PropertyRequest Date) : IDisposable

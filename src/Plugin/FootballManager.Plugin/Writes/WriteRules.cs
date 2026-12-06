@@ -68,8 +68,9 @@ internal static class WriteRules
         };
     }
 
-    // The check repeated at the moment of the write, from the guard's bindings read synchronously then (a save is
-    // loaded: the write got this far). Returns why the write must stop, or null to go ahead. A Continue clicked
+    // The check repeated just before the write, from the last values the guard's bindings received (the game updates
+    // them a few frames after a change, so this narrows the window, not closes it; a save is loaded: the write got
+    // this far). Returns why the write must stop, or null to go ahead. A Continue clicked
     // between the guard and the write shows as a state off the allow-list, a live match or a date other than the one
     // the write began on; a binding with no answer fails closed like everywhere else.
     public static string? Revalidate(string? continueState, bool? liveMatch, string? expectedDate, string? currentDate)
