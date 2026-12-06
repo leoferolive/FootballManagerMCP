@@ -233,12 +233,12 @@ public class CostBenefitServiceTests
         var tiny = report.Players.Single(p => p.PlayerId == 1);
 
         Assert.Equal(10, tiny.WagePercentileInSquad);
-        Assert.Equal(50, tiny.ValueGap);
+        Assert.Equal(80, tiny.ValueGap);
         Assert.InRange(tiny.ValueGap!.Value, -100, 100);
 
         var response = report.Adapt<SquadCostBenefitResponse>().Players.Single(p => p.PlayerId == 1);
         Assert.Equal(0.001, response.WageVsSquadMedian);
-        Assert.Equal(50, response.ValueGap);
+        Assert.Equal(80, response.ValueGap);
     }
 
     [Fact]
@@ -282,6 +282,55 @@ public class CostBenefitServiceTests
             [PositionGroup.CB, PositionGroup.ST, PositionGroup.GK],
             result.Players.Take(3).Select(p => p.PositionGroup!.Value));
         Assert.All(result.Players, p => Assert.NotNull(p.WagePercentileInSquad));
+    }
+
+    [Fact]
+    public async Task The_best_paid_player_with_the_best_score_has_a_non_negative_gap()
+    {
+        // Scores bunch near 50 but the star's is the highest of the five: ranked as a score, not set against a 0-100 wage rank.
+        var players = new List<Player>
+        {
+            Squad(1, "Star", 28, 5000, null), Squad(2, "B", 25, 400, null), Squad(3, "C", 25, 300, null),
+            Squad(4, "D", 25, 200, null), Squad(5, "E", 25, 100, null)
+        };
+        var service = Service(players, Ranked(1, 58), Ranked(2, 55), Ranked(3, 50), Ranked(4, 48), Ranked(5, 45));
+
+        var report = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery())).Value;
+        var star = report.Players.Single(p => p.PlayerId == 1);
+
+        Assert.Equal(90, star.WagePercentileInSquad);
+        Assert.Equal(90, star.PerformancePercentileInSquad);
+        Assert.Equal(0, star.ValueGap);
+        Assert.Equal("position group CM", star.PerformanceRankBasis);
+    }
+
+    [Fact]
+    public async Task A_small_position_group_is_ranked_among_all_the_scored_players_and_the_basis_says_so()
+    {
+        var players = Enumerable.Range(1, 6).Select(i => Squad(i, $"P{i}", 25, 100 * i, null)).ToList();
+        var service = Service(
+            players,
+            RankedIn(1, PositionGroup.GK, 40), RankedIn(2, PositionGroup.CB, 50), RankedIn(3, PositionGroup.CB, 60),
+            RankedIn(4, PositionGroup.ST, 70), RankedIn(5, PositionGroup.ST, 80), RankedIn(6, PositionGroup.ST, 90));
+
+        var report = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery())).Value;
+
+        Assert.All(report.Players, p => Assert.Equal("all the scored players asked for", p.PerformanceRankBasis));
+        Assert.Equal(100 * 5.5 / 6, report.Players.Single(p => p.PlayerId == 6).PerformancePercentileInSquad!.Value, 6);
+    }
+
+    [Fact]
+    public async Task Fewer_than_five_scored_players_have_no_performance_rank_and_no_gap()
+    {
+        var service = Service([Squad(1, "A", 27, 100, null), Squad(2, "B", 27, 200, null)], Ranked(1, 60), Ranked(2, 50));
+
+        var report = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery())).Value;
+
+        Assert.All(report.Players, p =>
+        {
+            Assert.Null(p.PerformancePercentileInSquad);
+            Assert.Null(p.ValueGap);
+        });
     }
 
     [Fact]

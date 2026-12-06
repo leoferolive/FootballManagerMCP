@@ -131,7 +131,7 @@ public class PercentilesService(ITeamsGameClient gameClient, PeerPoolCache cache
 
         if (query.Players.Count == 0 || query.Players.Count > maxPlayers || query.Players.Any(id => id <= 0) || query.Players.Distinct().Count() != query.Players.Count)
         {
-            errors.Add(new ValidationError("players", [$"Give 1 to {MaxPlayers} different FM player ids."]));
+            errors.Add(new ValidationError("players", [maxPlayers == int.MaxValue ? "Give at least 1 and only different FM player ids." : $"Give 1 to {maxPlayers} different FM player ids."]));
         }
 
         var minutes = query.MinMinutes ?? DefaultMinMinutes;
@@ -411,7 +411,7 @@ public class PercentilesService(ITeamsGameClient gameClient, PeerPoolCache cache
                 N = values.Count,
                 LowerIsBetter = spec.LowerIsBetter,
                 Rough = values.Count < SmallGroup,
-                AllEqual = values.Distinct().Count() == 1
+                AllEqual = values.All(v => Math.Abs(v - values[0]) <= 1e-9)
             });
         }
 

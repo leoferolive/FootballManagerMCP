@@ -53,6 +53,7 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
         // The yardstick is the whole squad's, whatever players were asked for.
         var wages = all.Select(KnownWage).OfType<decimal>().ToList();
         var median = Median(wages);
+        var wageValues = wages.Select(w => (double)w).ToList();
         var chosen = all;
 
         if (query.Players is { Count: > 0 } ids)
@@ -98,8 +99,10 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
 
         foreach (var player in chosen)
         {
-            report.Players.Add(Build(player, ranked.GetValueOrDefault(player.Id), median, wages, today));
+            report.Players.Add(Build(player, ranked.GetValueOrDefault(player.Id), median, wageValues, today));
         }
+
+        RankPerformance(report.Players);
 
         if (median is null)
         {
@@ -114,7 +117,7 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
         return Result.Ok(report);
     }
 
-    internal static PlayerCostBenefit Build(Player player, PlayerPercentiles? ranked, decimal? median, List<decimal> wages, DateOnly? today)
+    internal static PlayerCostBenefit Build(Player player, PlayerPercentiles? ranked, decimal? median, List<double> wages, DateOnly? today)
     {
         var wage = KnownWage(player);
         var item = new PlayerCostBenefit
@@ -161,12 +164,7 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
 
             if (wages.Count >= MinWages)
             {
-                item.WagePercentileInSquad = PercentileMath.Rank(wages.Select(w => (double)w).ToList(), (double)amount, lowerIsBetter: false);
-
-                if (item.PerformanceScore is { } score)
-                {
-                    item.ValueGap = score - item.WagePercentileInSquad;
-                }
+                item.WagePercentileInSquad = PercentileMath.Rank(wages, (double)amount, lowerIsBetter: false);
             }
         }
 
@@ -178,6 +176,36 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
         }
 
         return item;
+    }
+
+    // The score is a mean of percentiles, which bunches toward 50, so it is ranked among the scored players before it is set
+    // against the wage's rank: within the player's own position group when it has MinWages scored players, else among all
+    // the scored players asked for (the basis is said per player). Without MinWages of those, no rank and no gap.
+    internal static void RankPerformance(List<PlayerCostBenefit> players)
+    {
+        var scored = players.Where(p => p.PerformanceScore is not null).ToList();
+
+        foreach (var item in scored)
+        {
+            var group = scored.Where(p => p.PositionGroup == item.PositionGroup).ToList();
+            var (pool, basis) = group.Count >= MinWages
+                ? (group, $"position group {item.PositionGroup}")
+                : (scored, "all the scored players asked for");
+
+            if (pool.Count < MinWages)
+            {
+                continue;
+            }
+
+            item.PerformancePercentileInSquad = PercentileMath.Rank(
+                pool.Select(p => p.PerformanceScore!.Value).ToList(), item.PerformanceScore!.Value, lowerIsBetter: false);
+            item.PerformanceRankBasis = basis;
+
+            if (item.WagePercentileInSquad is { } wageRank)
+            {
+                item.ValueGap = item.PerformancePercentileInSquad - wageRank;
+            }
+        }
     }
 
     // A wage counts as known when the game sent a raw amount above zero and the contract wasn't half-sent.

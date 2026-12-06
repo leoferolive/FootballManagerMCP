@@ -234,9 +234,12 @@ os de `get_player_percentiles` (a primeira chamada de uma data do jogo lê os cl
 - **Custo.** `wage` traz `display` (o texto do jogo, na sua moeda e período: cite este) e `amount` (número cru).
   **A unidade do `amount` não está confirmada** (hipótese: libras, salário por semana; `rawUnit`) e **não é a sua moeda**:
   por isso o dinheiro cru só entra como posto e razão, nunca como valor. `wagePercentileInSquad` = posto (0 a 100, empate
-  vale meio) do salário entre os jogadores do elenco com salário conhecido (sem valor com menos de 5). `valueGap` =
-  `performanceScore` - `wagePercentileInSquad`: positivo = rende acima do posto que ocupa na escala salarial; é indicativo,
-  porque as duas escalas não são do mesmo tipo. `wageVsSquadMedian` = salário cru / mediana do elenco (1 = típico). Tudo vale
+  vale meio) do salário entre os jogadores do elenco com salário conhecido (sem valor com menos de 5). 
+  `performancePercentileInSquad` = posto da `performanceScore` entre os jogadores com nota do mesmo `positionGroup` (com 5 ou
+  mais; senão entre todos os pedidos; `performanceRankBasis` diz qual; sem valor com menos de 5), porque a média se concentra
+  perto de 50 e não se compara direto com um posto salarial. `valueGap` = `performancePercentileInSquad` -
+  `wagePercentileInSquad`: os dois são postos, então positivo = ocupa posto mais alto em campo do que na escala salarial;
+  indicativo. `wageVsSquadMedian` = salário cru / mediana do elenco (1 = típico). Tudo vale
   **só dentro deste elenco neste save**: não é preço nem se compara com transferências. Salário de emprestado pode ser só a
   parte deste clube.
 - **Confiança do custo.** `costConfidence` é `known` só quando o jogo deu um salário acima de zero; `unknown` (amador, sem

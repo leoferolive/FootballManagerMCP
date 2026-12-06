@@ -60,7 +60,13 @@ public class PlayerCostBenefitResponse
     /// <summary>His wage's rank (0-100) among the squad's players with a known wage; absent under 5 of them.</summary>
     public double? WagePercentileInSquad { get; set; }
 
-    /// <summary>performanceScore - wagePercentileInSquad: positive = performs above his place in the wage scale. Indicative.</summary>
+    /// <summary>His performanceScore's rank (0-100) among the scored players of his positionGroup (5 or more), else of all those asked for; absent under 5.</summary>
+    public double? PerformancePercentileInSquad { get; set; }
+
+    /// <summary>Which players performancePercentileInSquad ranks him among.</summary>
+    public string? PerformanceRankBasis { get; set; }
+
+    /// <summary>performancePercentileInSquad - wagePercentileInSquad: positive = ranks higher on the pitch than on the wage scale. Indicative.</summary>
     public double? ValueGap { get; set; }
 
     public string? ContractEndDate { get; set; }

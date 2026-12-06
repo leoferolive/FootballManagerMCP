@@ -17,9 +17,11 @@ public class SquadCostBenefit
         "weighs the same and some overlap (a striker's shots, shots on target, goals and npxG count several times), so read it as " +
         "a rough summary and compare players of the same positionGroup only (a goalkeeper has only 3 stats). Stats on which every " +
         "peer has the same value (a league the game doesn't track in detail) are left out of the mean. wagePercentileInSquad = his " +
-        "raw wage's rank (0-100, ties half) among the squad's players with a known wage; none under 5 known wages. valueGap = " +
-        "performanceScore - wagePercentileInSquad: positive = he performs better than his place in the wage scale, negative = the " +
-        "opposite; indicative only, since the two scales aren't the same kind. wageVsSquadMedian = raw wage / the squad's median " +
+        "raw wage's rank (0-100, ties half) among the squad's players with a known wage; none under 5 known wages. " +
+        "performancePercentileInSquad = his performanceScore's rank (0-100, ties half) among the scored players, within his own " +
+        "positionGroup when it has 5 or more, else among all those asked for (performanceRankBasis says which; none under 5). " +
+        "valueGap = performancePercentileInSquad - wagePercentileInSquad: both are ranks, so positive = he ranks higher on the " +
+        "pitch than on the wage scale; indicative only. wageVsSquadMedian = raw wage / the squad's median " +
         "raw wage (1 = typical). Wages are ranks and ratios, so the unit of the raw money (unconfirmed) cancels and they hold only " +
         "within this squad in this save. A loaned-in player's wage may be only this club's share. Goalkeepers peak later than the " +
         "ageStage table says. Contract months are whole months from the game's date to the end date; expiringSoon is 6 or fewer.";
@@ -80,7 +82,19 @@ public class PlayerCostBenefit
     /// <summary>His wage's rank (0-100, ties half) among the squad's players with a known wage; null under 5 of them.</summary>
     public double? WagePercentileInSquad { get; set; }
 
-    /// <summary>PerformanceScore - WagePercentileInSquad (-100 to 100): positive = performs above his place in the wage scale. Indicative only.</summary>
+    /// <summary>
+    /// His PerformanceScore's rank (0-100, ties half) among the scored players: of his own position group when it has 5 or
+    /// more, else of all those asked for (<see cref="PerformanceRankBasis"/>); null under 5 scored players.
+    /// </summary>
+    public double? PerformancePercentileInSquad { get; set; }
+
+    /// <summary>Which players PerformancePercentileInSquad ranks him among.</summary>
+    public string? PerformanceRankBasis { get; set; }
+
+    /// <summary>
+    /// PerformancePercentileInSquad - WagePercentileInSquad (-100 to 100): both are ranks, so positive = he ranks higher on
+    /// the pitch than on the wage scale. Indicative only. Needs both ranks.
+    /// </summary>
     public double? ValueGap { get; set; }
 
     /// <summary>yyyy-MM-dd; null when the contract has no end date.</summary>

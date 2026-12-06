@@ -11,8 +11,10 @@ public static class CostBenefitTools
                  "nothing. Per player: performanceScore (plain mean of his percentiles over metricsUsed stats of his position " +
                  "group, as get_player_percentiles; NOT a percentile, bunched toward 50; compare within a positionGroup), wage " +
                  "({ amount, display }), age and ageStage, contractEndDate, contractMonthsLeft and expiringSoon (6 months or " +
-                 "fewer). Cost: wagePercentileInSquad (0-100 rank among the squad's known wages), valueGap = performanceScore - " +
-                 "wagePercentileInSquad (positive = performs above his place in the wage scale; indicative) and " +
+                 "fewer). Cost: wagePercentileInSquad (0-100 rank among the squad's known wages), performancePercentileInSquad " +
+                 "(his score's rank among scored players of his positionGroup, else the squad; performanceRankBasis), valueGap = " +
+                 "performancePercentileInSquad - wagePercentileInSquad (positive = ranks higher on the pitch than on the wage scale; " +
+                 "indicative) and " +
                  "wageVsSquadMedian (1 = typical). THE UNIT OF THE RAW AMOUNTS IS NOT CONFIRMED (rawUnit; NOT the user's " +
                  "currency): these are ranks and ratios within this squad in this save, never money; quote wage.display. " +
                  "costConfidence 'unknown' (no wage above zero) has no cost figures; a player without a score says why in " +
