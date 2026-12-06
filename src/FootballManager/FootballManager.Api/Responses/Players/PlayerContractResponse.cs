@@ -14,16 +14,21 @@ public class PlayerContractResponse
     public string? EndDate { get; set; }
 
     /// <summary>
-    /// His wage: display is the game's text in the user's currency and period (quote this); amount is the raw number,
-    /// whose unit is not confirmed (looks like pounds sterling per week): never present it as the user's currency.
-    /// Left out when it doesn't apply or the game hasn't sent it.
+    /// What the user's club pays him (for a loaned-in player only its share): display is the game's text in the user's
+    /// currency and period (quote this); amount is the raw number, in pounds sterling per week (see rawUnit), not the
+    /// user's currency. Left out when it doesn't apply, the game says "N/D" or hasn't sent it (unknown, not zero).
     /// </summary>
     public MoneyResponse? Wage { get; set; }
+
+    /// <summary>
+    /// The whole contract's wage, same shape and unit as wage (differs from wage for loanees and some shared contracts).
+    /// </summary>
+    public MoneyResponse? FullWage { get; set; }
 
     /// <summary>The game's estimate of his value.</summary>
     public string? Value { get; set; }
 
-    /// <summary>His club's asking price, when it has set one: only amount, the raw number (unit unconfirmed, not the user's currency).</summary>
+    /// <summary>His club's asking price, when it has set one: only amount, the raw number (pounds sterling, inferred, not verified; not the user's currency).</summary>
     public MoneyResponse? AskingPrice { get; set; }
 
     /// <summary>Only in get_squad: whether a new contract can be offered (a renewal).</summary>

@@ -156,16 +156,20 @@ o corte de minutos e a comparação com os pares.
 
 **Contratos do elenco.** `get_squad` aceita `includeContracts=true` (padrão `false`; a resposta padrão não muda) e traz, em
 `contract` por jogador: `status` (tipo do contrato) e `type` (prazo), `endDate` (some quando não há término), `wage`
-(`{amount, display}`: `display` é o salário como o jogo escreve, na moeda do usuário e com o período; `amount` é o número
-cru), `value` (estimativa de valor, em texto), `askingPrice` (`{amount}`: preço pedido, só o número cru; some quando o clube
+(`{amount, display}`: o que **o seu clube paga**; `display` é o salário como o jogo escreve, na moeda do usuário e com o
+período; `amount` é o número cru; para emprestado de fora é só a parte do clube, e some, em vez de zero, quando o jogo diz
+"N/D"), `fullWage` (`{amount, display}`: o salário do contrato inteiro, mesma unidade; é maior que `wage` em emprestados e
+quando o clube divide), `value` (estimativa de valor, em texto), `askingPrice` (`{amount}`: preço pedido, só o número cru; some quando o clube
 não definiu), `transferStatus`, `canBeOfferedContract` (dá para oferecer renovação) e `activeTransferOffersCount` (quantas
 propostas outros clubes têm pelo jogador). Custa uns 0,3 KB por jogador. Ainda não há `get_transfer_status`: ver a
 issue #114.
 
-- **Dinheiro.** `amount` segue a convenção de `get_finances` (`amount` cru, `display` na moeda do usuário). Parece ser libras
-  esterlinas (por semana, no salário), mas a unidade não foi confirmada e **não é a moeda do usuário**: cite `display` e
-  `value`. O `askingPrice` só tem `amount`. O mesmo formato de `wage` e `askingPrice` vale no `contract` de
-  `get_competition_stats` (antes eram texto e número soltos).
+- **Dinheiro.** `amount` segue a convenção de `get_finances` (`amount` cru, `display` na moeda do usuário). São libras
+  esterlinas por semana no salário, conferido ao vivo contra o `display` do jogo (38 pares cru/texto): num save em R$ o
+  `display` é cerca de 27 vezes o `amount` (câmbio para R$ vezes 4,33 semanas por mês; o fator depende da moeda do save).
+  Só os salários foram conferidos: fees, preço pedido, saldo e orçamentos presumem-se na mesma unidade (libras), sem conferência.
+  **Não é a moeda do usuário**: cite `display` e `value`, e converta o número cru só com cuidado. O `askingPrice` só tem `amount`. O mesmo formato de `wage` e `askingPrice` vale no `contract` de
+  `get_competition_stats` (antes eram texto e número soltos); lá o `fullWage` ainda precisa de conferência ao vivo.
 - **Valores pendentes.** O jogo só envia alguns valores depois que uma tela os pede. O que não chegou fica de fora do JSON e
   o `warnings` da resposta cita os jogadores afetados: ausente quer dizer desconhecido, não zero. Pergunte de novo.
 - **Ainda não.** Os detalhes das propostas recebidas (clube, data, valor, tipo) e as propostas feitas pelo usuário ainda não
@@ -232,8 +236,11 @@ os de `get_player_percentiles` (a primeira chamada de uma data do jogo lê os cl
   tem só 3). Estatísticas em que todos os pares têm o mesmo valor (liga que o jogo não rastreia em detalhe) saem da média, e a
   `performanceNote` avisa. Sem percentis (poucos minutos, fora dos clubes da competição) não há nota. Todos são ranqueados
   contra os mesmos pares, numa leitura só dos clubes (um único aviso "N of M clubs read").
-- **Custo.** `wage` traz `display` (o texto do jogo, na sua moeda e período: cite este) e `amount` (número cru).
-  **A unidade do `amount` não está confirmada** (hipótese: libras, salário por semana; `rawUnit`) e **não é a sua moeda**:
+- **Custo.** `wage` traz `display` (o texto do jogo, na sua moeda e período: cite este) e `amount` (número cru): o custo é
+  o que o seu clube paga. Quando o jogo não dá esse valor ("N/D") mas o salário do contrato inteiro é conhecido, ele entra no
+  lugar e o jogador vem com `wageBasis: "fullContract"` (e um aviso em `warnings`); ele conta nos postos e na mediana do
+  mesmo jeito, então leia esses jogadores com cuidado. Com o clube pagando, `wageBasis` é `club`.
+  O `amount` é em libras esterlinas por semana (`rawUnit`, conferido ao vivo) e **não é a sua moeda**:
   por isso o dinheiro cru só entra como posto e razão, nunca como valor. `wagePercentileInSquad` = posto (0 a 100, empate
   vale meio) do salário entre os jogadores do elenco com salário conhecido (sem valor com menos de 5). 
   `performancePercentileInSquad` = posto da `performanceScore` entre os jogadores com nota do mesmo `positionGroup` (com 5 ou

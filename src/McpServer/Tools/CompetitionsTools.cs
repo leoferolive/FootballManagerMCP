@@ -32,8 +32,11 @@ public static class CompetitionsTools
                  "amateur, transfer listed, unhappy); and his contract: its kind (amateur, part-time, full-time), its " +
                  "term (monthly rolling or fixed), end date (none for amateur terms), wage {amount, display} with its " +
                  "period, the game's value estimate, asking price {amount}, transfer status. Money: display is the game's " +
-                 "text in the user's currency (quote it); amount is the game's raw number, unit UNCONFIRMED (looks like " +
-                 "pounds sterling, wages per week), NOT the user's currency, and the asking price only has amount. Amateurs on " +
+                 "text in the user's currency (quote it); amount is the game's raw number, in pounds sterling " +
+                 "(wages per week verified live; the asking price's unit is inferred), NOT the user's currency, and the asking " +
+                 "price only has amount. contract.wage is what the club of the player pays, fullWage the whole " +
+                 "contract's wage (fullWage's read from this screen still needs a live check; absent when the game " +
+                 "doesn't answer it). Amateurs on " +
                  "monthly terms can be approached without a fee. Stars stay unknown until a player is scouted (scout_player). Per90 stats are the game's own; " +
                  "percentages run 0-100. The tables cover this season only and likely reset when the next one starts. " +
                  "This only reads.")]

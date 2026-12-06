@@ -11,7 +11,12 @@ internal static class ContractConstants
     // The status with the contract's kind ("Amateur contract", "Part-time contract"); the type is its term ("Monthly",
     // or a fixed-term contract).
     public const string Status = "FullContract.ContractStatusWithType";
+
+    // What the user's club pays: for a loaned-in player only its share, and "N/D" with 0 for some own players.
     public const string Wage = "ContextContractWeeklyWage";
+
+    // The whole contract's wage, {DisplayValue, SortValue}: SortValue is the raw number, in the same unit as Wage.
+    public const string FullWage = "FullContract.Wage";
     public const string TransferValue = "TransferValueRange";
     public const string TransferStatus = "TransferStatusDetails";
 
@@ -22,7 +27,7 @@ internal static class ContractConstants
 
     public static readonly string[] Properties =
     [
-        EndDate, HasEndDate, Type, Status, Wage, TransferValue, TransferStatus
+        EndDate, HasEndDate, Type, Status, Wage, FullWage, TransferValue, TransferStatus
     ];
 
     // What the squad read asks for: the contract screen's paths and the two above.

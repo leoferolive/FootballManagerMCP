@@ -78,6 +78,27 @@ public class CompetitionMappingTests
     }
 
     [Fact]
+    public void A_contract_read_from_a_stats_screen_carries_the_club_wage_and_the_whole_contracts_wage()
+    {
+        var shared = new BridgePlayerContractDto
+        {
+            Wage = new BridgeOptionDto { DisplayValue = "2,8m R$ p/m", PropertyValue = 104 },
+            FullWage = new BridgeSortedValueDto { DisplayValue = "13m R$ p/m", SortValue = 481 }
+        }.Adapt<PlayerContract>(_config);
+        var none = new BridgePlayerContractDto
+        {
+            Wage = new BridgeOptionDto { DisplayValue = "N/D", PropertyValue = 0 },
+            FullWage = new BridgeSortedValueDto { DisplayValue = "15m R$ p/m", SortValue = 561 }
+        }.Adapt<PlayerContract>(_config);
+
+        Assert.Equal(104m, shared.Wage!.Amount);
+        Assert.Equal(481m, shared.FullWage!.Amount);
+        Assert.Equal("13m R$ p/m", shared.FullWage.Display);
+        Assert.Null(none.Wage);
+        Assert.Equal(561m, none.FullWage!.Amount);
+    }
+
+    [Fact]
     public void A_part_time_contract_keeps_its_end_date_wage_and_asking_price()
     {
         var contract = new BridgePlayerContractDto

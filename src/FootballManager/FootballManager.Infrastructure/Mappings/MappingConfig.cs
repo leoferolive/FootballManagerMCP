@@ -89,6 +89,7 @@ public class MappingConfig
             .Map(dest => dest.Type, src => ContractText(src.ContractType))
             .Map(dest => dest.EndDate, src => ContractEnd(src.ContractHasEndDate, src.ContractEndDate))
             .Map(dest => dest.Wage, src => Money.Wage(src.ContractWage))
+            .Map(dest => dest.FullWage, src => Money.FullWage(src.ContractFullWage))
             .Map(dest => dest.Value, src => ContractValue(src.ContractValue))
             .Map(dest => dest.AskingPrice, src => Money.Price(src.ContractValue == null ? null : src.ContractValue.AskingPrice))
             .Map(dest => dest.TransferStatus, src => src.ContractTransferStatus == null || src.ContractTransferStatus.TransferStatusDescription == null
@@ -135,6 +136,7 @@ public class MappingConfig
             .Map(dest => dest.Type, src => ContractText(src.Type))
             .Map(dest => dest.EndDate, src => ContractEnd(src.HasEndDate, src.EndDate))
             .Map(dest => dest.Wage, src => Money.Wage(src.Wage))
+            .Map(dest => dest.FullWage, src => Money.FullWage(src.FullWage))
             .Map(dest => dest.Value, src => ContractValue(src.Value))
             .Map(dest => dest.AskingPrice, src => Money.Price(src.Value == null ? null : src.Value.AskingPrice))
             .Map(dest => dest.TransferStatus, src => src.TransferStatus == null || src.TransferStatus.TransferStatusDescription == null
@@ -278,7 +280,7 @@ public class MappingConfig
             .Map(dest => dest.Name, src => src.LoadedSave);
     }
 
-    // The game's numbers stay raw (unit unconfirmed); only the remaining wage budget has the game's own text. A value
+    // The game's numbers stay raw (pounds sterling); only the remaining wage budget has the game's own text. A value
     // the game didn't send is null, never a zero.
     private static void RegisterFinances(TypeAdapterConfig config)
     {

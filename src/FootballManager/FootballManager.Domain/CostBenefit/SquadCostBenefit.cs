@@ -6,7 +6,7 @@ namespace FootballManager.Domain.CostBenefit;
 /// <summary>
 /// The user's squad's performance (percentiles against position-group peers) set beside what each player costs
 /// (wage, contract, age). Everything is a ratio or a plain reading of the game's numbers: the unit of the raw
-/// money is unconfirmed (<see cref="MoneyValue.RawUnit"/>), so cost ratios are relative within this one save.
+/// money is pounds sterling (<see cref="MoneyValue.RawUnit"/>) and not the user's currency, so cost ratios are relative within this one save.
 /// </summary>
 public class SquadCostBenefit
 {
@@ -22,8 +22,10 @@ public class SquadCostBenefit
         "positionGroup when it has 5 or more, else among the whole squad's scored players (performanceRankBasis says which; none under 5), also when only some players are asked for. " +
         "valueGap = performancePercentileInSquad - wagePercentileInSquad: both are ranks, so positive = he ranks higher on the " +
         "pitch than on the wage scale; indicative only. wageVsSquadMedian = raw wage / the squad's median " +
-        "raw wage (1 = typical). Wages are ranks and ratios, so the unit of the raw money (unconfirmed) cancels and they hold only " +
-        "within this squad in this save. A loaned-in player's wage may be only this club's share. Goalkeepers peak later than the " +
+        "raw wage (1 = typical). Wages are ranks and ratios, so the unit of the raw money cancels and they hold only " +
+        "within this squad in this save. The cost is the wage the club pays (a loaned-in player's may be only this club's share); " +
+        "where the game gives none (N/D) and the whole contract's wage is known, that is used instead and the player has " +
+        "wageBasis fullContract (it counts in the ranks and median all the same, so read those players with care). Goalkeepers peak later than the " +
         "ageStage table says. Contract months are whole months from the game's date to the end date; expiringSoon is 6 or fewer.";
 
     public required string Competition { get; set; }
@@ -35,7 +37,7 @@ public class SquadCostBenefit
 
     /// <summary>
     /// The median of the raw wages of the squad's players with a known wage: the yardstick of wageVsSquadMedian. Raw
-    /// amount only, unit unconfirmed.
+    /// amount only (pounds sterling, per week).
     /// </summary>
     public MoneyValue? SquadMedianWage { get; set; }
 
@@ -67,8 +69,14 @@ public class PlayerCostBenefit
     /// <summary>Why he has no performance score, or how far to trust it (a small peer group).</summary>
     public string? PerformanceNote { get; set; }
 
-    /// <summary>His wage as the game gives it: display (the game's text) and the raw amount (unit unconfirmed).</summary>
+    /// <summary>His cost: display (the game's text) and the raw amount (pounds sterling per week); see <see cref="WageBasis"/>.</summary>
     public MoneyValue? Wage { get; set; }
+
+    /// <summary>
+    /// What <see cref="Wage"/> is: "club" (what the user's club pays) or "fullContract" (the game gave none for the club, so the
+    /// whole contract's wage stands in); null when no wage is known.
+    /// </summary>
+    public string? WageBasis { get; set; }
 
     /// <summary>The game's own text for his value, e.g. "40K € - 55K €".</summary>
     public string? Value { get; set; }
@@ -105,6 +113,13 @@ public class PlayerCostBenefit
 
     /// <summary>True when ContractMonthsLeft is 6 or less.</summary>
     public bool? ExpiringSoon { get; set; }
+}
+
+/// <summary>The values of <see cref="PlayerCostBenefit.WageBasis"/>.</summary>
+public static class WageBases
+{
+    public const string Club = "club";
+    public const string FullContract = "fullContract";
 }
 
 /// <summary>The age bands of <see cref="PlayerCostBenefit.AgeStage"/>: one generic table, not per position.</summary>

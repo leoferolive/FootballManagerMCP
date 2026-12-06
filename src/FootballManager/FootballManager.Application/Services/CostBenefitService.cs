@@ -28,8 +28,9 @@ public sealed record CostBenefitQuery(
 
 // Performance is the mean of a player's percentiles (the same ones get_player_percentiles gives, so his peers are the
 // players of his position group in the competition). Cost is only what the game gave for the user's own squad: his wage,
-// contract end and value text. The wage's raw unit is unconfirmed, so it is only ever used as a ratio against the squad's
-// median wage (the unit cancels) and shown next to the game's own text; no currency is claimed.
+// contract end and value text. The cost is the wage the club pays; when the game gives none ("N/D") but the whole contract's
+// wage is known, that one is used and the player is flagged (wageBasis). The wage is only ever used as a rank and as a ratio
+// against the squad's median wage (the unit cancels) and shown next to the game's own text; no currency is claimed.
 public class CostBenefitService(ISquadService squadService, IPercentilesService percentilesService) : ICostBenefitService
 {
     /// <summary>A contract with this many months left or fewer counts as expiring.</summary>
@@ -56,7 +57,7 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
         var warnings = new List<string>(squad.Value.Warnings ?? []);
 
         // The yardstick is the whole squad's, whatever players were asked for.
-        var wages = all.Select(KnownWage).OfType<decimal>().ToList();
+        var wages = all.Select(p => CostWage(p)?.Wage.Amount).OfType<decimal>().ToList();
         var median = Median(wages);
         var wageValues = wages.Select(w => (double)w).ToList();
         var chosen = all;
@@ -116,6 +117,24 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
 
         var built = all.Select(player => Build(player, ranked.GetValueOrDefault(player.Id), median, wageValues, today)).ToList();
         RankPerformance(built);
+
+        var fallback = built.Where(p => p.WageBasis == WageBases.FullContract && wanted.Contains(p.PlayerId)).Select(p => p.Name).ToList();
+        var outside = built.Count(p => p.WageBasis == WageBases.FullContract && !wanted.Contains(p.PlayerId));
+
+        if (fallback.Count > 0)
+        {
+            report.Warnings.Add(
+                $"The game gave no wage the club pays (N/D) for {string.Join(", ", fallback)}: their cost is the whole contract's wage " +
+                "(wageBasis fullContract), which may differ from what the club pays and counts in the squad's ranks and median all the same." +
+                (outside > 0 ? $" {outside} more player(s) outside the ones asked for are in the same case and shift those ranks too." : ""));
+        }
+        else if (outside > 0)
+        {
+            report.Warnings.Add(
+                $"{outside} player(s) outside the ones asked for have no wage the club pays (N/D) and count with the whole contract's " +
+                "wage in the squad's ranks and median.");
+        }
+
         report.Players = built.Where(p => wanted.Contains(p.PlayerId)).ToList();
 
         if (median is null)
@@ -133,14 +152,16 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
 
     internal static PlayerCostBenefit Build(Player player, PlayerPercentiles? ranked, decimal? median, List<double> wages, DateOnly? today)
     {
-        var wage = KnownWage(player);
+        var cost = CostWage(player);
+        var wage = cost?.Wage.Amount;
         var item = new PlayerCostBenefit
         {
             PlayerId = player.Id,
             Name = player.Name,
             Age = player.Age,
             AgeStage = player.Age is { } age ? AgeStages.Of(age) : null,
-            Wage = player.Contract?.Wage,
+            Wage = cost?.Wage ?? player.Contract?.Wage,
+            WageBasis = cost?.Basis,
             Value = player.Contract?.Value,
             ContractEndDate = player.Contract?.EndDate,
             CostConfidence = wage is null ? "unknown" : "known"
@@ -224,10 +245,22 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
         }
     }
 
-    // A wage counts as known when the game sent a raw amount above zero and the contract wasn't half-sent.
-    private static decimal? KnownWage(Player player)
+    // A wage counts as known when the game sent a raw amount above zero: what the club pays, else (the game says "N/D") the
+    // whole contract's wage, flagged as such. The fallback is only safe when the club's wage was answered: if it is pending or
+    // rejected, a missing wage is unknown, not N/D. Other half-sent values of the contract don't matter for the cost.
+    private static (MoneyValue Wage, string Basis)? CostWage(Player player)
     {
-        return !player.ContractIncomplete && player.Contract?.Wage?.Amount is > 0 and var amount ? amount : null;
+        if (player.Contract?.Wage is { Amount: > 0 } paid)
+        {
+            return (paid, WageBases.Club);
+        }
+
+        if (player.ClubWageUnanswered)
+        {
+            return null;
+        }
+
+        return player.Contract?.FullWage is { Amount: > 0 } full ? (full, WageBases.FullContract) : null;
     }
 
     /// <summary>Whole months from one date to a later one (a part month doesn't count); 0 when the end isn't after the start.</summary>

@@ -212,7 +212,7 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         var response = finances.Adapt<ClubFinancesResponse>(config);
 
-        Assert.Contains("UNCONFIRMED", response.RawUnit, StringComparison.Ordinal);
+        Assert.Contains("pounds sterling", response.RawUnit, StringComparison.Ordinal);
         Assert.Equal(681, response.WageBudget.Remaining!.Amount);
         Assert.Equal("18m R$ p/m", response.WageBudget.Remaining.Display);
         Assert.Null(response.TransferBudget.Remaining);

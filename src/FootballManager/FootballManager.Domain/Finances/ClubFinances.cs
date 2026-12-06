@@ -8,7 +8,7 @@ namespace FootballManager.Domain.Finances;
 /// </summary>
 public class ClubFinances
 {
-    /// <summary>What the raw numbers are (not confirmed); see <see cref="MoneyValue.RawUnit"/>.</summary>
+    /// <summary>What the raw numbers are (pounds, assumed: only wages were verified live); see <see cref="MoneyValue.RawUnit"/>.</summary>
     public const string RawUnit = MoneyValue.RawUnit;
 
     /// <summary>Whether the board lets the user see the club's budgets (the recruitment budget screen's permission).</summary>

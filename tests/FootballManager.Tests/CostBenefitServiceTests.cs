@@ -20,7 +20,7 @@ public class CostBenefitServiceTests
         MapsterSetup.Ensure();
     }
 
-    private static Player Squad(int id, string name, int age, decimal? wage, string? end, bool incomplete = false)
+    private static Player Squad(int id, string name, int age, decimal? wage, string? end, bool incomplete = false, bool clubWageUnanswered = false)
     {
         return new Player
         {
@@ -28,6 +28,7 @@ public class CostBenefitServiceTests
             Name = name,
             Age = age,
             ContractIncomplete = incomplete,
+            ClubWageUnanswered = clubWageUnanswered,
             Contract = new PlayerContract
             {
                 EndDate = end,
@@ -97,7 +98,7 @@ public class CostBenefitServiceTests
     public async Task A_player_without_a_wage_or_with_a_half_sent_contract_has_no_ratios()
     {
         var service = Service(
-            [Squad(1, "A", 27, 100, null), Squad(2, "Amateur", 19, 0, null), Squad(3, "NoWage", 25, null, null), Squad(4, "Half", 30, 500, null, incomplete: true)],
+            [Squad(1, "A", 27, 100, null), Squad(2, "Amateur", 19, 0, null), Squad(3, "NoWage", 25, null, null), Squad(4, "Half", 30, null, null, incomplete: true, clubWageUnanswered: true)],
             Ranked(1, 60), Ranked(2, 60), Ranked(3, 60), Ranked(4, 60));
 
         var report = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery())).Value;
@@ -200,14 +201,72 @@ public class CostBenefitServiceTests
     }
 
     [Fact]
-    public async Task The_response_states_the_unconfirmed_unit_and_the_method_and_rounds_ratios()
+    public async Task A_player_without_a_club_wage_costs_his_whole_contracts_wage_and_is_flagged()
+    {
+        var players = new List<Player> { Squad(1, "A", 27, 300, null), Squad(2, "B", 27, 700, null), Squad(3, "Diego", 27, null, null) };
+        players[2].Contract!.FullWage = new MoneyValue { Amount = 500, Display = "15m R$ p/m" };
+        players[0].Contract!.FullWage = new MoneyValue { Amount = 900, Display = "25m R$ p/m" };
+        var service = Service(players, Ranked(1, 50), Ranked(2, 50), Ranked(3, 50));
+
+        var report = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery())).Value;
+
+        Assert.Equal("club", report.Players[0].WageBasis);
+        Assert.Equal(300m, report.Players[0].Wage!.Amount);
+        Assert.Equal("fullContract", report.Players[2].WageBasis);
+        Assert.Equal(500m, report.Players[2].Wage!.Amount);
+        Assert.Equal("known", report.Players[2].CostConfidence);
+        Assert.Equal(500m, report.SquadMedianWage!.Amount);
+        Assert.Contains(report.Warnings, w => w.Contains("Diego") && w.Contains("fullContract"));
+        Assert.Equal("fullContract", report.Adapt<SquadCostBenefitResponse>().Players[2].WageBasis);
+    }
+
+    [Fact]
+    public async Task A_good_club_wage_counts_even_when_other_contract_values_are_pending()
+    {
+        var players = new List<Player> { Squad(1, "A", 27, 300, null, incomplete: true), Squad(2, "B", 27, 700, null) };
+        var service = Service(players, Ranked(1, 50), Ranked(2, 50));
+
+        var report = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery())).Value;
+
+        Assert.Equal("club", report.Players[0].WageBasis);
+        Assert.Equal("known", report.Players[0].CostConfidence);
+    }
+
+    [Fact]
+    public async Task A_pending_club_wage_is_unknown_even_when_the_full_wage_is_there()
+    {
+        var players = new List<Player> { Squad(1, "A", 27, 300, null), Squad(2, "Pending", 27, null, null, clubWageUnanswered: true) };
+        players[1].Contract!.FullWage = new MoneyValue { Amount = 500 };
+        var service = Service(players, Ranked(1, 50), Ranked(2, 50));
+
+        var report = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery())).Value;
+
+        Assert.Equal("unknown", report.Players[1].CostConfidence);
+        Assert.Null(report.Players[1].WageBasis);
+    }
+
+    [Fact]
+    public async Task A_player_with_neither_wage_stays_unknown()
+    {
+        var players = new List<Player> { Squad(1, "A", 27, 300, null), Squad(2, "B", 27, null, null) };
+        var service = Service(players, Ranked(1, 50), Ranked(2, 50));
+
+        var report = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery())).Value;
+
+        Assert.Equal("unknown", report.Players[1].CostConfidence);
+        Assert.Null(report.Players[1].WageBasis);
+        Assert.Null(report.Players[1].WageVsSquadMedian);
+    }
+
+    [Fact]
+    public async Task The_response_states_the_raw_unit_and_the_method_and_rounds_ratios()
     {
         var service = Service([Squad(1, "A", 27, 300, "2028-01-15"), Squad(2, "B", 27, 700, null)], Ranked(1, 33.33333), Ranked(2, 60));
 
         var report = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery())).Value;
         var response = report.Adapt<SquadCostBenefitResponse>();
 
-        Assert.Contains("UNCONFIRMED", response.RawUnit);
+        Assert.Contains("pounds sterling", response.RawUnit);
         Assert.Contains("valueGap", response.Method);
         Assert.Contains("NOT itself a percentile", response.Method);
         Assert.Null(response.Warnings);

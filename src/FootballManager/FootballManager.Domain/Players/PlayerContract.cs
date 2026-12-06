@@ -18,10 +18,17 @@ public class PlayerContract
     public string? EndDate { get; set; }
 
     /// <summary>
-    /// His weekly wage: the game's text (in the user's currency, with its period) as display, and the raw number as
-    /// amount (unit unconfirmed, see <see cref="MoneyValue.RawUnit"/>). Null when it doesn't apply or wasn't sent.
+    /// What the user's club pays him: the game's text (in the user's currency, with its period) as display, and the raw
+    /// number as amount (see <see cref="MoneyValue.RawUnit"/>). For a loaned-in player only the club's share. Null when
+    /// it doesn't apply, the game says "N/D" (0) or it wasn't sent: absent, not zero.
     /// </summary>
     public MoneyValue? Wage { get; set; }
+
+    /// <summary>
+    /// The whole contract's wage (not only the club's share), same shape and unit as <see cref="Wage"/>. Null when it
+    /// wasn't sent. Live check pending where it is read from a competition's stats screen.
+    /// </summary>
+    public MoneyValue? FullWage { get; set; }
 
     /// <summary>The game's estimate of his value, e.g. "0 €" or "40K € - 55K €".</summary>
     public string? Value { get; set; }

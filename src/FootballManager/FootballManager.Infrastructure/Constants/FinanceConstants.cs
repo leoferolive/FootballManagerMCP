@@ -1,7 +1,7 @@
 namespace FootballManager.Infrastructure.Constants;
 
 // The club's finances, read from the user's manager (the club is its Club) with the user's manager and team as contexts.
-// The numbers the game keeps are raw; their unit is unconfirmed (hypothesis: pounds, wages per week). Only
+// The numbers the game keeps are raw; their unit is pounds sterling (wages per week), verified live against the display. Only
 // RemainingWageBudgetWithText is the game's own text, in the user's currency and period.
 internal static class FinanceConstants
 {

@@ -90,6 +90,9 @@ internal sealed class BridgePlayerDto
     [JsonPropertyName(ContractConstants.Wage)]
     public BridgeOptionDto? ContractWage { get; set; }
 
+    [JsonPropertyName(ContractConstants.FullWage)]
+    public BridgeSortedValueDto? ContractFullWage { get; set; }
+
     [JsonPropertyName(ContractConstants.TransferValue)]
     public BridgeTransferValueDto? ContractValue { get; set; }
 

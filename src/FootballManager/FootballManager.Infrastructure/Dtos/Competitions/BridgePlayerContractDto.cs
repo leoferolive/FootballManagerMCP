@@ -20,9 +20,13 @@ internal sealed class BridgePlayerContractDto
     [JsonPropertyName(ContractConstants.Status)]
     public BridgeSortedValueDto? Status { get; set; }
 
-    /// <summary>The weekly wage as a number and as written ("N/A" with 0 when it doesn't apply).</summary>
+    /// <summary>What the user's club pays, as a number and as written ("N/A" or "N/D" with 0 when it doesn't apply).</summary>
     [JsonPropertyName(ContractConstants.Wage)]
     public BridgeOptionDto? Wage { get; set; }
+
+    /// <summary>The whole contract's wage (not only the club's share): its number is SortValue.</summary>
+    [JsonPropertyName(ContractConstants.FullWage)]
+    public BridgeSortedValueDto? FullWage { get; set; }
 
     [JsonPropertyName(ContractConstants.TransferValue)]
     public BridgeTransferValueDto? Value { get; set; }

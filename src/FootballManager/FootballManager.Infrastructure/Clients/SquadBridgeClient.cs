@@ -50,8 +50,9 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             {
                 var item = squad.Items[index];
                 players[index].Contract = item.Values.Adapt<PlayerContract>();
-                players[index].ContractIncomplete = (item.Pending ?? []).Concat((IEnumerable<string>?)item.Errors?.Keys ?? [])
-                    .Intersect(ContractConstants.SquadProperties).Any();
+                var unanswered = (item.Pending ?? []).Concat((IEnumerable<string>?)item.Errors?.Keys ?? []).ToList();
+                players[index].ContractIncomplete = unanswered.Intersect(ContractConstants.SquadProperties).Any();
+                players[index].ClubWageUnanswered = unanswered.Contains(ContractConstants.Wage);
             }
         }
 

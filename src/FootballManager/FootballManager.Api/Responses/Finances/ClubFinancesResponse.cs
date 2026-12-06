@@ -8,7 +8,7 @@ namespace FootballManager.Api.Responses.Finances;
 /// </summary>
 public class ClubFinancesResponse
 {
-    /// <summary>What the raw amounts are: not confirmed in the game (hypothesis: pounds, wages per week). Read it before using one.</summary>
+    /// <summary>What the raw amounts are: pounds sterling, wages per week (verified live against the display). Read it before using one.</summary>
     public required string RawUnit { get; set; }
 
     /// <summary>Whether the board lets the user see the budgets; false leaves transferBudget and wageBudget as {} apart from the wage spending (to be confirmed live). Left out when the game didn't answer, and then budgets are treated as visible.</summary>

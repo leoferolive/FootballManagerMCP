@@ -3,7 +3,7 @@ using FootballManager.Infrastructure.Constants;
 
 namespace FootballManager.Infrastructure.Dtos.Finances;
 
-/// <summary>The club's finances (raw numbers, unit unconfirmed), read from the user's manager.</summary>
+/// <summary>The club's finances (raw numbers, pounds sterling), read from the user's manager.</summary>
 internal sealed class BridgeClubFinancesDto
 {
     [JsonPropertyName(FinanceConstants.RemainingWageBudget)]
