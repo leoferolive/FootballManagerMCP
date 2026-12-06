@@ -39,7 +39,12 @@ public class CostBenefitServiceTests
 
     private static PlayerPercentiles Ranked(int id, params double?[] percentiles)
     {
-        var player = new PlayerPercentiles { PlayerId = id, Name = "x", PositionGroup = PositionGroup.CM, Minutes = 1200 };
+        return RankedIn(id, PositionGroup.CM, percentiles);
+    }
+
+    private static PlayerPercentiles RankedIn(int id, PositionGroup group, params double?[] percentiles)
+    {
+        var player = new PlayerPercentiles { PlayerId = id, Name = "x", PositionGroup = group, Minutes = 1200 };
         player.Metrics.AddRange(percentiles.Select((p, i) => new PercentileMetric { Key = $"m{i}", Group = "g", Percentile = p }));
         return player;
     }
@@ -51,7 +56,7 @@ public class CostBenefitServiceTests
             .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Ituano", Players = players }));
 
         var percentiles = Substitute.For<IPercentilesService>();
-        percentiles.GetPercentilesAsync(default!, default).ReturnsForAnyArgs(_ =>
+        percentiles.GetPercentilesForManyAsync(default!, default).ReturnsForAnyArgs(_ =>
         {
             var report = new PercentileReport { Competition = "Serie B", Date = "2027-01-15", MinMinutes = 900 };
             report.Players.AddRange(ranked);
@@ -77,14 +82,14 @@ public class CostBenefitServiceTests
         Assert.Equal(70, a.PerformanceScore);
         Assert.Equal(2, a.MetricsUsed);
         Assert.Equal(0.5, a.WageVsSquadMedian);
-        Assert.Equal(140, a.PerformancePerWage);
+        Assert.Null(a.WagePercentileInSquad);
+        Assert.Null(a.ValueGap);
         Assert.Equal("100m R$ p/m", a.Wage!.Display);
         Assert.Equal("known", a.CostConfidence);
         Assert.Equal("peak", a.AgeStage);
 
         var c = report.Players.Single(p => p.PlayerId == 3);
         Assert.Equal(2, c.WageVsSquadMedian);
-        Assert.Equal(20, c.PerformancePerWage);
         Assert.Equal("young", c.AgeStage);
     }
 
@@ -104,7 +109,8 @@ public class CostBenefitServiceTests
             var player = report.Players.Single(p => p.PlayerId == id);
             Assert.Equal("unknown", player.CostConfidence);
             Assert.Null(player.WageVsSquadMedian);
-            Assert.Null(player.PerformancePerWage);
+            Assert.Null(player.ValueGap);
+            Assert.Null(player.WagePercentileInSquad);
             Assert.Equal(60, player.PerformanceScore);
         }
     }
@@ -130,7 +136,7 @@ public class CostBenefitServiceTests
 
         var b = report.Players.Single(p => p.PlayerId == 2);
         Assert.Null(b.PerformanceScore);
-        Assert.Null(b.PerformancePerWage);
+        Assert.Null(b.ValueGap);
         Assert.Equal(excluded.Excluded, b.PerformanceNote);
         Assert.NotNull(b.WageVsSquadMedian);
 
@@ -202,14 +208,80 @@ public class CostBenefitServiceTests
         var response = report.Adapt<SquadCostBenefitResponse>();
 
         Assert.Contains("UNCONFIRMED", response.RawUnit);
-        Assert.Contains("performancePerWage", response.Method);
+        Assert.Contains("valueGap", response.Method);
+        Assert.Contains("NOT itself a percentile", response.Method);
         Assert.Null(response.Warnings);
 
         var a = response.Players[0];
         Assert.Equal(33.3, a.PerformanceScore);
         Assert.Equal(0.6, a.WageVsSquadMedian);
-        Assert.Equal(55.6, a.PerformancePerWage);
         Assert.Equal("300m R$ p/m", a.Wage!.Display);
+    }
+
+    [Fact]
+    public async Task A_tiny_wage_gives_a_bounded_gap_not_a_runaway_ratio()
+    {
+        // The median is 1000 and one wage is 1: a score / ratio would be 60 / 0.001 = 60000; the rank and the gap stay in range.
+        var players = new List<Player>
+        {
+            Squad(1, "Tiny", 25, 1, null), Squad(2, "B", 25, 900, null), Squad(3, "C", 25, 1000, null),
+            Squad(4, "D", 25, 1100, null), Squad(5, "E", 25, 5000, null)
+        };
+        var service = Service(players, Ranked(1, 60), Ranked(2, 50), Ranked(3, 50), Ranked(4, 50), Ranked(5, 50));
+
+        var report = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery())).Value;
+        var tiny = report.Players.Single(p => p.PlayerId == 1);
+
+        Assert.Equal(10, tiny.WagePercentileInSquad);
+        Assert.Equal(50, tiny.ValueGap);
+        Assert.InRange(tiny.ValueGap!.Value, -100, 100);
+
+        var response = report.Adapt<SquadCostBenefitResponse>().Players.Single(p => p.PlayerId == 1);
+        Assert.Equal(0.001, response.WageVsSquadMedian);
+        Assert.Equal(50, response.ValueGap);
+    }
+
+    [Fact]
+    public async Task A_stat_every_peer_shares_is_left_out_of_the_mean_and_said()
+    {
+        var player = RankedIn(1, PositionGroup.ST, 80, 50, 70);
+        player.Metrics[1].AllEqual = true;
+        var service = Service([Squad(1, "A", 27, 100, null)], player);
+
+        var item = (await service.GetSquadCostBenefitAsync(new CostBenefitQuery())).Value.Players.Single();
+
+        Assert.Equal(75, item.PerformanceScore);
+        Assert.Equal(2, item.MetricsUsed);
+        Assert.Contains("1 stat(s) left out", item.PerformanceNote);
+    }
+
+    [Fact]
+    public async Task More_than_ten_players_of_mixed_groups_are_ranked_in_one_percentile_read()
+    {
+        var players = Enumerable.Range(1, 14).Select(i => Squad(i, $"P{i}", 25, 100 + i, null)).ToList();
+        var ranked = players.Select(p => RankedIn(p.Id, p.Id % 3 == 0 ? PositionGroup.GK : p.Id % 3 == 1 ? PositionGroup.CB : PositionGroup.ST, p.Id * 5)).ToArray();
+
+        var squad = Substitute.For<ISquadService>();
+        squad.GetSquadAsync(default, default, default, default, default, default, default, default)
+            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Ituano", Players = players }));
+        var percentiles = Substitute.For<IPercentilesService>();
+        percentiles.GetPercentilesForManyAsync(default!, default).ReturnsForAnyArgs(_ =>
+        {
+            var report = new PercentileReport { Competition = "Serie B", Date = "2027-01-15", MinMinutes = 900 };
+            report.Players.AddRange(ranked);
+            report.Warnings.Add("17 of 20 clubs read");
+            return Result.Ok(report);
+        });
+
+        var result = (await new CostBenefitService(squad, percentiles).GetSquadCostBenefitAsync(new CostBenefitQuery())).Value;
+
+        await percentiles.Received(1).GetPercentilesForManyAsync(Arg.Is<PercentilesQuery>(q => q.Players.Count == 14), Arg.Any<CancellationToken>());
+        Assert.Equal(14, result.Players.Count);
+        Assert.Single(result.Warnings, w => w.Contains("17 of 20"));
+        Assert.Equal(
+            [PositionGroup.CB, PositionGroup.ST, PositionGroup.GK],
+            result.Players.Take(3).Select(p => p.PositionGroup!.Value));
+        Assert.All(result.Players, p => Assert.NotNull(p.WagePercentileInSquad));
     }
 
     [Fact]
@@ -219,7 +291,7 @@ public class CostBenefitServiceTests
         squad.GetSquadAsync(default, default, default, default, default, default, default, default)
             .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Ituano", Players = [Squad(1, "A", 27, 100, null)] }));
         var percentiles = Substitute.For<IPercentilesService>();
-        percentiles.GetPercentilesAsync(default!, default).ReturnsForAnyArgs(Result.Fail<PercentileReport>("boom"));
+        percentiles.GetPercentilesForManyAsync(default!, default).ReturnsForAnyArgs(Result.Fail<PercentileReport>("boom"));
 
         var result = await new CostBenefitService(squad, percentiles).GetSquadCostBenefitAsync(new CostBenefitQuery());
 

@@ -75,8 +75,9 @@ public class MappingConfig
 
         config.NewConfig<PlayerCostBenefit, PlayerCostBenefitResponse>()
             .Map(dest => dest.PerformanceScore, src => src.PerformanceScore == null ? null : (double?)Math.Round(src.PerformanceScore.Value, 1))
-            .Map(dest => dest.WageVsSquadMedian, src => src.WageVsSquadMedian == null ? null : (double?)Math.Round(src.WageVsSquadMedian.Value, 2))
-            .Map(dest => dest.PerformancePerWage, src => src.PerformancePerWage == null ? null : (double?)Math.Round(src.PerformancePerWage.Value, 1));
+            .Map(dest => dest.WageVsSquadMedian, src => src.WageVsSquadMedian == null ? null : (double?)Math.Round(src.WageVsSquadMedian.Value, 4))
+            .Map(dest => dest.WagePercentileInSquad, src => src.WagePercentileInSquad == null ? null : (double?)Math.Round(src.WagePercentileInSquad.Value, 1))
+            .Map(dest => dest.ValueGap, src => src.ValueGap == null ? null : (double?)Math.Round(src.ValueGap.Value, 1));
 
         // Scores and positions as FM writes them: "17" or "15-17", "DCL". Mapster inlines these, null sources included.
         config.NewConfig<Rating, string?>()

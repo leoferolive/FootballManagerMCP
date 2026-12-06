@@ -224,22 +224,28 @@ custa. Não dá nota única nem recomendação de compra ou venda: mostra as ent
 `players` (ids do elenco) restringe; sem ele vale o elenco todo. `competition`, `positionGroup`, `minMinutes` e `metrics` são
 os de `get_player_percentiles` (a primeira chamada de uma data do jogo lê os clubes da competição, com o mesmo custo e cache).
 
-- **Desempenho.** `performanceScore` = média dos percentis (0 a 100) das `metricsUsed` estatísticas do grupo de posição do
-  jogador, as mesmas de `get_player_percentiles`. Sem percentis (poucos minutos, fora dos clubes da competição) não há nota, e
-  `performanceNote` diz por quê.
+- **Desempenho.** `performanceScore` = média simples dos percentis (0 a 100) das `metricsUsed` estatísticas do grupo de
+  posição do jogador, as mesmas de `get_player_percentiles`. **Não é um percentil**: a média de vários percentis se concentra
+  perto de 50, então 60 já é bom. Todas as estatísticas pesam igual e algumas se sobrepõem (num atacante, chutes, chutes no
+  alvo, gols e npxG contam várias vezes), então é um resumo grosseiro: compare só jogadores do mesmo `positionGroup` (o goleiro
+  tem só 3). Estatísticas em que todos os pares têm o mesmo valor (liga que o jogo não rastreia em detalhe) saem da média, e a
+  `performanceNote` avisa. Sem percentis (poucos minutos, fora dos clubes da competição) não há nota. Todos são ranqueados
+  contra os mesmos pares, numa leitura só dos clubes (um único aviso "N of M clubs read").
 - **Custo.** `wage` traz `display` (o texto do jogo, na sua moeda e período: cite este) e `amount` (número cru).
   **A unidade do `amount` não está confirmada** (hipótese: libras, salário por semana; `rawUnit`) e **não é a sua moeda**:
-  por isso o dinheiro cru só entra como razão. `wageVsSquadMedian` = salário cru / mediana do salário cru dos jogadores do
-  elenco com salário conhecido (1 = salário típico; a unidade se cancela). `performancePerWage` = `performanceScore` /
-  `wageVsSquadMedian`: pontos de percentil por salário típico do elenco. Vale **só para comparar jogadores deste elenco neste
-  save**; não é preço, não vale entre saves nem se compara com valores de transferência.
+  por isso o dinheiro cru só entra como posto e razão, nunca como valor. `wagePercentileInSquad` = posto (0 a 100, empate
+  vale meio) do salário entre os jogadores do elenco com salário conhecido (sem valor com menos de 5). `valueGap` =
+  `performanceScore` - `wagePercentileInSquad`: positivo = rende acima do posto que ocupa na escala salarial; é indicativo,
+  porque as duas escalas não são do mesmo tipo. `wageVsSquadMedian` = salário cru / mediana do elenco (1 = típico). Tudo vale
+  **só dentro deste elenco neste save**: não é preço nem se compara com transferências. Salário de emprestado pode ser só a
+  parte deste clube.
 - **Confiança do custo.** `costConfidence` é `known` só quando o jogo deu um salário acima de zero; `unknown` (amador, sem
   contrato, contrato enviado pela metade) fica sem razões, nunca com zero. A mediana é do elenco todo mesmo com `players`.
 - **Contrato e idade.** `contractMonthsLeft` = meses inteiros da data do jogo até `contractEndDate` (0 se já passou);
   `expiringSoon` é verdadeiro com 6 meses ou menos. `ageStage`: `young` até 21, `developing` 22-23, `peak` 24-29, `veteran`
-  30-32, `late` 33+ (uma tabela só, para todas as posições; escolha de desenho, não verdade do jogo). `value` é o texto do jogo.
+  30-32, `late` 33+ (uma tabela só, para todas as posições, escolha de desenho; goleiros rendem até mais tarde). `value` é o texto do jogo.
 - **Ainda não.** Jogadores de outros clubes e da lista de observação (o salário deles ainda não é lido) e a "auditoria de
-  substituição" ficam para uma próxima etapa.
+  substituição" ficam para a issue #116.
 
 **Respostas menores (filtros opcionais).** As respostas entram inteiras no contexto do modelo, então três ferramentas
 aceitam filtros. Todos são opcionais e, sem eles, a resposta é a de sempre. Pesos medidos num save real (Ituano, 38

@@ -7,24 +7,19 @@ namespace McpServer.Tools;
 public static class CostBenefitTools
 {
     [McpServerTool(Name = "get_squad_cost_benefit", Title = "Squad cost-benefit", ReadOnly = true, OpenWorld = false)]
-    [Description("Set the user's own squad's performance beside what each player costs, read live from the game, changing " +
-                 "nothing. For each player: performanceScore (the mean of his percentiles, 0-100, over metricsUsed stats of his " +
-                 "position group, exactly the percentiles of get_player_percentiles: peers are the players of the competition's " +
-                 "clubs who can play the group with minMinutes, default 900), his wage ({ amount, display }), the game's value " +
-                 "text, age and ageStage (young 21 or under, developing 22-23, peak 24-29, veteran 30-32, late 33+, one table " +
-                 "for all positions), contractEndDate, contractMonthsLeft (whole months from the game's date) and expiringSoon " +
-                 "(6 months or fewer). The inputs are always shown, never only a score. Cost ratios: wageVsSquadMedian = his raw " +
-                 "wage / the median raw wage of the squad's players with a known wage (1 = typical); performancePerWage = " +
-                 "performanceScore / wageVsSquadMedian, to compare players of this save with each other. THE UNIT OF THE RAW " +
-                 "AMOUNTS IS NOT CONFIRMED (rawUnit: hypothesis pounds sterling, wages per week, NOT the user's currency), so " +
-                 "these ratios are relative to this squad in this save: never present them as money or compare them with other " +
-                 "saves or with a price; quote wage.display for the money. costConfidence is 'known' only when the game gave a " +
-                 "wage above zero; 'unknown' players (amateurs, a half-sent contract) have no ratios. A player without a score " +
-                 "(too few minutes, not in the competition's clubs) says why in performanceNote. No buy or sell advice and no " +
-                 "fixed weights: it returns the numbers, the decision is the user's. Only the user's own squad: players of " +
-                 "other clubs and scouted players aren't covered (their wages aren't read yet). The first call of a game date " +
-                 "reads every club's squad like get_player_percentiles (tens of seconds, kept for the date); don't run it " +
-                 "alongside writes. Returns an error when the game isn't running.")]
+    [Description("Set the user's OWN squad's performance beside what each player costs, read live from the game, changing " +
+                 "nothing. Per player: performanceScore (plain mean of his percentiles over metricsUsed stats of his position " +
+                 "group, as get_player_percentiles; NOT a percentile, bunched toward 50; compare within a positionGroup), wage " +
+                 "({ amount, display }), age and ageStage, contractEndDate, contractMonthsLeft and expiringSoon (6 months or " +
+                 "fewer). Cost: wagePercentileInSquad (0-100 rank among the squad's known wages), valueGap = performanceScore - " +
+                 "wagePercentileInSquad (positive = performs above his place in the wage scale; indicative) and " +
+                 "wageVsSquadMedian (1 = typical). THE UNIT OF THE RAW AMOUNTS IS NOT CONFIRMED (rawUnit; NOT the user's " +
+                 "currency): these are ranks and ratios within this squad in this save, never money; quote wage.display. " +
+                 "costConfidence 'unknown' (no wage above zero) has no cost figures; a player without a score says why in " +
+                 "performanceNote. method has the formulas and caveats (overlapping stats, untracked leagues, loaned-in wages). " +
+                 "No buy/sell advice. Own squad only: other clubs and scouted players aren't covered. The first call of a game " +
+                 "date reads every club's squad like get_player_percentiles (tens of seconds, then kept). Errors when the game " +
+                 "isn't running.")]
     public static async Task<string> GetSquadCostBenefit(
         IHttpClientFactory httpFactory,
         [Description("FM ids of squad players to include (from get_squad); the whole squad when left out.")]

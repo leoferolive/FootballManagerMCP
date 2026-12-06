@@ -14,6 +14,12 @@ public interface IPercentilesService
 {
     /// <summary>Players ranked against the players of their position group in a competition.</summary>
     Task<Result<PercentileReport>> GetPercentilesAsync(PercentilesQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// For other services: the same ranking for any number of players, from the one peer pool read (so every player is ranked
+    /// against the same peers and the pool's warnings are said once). Not exposed to callers of the tool, which keeps its limit.
+    /// </summary>
+    Task<Result<PercentileReport>> GetPercentilesForManyAsync(PercentilesQuery query, CancellationToken cancellationToken = default);
 }
 
 /// <param name="Players">FM ids of the players to rank (1 to <see cref="PercentilesService.MaxPlayers"/>).</param>
@@ -54,9 +60,19 @@ public class PercentilesService(ITeamsGameClient gameClient, PeerPoolCache cache
 
     private static readonly PositionGroup[] Groups = Enum.GetValues<PositionGroup>();
 
-    public async Task<Result<PercentileReport>> GetPercentilesAsync(PercentilesQuery query, CancellationToken cancellationToken = default)
+    public Task<Result<PercentileReport>> GetPercentilesAsync(PercentilesQuery query, CancellationToken cancellationToken = default)
     {
-        var checkedQuery = Check(query);
+        return RunAsync(query, MaxPlayers, cancellationToken);
+    }
+
+    public Task<Result<PercentileReport>> GetPercentilesForManyAsync(PercentilesQuery query, CancellationToken cancellationToken = default)
+    {
+        return RunAsync(query, int.MaxValue, cancellationToken);
+    }
+
+    private async Task<Result<PercentileReport>> RunAsync(PercentilesQuery query, int maxPlayers, CancellationToken cancellationToken)
+    {
+        var checkedQuery = Check(query, maxPlayers);
 
         if (checkedQuery.IsFailed)
         {
@@ -107,13 +123,13 @@ public class PercentilesService(ITeamsGameClient gameClient, PeerPoolCache cache
         }
     }
 
-    private static Result<(PositionGroup? Group, int Minutes, List<MetricSpec>? Metrics)> Check(PercentilesQuery query)
+    private static Result<(PositionGroup? Group, int Minutes, List<MetricSpec>? Metrics)> Check(PercentilesQuery query, int maxPlayers)
     {
         var errors = new List<ValidationError>();
         PositionGroup? group = null;
         List<MetricSpec>? metrics = null;
 
-        if (query.Players.Count is 0 or > MaxPlayers || query.Players.Any(id => id <= 0) || query.Players.Distinct().Count() != query.Players.Count)
+        if (query.Players.Count == 0 || query.Players.Count > maxPlayers || query.Players.Any(id => id <= 0) || query.Players.Distinct().Count() != query.Players.Count)
         {
             errors.Add(new ValidationError("players", [$"Give 1 to {MaxPlayers} different FM player ids."]));
         }
@@ -394,7 +410,8 @@ public class PercentilesService(ITeamsGameClient gameClient, PeerPoolCache cache
                 Median = PercentileMath.Median(values),
                 N = values.Count,
                 LowerIsBetter = spec.LowerIsBetter,
-                Rough = values.Count < SmallGroup
+                Rough = values.Count < SmallGroup,
+                AllEqual = values.Distinct().Count() == 1
             });
         }
 

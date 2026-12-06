@@ -35,6 +35,9 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
     /// <summary>A contract with this many months left or fewer counts as expiring.</summary>
     public const int ExpiringMonths = 6;
 
+    /// <summary>Under this many known wages in the squad, a wage's rank isn't given.</summary>
+    public const int MinWages = 5;
+
     public async Task<Result<SquadCostBenefit>> GetSquadCostBenefitAsync(CostBenefitQuery query, CancellationToken cancellationToken = default)
     {
         var squad = await squadService.GetSquadAsync(includeContracts: true, cancellationToken: cancellationToken);
@@ -48,7 +51,8 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
         var warnings = new List<string>(squad.Value.Warnings ?? []);
 
         // The yardstick is the whole squad's, whatever players were asked for.
-        var median = Median(all.Select(KnownWage).OfType<decimal>().ToList());
+        var wages = all.Select(KnownWage).OfType<decimal>().ToList();
+        var median = Median(wages);
         var chosen = all;
 
         if (query.Players is { Count: > 0 } ids)
@@ -67,31 +71,22 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
             return Result.Fail<SquadCostBenefit>(new ValidationError("players", ["The squad has no players to look at."]));
         }
 
-        var report = new SquadCostBenefit { Competition = "", MinMinutes = 0 };
-        var ranked = new Dictionary<int, PlayerPercentiles>();
-        PercentileReport? last = null;
+        // One read of the peer pool for every player: the same peers for all, and its warnings said once.
+        var percentiles = await percentilesService.GetPercentilesForManyAsync(
+            new PercentilesQuery(chosen.Select(p => p.Id).ToList(), query.Competition, query.PositionGroup, query.MinMinutes, query.Metrics),
+            cancellationToken);
 
-        foreach (var chunk in chosen.Select(p => p.Id).Chunk(PercentilesService.MaxPlayers))
+        if (percentiles.IsFailed)
         {
-            var percentiles = await percentilesService.GetPercentilesAsync(
-                new PercentilesQuery(chunk, query.Competition, query.PositionGroup, query.MinMinutes, query.Metrics), cancellationToken);
-
-            if (percentiles.IsFailed)
-            {
-                return percentiles.ToResult<SquadCostBenefit>();
-            }
-
-            last = percentiles.Value;
-
-            foreach (var player in last.Players)
-            {
-                ranked[player.PlayerId] = player;
-            }
-
-            warnings.AddRange(last.Warnings.Where(w => !warnings.Contains(w)));
+            return percentiles.ToResult<SquadCostBenefit>();
         }
 
-        report.Competition = last!.Competition;
+        var last = percentiles.Value;
+        var ranked = last.Players.ToDictionary(p => p.PlayerId);
+        warnings.AddRange(last.Warnings.Where(w => !warnings.Contains(w)));
+        var report = new SquadCostBenefit { Competition = "", MinMinutes = 0 };
+
+        report.Competition = last.Competition;
         report.Date = last.Date;
         report.MinMinutes = last.MinMinutes;
         report.SquadMedianWage = median is { } m ? new MoneyValue { Amount = m } : null;
@@ -103,7 +98,7 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
 
         foreach (var player in chosen)
         {
-            report.Players.Add(Build(player, ranked.GetValueOrDefault(player.Id), median, today));
+            report.Players.Add(Build(player, ranked.GetValueOrDefault(player.Id), median, wages, today));
         }
 
         if (median is null)
@@ -119,7 +114,7 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
         return Result.Ok(report);
     }
 
-    internal static PlayerCostBenefit Build(Player player, PlayerPercentiles? ranked, decimal? median, DateOnly? today)
+    internal static PlayerCostBenefit Build(Player player, PlayerPercentiles? ranked, decimal? median, List<decimal> wages, DateOnly? today)
     {
         var wage = KnownWage(player);
         var item = new PlayerCostBenefit
@@ -144,12 +139,19 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
             item.Minutes = ranked.Minutes;
             item.PerformanceNote = ranked.Excluded ?? ranked.Note;
 
-            var percentiles = ranked.Metrics.Where(m => m.Percentile is not null).Select(m => m.Percentile!.Value).ToList();
+            // A stat every peer has the same value in (an untracked league) says nothing: left out of the mean.
+            var informative = ranked.Metrics.Where(m => m.Percentile is not null && !m.AllEqual).Select(m => m.Percentile!.Value).ToList();
+            var flat = ranked.Metrics.Count(m => m.Percentile is not null && m.AllEqual);
 
-            if (percentiles.Count > 0)
+            if (informative.Count > 0)
             {
-                item.MetricsUsed = percentiles.Count;
-                item.PerformanceScore = percentiles.Average();
+                item.MetricsUsed = informative.Count;
+                item.PerformanceScore = informative.Average();
+            }
+
+            if (flat > 0)
+            {
+                item.PerformanceNote = string.Join(" ", new[] { item.PerformanceNote, $"{flat} stat(s) left out: every peer has the same value (the game doesn't track them in this league)." }.Where(n => n is not null));
             }
         }
 
@@ -157,9 +159,14 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
         {
             item.WageVsSquadMedian = (double)(amount / typical);
 
-            if (item.PerformanceScore is { } score)
+            if (wages.Count >= MinWages)
             {
-                item.PerformancePerWage = score / item.WageVsSquadMedian;
+                item.WagePercentileInSquad = PercentileMath.Rank(wages.Select(w => (double)w).ToList(), (double)amount, lowerIsBetter: false);
+
+                if (item.PerformanceScore is { } score)
+                {
+                    item.ValueGap = score - item.WagePercentileInSquad;
+                }
             }
         }
 

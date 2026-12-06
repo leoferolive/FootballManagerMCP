@@ -37,9 +37,9 @@ public class PlayerCostBenefitResponse
     public int? Age { get; set; }
     public string? AgeStage { get; set; }
     public PositionGroup? PositionGroup { get; set; }
-    public int Minutes { get; set; }
+    public int? Minutes { get; set; }
 
-    /// <summary>Mean percentile (0-100) over metricsUsed stats; absent when he has none.</summary>
+    /// <summary>Plain mean of his percentiles over metricsUsed stats (not itself a percentile; bunched toward 50); absent when he has none.</summary>
     public double? PerformanceScore { get; set; }
 
     public int MetricsUsed { get; set; }
@@ -57,8 +57,11 @@ public class PlayerCostBenefitResponse
     /// <summary>Raw wage / the squad's median raw wage (1 = typical); a unit-free ratio.</summary>
     public double? WageVsSquadMedian { get; set; }
 
-    /// <summary>performanceScore / wageVsSquadMedian; relative to this squad only.</summary>
-    public double? PerformancePerWage { get; set; }
+    /// <summary>His wage's rank (0-100) among the squad's players with a known wage; absent under 5 of them.</summary>
+    public double? WagePercentileInSquad { get; set; }
+
+    /// <summary>performanceScore - wagePercentileInSquad: positive = performs above his place in the wage scale. Indicative.</summary>
+    public double? ValueGap { get; set; }
 
     public string? ContractEndDate { get; set; }
     public int? ContractMonthsLeft { get; set; }

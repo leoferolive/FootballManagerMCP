@@ -11,12 +11,18 @@ namespace FootballManager.Domain.CostBenefit;
 public class SquadCostBenefit
 {
     public const string Method =
-        "performanceScore = mean of the player's percentiles (0-100, higher is better) over the metricsUsed stats of his position " +
-        "group, as in get_player_percentiles (peers: players who can play the group, with minMinutes, in the competition's clubs). " +
-        "wageVsSquadMedian = his raw wage / the median raw wage of the squad's players with a known wage (the unit cancels, so it " +
-        "is a ratio relative to this squad only). performancePerWage = performanceScore / wageVsSquadMedian: percentile points " +
-        "per squad-median wage, to compare players of this save with each other, not a price. Contract months are whole months " +
-        "from the game's date to the end date; expiringSoon is 6 or fewer.";
+        "performanceScore = the plain mean of the player's percentiles (0-100, higher is better) over the metricsUsed stats of his " +
+        "position group, as in get_player_percentiles (peers: players who can play the group, with minMinutes, in the competition's " +
+        "clubs). It is NOT itself a percentile: a mean of many percentiles bunches toward 50, so 60 is already good. Every stat " +
+        "weighs the same and some overlap (a striker's shots, shots on target, goals and npxG count several times), so read it as " +
+        "a rough summary and compare players of the same positionGroup only (a goalkeeper has only 3 stats). Stats on which every " +
+        "peer has the same value (a league the game doesn't track in detail) are left out of the mean. wagePercentileInSquad = his " +
+        "raw wage's rank (0-100, ties half) among the squad's players with a known wage; none under 5 known wages. valueGap = " +
+        "performanceScore - wagePercentileInSquad: positive = he performs better than his place in the wage scale, negative = the " +
+        "opposite; indicative only, since the two scales aren't the same kind. wageVsSquadMedian = raw wage / the squad's median " +
+        "raw wage (1 = typical). Wages are ranks and ratios, so the unit of the raw money (unconfirmed) cancels and they hold only " +
+        "within this squad in this save. A loaned-in player's wage may be only this club's share. Goalkeepers peak later than the " +
+        "ageStage table says. Contract months are whole months from the game's date to the end date; expiringSoon is 6 or fewer.";
 
     public required string Competition { get; set; }
 
@@ -46,11 +52,11 @@ public class PlayerCostBenefit
     public string? AgeStage { get; set; }
 
     public PositionGroup? PositionGroup { get; set; }
-    public int Minutes { get; set; }
+    public int? Minutes { get; set; }
 
     /// <summary>
-    /// Mean of his percentiles (0-100) over the metrics counted in <see cref="MetricsUsed"/>; null when he has none
-    /// (too few minutes, not in the competition's clubs).
+    /// Plain mean of his percentiles over the metrics counted in <see cref="MetricsUsed"/> (equal weights, overlapping stats,
+    /// bunched toward 50; not a percentile); null when he has none (too few minutes, not in the competition's clubs).
     /// </summary>
     public double? PerformanceScore { get; set; }
 
@@ -71,11 +77,11 @@ public class PlayerCostBenefit
     /// <summary>His raw wage divided by <see cref="SquadCostBenefit.SquadMedianWage"/>: 1 = the squad's typical wage. A ratio, so the unit cancels.</summary>
     public double? WageVsSquadMedian { get; set; }
 
-    /// <summary>
-    /// PerformanceScore divided by WageVsSquadMedian: percentile points per squad-median wage. Higher = more
-    /// performance for the wage, relative to this squad only. Null when either is missing.
-    /// </summary>
-    public double? PerformancePerWage { get; set; }
+    /// <summary>His wage's rank (0-100, ties half) among the squad's players with a known wage; null under 5 of them.</summary>
+    public double? WagePercentileInSquad { get; set; }
+
+    /// <summary>PerformanceScore - WagePercentileInSquad (-100 to 100): positive = performs above his place in the wage scale. Indicative only.</summary>
+    public double? ValueGap { get; set; }
 
     /// <summary>yyyy-MM-dd; null when the contract has no end date.</summary>
     public string? ContractEndDate { get; set; }

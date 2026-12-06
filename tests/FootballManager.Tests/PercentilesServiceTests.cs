@@ -130,6 +130,32 @@ public class PercentilesServiceTests
     }
 
     [Fact]
+    public async Task The_internal_call_ranks_more_than_the_limit_from_one_read_of_the_clubs_and_the_tool_call_keeps_its_limit()
+    {
+        Centre_backs();
+        var ids = Enumerable.Range(1, 12).ToList();
+
+        var many = await _service.GetPercentilesForManyAsync(new PercentilesQuery(ids, Metrics: [Tackles]));
+        var tool = await _service.GetPercentilesAsync(new PercentilesQuery(ids, Metrics: [Tackles]));
+
+        Assert.True(many.IsSuccess);
+        Assert.Equal(12, many.Value.Players.Count);
+        Assert.True(tool.IsFailed);
+        await _game.Received(2).GetSquadAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_stat_with_one_value_for_every_peer_is_marked_all_equal()
+    {
+        _squads[1] = [.. Enumerable.Range(1, 6).Select(i => Peer(i, PitchPosition.DC, 1500, true, ("TacklesCompletedPer90", 0), ("PossessionLostPer90", i)))];
+
+        var player = Only(await _service.GetPercentilesAsync(new PercentilesQuery([1], Metrics: [Tackles, "possessionLostPer90"])));
+
+        Assert.True(Metric(player, Tackles).AllEqual);
+        Assert.False(Metric(player, "possessionLostPer90").AllEqual);
+    }
+
+    [Fact]
     public async Task A_player_is_ranked_against_the_peers_of_his_group_with_the_minutes()
     {
         Centre_backs();
