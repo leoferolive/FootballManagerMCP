@@ -106,7 +106,12 @@ internal static class MessageCard
                     $"The open card offers no answer with response {responseId}/{responseValue} and action {actionId}: it changed since it was read. Nothing was sent.");
             }
 
-            if (held.ValueKind == JsonValueKind.Object && Property(held, "NpcCount") is { ValueKind: JsonValueKind.Number } count && count.TryGetInt32(out var npcs) && npcs != 1)
+            if (held.ValueKind != JsonValueKind.Object || Property(held, "NpcCount") is not { ValueKind: JsonValueKind.Number } count || !count.TryGetInt32(out var npcs))
+            {
+                throw new ArgumentException("The open card doesn't say how many people it is addressed to, so it can't be answered from here. Nothing was sent.");
+            }
+
+            if (npcs != 1)
             {
                 throw new ArgumentException($"The open card is addressed to {npcs} people, not one: it can't be answered from here. Nothing was sent.");
             }

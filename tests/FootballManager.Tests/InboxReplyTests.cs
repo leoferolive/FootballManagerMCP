@@ -96,7 +96,7 @@ public class InboxReplyTests
     {
         var card = MessageCardReader.Read(JsonDocument.Parse(
             """
-            {"open":true,"newsItemId":5,"actions":{"ActionsForButtonsList":[
+            {"open":true,"newsItemId":5,"speakTo":{"ids":{"ID":9}},"actions":{"NpcCount":1,"ActionsForButtonsList":[
               {"ActionTitle":"A","IsSimpleButton":true,"ActionResponseId":1,"ActionResponseValue":1,"ActionData":{"X":1}},
               {"ActionTitle":"B","IsSimpleButton":true,"ActionResponseId":1,"ActionResponseValue":2,"RequiresConfirmation":true},
               {"ActionTitle":"C","IsSimpleButton":true,"ActionResponseId":1,"ActionResponseValue":3,"IsDisabled":true}]}}
@@ -128,9 +128,84 @@ public class InboxReplyTests
     public void A_plain_button_with_the_game_s_neutral_values_is_sent()
     {
         var card = MessageCardReader.Read(JsonDocument.Parse(
-            """{"open":true,"newsItemId":5,"actions":{"ActionsForButtonsList":[{"ActionTitle":"A","IsSimpleButton":true,"ResponseActionId":-1,"DynamicCardId":-1,"ActionResponseId":1,"ActionResponseValue":1}]}}""").RootElement)!;
+            """{"open":true,"newsItemId":5,"speakTo":{"ids":{"ID":9}},"actions":{"NpcCount":1,"ActionsForButtonsList":[{"ActionTitle":"A","IsSimpleButton":true,"ResponseActionId":-1,"DynamicCardId":-1,"ActionResponseId":1,"ActionResponseValue":1}]}}""").RootElement)!;
 
         Assert.True(Assert.Single(card.Options).IsSupported);
+    }
+
+    private static MessageReplyOption ReadOne(string row, string cardFields = "\"speakTo\":{\"ids\":{\"ID\":9}},", string actionsFields = "\"NpcCount\":1,") =>
+        Assert.Single(MessageCardReader.Read(JsonDocument.Parse(
+            "{\"open\":true,\"newsItemId\":5," + cardFields + "\"actions\":{" + actionsFields + "\"ActionsForButtonsList\":[" + row + "]}}").RootElement)!.Options);
+
+    private const string Plain = "\"ActionTitle\":\"A\",\"IsSimpleButton\":true,\"ActionResponseId\":1,\"ActionResponseValue\":1";
+
+    [Fact]
+    public void An_action_id_above_int_max_is_read_whole()
+    {
+        var option = ReadOne("{" + Plain + ",\"ActionID\":3000000000}");
+
+        Assert.True(option.IsSupported);
+        Assert.Equal(3000000000u, option.ActionId);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("4294967296")]
+    [InlineData("1.5")]
+    [InlineData("\"7\"")]
+    public void An_action_id_that_is_present_but_unreadable_is_not_sent(string value)
+    {
+        var option = ReadOne("{" + Plain + ",\"ActionID\":" + value + "}");
+
+        Assert.False(option.IsSupported);
+        Assert.Contains("action id", option.NotSupported);
+    }
+
+    [Fact]
+    public void An_ambiguous_card_reads_as_a_problem_with_the_plugins_note()
+    {
+        var card = MessageCardReader.Read(JsonDocument.Parse(
+            """{"open":false,"ambiguous":true,"note":"More than one message card is open: close the others in the game."}""").RootElement)!;
+
+        Assert.Equal("More than one message card is open: close the others in the game.", card.Problem);
+        Assert.Empty(card.Options);
+    }
+
+    [Fact]
+    public void A_card_without_ids_or_a_single_recipient_is_not_sent()
+    {
+        var noId = ReadOne("{" + Plain + "}", cardFields: "");
+        var noCount = ReadOne("{" + Plain + "}", actionsFields: "");
+        var two = ReadOne("{" + Plain + "}", actionsFields: "\"NpcCount\":2,");
+
+        Assert.All(new[] { noId, noCount, two }, option => Assert.False(option.IsSupported));
+        Assert.Contains("no id", noId.NotSupported);
+        Assert.Contains("exactly one person", noCount.NotSupported);
+    }
+
+    [Fact]
+    public async Task An_ambiguous_open_card_refuses_the_reply_with_the_real_note()
+    {
+        _game.GetOpenMessageCardAsync(default).ReturnsForAnyArgs(new OpenMessageCard { Problem = "More than one message card is open." });
+
+        var result = await Service().ReplyAsync(Open, "0", apply: true);
+
+        var message = Message(result);
+        Assert.Contains("More than one message card is open.", message);
+        Assert.DoesNotContain("No message is open", message);
+        await _game.DidNotReceiveWithAnyArgs().ReplyAsync(default, default!, default);
+    }
+
+    [Fact]
+    public async Task An_ambiguous_open_card_is_warned_about_on_the_inbox()
+    {
+        InboxHolds(Open);
+        _game.GetOpenMessageCardAsync(default).ReturnsForAnyArgs(new OpenMessageCard { Problem = "More than one message card is open." });
+
+        var inbox = (await Service().GetInboxAsync(includeReplies: true)).Value;
+
+        Assert.Contains("More than one message card is open.", Assert.Single(inbox.Warnings!));
+        Assert.False(inbox.Messages[0].IsOpen);
     }
 
     [Fact]
@@ -555,7 +630,7 @@ public class InboxReplyTests
                 var applied = call.ArgAt<bool>(2);
                 var asked = call.ArgAt<string>(1);
                 var chosen = int.TryParse(asked, out var index) ? Labels[index] : asked;
-                var key = $"{Open}:{chosen}|3|1|0|card";
+                var key = $"{Open}:{chosen}|3|1|0|{CardId}";
 
                 if (applied && call.ArgAt<Func<string, bool>?>(4) is { } matches && !matches(key))
                 {
@@ -596,6 +671,9 @@ public class InboxReplyTests
 
         // The labels of the card's answers in the order the game lists them now.
         public string[] Labels { get; set; } = ["Sim", "Não"];
+
+        // The id of the card open in the game now (the same message may be reopened as another card).
+        public string CardId { get; set; } = "card";
         public HttpClient Client { get; }
 
         public async Task<(HttpStatusCode Status, JsonElement Body)> PostAsync(string url, object body)
@@ -677,5 +755,20 @@ public class InboxReplyTests
             $"/api/v1/inbox/reply?apply=true&planToken={Uri.EscapeDataString(dry.GetProperty("planToken").GetString()!)}", body);
 
         Assert.Equal(HttpStatusCode.OK, status);
+    }
+
+    [Fact]
+    public async Task A_token_does_not_apply_when_the_same_message_is_open_as_another_card()
+    {
+        await using var rig = new Rig();
+        var body = new { messageId = Open, option = "Sim" };
+        var (_, dry) = await rig.PostAsync("/api/v1/inbox/reply", body);
+
+        rig.CardId = "other-card";
+
+        var (status, _) = await rig.PostAsync(
+            $"/api/v1/inbox/reply?apply=true&planToken={Uri.EscapeDataString(dry.GetProperty("planToken").GetString()!)}", body);
+
+        Assert.Equal(HttpStatusCode.Conflict, status);
     }
 }

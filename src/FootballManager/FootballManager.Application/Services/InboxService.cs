@@ -86,6 +86,10 @@ public class InboxService(IInboxGameClient gameClient, ILogger<InboxService>? lo
                 warnings.Add("includeReplies: no message is open on the Messages screen in the game, and the answers a message offers " +
                              "exist only for the open one. Open the message in the game, then ask again.");
             }
+            else if (card.Problem is not null)
+            {
+                warnings.Add($"includeReplies: {card.Problem}");
+            }
             else if (inbox.Messages.FirstOrDefault(message => message.Id == card.MessageId) is { } message)
             {
                 message.IsOpen = true;
@@ -126,6 +130,11 @@ public class InboxService(IInboxGameClient gameClient, ILogger<InboxService>? lo
             {
                 return Result.Fail<MessageReplyChange>(new ValidationError("messageId",
                     [$"No message is open on the Messages screen in the game, and a message's answers exist only while it's open. Ask the user to open message {messageId} in the game, then try again. Nothing was sent."]));
+            }
+
+            if (card.Problem is not null)
+            {
+                return Result.Fail<MessageReplyChange>(new ValidationError("messageId", [$"{card.Problem} Nothing was sent."]));
             }
 
             if (card.MessageId != messageId)

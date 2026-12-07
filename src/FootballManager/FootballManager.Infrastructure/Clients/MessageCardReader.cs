@@ -16,6 +16,18 @@ internal static class MessageCardReader
 
     public static OpenMessageCard? Read(JsonElement root)
     {
+        if (root.ValueKind == JsonValueKind.Object && Property(root, "open") is { ValueKind: JsonValueKind.False }
+            && Property(root, "ambiguous") is { ValueKind: JsonValueKind.True })
+        {
+            // A card is open but can't be told apart (several cards, no sender...): say so, never "nothing is open".
+            var note = Text(root, "note");
+
+            return new OpenMessageCard
+            {
+                Problem = string.IsNullOrWhiteSpace(note) ? "The card open in the game can't be told apart, so it can't be answered." : note
+            };
+        }
+
         if (root.ValueKind != JsonValueKind.Object || !(Property(root, "open") is { ValueKind: JsonValueKind.True }))
         {
             return null;
@@ -32,6 +44,9 @@ internal static class MessageCardReader
             CardId = Property(root, "speakTo") is { } speakTo && Property(speakTo, "ids") is { } ids ? ids.GetRawText() : string.Empty
         };
         var truncated = Property(root, "actionsTruncated") is { ValueKind: JsonValueKind.True };
+        var cardIdMissing = card.CardId.Length == 0;
+        var npcCountOk = Property(root, "actions") is { ValueKind: JsonValueKind.Object } held
+            && Property(held, "NpcCount") is { ValueKind: JsonValueKind.Number } count && count.TryGetInt32(out var npcs) && npcs == 1;
 
         if (Property(root, "actions") is { ValueKind: JsonValueKind.Object } actions)
         {
@@ -42,6 +57,21 @@ internal static class MessageCardReader
                 if (card.Options.Any(existing => Same(existing, option)))
                 {
                     continue;
+                }
+
+                if (!option.IsSupported)
+                {
+                    // Already shown unsupported for its own reason; that one is kept.
+                }
+                else if (cardIdMissing)
+                {
+                    option.IsSupported = false;
+                    option.NotSupported = "the game's card carries no id to check the answer against";
+                }
+                else if (!npcCountOk)
+                {
+                    option.IsSupported = false;
+                    option.NotSupported = "the card doesn't say it is addressed to exactly one person";
                 }
 
                 if (truncated)
@@ -92,11 +122,12 @@ internal static class MessageCardReader
 
         var responseId = Whole(row, "ActionResponseId", "ResponseId");
         var responseValue = Whole(row, "ActionResponseValue", "ResponseValue");
-        var actionId = Whole(row, "ActionID", "ActionId");
+        var actionIdPresent = Present(row, "ActionID", "ActionId");
+        var actionId = Unsigned(row, "ActionID", "ActionId");
 
         option.ResponseId = responseId ?? 0;
         option.ResponseValue = responseValue ?? 0;
-        option.ActionId = (uint)Math.Max(actionId ?? 0, 0);
+        option.ActionId = actionId ?? 0;
 
         // An allowlist: only what is known to be a plain answer button is sent. Anything the row doesn't say outright
         // (that it is a simple button), or says it is something else, is shown but not sent.
@@ -111,6 +142,7 @@ internal static class MessageCardReader
             : HasContent(row, "ActionData") || HasContent(row, "ActionProps") ? "it carries data the tool doesn't send yet"
             : Whole(row, "ResponseActionId") is { } responseAction && responseAction != -1 ? "it starts another action of the game"
             : Whole(row, "DynamicCardId") is { } dynamicCard && dynamicCard != -1 ? "it opens a card in the game"
+            : actionIdPresent && actionId is null ? "the game's action id can't be read as an unsigned number"
             : responseId is null || responseValue is null ? "the game's answer doesn't show the response it sends, so it can't be sent safely"
             : null;
         option.IsSupported = option.NotSupported is null;
@@ -159,6 +191,26 @@ internal static class MessageCardReader
         }
 
         return null;
+    }
+
+    // The first of the names that holds a number in 0..uint.MaxValue (the game's UnsignedWhole).
+    private static uint? Unsigned(JsonElement row, params string[] names)
+    {
+        foreach (var name in names)
+        {
+            if (Property(row, name) is { ValueKind: JsonValueKind.Number } value && value.TryGetUInt32(out var number))
+            {
+                return number;
+            }
+        }
+
+        return null;
+    }
+
+    // Whether any of the names is there at all (even null or unreadable).
+    private static bool Present(JsonElement row, params string[] names)
+    {
+        return names.Any(name => Property(row, name) is { ValueKind: not JsonValueKind.Null and not JsonValueKind.Undefined });
     }
 
     private static bool HasContent(JsonElement row, string name)

@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -294,12 +295,16 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         var newsItemId = ParseOptionalInt(query["newsItemId"]) ?? throw new ArgumentException("Name the message that must be open: newsItemId=1936827.");
         var responseId = ParseOptionalInt(query["responseId"]) ?? throw new ArgumentException("Give the action's response id: responseId=3.");
         var responseValue = ParseOptionalInt(query["responseValue"]) ?? throw new ArgumentException("Give the action's response value: responseValue=1.");
-        var actionId = ParseOptionalInt(query["actionId"]) ?? 0;
+        var actionId = NullIfEmpty(query["actionId"]) is { } actionText
+            ? uint.TryParse(actionText, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedAction)
+                ? parsedAction
+                : throw new ArgumentException($"actionId is an unsigned whole number (0 to {uint.MaxValue}), got '{actionText}'.")
+            : 0u;
         var send = query["dryRun"] != "true";
         var timeout = AnswerTimeout(query);
 
         await using var latch = await AcquireIfSendingAsync(query, send, timeout);
-        return await MessageCard.ReplyAsync(newsItemId, responseId, responseValue, (uint)Math.Max(actionId, 0), send, latch);
+        return await MessageCard.ReplyAsync(newsItemId, responseId, responseValue, actionId, send, latch);
     }
 
     private static async Task<string> MoveAsync(NameValueCollection query)

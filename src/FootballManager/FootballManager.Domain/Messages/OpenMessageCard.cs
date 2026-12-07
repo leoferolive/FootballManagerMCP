@@ -9,5 +9,8 @@ public class OpenMessageCard
     /// <summary>Identifies the card the game opened (its SpeakTo record): another card for the same message is another id.</summary>
     public string CardId { get; set; } = string.Empty;
 
+    /// <summary>Set when a card is open in the game but can't be told apart (the plugin's own note): nothing may be answered.</summary>
+    public string? Problem { get; set; }
+
     public List<MessageReplyOption> Options { get; set; } = [];
 }
