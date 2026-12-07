@@ -233,8 +233,14 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
                     var dto = record.Values;
                     var unanswered = (record.Pending ?? []).Concat((IEnumerable<string>?)record.Errors?.Keys ?? []).ToList();
 
-                    if (dto.PlayerId is null || unanswered.Contains(TransferConstants.OfferPlayerId)
-                        || (dto.BuyingClubId is null && dto.SellingClubId is null))
+                    // A club id the game didn't answer is unknown, not "someone else": unless the other side is the user's club,
+                    // the row can't be told from an unrelated proposal.
+                    var buyingKnown = dto.BuyingClubId is not null && !unanswered.Contains(TransferConstants.BuyingClubId);
+                    var sellingKnown = dto.SellingClubId is not null && !unanswered.Contains(TransferConstants.SellingClubId);
+                    var indeterminate = (!buyingKnown && !(sellingKnown && dto.SellingClubId == ownClub))
+                        || (!sellingKnown && !(buyingKnown && dto.BuyingClubId == ownClub));
+
+                    if (dto.PlayerId is null || unanswered.Contains(TransferConstants.OfferPlayerId) || indeterminate)
                     {
                         busy = await bridge.BusyMessageAsync(cancellationToken);
                         unreadable += busy is null ? 1 : 0;

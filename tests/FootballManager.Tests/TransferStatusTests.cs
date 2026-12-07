@@ -254,6 +254,21 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task An_unanswered_club_id_makes_the_proposal_unreadable_not_unrelated()
+    {
+        var game = new FakeGame();
+        var record = game.Reads["Team.Club.TransferActivity.TransferActivityPlayerListAll[0].TransferOffers[0]"]!.AsObject();
+        record["values"]!.AsObject().Remove("BuyingClub.UniqueId");
+        record["pending"] = new JsonArray("BuyingClub.UniqueId");
+
+        var situation = await Client(game).GetSituationAsync();
+
+        Assert.Empty(situation.OutgoingOffers!);
+        Assert.Contains(situation.Warnings, w => w.Contains("1 proposal(s)", StringComparison.Ordinal) && w.Contains("couldn't be read", StringComparison.Ordinal));
+        Assert.DoesNotContain(situation.Warnings, w => w.Contains("neither the user's club", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task An_activity_screen_the_game_cant_read_leaves_the_users_offers_unknown_with_a_warning()
     {
         var game = new FakeGame();
