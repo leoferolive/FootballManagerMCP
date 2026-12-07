@@ -457,6 +457,24 @@ public class ScoutingEditingServiceTests
         Assert.Contains("Give the full name", ambiguous);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Bruno")]
+    public async Task An_empty_menu_is_reported_as_the_game_not_building_it_not_as_a_missing_scout(string? scout)
+    {
+        GivePlayer();
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns([]);
+
+        var result = await _editing.ScoutPlayerAsync(PlayerId, scout, ScoutingDuration.OneWeek, apply: true);
+        var message = Messages(result);
+
+        Assert.True(result.IsFailed);
+        Assert.Contains("empty menu", message);
+        Assert.DoesNotContain("name a scout", message);
+        Assert.DoesNotContain("The game offers: ", message);
+        await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);
+    }
+
     [Fact]
     public async Task A_menu_without_any_scout_entry_needs_a_named_scout()
     {

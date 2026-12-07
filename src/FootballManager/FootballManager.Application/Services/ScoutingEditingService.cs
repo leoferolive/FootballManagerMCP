@@ -197,6 +197,12 @@ public class ScoutingEditingService(
                     continue;
                 }
 
+                if (menu.Count == 0)
+                {
+                    change.Skipped.Add(PlayerMenus.Skip(player, EmptyMenu(PlayerMenuAction.AssignScout, player)));
+                    continue;
+                }
+
                 var entry = ScoutEntry(player, menu, scout, duration);
 
                 if (entry.IsFailed)
@@ -495,6 +501,11 @@ public class ScoutingEditingService(
                 return Result.Fail<PlayerScoutingChange>(new ValidationError("playerId", [NotOffered(action, player)]));
             }
 
+            if (menu.Count == 0)
+            {
+                return Result.Fail<PlayerScoutingChange>(new ValidationError("playerId", [EmptyMenu(action, player)]));
+            }
+
             var entry = pick(player, menu);
 
             if (entry.IsFailed)
@@ -568,6 +579,15 @@ public class ScoutingEditingService(
         }
 
         return Result.Ok<List<int>>([.. path, index]);
+    }
+
+    // The game lists the action for the player but builds no entries for it (seen for the scout menu on FM 27.1.1): not
+    // that no scout is offered, which the entries' absence would otherwise read as.
+    private static string EmptyMenu(PlayerMenuAction action, ScoutedPlayer player)
+    {
+        return $"The game offers {action} for {player.Name} but returned an empty menu for it, so no entry can be picked. " +
+               "This is not about the scout named or a missing 'any scout' entry; the game didn't build the menu through the " +
+               "plugin (it may need the player's screen to be open in the game).";
     }
 
     private static string NotOffered(PlayerMenuAction action, ScoutedPlayer player)
