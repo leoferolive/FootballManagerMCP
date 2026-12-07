@@ -59,7 +59,9 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
             var entries = player.TransferOffersAndInterests ?? [];
             var unanswered = (item.Pending ?? []).Concat((IEnumerable<string>?)item.Errors?.Keys ?? []).ToList();
 
-            if (unanswered.Contains(TransferConstants.OffersList) || unanswered.Contains(TransferConstants.InterestsList))
+            var offersUnanswered = unanswered.Contains(TransferConstants.OffersList);
+
+            if (offersUnanswered || unanswered.Contains(TransferConstants.InterestsList))
             {
                 situation.Warnings.Add($"The game didn't answer the offers of {player.Name}: they are left out. Ask again in a moment.");
             }
@@ -80,9 +82,10 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
             }
 
             // Every offer is also in the list with the interests; what's only there is interest. The offer's club says which.
+            // Without the offers list nothing tells them apart, so the interests are left unknown (the warning above says so).
             var offered = offers.Select(o => o.Club?.Index).OfType<int>().ToHashSet();
 
-            for (var index = 0; index < entries.Count; index++)
+            for (var index = 0; index < entries.Count && !offersUnanswered; index++)
             {
                 if (entries[index].Club?.Index is { } clubIndex && offered.Contains(clubIndex))
                 {

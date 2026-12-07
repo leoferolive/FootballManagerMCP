@@ -43,6 +43,7 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         public JsonObject Reads { get; } = JsonNode.Parse(Fixture("reads"))!.AsObject();
         public HashSet<string> FailingBases { get; } = [];
         public bool Busy { get; set; }
+        public Action<JsonObject>? EditSquad { get; set; }
         public RouteHandler Handler { get; }
 
         public FakeGame()
@@ -58,7 +59,14 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         {
             if (path.StartsWith("/squad", StringComparison.Ordinal))
             {
-                return Fixture("squad");
+                if (EditSquad is null)
+                {
+                    return Fixture("squad");
+                }
+
+                var squad = JsonNode.Parse(Fixture("squad"))!.AsObject();
+                EditSquad(squad);
+                return squad.ToJsonString();
             }
 
             if (path.Contains("root=game", StringComparison.OrdinalIgnoreCase) && path.Contains("CurrentGameDate", StringComparison.Ordinal))
@@ -113,6 +121,26 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(["Falada", "Falada", "Interesse activo", "Interesse activo", "Falada", "Interesse activo"], situation.Interests.Select(i => i.Kind));
         Assert.Contains(situation.Interests, i => i.Club!.Name == "Tocantinópolis" && i.Club.Id == 301331);
         Assert.All(situation.Interests, i => Assert.NotNull(i.PlayerId));
+    }
+
+    [Fact]
+    public async Task When_the_offers_list_is_unanswered_the_combined_list_is_not_read_as_interest()
+    {
+        var game = new FakeGame
+        {
+            EditSquad = squad =>
+            {
+                var saulo = squad["items"]!.AsArray().Select(i => i!.AsObject()).Single(i => i["values"]!["Name"]!.GetValue<string>() == "Saulo");
+                saulo["values"]!.AsObject().Remove("ActiveTransferOffersList");
+                saulo["pending"] = new JsonArray("ActiveTransferOffersList");
+            }
+        };
+
+        var situation = await Client(game).GetSituationAsync();
+
+        Assert.DoesNotContain(situation.Interests, i => i.PlayerName == "Saulo");
+        Assert.DoesNotContain(situation.IncomingOffers, o => o.PlayerName == "Saulo");
+        Assert.Contains(situation.Warnings, w => w.Contains("didn't answer the offers of Saulo", StringComparison.Ordinal));
     }
 
     [Fact]
