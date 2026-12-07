@@ -40,23 +40,43 @@ internal static class ListIdentity
         string.IsNullOrWhiteSpace(item.Values.Date) && string.IsNullOrWhiteSpace(item.Values.Competition)
         && string.IsNullOrWhiteSpace(item.Values.HomeTeamName) && string.IsNullOrWhiteSpace(item.Values.AwayTeamName);
 
-    /// <summary>The warnings for an outcome, naming what the rows are ("player", "message"); empty when all was well.</summary>
-    public static List<string> Warnings<TRow>(Outcome<TRow> outcome, string noun)
+    /// <summary>
+    /// The warnings for an outcome, naming what the rows are ("player", "message"), what the dropped ones lacked and what
+    /// the labelled ones were named by; empty when all was well. <paramref name="forCaller"/> adds the advice to ask again,
+    /// which a log line has no use for.
+    /// </summary>
+    public static List<string> Warnings<TRow>(
+        Outcome<TRow> outcome, string noun, string missing = "a name or id", string by = "id", bool forCaller = true) =>
+        Warnings(outcome.Labelled, outcome.Dropped, noun, missing, by, forCaller);
+
+    public static List<string> Warnings(
+        IReadOnlyCollection<object> labelled, int dropped, string noun, string missing = "a name or id", string by = "id", bool forCaller = true)
     {
         var warnings = new List<string>();
+        var again = forCaller ? " Ask again in a moment." : "";
 
-        if (outcome.Labelled.Count > 0)
+        if (labelled.Count > 0)
         {
             warnings.Add(
-                $"The game didn't send the name of {noun} {string.Join(", ", outcome.Labelled)} (it may be busy), so only the id is given and the rest of the row may be empty. Ask again in a moment.");
+                $"The game didn't send the name of {noun} {string.Join(", ", labelled)} (it may be busy), so only the {by} is given and the rest of the row may be empty.{again}");
         }
 
-        if (outcome.Dropped > 0)
+        if (dropped > 0)
         {
-            warnings.Add($"The game sent {outcome.Dropped} {noun}(s) without a name or id, so they're left out. Ask again in a moment.");
+            warnings.Add($"The game sent {dropped} {noun}(s) without {missing}, so they're left out.{again}");
         }
 
         return warnings;
+    }
+
+    /// <summary>Logs what an outcome left out or labelled, for a read that has no warnings channel.</summary>
+    public static void Log<TRow>(
+        GameBridge bridge, Outcome<TRow> outcome, string noun, string missing = "a name or id", string by = "id")
+    {
+        foreach (var warning in Warnings(outcome, noun, missing, by, forCaller: false))
+        {
+            bridge.Warn(warning);
+        }
     }
 
     /// <summary>
@@ -102,7 +122,7 @@ internal static class ListIdentity
             return new Outcome<TRow>([.. items], 0, []);
         }
 
-        // Only now, on the anomaly, is the game asked what it is doing.
+        // Only now, on the anomaly, is the game asked what it is doing (once for all the lists a read fans out over).
         var busy = await bridge.BusyMessageAsync(cancellationToken);
 
         if (busy is not null)
@@ -110,11 +130,13 @@ internal static class ListIdentity
             throw new GameUnavailableException($"The game sent {anomalies} of {items.Count} {what} without {missing}. {busy}");
         }
 
-        if (!tolerateSome || anomalies * 2 >= items.Count)
+        string Untrusted() =>
+            $"The game sent {anomalies} of {items.Count} {what} without {missing}, so the answer can't be trusted "
+            + "(it may be busy processing). Ask again when it is idle.";
+
+        if (!tolerateSome)
         {
-            throw new GameUnavailableException(
-                $"The game sent {anomalies} of {items.Count} {what} without {missing}, so the answer can't be trusted "
-                + "(it may be busy processing). Ask again when it is idle.");
+            throw new GameUnavailableException(Untrusted());
         }
 
         var kept = new List<TRow>();
@@ -134,7 +156,16 @@ internal static class ListIdentity
             }
         }
 
-        return new Outcome<TRow>(kept, items.Count - kept.Count, labelled);
+        // Rows the id names don't count against the answer (lists of a few rows would fail for one): only those with
+        // nothing to go by do, and half or more of them make the answer untrustworthy.
+        var unrecoverable = items.Count - kept.Count;
+
+        if (unrecoverable * 2 >= items.Count)
+        {
+            throw new GameUnavailableException(Untrusted());
+        }
+
+        return new Outcome<TRow>(kept, unrecoverable, labelled);
     }
 
     /// <param name="what">What the rows are, for the message ("players of the squad").</param>

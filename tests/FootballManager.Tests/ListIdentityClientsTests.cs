@@ -111,9 +111,20 @@ public class ListIdentityClientsTests
         var game = new Game("CanContinue")
             .Lists((LeagueTeams, ["""{"UniqueId":1,"Name":"A"}"""]), ("[0].Players", ["""{"UniqueId":5,"Name":"X"}""", """{"UniqueId":6,"Name":"Y"}""", """{"UniqueId":7}"""]));
 
-        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Teams(game).GetSeasonAsync(1, []));
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Teams(game).GetSquadAsync(1));
 
         Assert.Contains("1 of 3 players of A without a name", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_team_season_names_a_nameless_player_by_his_id_when_the_game_is_idle()
+    {
+        var game = new Game("CanContinue")
+            .Lists((LeagueTeams, ["""{"UniqueId":1,"Name":"A"}"""]), ("[0].FixtureList", []), ("[0].Players", [Sourced(1, """{"UniqueId":5,"Name":"X"}"""), Sourced(2, """{"UniqueId":6,"Name":"Y"}"""), Sourced(3, """{"UniqueId":7}""")]));
+
+        var season = await Teams(game).GetSeasonAsync(1, []);
+
+        Assert.Equal(["X", "Y", "player 7"], season.Squad.Select(p => p.Name));
     }
 
     [Fact]
@@ -248,6 +259,22 @@ public class ListIdentityClientsTests
         Assert.Equal(["A", "B", "C", "D"], result.Results.Select(r => r.Name));
     }
 
+    [Fact]
+    public async Task Database_search_remembers_the_place_of_a_result_after_a_row_before_it_is_dropped()
+    {
+        var game = SearchGame(
+            "CanContinue", """{"Name":"A","DatabaseRecordType":1,"RowData.IsPlayer":true,"RowData.UniqueId":1}""", """{"Name":"B","DatabaseRecordType":1,"RowData.IsPlayer":true,"RowData.UniqueId":2}""",
+            """{"Name":"C","DatabaseRecordType":1,"RowData.IsPlayer":true,"RowData.UniqueId":3}""", Empty,
+            """{"Name":"D","DatabaseRecordType":1,"RowData.IsPlayer":true,"RowData.UniqueId":4}""");
+        var searched = new SearchedRecords();
+
+        var result = await new DatabaseSearchBridgeClient(game.Bridge(), searched).SearchAsync("john", [], 10);
+
+        Assert.Equal(["A", "B", "C", "D"], result.Results.Select(r => r.Name));
+        var kind = result.Results[^1].Kind;
+        Assert.Equal(4, searched.Of(kind, 4)!.Position);
+    }
+
     // ---- competitions: a competition's name (kept whole, by place)
 
     private const string Nations = "PlayableNations";
@@ -269,6 +296,18 @@ public class ListIdentityClientsTests
         var game = new Game("CanContinue").Lists(
             (Nations, ["""{"Name":"Brasil"}"""]),
             ("PlayableLeagues", ["""{"UniqueId":1,"Name":"A"}""", """{"UniqueId":2,"Name":"B"}""", """{"UniqueId":3,"Name":"C"}""", """{"UniqueId":9}"""]));
+
+        var competitions = await Competitions(game).GetCompetitionsAsync();
+
+        Assert.Contains(competitions, c => c.Name == "competition 9");
+        Assert.Equal(1, game.ContinueReads);
+    }
+
+    [Fact]
+    public async Task A_short_competition_list_with_one_row_named_by_its_id_does_not_fail_and_nations_share_one_probe()
+    {
+        var game = new Game("CanContinue").Lists(
+            (Nations, ["""{"Name":"Brasil"}""", """{"Name":"Chile"}""", """{"Name":"Peru"}"""]), ("PlayableLeagues", ["""{"UniqueId":9}"""]));
 
         var competitions = await Competitions(game).GetCompetitionsAsync();
 
@@ -327,6 +366,10 @@ public class ListIdentityClientsTests
         Assert.Equal(0, game.ContinueReads);
     }
 
+    // A row with its place in the game's database, which a team's season names its players by.
+    private static string Sourced(int index, string values) =>
+        "{\"source\":{\"$ref\":\"Person\",\"index\":" + index + "},\"values\":" + values + "}";
+
     private static InboxBridgeClient Inbox(Game game) => new(game.Bridge());
 
     private static TeamsBridgeClient Teams(Game game, ILogger<GameBridge>? logger = null)
@@ -369,7 +412,7 @@ public class ListIdentityClientsTests
         {
             foreach (var (key, rows) in lists)
             {
-                var items = rows.Select(row => "{\"values\":" + row + "}");
+                var items = rows.Select(row => row.Contains("\"values\":") ? row : "{\"values\":" + row + "}");
                 _routes.Insert(0, (key, "{\"count\":" + rows.Length + ",\"items\":[" + string.Join(',', items) + "]}"));
             }
 

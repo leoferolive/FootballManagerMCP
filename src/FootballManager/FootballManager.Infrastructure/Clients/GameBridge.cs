@@ -98,10 +98,41 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
             return null;
         }
 
+        // A read fans out over many lists (a competition per nation...), each of which may find an anomaly at the same
+        // moment: they share one probe, and its answer stands for a few seconds, so one operation asks the game once.
+        Task<string?> probe;
+
+        lock (_probeLock)
+        {
+            if (_probe is null || Environment.TickCount64 - _probeAt > ProbeReuseMs)
+            {
+                _probe = ProbeAsync();
+                _probeAt = Environment.TickCount64;
+            }
+
+            probe = _probe;
+        }
+
+        try
+        {
+            return await probe.WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    private const long ProbeReuseMs = 3000;
+    private readonly object _probeLock = new();
+    private Task<string?>? _probe;
+    private long _probeAt;
+
+    private async Task<string?> ProbeAsync()
+    {
         // The plugin gives up after GameAnswerTimeoutMs; the client waits longer, as the status read does, so the plugin's
         // own answer (not a client timeout racing it) is what comes back.
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(StatusConstants.ReadTimeoutMs);
+        using var timeout = new CancellationTokenSource(StatusConstants.ReadTimeoutMs);
 
         try
         {

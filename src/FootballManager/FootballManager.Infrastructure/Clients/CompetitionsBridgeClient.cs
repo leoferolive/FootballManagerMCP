@@ -67,9 +67,11 @@ internal sealed class CompetitionsBridgeClient(GameBridge bridge, GameVocabulary
 
         // Leagues are reached by the nation's place, so the list stays whole: only the read fails (the game busy, or most
         // nations empty).
-        await ListIdentity.RequireNamedAsync(
+        var nationIdentity = await ListIdentity.RequireNamedAsync(
             bridge, (await nations).Items, "nations", tolerateSome: true, GameConstants.Name,
             nation => nation.Name, (nation, name) => nation.Name = name, _ => null, "nation", cancellationToken);
+
+        ListIdentity.Log(bridge, nationIdentity, "nation");
 
         var nationNames = (await nations).Items.Select(nation => nation.Values.Name).ToList();
         var leaguePaths = nationNames.Select((_, index) => $"{TeamConstants.Item(CompetitionConstants.Nations, index)}.{CompetitionConstants.Leagues}").ToList();
@@ -136,9 +138,11 @@ internal sealed class CompetitionsBridgeClient(GameBridge bridge, GameVocabulary
 
             // Rows still without a player are left out (their rank still counts): unless the game is busy, or most rows are
             // empty, which fails the read instead of listing a table with holes.
-            await ListIdentity.RequireRowsAsync(
+            var identity = await ListIdentity.RequireRowsAsync(
                 bridge, rows, "rows of the table", tolerateSome: true, row => row.PlayerId is null, _ => null, cancellationToken,
                 missing: "a player");
+
+            ListIdentity.Log(bridge, identity, "row", "a player");
 
             var header = await bridge.GetRecordAsync<BridgeStatHeaderDto>(
                 OnTable(stat).Base($"{path}.{CompetitionConstants.Table}").Props([CompetitionConstants.Label]),
@@ -269,10 +273,7 @@ internal sealed class CompetitionsBridgeClient(GameBridge bridge, GameVocabulary
             competition => competition.Name, (competition, name) => competition.Name = name, competition => competition.Id, "competition",
             cancellationToken);
 
-        foreach (var warning in ListIdentity.Warnings(identity, "competition"))
-        {
-            bridge.Warn(warning);
-        }
+        ListIdentity.Log(bridge, identity, "competition");
 
         return competitions;
     }

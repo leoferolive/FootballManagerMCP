@@ -60,7 +60,8 @@ public static class ScoutingTools
                  "all competitive matches for the club together, and aren't masked by scouting: a player the scouts have " +
                  "never seen has them too (his attributes and values still follow the fog of war). Leagues the game " +
                  "doesn't track in detail show as usage.detailed false with no pressing, passing, physical or defending " +
-                 "numbers: that's missing data, not zero. Returns an error when the game isn't running or no save is loaded.")]
+                 "numbers: that's missing data, not zero. warnings says when the game sent some players without a name (it may be " +
+                 "busy). Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetScoutedPlayers(
         IHttpClientFactory httpFactory,
         [Description("Which list: 'recommendations' (the scouting centre's, across every focus), 'shortlist' (the " +

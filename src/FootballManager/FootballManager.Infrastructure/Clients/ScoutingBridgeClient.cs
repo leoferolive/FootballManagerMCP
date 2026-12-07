@@ -88,10 +88,7 @@ internal sealed class ScoutingBridgeClient(
             },
             cancellationToken);
 
-        foreach (var warning in ListIdentity.Warnings(identity, "shortlist"))
-        {
-            bridge.Warn(warning);
-        }
+        ListIdentity.Log(bridge, identity, "shortlist", by: "place");
 
         return identity.Kept.Select(list =>
         {
@@ -122,10 +119,7 @@ internal sealed class ScoutingBridgeClient(
             bridge, focuses.Items, "recruitment focuses", tolerateSome: true, GameConstants.Name,
             focus => focus.Name, (focus, name) => focus.Name = name, focus => focus.Id, "focus", cancellationToken);
 
-        foreach (var warning in ListIdentity.Warnings(identity, "focus"))
-        {
-            bridge.Warn(warning);
-        }
+        ListIdentity.Log(bridge, identity, "focus");
 
         var mapped = identity.Kept.Select(focus => focus.Values.Adapt<RecruitmentFocus>()).ToList();
         removed.Flag(mapped);
@@ -221,10 +215,12 @@ internal sealed class ScoutingBridgeClient(
 
             // The scan reads stats, not names: a row without an id is one the game left empty. Rows are reached by place,
             // so none is dropped here; the read fails when the game is busy or most of the page is empty.
-            await ListIdentity.RequireRowsAsync(
+            var identity = await ListIdentity.RequireRowsAsync(
                 bridge, page.Items, "ranked players", tolerateSome: true,
                 player => player.Values.Id is null || player.Pending?.Contains(GameConstants.UniqueId) == true,
                 _ => null, cancellationToken, missing: "an id");
+
+            ListIdentity.Log(bridge, identity, "ranked player", "an id");
 
             if (page.Items.Count == 0)
             {
@@ -284,11 +280,15 @@ internal sealed class ScoutingBridgeClient(
 
             read.Total = part.Total ?? part.Count;
 
-            // Rows are matched by id: one the game sent empty would count as moved, so the game is asked first. The run is
-            // kept whole (its rows are reached by place).
-            await ListIdentity.RequireNamedAsync(
-                bridge, part.Items, "scouted players", tolerateSome: true, GameConstants.Name,
+            // Rows are matched by id: one the game sent empty would count as moved, so the game is asked first. Only the
+            // rows at the places asked for count (the ones between are read and dropped); the run is kept whole.
+            var wanted = places.Select(place => place.Position).ToHashSet();
+            var used = part.Items.Where((_, i) => wanted.Contains(start + i)).ToList();
+            var identity = await ListIdentity.RequireNamedAsync(
+                bridge, used, "scouted players", tolerateSome: true, GameConstants.Name,
                 player => player.Name, (player, name) => player.Name = name, player => player.Id, "player", cancellationToken);
+
+            ListIdentity.Log(bridge, identity, "player");
 
             for (var i = 0; i < part.Items.Count; i++)
             {

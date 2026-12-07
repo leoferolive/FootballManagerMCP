@@ -24,14 +24,15 @@ internal sealed class DatabaseSearchBridgeClient(GameBridge bridge, SearchedReco
         await TypeAsync(text, cancellationToken);
 
         // Kept to some kinds, the results are looked through further down for enough of them.
-        var (records, total) = await ReadAsync(text, kinds.Count == 0 ? take : DatabaseSearchConstants.MaxRead, cancellationToken);
+        var (records, total, warnings) = await ReadAsync(text, kinds.Count == 0 ? take : DatabaseSearchConstants.MaxRead, cancellationToken);
 
         return new DatabaseSearch
         {
             Query = text,
             Total = total,
             Read = records.Count,
-            Results = records.Where(record => kinds.Count == 0 || kinds.Contains(record.Kind)).Take(take).ToList()
+            Results = records.Where(record => kinds.Count == 0 || kinds.Contains(record.Kind)).Take(take).ToList(),
+            Warnings = warnings.Count > 0 ? warnings : null
         };
     }
 
@@ -62,7 +63,7 @@ internal sealed class DatabaseSearchBridgeClient(GameBridge bridge, SearchedReco
     }
 
     // The results from the top, remembering where each player and club stands.
-    private async Task<(List<DatabaseRecord> Records, int Total)> ReadAsync(string text, int take, CancellationToken cancellationToken)
+    private async Task<(List<DatabaseRecord> Records, int Total, List<string> Warnings)> ReadAsync(string text, int take, CancellationToken cancellationToken)
     {
         var page = await bridge.GetListAsync<BridgeDatabaseRecordDto>(
             OnGame().List(DatabaseSearchConstants.Results).Take(take).Props(DatabaseSearchConstants.ResultProperties),
@@ -89,14 +90,13 @@ internal sealed class DatabaseSearchBridgeClient(GameBridge bridge, SearchedReco
             }
         }
 
-        foreach (var warning in ListIdentity.Warnings(identity, "result"))
-        {
-            bridge.Warn(warning);
-        }
 
         var kept = identity.Kept.ToHashSet();
 
-        return ([.. records.Where((_, position) => kept.Contains(page.Items[position]))], page.Total ?? page.Count);
+        return (
+            [.. records.Where((_, position) => kept.Contains(page.Items[position]))],
+            page.Total ?? page.Count,
+            ListIdentity.Warnings(identity, "result"));
     }
 
     private async Task<bool> LeadsToAsync(SearchedPlace place, int id, CancellationToken cancellationToken)

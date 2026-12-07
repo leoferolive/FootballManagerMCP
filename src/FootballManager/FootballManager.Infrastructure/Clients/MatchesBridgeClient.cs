@@ -118,10 +118,7 @@ internal sealed class MatchesBridgeClient(GameBridge bridge, GameVocabulary voca
             bridge, fixtures.Items, "fixtures", tolerateSome: true, ListIdentity.FixtureBlank, _ => null, cancellationToken,
             missing: "a date, a competition or teams");
 
-        foreach (var warning in ListIdentity.Warnings(identity, "fixture"))
-        {
-            bridge.Warn(warning);
-        }
+        ListIdentity.Log(bridge, identity, "fixture", "a date, a competition or teams");
 
         return fixtures;
     }
