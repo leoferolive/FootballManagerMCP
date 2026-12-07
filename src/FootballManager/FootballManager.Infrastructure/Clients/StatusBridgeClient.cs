@@ -96,9 +96,11 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
             readings.ContinueState = flowRecord.Values.State;
         }
 
-        if (await writeCheck is { } verdict)
+        var checkRead = await writeCheck;
+
+        if (checkRead is { } verdict)
         {
-            readings.WriteCheck = verdict;
+            readings.WriteCheck = verdict.Status;
         }
         else
         {
@@ -114,12 +116,30 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
             readings.Team = careerRecord.Values.Team;
             readings.LiveMatch = LiveMatchOf(careerRecord);
         }
+
+        // The plugin's own answer (the game's IsDuringMatch or the next fixture's flag, either true) wins when it gave
+        // one: the fixture's flag alone stayed false during a live match (MatchLoading, FM 27.1.1).
+        if (checkRead?.LiveMatch is { } pluginLive && (pluginLive || readings.LiveMatch is not true))
+        {
+            readings.LiveMatch = pluginLive;
+        }
+
+        // IsDuringMatch never answered: a false from the fixture flag alone isn't "no match", it's unknown (a true stays).
+        if (checkRead is { DuringUnanswered: true } && readings.LiveMatch is not true)
+        {
+            readings.LiveMatch = null;
+        }
+
+        if (readings.LiveMatch is true)
+        {
+            await ReadMatchClockAsync(http, readings, cancellationToken);
+        }
     }
 
     // The plugin's verdict on changes. A 404 is a plugin that predates /write-check: that's a verdict of its own (refused,
     // update the plugin). Any other failure (timeout, a game too busy to answer) is unknown, null, with no advice to
     // rebuild.
-    private async Task<WriteStatus?> ReadWriteCheckAsync(HttpClient http, CancellationToken cancellationToken)
+    private async Task<WriteCheckRead?> ReadWriteCheckAsync(HttpClient http, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(StatusConstants.ReadTimeoutMs);
@@ -131,7 +151,7 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
 
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
-                return new WriteStatus { Allowed = false, Reason = StatusConstants.PluginPredatesWriteCheck };
+                return new WriteCheckRead(new WriteStatus { Allowed = false, Reason = StatusConstants.PluginPredatesWriteCheck }, null);
             }
 
             if (!response.IsSuccessStatusCode)
@@ -141,13 +161,30 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
             }
 
             var check = await response.Content.ReadFromJsonAsync<BridgeWriteCheckDto>(JsonOptions, timeout.Token);
-            return check is { Allowed: { } allowed } ? new WriteStatus { Allowed = allowed, Reason = allowed ? null : check.Reason } : null;
+            return check is { Allowed: { } allowed }
+                ? new WriteCheckRead(new WriteStatus { Allowed = allowed, Reason = allowed ? null : check.Reason }, check.LiveMatch, check.DuringMatchAnswered is false)
+                : null;
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException
                                           && !cancellationToken.IsCancellationRequested)
         {
             logger.LogDebug(exception, "The plugin didn't answer {Path}", StatusConstants.WriteCheckEndpoint);
             return null;
+        }
+    }
+
+    private sealed record WriteCheckRead(WriteStatus Status, bool? LiveMatch, bool DuringUnanswered = false);
+
+    // The period and clock of the match being played, best effort: the Match root only exists during a match, so a
+    // read that fails or is pending leaves them out without touching the rest of the status.
+    private async Task ReadMatchClockAsync(HttpClient http, GameReadings readings, CancellationToken cancellationToken)
+    {
+        var match = await TryGetAsync<BridgeMatchDto>(http, StatusConstants.MatchQuery, cancellationToken);
+
+        if (match?.Values is { } values)
+        {
+            readings.MatchPeriod = values.Period;
+            readings.MatchTime = values.Time;
         }
     }
 

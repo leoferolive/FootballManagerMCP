@@ -21,7 +21,7 @@ public class StatusMappingTests
             Plugin = new PluginStatus { Reachable = true, Name = "MCPFM Bridge", Version = "0.13.1" },
             Save = new SaveStatus { Loaded = true, Name = "Ituano - FM27" },
             Career = new CareerStatus { Date = new DateOnly(2028, 7, 11), Team = "Ituano" },
-            Flow = new FlowStatus { ContinueState = "CanContinue", LiveMatch = false },
+            Flow = new FlowStatus { ContinueState = "CanContinue", LiveMatch = false, MatchPeriod = "FirstHalf", MatchTime = "25:27" },
             Writes = new WriteStatus { Allowed = true },
             Compatibility = new CompatibilityStatus { GameVersionKnown = true, ReadsTested = true, Note = "ok" },
             Warnings = ["careful"]
@@ -35,6 +35,8 @@ public class StatusMappingTests
         Assert.Equal("0.13.1", response.Plugin.Version);
         Assert.Equal(new DateOnly(2028, 7, 11), response.Career!.Date);
         Assert.False(response.Flow!.LiveMatch);
+        Assert.Equal("FirstHalf", response.Flow.MatchPeriod);
+        Assert.Equal("25:27", response.Flow.MatchTime);
         Assert.True(response.Writes.Allowed);
         Assert.False(response.Compatibility!.WritesTested);
         Assert.Equal(["careful"], response.Warnings);

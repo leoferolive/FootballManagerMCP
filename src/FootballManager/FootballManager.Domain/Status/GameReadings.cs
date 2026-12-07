@@ -17,6 +17,8 @@ public class GameReadings
     public string? Team { get; set; }
     public string? ContinueState { get; set; }
     public bool? LiveMatch { get; set; }
+    public string? MatchPeriod { get; set; }
+    public string? MatchTime { get; set; }
 
     /// <summary>
     /// The plugin's own verdict on whether a change would go through now (its /write-check, the rule its write guard

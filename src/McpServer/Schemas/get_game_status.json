@@ -125,6 +125,18 @@
             "boolean",
             "null"
           ]
+        },
+        "matchPeriod": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "matchTime": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },

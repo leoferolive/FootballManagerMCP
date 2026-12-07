@@ -16,6 +16,14 @@ namespace FootballManager.Plugin.Writes;
 // change), so the window shrinks to that update delay rather than closing: a Continue clicked in the last frames
 // before the write may still get through.
 //
+// A live match is read from two bindings, any true meaning live (WriteRules.Resolve): the game's IsDuringMatch (root
+// Game; the next fixture's flag stays false while a match shows as MatchLoading, seen live in FM 27.1.1) and the next
+// fixture's IsLiveMatch. Live it answered false while idle and true all through a match, but slowly: usually 110-170 ms,
+// with peaks of 665-978 ms at transitions (978 ms at the opening whistle, in CanContinue, where it read true). So it is
+// waited for up to DuringMatchDeadlineMs; unanswered with the fixture flag false, only the idle states
+// (WriteRules.DegradedIdleStates) go through, CanContinue only when no fixture is ahead, and the rest are refused (a
+// warning is logged); unanswered with the fixture flag unknown refuses.
+//
 // The game answers the next fixture's IsLiveMatch with true during its match and null otherwise (not false). Without
 // a next fixture the path runs through an empty record, which the game never answers: the fixture itself, answered
 // as empty, says there's no match then. It comes as null, or after the season's last match as the game's null
@@ -28,6 +36,11 @@ internal static class WriteGuard
     private const string GameRoot = "game";
     private const string ContinueStatePath = "State";
     private const string DatePath = "CurrentGameDate";
+    private const string DuringMatchPath = "IsDuringMatch";
+    // How long IsDuringMatch is waited for, so the other reads aren't held for the whole timeout by it. Measured live
+    // over a whole match day: 110-170 ms usually, peaks of 665-978 ms in transitions (978 ms at the opening whistle).
+    // 2000 ms leaves a margin of twice the worst peak, and is under the 3000 ms /write-check timeout (and the status's 5000 ms read).
+    private const int DuringMatchDeadlineMs = 2000;
     private const string NullReferenceType = "SI.Bindable.NullReference";
 
     public static void EnsureConfirmed(bool confirmed)
@@ -39,7 +52,7 @@ internal static class WriteGuard
     }
 
     // What the guard read and decided; also the /write-check answer (a read, it writes nothing).
-    public sealed record Check(WriteVerdict Verdict, bool SaveLoaded, string? ContinueState, bool? LiveMatch, string? Date);
+    public sealed record Check(WriteVerdict Verdict, bool SaveLoaded, string? ContinueState, bool? LiveMatch, string? Date, bool DuringMatchAnswered = true);
 
     /// <summary>
     /// Checks that a write is allowed now and returns the latch that keeps the guard's bindings bound until disposed.
@@ -117,21 +130,23 @@ internal static class WriteGuard
 
         if (!saveLoaded)
         {
-            return (new Check(WriteRules.Evaluate(false, null, null), false, null, null, null), null);
+            return (new Check(WriteRules.Evaluate(false, null, null, false), false, null, null, null), null);
         }
 
         // Kept apart from the result so that a failure while polling (the request expired) still disposes what was
         // started: RunAcrossFramesAsync discards finish's result when polling throws. The teardown is queued on the
         // main thread, so it runs once that thread does (right away unless the game is stalled).
         GuardReads? started = null;
-        (GuardReads Reads, string? State, string? Date, bool? LiveMatch) read;
+        (GuardReads Reads, string? State, string? Date, WriteRules.LiveSignal Live) read;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
 
         try
         {
             read = await MainThreadDispatcher.RunAcrossFramesAsync(
                 () => started = StartReads(),
                 reads =>
-                    reads.State.PathBindings[0].Received && reads.Date.PathBindings[0].Received
+                    reads.State.PathBindings[0].Received && reads.Game.PathBindings[0].Received &&
+                    (reads.Game.PathBindings[1].Received || clock.ElapsedMilliseconds >= DuringMatchDeadlineMs)
                     && (reads.Human.PathBindings[1].Received || NoFixture(reads.Human.PathBindings[0])),
                 reads =>
                 {
@@ -140,7 +155,7 @@ internal static class WriteGuard
                         return (
                             reads,
                             reads.State.PathBindings[0].Received ? reads.State.PathBindings[0].Value as string : null,
-                            reads.Date.PathBindings[0].Received ? reads.Date.PathBindings[0].Value as string : null,
+                            reads.Game.PathBindings[0].Received ? reads.Game.PathBindings[0].Value as string : null,
                             LiveMatchOf(reads));
                     }
                     finally
@@ -175,15 +190,29 @@ internal static class WriteGuard
             throw;
         }
 
-        return (new Check(WriteRules.Evaluate(true, read.State, read.LiveMatch), true, read.State, read.LiveMatch, read.Date), keep ? read.Reads : null);
+        if (read.Live.DuringUnanswered)
+        {
+            WriteLatch.Log.LogWarning("The game didn't answer IsDuringMatch; the live match rests on the next fixture's flag, and only the idle states are let through.");
+        }
+
+        return (
+            new Check(
+                WriteRules.Evaluate(true, read.State, read.Live.Live, read.Live.DuringUnanswered, read.Live.NoFixture), true, read.State, read.Live.Live, read.Date,
+                !read.Live.DuringUnanswered),
+            keep ? read.Reads : null);
     }
 
     // The game answers true during its match and null otherwise; with no answer and no fixture it's no match.
     // Reads the bindings' last values: main thread only.
-    internal static bool? LiveMatchOf(GuardReads reads)
+    internal static WriteRules.LiveSignal LiveMatchOf(GuardReads reads)
     {
         var live = reads.Human.PathBindings[1];
-        return live.Received ? live.Value is true : NoFixture(reads.Human.PathBindings[0]) ? false : null;
+        var during = reads.Game.PathBindings[1];
+
+        return WriteRules.Resolve(
+            live.Received ? live.Value is true : NoFixture(reads.Human.PathBindings[0]) ? false : null,
+            during.Received ? during.Value is true : null,
+            NoFixture(reads.Human.PathBindings[0]));
     }
 
     private static GuardReads StartReads()
@@ -197,8 +226,8 @@ internal static class WriteGuard
 
             try
             {
-                var date = PropertyRequest.Start(GameBindings.ValueOf(GameBindings.FindRoot(GameRoot)), [DatePath], []);
-                return new GuardReads(human, state, date);
+                var game = PropertyRequest.Start(GameBindings.ValueOf(GameBindings.FindRoot(GameRoot)), [DatePath, DuringMatchPath], []);
+                return new GuardReads(human, state, game);
             }
             catch
             {
@@ -255,13 +284,17 @@ internal sealed class WriteLatch : IAsyncDisposable
         }
 
         var state = _reads.State.PathBindings[0];
-        var date = _reads.Date.PathBindings[0];
+        var date = _reads.Game.PathBindings[0];
+
+        var live = WriteGuard.LiveMatchOf(_reads);
 
         var reason = WriteRules.Revalidate(
             state.Received ? state.Value as string : null,
-            WriteGuard.LiveMatchOf(_reads),
+            live.Live,
             _expectedDate,
-            date.Received ? date.Value as string : null);
+            date.Received ? date.Value as string : null,
+            live.DuringUnanswered,
+            live.NoFixture);
 
         if (reason is not null)
         {
@@ -296,12 +329,12 @@ internal sealed class WriteLatch : IAsyncDisposable
     internal static readonly BepInEx.Logging.ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("MCPFM.WriteLatch");
 }
 
-internal sealed record GuardReads(PropertyRequest Human, PropertyRequest State, PropertyRequest Date) : IDisposable
+internal sealed record GuardReads(PropertyRequest Human, PropertyRequest State, PropertyRequest Game) : IDisposable
 {
     public void Dispose()
     {
         Human.Dispose();
         State.Dispose();
-        Date.Dispose();
+        Game.Dispose();
     }
 }

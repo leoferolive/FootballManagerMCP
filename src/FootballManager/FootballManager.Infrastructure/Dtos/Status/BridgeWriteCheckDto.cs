@@ -11,6 +11,16 @@ internal sealed class BridgeWriteCheckDto
     [JsonPropertyName("reason")]
     public string? Reason { get; set; }
 
+    // The plugin's combined live-match answer (the game's IsDuringMatch or the next fixture's IsLiveMatch); absent from
+    // a plugin built before this signal.
+    [JsonPropertyName("liveMatch")]
+    public bool? LiveMatch { get; set; }
+
+    // False when the game never answered IsDuringMatch in time: liveMatch then rests on the fixture flag alone, so it
+    // can't be told apart from "no match" and the status reports it as unknown. Absent from older plugins (taken as answered).
+    [JsonPropertyName("duringMatchAnswered")]
+    public bool? DuringMatchAnswered { get; set; }
+
     [JsonPropertyName("date")]
     public string? Date { get; set; }
 }
