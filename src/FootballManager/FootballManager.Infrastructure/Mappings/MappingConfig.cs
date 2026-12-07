@@ -836,15 +836,15 @@ public partial class MappingConfig
         return hasEndDate == true && !IsBlankDate(endDate) ? endDate : null;
     }
 
-    // The game writes a value it has no estimate for as a negative amount ("R$-6"): absent, not a fake amount. Its own
-    // words ("Nao esta a venda") and a range's " - " separator are kept.
+    // A value text whose first number is negative ("R$-6") is likely the game's sentinel for an unknown estimate (not
+    // observed live): absent, not a fake amount. Its own words ("Nao esta a venda") and ranges ("6-8M", "20m - 180m") are kept.
     private static string? ContractValue(BridgeTransferValueDto? value)
     {
         var text = value == null ? null : Text(value.TransferValueRangeString);
         return text != null && NegativeAmount().IsMatch(text) ? null : text;
     }
 
-    [GeneratedRegex(@"[-−]\p{Nd}")]
+    [GeneratedRegex(@"^\P{Nd}*[-−]\p{Nd}")]
     private static partial Regex NegativeAmount();
 
     // The game dates what never happened 1 January 1900, written in the display language's format.

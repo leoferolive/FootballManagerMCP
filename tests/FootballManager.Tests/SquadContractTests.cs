@@ -39,14 +39,16 @@ public class SquadContractTests
         {"Name":"Diego Minete","FullContract.EndDate":"2027-12-31","FullContract.HasEndDate":true,"FullContract.Wage":{"DisplayValue":"15m R$ p/m","SortValue":561},"ContextContractWeeklyWage":{"DisplayValue":"N/D","PropertyValue":0}}
         """;
 
-    // The game's text for a value it has no estimate for (issue 127): a negative amount in the save's currency.
+    // Constructed payloads (not captured live): a negative amount in the save's currency for an unknown estimate (issue 127).
     [Theory]
     [InlineData("R$-6")]
     [InlineData("-6 R$")]
     [InlineData("R$ -6")]
+    [InlineData("£-6")]
+    [InlineData("-6K €")]
     public async Task A_negative_value_the_game_writes_for_an_unknown_estimate_is_absent(string written)
     {
-        var json = $$$"""{"Name":"Lucca","TransferValueRange":{"AskingPrice":-1,"SortValue":-6,"TransferValueRangeMaxValue":-6,"TransferValueRangeString":"{{{written}}}"}}""";
+        var json = $$$"""{"Name":"Lucca","TransferValueRange":{"AskingPrice":-1,"TransferValueRangeString":"{{{written}}}"}}""";
 
         var squad = await Client(new FakeSquadGame(json)).GetSquadAsync([], false, false, [], true, CancellationToken.None);
 
