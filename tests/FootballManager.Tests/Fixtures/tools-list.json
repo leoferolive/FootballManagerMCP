@@ -554,6 +554,28 @@
     "hasOutputSchema": false
   },
   {
+    "name": "set_transfer_status",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Set transfer status"
+    },
+    "properties": {
+      "apply": "boolean",
+      "expectedPlayers": "integer|null",
+      "loanStatus": "string|null",
+      "planToken": "string|null",
+      "playerIds": "array",
+      "transferStatus": "string|null"
+    },
+    "required": [
+      "playerIds"
+    ],
+    "hasOutputSchema": false
+  },
+  {
     "name": "shortlist_player",
     "annotations": {
       "destructiveHint": true,
