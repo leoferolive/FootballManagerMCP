@@ -23,5 +23,8 @@ public class MessageReplyResponse : PlannedWriteResponse
     public bool? HasReplied { get; set; }
 
     public string? LatestResponse { get; set; }
+    /// <summary>A dry run only: the event the plugin would send (its target and data), to compare with the game's own.</summary>
+    public System.Text.Json.JsonElement? WirePlan { get; set; }
+
     public List<string>? Notes { get; set; }
 }

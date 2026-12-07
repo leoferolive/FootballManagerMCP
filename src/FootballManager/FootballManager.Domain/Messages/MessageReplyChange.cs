@@ -31,6 +31,12 @@ public class MessageReplyChange
     /// <summary>Sent, but the game stopped answering or didn't show the message as answered.</summary>
     public bool Unknown { get; set; }
 
+    /// <summary>What a plan token binds to: the message, the answer and the numbers it sends, and the card.</summary>
+    public string StepKey { get; set; } = string.Empty;
+
+    /// <summary>The plugin's own description of the event it would send, for comparing with what the game sends.</summary>
+    public System.Text.Json.JsonElement? WirePlan { get; set; }
+
     public List<string> Notes { get; set; } = [];
 
     /// <summary>The one step of an answer: planned, done, refused, or not confirmed.</summary>

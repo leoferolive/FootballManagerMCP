@@ -232,6 +232,7 @@ public class MappingConfig
             .Map(dest => dest.Title, src => string.IsNullOrEmpty(src.Title) ? null : src.Title)
             .Map(dest => dest.HasReplied, src => src.Applied ? src.HasReplied : (bool?)null)
             .Map(dest => dest.LatestResponse, src => src.Applied && !string.IsNullOrEmpty(src.LatestResponse) ? src.LatestResponse : null)
+            .Map(dest => dest.WirePlan, src => src.Applied ? null : src.WirePlan)
             .Map(dest => dest.Notes, src => src.Notes.Count > 0 ? src.Notes : null);
     }
 

@@ -20,8 +20,11 @@ public interface IInboxGameClient
     /// </summary>
     Task<OpenMessageCard?> GetOpenMessageCardAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>One message as the inbox lists it now, or null when it isn't among the newest.</summary>
+    /// <summary>One message as the inbox lists it now, or null when it isn't among the newest the client reads.</summary>
     Task<InboxMessage?> GetMessageAsync(int messageId, CancellationToken cancellationToken = default);
+
+    /// <summary>The plugin's description of the event it would send for the answer (a dry run: nothing is sent).</summary>
+    Task<System.Text.Json.JsonElement?> PlanReplyAsync(int messageId, MessageReplyOption option, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Sends the answer to the open card of the message. Throws <see cref="Exceptions.GameRejectedException"/> when

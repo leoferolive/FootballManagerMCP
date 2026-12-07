@@ -231,6 +231,27 @@ public sealed class PlanOpening
         return response;
     }
 
+    /// <summary>
+    /// Adds the token to a dry run's answer for a write of one step known by a key (the answer to a message: which
+    /// message, which answer with what numbers, on which card), kept in the token like the players' steps are.
+    /// </summary>
+    public T StampStep<T>(T response, bool apply, bool applicable, string stepKey)
+        where T : PlannedWriteResponse
+    {
+        if (apply || !applicable || _tokens is null || _state is null)
+        {
+            return response;
+        }
+
+        var issued = _tokens.Issue(_tool, _request, _state, null, PlanRequest.HashOf(stepKey));
+        response.PlanToken = issued.Token;
+        response.PlanTokenExpiresAt = issued.ExpiresAt;
+        return response;
+    }
+
+    /// <summary>For the apply of a one-step plan: whether the step planned now is the one the dry run showed (true without a token).</summary>
+    public bool StepMatches(string stepKey) => _plan is null || _plan == PlanRequest.HashOf(stepKey);
+
     /// <summary>For answers that count their steps: a token only when something is planned and nothing can't be done.</summary>
     public T Stamp<T>(T response, bool apply, StepCountsResponse counts, IEnumerable<PlannedPlayer>? steps = null)
         where T : PlannedWriteResponse

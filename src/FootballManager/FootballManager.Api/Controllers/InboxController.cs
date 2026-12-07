@@ -53,9 +53,9 @@ public class InboxController(IInboxService inboxService, PlanGuard plans) : Cont
             return problem;
         }
 
-        var result = await inboxService.ReplyAsync(request.MessageId, request.Option, apply, cancellationToken);
+        var result = await inboxService.ReplyAsync(request.MessageId, request.Option, apply, cancellationToken, plan.StepMatches);
 
         return result.ToGetResult<MessageReplyChange, MessageReplyResponse>(change =>
-            plan.Stamp(change.Adapt<MessageReplyResponse>(), apply, change.Counts.Planned > 0 && !change.Failed));
+            plan.StampStep(change.Adapt<MessageReplyResponse>(), apply, change.Counts.Planned > 0 && !change.Failed, change.StepKey));
     }
 }

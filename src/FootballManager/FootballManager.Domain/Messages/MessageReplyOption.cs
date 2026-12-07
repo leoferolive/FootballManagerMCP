@@ -3,7 +3,11 @@ namespace FootballManager.Domain.Messages;
 /// <summary>An answer the game offers on the message card open on the Messages screen, as it words it.</summary>
 public class MessageReplyOption
 {
-    /// <summary>Its place among the card's answers, from 0: what reply_to_message's option takes.</summary>
+    /// <summary>
+    /// Its place among the card's answers, from 0 (the dropdown's rows, then the buttons list's not already there):
+    /// what reply_to_message's option takes. It is the order of the card as it is now, so it can change when the
+    /// card does: a plan token covers the answer's label and numbers, not only this index.
+    /// </summary>
     public int Index { get; set; }
 
     public string Label { get; set; } = string.Empty;

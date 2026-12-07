@@ -182,9 +182,9 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
     }
 
     /// <summary>A plugin endpoint whose JSON isn't a record, e.g. /enums or /instructions.</summary>
-    public Task<T> GetJsonAsync<T>(string path, CancellationToken cancellationToken, string? notFoundMessage = null)
+    public Task<T> GetJsonAsync<T>(string path, CancellationToken cancellationToken, string? notFoundMessage = null, bool rejectionThrows = false)
     {
-        return GetAsync<T>(path, cancellationToken, notFoundMessage: notFoundMessage);
+        return GetAsync<T>(path, cancellationToken, rejectionThrows: rejectionThrows, notFoundMessage: notFoundMessage);
     }
 
     /// <summary>

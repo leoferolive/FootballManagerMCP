@@ -97,20 +97,55 @@ public class InboxReplyTests
         var card = MessageCardReader.Read(JsonDocument.Parse(
             """
             {"open":true,"newsItemId":5,"actions":{"ActionsForButtonsList":[
-              {"ActionTitle":"A","ActionResponseId":1,"ActionResponseValue":1,"ActionData":{"X":1}},
-              {"ActionTitle":"B","ActionResponseId":1,"ActionResponseValue":2,"RequiresConfirmation":true},
-              {"ActionTitle":"C","ActionResponseId":1,"ActionResponseValue":3,"IsDisabled":true}]}}
+              {"ActionTitle":"A","IsSimpleButton":true,"ActionResponseId":1,"ActionResponseValue":1,"ActionData":{"X":1}},
+              {"ActionTitle":"B","IsSimpleButton":true,"ActionResponseId":1,"ActionResponseValue":2,"RequiresConfirmation":true},
+              {"ActionTitle":"C","IsSimpleButton":true,"ActionResponseId":1,"ActionResponseValue":3,"IsDisabled":true}]}}
             """).RootElement)!;
 
         Assert.Equal([false, false, true], card.Options.Select(o => o.IsSupported));
         Assert.True(card.Options[2].IsDisabled);
     }
 
+    [Theory]
+    [InlineData("""{"ActionTitle":"A","ActionResponseId":1,"ActionResponseValue":1}""", "plain answer button")]
+    [InlineData("""{"ActionTitle":"A","IsSimpleButton":false,"ActionResponseId":1,"ActionResponseValue":1}""", "plain answer button")]
+    [InlineData("""{"ActionTitle":"A","IsSimpleButton":true,"IsExitButton":true,"ActionResponseId":1,"ActionResponseValue":1}""", "leaves the screen")]
+    [InlineData("""{"ActionTitle":"A","IsSimpleButton":true,"IsContinueMatchFlowButton":true,"ActionResponseId":1,"ActionResponseValue":1}""", "continues the game")]
+    [InlineData("""{"ActionTitle":"A","IsSimpleButton":true,"ConfirmationStrings":{"Title":"?"},"ActionResponseId":1,"ActionResponseValue":1}""", "confirm")]
+    [InlineData("""{"ActionTitle":"A","IsSimpleButton":true,"ResponseActionId":12,"ActionResponseId":1,"ActionResponseValue":1}""", "another action")]
+    [InlineData("""{"ActionTitle":"A","IsSimpleButton":true,"DynamicCardId":7,"ActionResponseId":1,"ActionResponseValue":1}""", "opens a card")]
+    public void Only_an_answer_known_to_be_a_plain_button_is_sent(string row, string reason)
+    {
+        var card = MessageCardReader.Read(JsonDocument.Parse(
+            """{"open":true,"newsItemId":5,"actions":{"ActionsForButtonsList":[""" + row + "]}}").RootElement)!;
+
+        var option = Assert.Single(card.Options);
+        Assert.False(option.IsSupported);
+        Assert.Contains(reason, option.NotSupported);
+    }
+
+    [Fact]
+    public void A_plain_button_with_the_game_s_neutral_values_is_sent()
+    {
+        var card = MessageCardReader.Read(JsonDocument.Parse(
+            """{"open":true,"newsItemId":5,"actions":{"ActionsForButtonsList":[{"ActionTitle":"A","IsSimpleButton":true,"ResponseActionId":-1,"DynamicCardId":-1,"ActionResponseId":1,"ActionResponseValue":1}]}}""").RootElement)!;
+
+        Assert.True(Assert.Single(card.Options).IsSupported);
+    }
+
+    [Fact]
+    public void The_card_is_identified_by_its_speakto_ids()
+    {
+        var card = MessageCardReader.Read(JsonDocument.Parse(Fixture("message-card-open.json")).RootElement)!;
+
+        Assert.Contains("1731802697", card.CardId);
+    }
+
     [Fact]
     public void Answers_the_plugin_could_not_read_whole_are_not_sent()
     {
         var card = MessageCardReader.Read(JsonDocument.Parse(
-            """{"open":true,"newsItemId":5,"actionsTruncated":true,"actions":{"ActionsForButtonsList":[{"ActionTitle":"A","ActionResponseId":1,"ActionResponseValue":1}]}}""").RootElement)!;
+            """{"open":true,"newsItemId":5,"actionsTruncated":true,"actions":{"ActionsForButtonsList":[{"ActionTitle":"A","IsSimpleButton":true,"ActionResponseId":1,"ActionResponseValue":1}]}}""").RootElement)!;
 
         Assert.False(Assert.Single(card.Options).IsSupported);
     }
@@ -274,6 +309,16 @@ public class InboxReplyTests
     }
 
     [Fact]
+    public async Task A_message_the_inbox_read_does_not_reach_is_refused_and_nothing_is_sent()
+    {
+        CardOpen(Option(0, "Sim"));
+        _game.GetMessageAsync(default, default).ReturnsForAnyArgs((InboxMessage?)null);
+
+        Assert.Contains("isn't among the newest", Message(await Service().ReplyAsync(Open, "0", apply: true)));
+        await _game.DidNotReceiveWithAnyArgs().ReplyAsync(default, default!, default);
+    }
+
+    [Fact]
     public async Task A_missing_option_is_refused()
     {
         var result = await Service().ReplyAsync(Open, " ", apply: false);
@@ -294,6 +339,33 @@ public class InboxReplyTests
         Assert.False(change.Applied);
         Assert.Equal("1 Planned", change.Summary);
         Assert.Equal("Jogadores retirados", change.Title);
+        Assert.StartsWith($"{Open}:Sim|3|1|0|", change.StepKey);
+        await _game.DidNotReceiveWithAnyArgs().ReplyAsync(default, default!, default);
+    }
+
+    [Fact]
+    public async Task A_dry_run_carries_the_plugins_description_of_the_event()
+    {
+        CardOpen(Option(0, "Sim"));
+        MessageIs();
+        var wire = JsonDocument.Parse("""{"event":"EventFmxNewsResponseAction","dryRun":true}""").RootElement.Clone();
+        _game.PlanReplyAsync(default, default!, default).ReturnsForAnyArgs(Task.FromResult<JsonElement?>(wire));
+
+        var change = (await Service().ReplyAsync(Open, "Sim", apply: false)).Value;
+
+        Assert.Equal("EventFmxNewsResponseAction", change.WirePlan!.Value.GetProperty("event").GetString());
+        await _game.DidNotReceiveWithAnyArgs().ReplyAsync(default, default!, default);
+    }
+
+    [Fact]
+    public async Task An_apply_whose_step_is_not_the_one_planned_sends_nothing()
+    {
+        CardOpen(Option(0, "Sim"));
+        MessageIs();
+
+        var result = await Service().ReplyAsync(Open, "0", apply: true, planMatches: _ => false);
+
+        Assert.IsType<PlanChangedError>(result.Errors.Single());
         await _game.DidNotReceiveWithAnyArgs().ReplyAsync(default, default!, default);
     }
 
@@ -403,6 +475,29 @@ public class InboxReplyTests
     }
 
     [Fact]
+    public async Task A_message_is_looked_for_page_by_page_and_none_found_is_null()
+    {
+        var (client, handler) = Plugin(path => path.Contains("skip=") && path.Contains("HumanPortalFilteredMessages")
+            ? """{"count":1,"total":90,"items":[{"values":{"UniqueId":3,"NewsTitleString":"t"}}]}"""
+            : """{"values":{"NumberUnreadMessages":0}}""");
+
+        Assert.Null(await client.GetMessageAsync(Open));
+        Assert.True(handler.Paths.Count(p => p.Contains("HumanPortalFilteredMessages")) >= 2);
+    }
+
+    [Fact]
+    public async Task A_dry_run_asks_the_plugin_to_describe_the_event_without_sending_it()
+    {
+        var (client, handler) = Plugin(_ => """{"event":"EventFmxNewsResponseAction","dryRun":true}""");
+
+        var wire = await client.PlanReplyAsync(Open, Option(0, "Sim"));
+
+        Assert.True(wire!.Value.GetProperty("dryRun").GetBoolean());
+        Assert.Contains("dryRun=true", handler.Paths.Single());
+        Assert.DoesNotContain(handler.Requests, r => r.Method == HttpMethod.Post);
+    }
+
+    [Fact]
     public async Task A_plugin_without_the_card_endpoint_is_refused_with_a_message_to_update_it()
     {
         var (client, _) = Plugin(_ => "Unknown endpoint.", _ => HttpStatusCode.NotFound);
@@ -455,17 +550,31 @@ public class InboxReplyTests
                 Team = "Ituano"
             }));
 
-            Inbox.ReplyAsync(default, default!, default, default).ReturnsForAnyArgs(call => Result.Ok(new MessageReplyChange
+            Inbox.ReplyAsync(default, default!, default, default, default).ReturnsForAnyArgs(call =>
             {
-                Applied = call.ArgAt<bool>(2),
-                Done = call.ArgAt<bool>(2),
-                HasReplied = call.ArgAt<bool>(2),
-                LatestResponse = call.ArgAt<bool>(2) ? "Conforme solicitado." : null,
-                MessageId = Open,
-                Title = "Jogadores retirados",
-                Chosen = Option(0, "Sim"),
-                Options = [Option(0, "Sim")]
-            }));
+                var applied = call.ArgAt<bool>(2);
+                var asked = call.ArgAt<string>(1);
+                var chosen = int.TryParse(asked, out var index) ? Labels[index] : asked;
+                var key = $"{Open}:{chosen}|3|1|0|card";
+
+                if (applied && call.ArgAt<Func<string, bool>?>(4) is { } matches && !matches(key))
+                {
+                    return Result.Fail<MessageReplyChange>(new PlanChangedError("The answer changed."));
+                }
+
+                return Result.Ok(new MessageReplyChange
+                {
+                    Applied = applied,
+                    Done = applied,
+                    HasReplied = applied,
+                    LatestResponse = applied ? "Conforme solicitado." : null,
+                    MessageId = Open,
+                    Title = "Jogadores retirados",
+                    Chosen = Option(0, chosen),
+                    Options = [Option(0, chosen)],
+                    StepKey = key
+                });
+            });
 
             _factory = new ApiFactory().WithWebHostBuilder(builder =>
             {
@@ -484,6 +593,9 @@ public class InboxReplyTests
         }
 
         public IInboxService Inbox { get; } = Substitute.For<IInboxService>();
+
+        // The labels of the card's answers in the order the game lists them now.
+        public string[] Labels { get; set; } = ["Sim", "Não"];
         public HttpClient Client { get; }
 
         public async Task<(HttpStatusCode Status, JsonElement Body)> PostAsync(string url, object body)
@@ -515,7 +627,7 @@ public class InboxReplyTests
         var (noToken, problem) = await rig.PostAsync("/api/v1/inbox/reply?apply=true", body);
         Assert.Equal(HttpStatusCode.BadRequest, noToken);
         Assert.Contains("planToken", problem.GetRawText());
-        await rig.Inbox.DidNotReceive().ReplyAsync(Arg.Any<int>(), Arg.Any<string>(), true, Arg.Any<CancellationToken>());
+        await rig.Inbox.DidNotReceive().ReplyAsync(Arg.Any<int>(), Arg.Any<string>(), true, Arg.Any<CancellationToken>(), Arg.Any<Func<string, bool>?>());
 
         var (applied, done) = await rig.PostAsync($"/api/v1/inbox/reply?apply=true&planToken={Uri.EscapeDataString(token)}", body);
         Assert.Equal(HttpStatusCode.OK, applied);
@@ -535,5 +647,35 @@ public class InboxReplyTests
             new { messageId = Open, option = "Não" });
 
         Assert.Equal(HttpStatusCode.Conflict, status);
+    }
+
+    [Fact]
+    public async Task A_token_for_an_index_does_not_apply_when_the_options_were_reordered()
+    {
+        await using var rig = new Rig();
+        var body = new { messageId = Open, option = "0" };
+        var (_, dry) = await rig.PostAsync("/api/v1/inbox/reply", body);
+
+        // The card was rebuilt with its answers in another order: "0" now means another answer.
+        rig.Labels = ["Não", "Sim"];
+
+        var (status, problem) = await rig.PostAsync(
+            $"/api/v1/inbox/reply?apply=true&planToken={Uri.EscapeDataString(dry.GetProperty("planToken").GetString()!)}", body);
+
+        Assert.Equal(HttpStatusCode.Conflict, status);
+        Assert.Contains("no longer matches", problem.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task A_token_for_an_index_applies_when_the_options_are_unchanged()
+    {
+        await using var rig = new Rig();
+        var body = new { messageId = Open, option = "0" };
+        var (_, dry) = await rig.PostAsync("/api/v1/inbox/reply", body);
+
+        var (status, _) = await rig.PostAsync(
+            $"/api/v1/inbox/reply?apply=true&planToken={Uri.EscapeDataString(dry.GetProperty("planToken").GetString()!)}", body);
+
+        Assert.Equal(HttpStatusCode.OK, status);
     }
 }

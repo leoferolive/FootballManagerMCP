@@ -23,7 +23,12 @@ public interface IInboxService
     /// click would. The message must be the one open on the Messages screen. Only when <paramref name="apply"/> is set.
     /// </summary>
     /// <param name="option">The answer's index (a number) or its exact label.</param>
-    Task<Result<MessageReplyChange>> ReplyAsync(int messageId, string option, bool apply, CancellationToken cancellationToken = default);
+    /// <param name="planMatches">
+    /// With a plan token: tells whether the step planned now (message, answer, its numbers and the card) is the one the
+    /// dry run showed; when not, nothing is sent and the result fails with <see cref="PlanChangedError"/>.
+    /// </param>
+    Task<Result<MessageReplyChange>> ReplyAsync(
+        int messageId, string option, bool apply, CancellationToken cancellationToken = default, Func<string, bool>? planMatches = null);
 }
 
 // A message's answers aren't part of the message in the game's data: the Messages screen builds them for the card it
@@ -100,7 +105,8 @@ public class InboxService(IInboxGameClient gameClient, ILogger<InboxService>? lo
         inbox.Warnings = warnings.Count > 0 ? warnings : null;
     }
 
-    public async Task<Result<MessageReplyChange>> ReplyAsync(int messageId, string option, bool apply, CancellationToken cancellationToken = default)
+    public async Task<Result<MessageReplyChange>> ReplyAsync(
+        int messageId, string option, bool apply, CancellationToken cancellationToken = default, Func<string, bool>? planMatches = null)
     {
         if (messageId <= 0)
         {
@@ -148,7 +154,13 @@ public class InboxService(IInboxGameClient gameClient, ILogger<InboxService>? lo
 
             var message = await gameClient.GetMessageAsync(messageId, cancellationToken);
 
-            if (message is { CanReply: false })
+            if (message is null)
+            {
+                return Result.Fail<MessageReplyChange>(new ValidationError("messageId",
+                    [$"Message {messageId} isn't among the newest messages the tool can read, so its state can't be checked. Nothing was sent."]));
+            }
+
+            if (message.CanReply is false)
             {
                 return Result.Fail<MessageReplyChange>(new ValidationError("messageId",
                     [$"The game doesn't take an answer to message {messageId} now (canReply is false)" +
@@ -159,16 +171,25 @@ public class InboxService(IInboxGameClient gameClient, ILogger<InboxService>? lo
             {
                 Applied = apply,
                 MessageId = messageId,
-                Title = message?.Title ?? string.Empty,
+                Title = message.Title,
                 Chosen = chosen,
                 Options = card.Options,
-                HasReplied = message?.HasReplied ?? false,
-                LatestResponse = message?.LatestResponse
+                HasReplied = message.HasReplied,
+                LatestResponse = message.LatestResponse,
+                StepKey = $"{messageId}:{chosen.Label}|{chosen.ResponseId}|{chosen.ResponseValue}|{chosen.ActionId}|{card.CardId}"
             };
 
             if (!apply)
             {
+                change.WirePlan = await gameClient.PlanReplyAsync(messageId, chosen, cancellationToken);
                 return Result.Ok(change);
+            }
+
+            if (planMatches is not null && !planMatches(change.StepKey))
+            {
+                return Result.Fail<MessageReplyChange>(new PlanChangedError(
+                    "The answer, the numbers it sends or the card open in the game changed since the dry run. " +
+                    "Nothing was sent: run the dry run again and show the user the new plan."));
             }
 
             cancellationToken.ThrowIfCancellationRequested();

@@ -26,7 +26,11 @@ internal static class MessageCardReader
             return null;
         }
 
-        var card = new OpenMessageCard { MessageId = messageId };
+        var card = new OpenMessageCard
+        {
+            MessageId = messageId,
+            CardId = Property(root, "speakTo") is { } speakTo && Property(speakTo, "ids") is { } ids ? ids.GetRawText() : string.Empty
+        };
         var truncated = Property(root, "actionsTruncated") is { ValueKind: JsonValueKind.True };
 
         if (Property(root, "actions") is { ValueKind: JsonValueKind.Object } actions)
@@ -94,13 +98,19 @@ internal static class MessageCardReader
         option.ResponseValue = responseValue ?? 0;
         option.ActionId = (uint)Math.Max(actionId ?? 0, 0);
 
+        // An allowlist: only what is known to be a plain answer button is sent. Anything the row doesn't say outright
+        // (that it is a simple button), or says it is something else, is shown but not sent.
         option.NotSupported =
             option.Label.Length == 0 ? "the game's answer has no title"
+            : !Flag(row, "IsSimpleButton") ? "the game doesn't mark it as a plain answer button"
             : Flag(row, "IsPopupButton") ? "it opens a dialog in the game"
             : Flag(row, "IsOpenPanelAction") ? "it opens a panel in the game"
             : Flag(row, "IsHeader") ? "it is a heading, not an answer"
-            : Flag(row, "RequiresConfirmation") ? "it asks the user to confirm in the game"
+            : Flag(row, "IsExitButton") || Flag(row, "IsContinueMatchFlowButton") ? "it leaves the screen or continues the game"
+            : Flag(row, "RequiresConfirmation") || HasContent(row, "ConfirmationStrings") || HasContent(row, "OkStrings") ? "it asks the user to confirm in the game"
             : HasContent(row, "ActionData") || HasContent(row, "ActionProps") ? "it carries data the tool doesn't send yet"
+            : Whole(row, "ResponseActionId") is { } responseAction && responseAction != -1 ? "it starts another action of the game"
+            : Whole(row, "DynamicCardId") is { } dynamicCard && dynamicCard != -1 ? "it opens a card in the game"
             : responseId is null || responseValue is null ? "the game's answer doesn't show the response it sends, so it can't be sent safely"
             : null;
         option.IsSupported = option.NotSupported is null;
