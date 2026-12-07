@@ -1,0 +1,341 @@
+{
+  "count": 16,
+  "items": [
+    {
+      "values": {
+        "SeasonYear": "2028",
+        "Team.Name": "Chapecoense",
+        "Division.Name": "Brasileirão Série B",
+        "SeasonTransferInfo": "560m R$",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 25,
+        "SeasonStatLeagueOnly.Goals": 1,
+        "SeasonStatLeagueOnly.Assists": 2,
+        "SeasonStatLeagueOnly.AverageRating": 6.755999565124512,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 81.72804260253906,
+        "SeasonStatLeagueOnly.TacklesWonPer90": 1.0933504104614258,
+        "SeasonStatLeagueOnly.DribblesMadePer90": 0.8056265711784363,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 0,
+        "SeasonStatLeagueOnly.YellowCards": 1,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2027",
+        "Team.Name": "Chapecoense",
+        "Division.Name": "Brasileirão Série B",
+        "SeasonTransferInfo": "Empréstimo",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 5,
+        "SeasonStatLeagueOnly.Goals": 0,
+        "SeasonStatLeagueOnly.Assists": 0,
+        "SeasonStatLeagueOnly.AverageRating": 6.75,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 92.85713958740234,
+        "SeasonStatLeagueOnly.TacklesWonPer90": 1.5463917255401611,
+        "SeasonStatLeagueOnly.DribblesMadePer90": 0.9278350472450256,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 0,
+        "SeasonStatLeagueOnly.YellowCards": 1,
+        "SeasonStatLeagueOnly.RedCards": 1,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "26-27",
+        "Team.Name": "Famalicão",
+        "Division.Name": "Liga Portugal Betclic",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 1,
+        "SeasonStatLeagueOnly.Goals": 0,
+        "SeasonStatLeagueOnly.Assists": 0,
+        "SeasonStatLeagueOnly.AverageRating": 6.599999904632568,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 84.61538696289062,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 0,
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "25-26",
+        "Team.Name": "Famalicão",
+        "Division.Name": "Liga Portugal Betclic",
+        "SeasonTransferInfo": "Descon.",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 13,
+        "SeasonStatLeagueOnly.Goals": 0,
+        "SeasonStatLeagueOnly.Assists": 2,
+        "SeasonStatLeagueOnly.AverageRating": 6.758333206176758,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 85.9375,
+        "SeasonStatLeagueOnly.TacklesWonPer90": 1.4970645904541016,
+        "SeasonStatLeagueOnly.DribblesMadePer90": 1.2328766584396362,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 1,
+        "SeasonStatLeagueOnly.YellowCards": 3,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "24-25",
+        "Team.Name": "Nacional",
+        "Division.Name": "Liga Portugal Betclic",
+        "SeasonTransferInfo": "Empréstimo",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 33,
+        "SeasonStatLeagueOnly.Goals": 0,
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2024",
+        "Team.Name": "Palmeiras",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 2,
+        "SeasonStatLeagueOnly.Goals": 0,
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2023",
+        "Team.Name": "Palmeiras",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 5,
+        "SeasonStatLeagueOnly.Goals": 0,
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2022",
+        "Team.Name": "Palmeiras",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 4,
+        "SeasonStatLeagueOnly.Goals": 0,
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2021",
+        "Team.Name": "Palmeiras",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 3,
+        "SeasonStatLeagueOnly.Goals": 0,
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2020",
+        "Team.Name": "Palmeiras",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 0,
+        "SeasonStatLeagueOnly.Goals": "-",
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": "-",
+        "SeasonStatLeagueOnly.RedCards": "-",
+        "SeasonStatLeagueOnly.CleanSheets": "-",
+        "SeasonStatLeagueOnly.Conceded": "-"
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2019",
+        "Team.Name": "Palmeiras",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 0,
+        "SeasonStatLeagueOnly.Goals": "-",
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": "-",
+        "SeasonStatLeagueOnly.RedCards": "-",
+        "SeasonStatLeagueOnly.CleanSheets": "-",
+        "SeasonStatLeagueOnly.Conceded": "-"
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2018",
+        "Team.Name": "Palmeiras",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 0,
+        "SeasonStatLeagueOnly.Goals": "-",
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": "-",
+        "SeasonStatLeagueOnly.RedCards": "-",
+        "SeasonStatLeagueOnly.CleanSheets": "-",
+        "SeasonStatLeagueOnly.Conceded": "-"
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2017",
+        "Team.Name": "Palmeiras",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 0,
+        "SeasonStatLeagueOnly.Goals": "-",
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": "-",
+        "SeasonStatLeagueOnly.RedCards": "-",
+        "SeasonStatLeagueOnly.CleanSheets": "-",
+        "SeasonStatLeagueOnly.Conceded": "-"
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2016",
+        "Team.Name": "Palmeiras",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 0,
+        "SeasonStatLeagueOnly.Goals": "-",
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": "-",
+        "SeasonStatLeagueOnly.RedCards": "-",
+        "SeasonStatLeagueOnly.CleanSheets": "-",
+        "SeasonStatLeagueOnly.Conceded": "-"
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2015",
+        "Team.Name": "Palmeiras",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 0,
+        "SeasonStatLeagueOnly.Goals": "-",
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": "-",
+        "SeasonStatLeagueOnly.RedCards": "-",
+        "SeasonStatLeagueOnly.CleanSheets": "-",
+        "SeasonStatLeagueOnly.Conceded": "-"
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2014",
+        "Team.Name": "Palmeiras",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 0,
+        "SeasonStatLeagueOnly.Goals": "-",
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": "-",
+        "SeasonStatLeagueOnly.RedCards": "-",
+        "SeasonStatLeagueOnly.CleanSheets": "-",
+        "SeasonStatLeagueOnly.Conceded": "-"
+      }
+    }
+  ]
+}
