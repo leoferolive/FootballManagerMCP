@@ -164,6 +164,19 @@
     "hasOutputSchema": false
   },
   {
+    "name": "get_live_match",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Live match"
+    },
+    "properties": {
+      "includePlayers": "boolean"
+    },
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_match",
     "annotations": {
       "openWorldHint": false,

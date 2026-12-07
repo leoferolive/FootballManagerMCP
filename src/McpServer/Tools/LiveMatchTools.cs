@@ -1,0 +1,47 @@
+using System.ComponentModel;
+using ModelContextProtocol.Server;
+
+namespace McpServer.Tools;
+
+[McpServerToolType]
+public static class LiveMatchTools
+{
+    [McpServerTool(Name = "get_live_match", Title = "Live match", ReadOnly = true, OpenWorld = false)]
+    [Description("Read the match the user is playing right now from their running Football Manager 27 save, live. " +
+                 "Returns the score, the clock (mm:ss, whole minute, added time when the game has announced it) and " +
+                 "period (FirstHalf, HalfTime, SecondHalf...), the context (which side the user plays, opponent, " +
+                 "competition, stadium, attendance, kick-off, weather, the competition's substitution rules in the " +
+                 "game's words), and both sides' players: for each, 'OnPitch' (with the slot's position), 'Bench' " +
+                 "(not on yet), 'SubbedOff' or 'SentOff', condition and sharpness, match rating so far, goals, " +
+                 "assists, cards, the minute he came on or off, and his numbers (shots, shots on target, xG, passes " +
+                 "attempted/completed, key passes, fouls, tackles, interceptions, possession won/lost, corners, " +
+                 "distance, saves). Each team also has its numbers summed from its players' (the game keeps no team " +
+                 "totals live, so team possession is NOT available: don't quote one) and its cards counted. The " +
+                 "'unavailable' list says what can't be read live (possession, the events timeline, the minute of a " +
+                 "goal or card, whether the match is paused, substitutions remaining, who replaced whom, team talk); " +
+                 "don't invent them. With no match in progress it answers normally with inMatch false and a message " +
+                 "(not an error); it does the same when the game has a match but its match screen isn't open. " +
+                 "To follow a match, call it no more than once every 10-15 seconds of real time (10 is the floor): " +
+                 "the game simulates fast, so the minute can move more than a minute per second at high speed. " +
+                 "Each call reads the game several times: normally five small reads (the game's flag, the match, " +
+                 "the 46 match players, and each side's players' numbers). If the game won't answer a list in one " +
+                 "go, the items are read one by one (around a hundred small reads, within a 20 s deadline), which " +
+                 "is slow, and the answer's warnings say so; if the deadline runs out, the usual result is an error (the answer can't be trusted, ask again), not a partial answer. A full answer is about 10-15 KB (46 players). " +
+                 "includePlayers=false skips the match players list and the players in the answer (score, clock, " +
+                 "context, and team numbers and cards from the numbers lists): fewer reads and a much smaller " +
+                 "answer, but not free. Read-only: it never changes " +
+                 "the match. Returns an error when the game isn't running, is busy processing, or no save is loaded.")]
+    public static async Task<string> GetLiveMatch(
+        IHttpClientFactory httpFactory,
+        [Description("False leaves out both sides' players (score, clock, context and team numbers only), " +
+                     "for a lighter poll (it skips reading the match players; the numbers lists are still read).")]
+        bool includePlayers = true,
+        CancellationToken cancellationToken = default)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+
+        var response = await http.GetAsync(
+            $"/api/v1/match/live?includePlayers={includePlayers.ToString().ToLowerInvariant()}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
+    }
+}

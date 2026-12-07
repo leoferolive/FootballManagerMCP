@@ -29,6 +29,12 @@ internal sealed class BridgeQuery
         return new BridgeQuery(GameConstants.GameRoot);
     }
 
+    /// <summary>The match in progress, which the game has only while its match screen is open.</summary>
+    public static BridgeQuery FromLiveMatch()
+    {
+        return new BridgeQuery(LiveMatchConstants.Root);
+    }
+
     /// <summary>
     /// The tactic the team plays. Reads pass the user's manager and team as contexts, like the game's screens; writes
     /// don't, like the tactics screen's controls.

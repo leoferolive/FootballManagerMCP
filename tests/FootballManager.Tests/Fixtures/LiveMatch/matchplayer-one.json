@@ -1,0 +1,53 @@
+{
+  "source": {
+    "$ref": "MatchPlayer",
+    "ids": {
+      "UIRecordID": 62,
+      "#1198877028": 7000047,
+      "#1414095992": 0,
+      "#1836345441": 7000051,
+      "UniqueId": 1900000001
+    }
+  },
+  "values": {
+    "DisplayString": "",
+    "ConditionString": "No auge",
+    "Condition": 96,
+    "MatchRating": 6.699999809265137,
+    "IsSub": false,
+    "IsCaptain": false,
+    "PlayerIndex": 0,
+    "SquadNumber": 24,
+    "Sharpness": 94,
+    "Morale": 11,
+    "Performance": "A fazer um jogo razoável.",
+    "Goals": 0,
+    "Assists": 0,
+    "YellowCardedInMatch": false,
+    "RedCardedInMatch": false,
+    "MatchWasSubbedOn": false,
+    "CameOnMinute": 0,
+    "CameOffMinute": 0,
+    "MatchInjuryType": 0,
+    "Stats": {
+      "$ref": "PlayerMatchStats",
+      "ids": {
+        "UIRecordID": 63,
+        "#1198877028": 7000047,
+        "#1347709304": 0,
+        "#1414095992": 0,
+        "#1836348264": 7000051
+      }
+    },
+    "Person.Name": "Tadeu",
+    "Index": 114386052
+  },
+  "pending": [
+    "Position",
+    "PositionRole",
+    "MatchWasSubbedOff",
+    "PlayerStatus",
+    "Person.ShortName",
+    "PlayerTeamSelectionIndex"
+  ]
+}

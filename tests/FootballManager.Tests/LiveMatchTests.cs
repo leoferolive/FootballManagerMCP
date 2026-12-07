@@ -1,0 +1,955 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using System.Runtime.CompilerServices;
+using FootballManager.Api.Responses.Matches;
+using FootballManager.Application.Exceptions;
+using FootballManager.Application.Interfaces;
+using FootballManager.Application.Services;
+using FootballManager.Domain.Matches;
+using FootballManager.Infrastructure.Clients;
+using FootballManager.Infrastructure.Mappings;
+using Mapster;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+
+namespace FootballManager.Tests;
+
+/// <summary>
+/// get_live_match (#36) against the answers the plugin gave during a live match (Fixtures/LiveMatch, see its README).
+/// The game here is a fake that replays them: the one-by-one reads are the captured ones; the list reads are synthesised
+/// from the same values.
+/// </summary>
+public class LiveMatchTests
+{
+    static LiveMatchTests()
+    {
+        FootballManager.Api.Mappings.MapsterSetup.Ensure();
+    }
+
+    // ---- the client
+
+    [Fact]
+    public async Task A_match_in_progress_is_read_in_five_gets_with_no_indexed_reads()
+    {
+        var game = new LiveGame("minute-55");
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        // Whether a match is on, the match, and the three lists.
+        Assert.Equal(5, game.Paths.Count);
+        Assert.DoesNotContain(game.Paths, path => path.Contains("base=")
+            && !path.Contains("props=IsDuringMatch"));
+        Assert.True(match.InMatch);
+        Assert.Null(match.Message);
+        Assert.Empty(match.Warnings);
+    }
+
+    [Fact]
+    public async Task The_score_clock_period_and_context_are_those_of_the_match_screen()
+    {
+        var match = await Client(new LiveGame("minute-55")).GetLiveMatchAsync();
+
+        // The Match's MatchHomeScore/MatchAwayScore, not the fixture's stale text.
+        Assert.Equal(2, match.HomeGoals);
+        Assert.Equal(2, match.AwayGoals);
+        Assert.Equal("SecondHalf", match.Period);
+        Assert.Equal("55:26", match.Clock);
+        Assert.Equal(55, match.Minute);
+        Assert.Null(match.AddedTimeMinutes);
+        Assert.Equal(Venue.Home, match.HumanSide);
+        Assert.Equal("Real Vilanova", match.Home!.Name);
+        Assert.True(match.Home.IsHuman);
+        Assert.Equal("Atlético Serrano", match.Away!.Name);
+        Assert.False(match.Away.IsHuman);
+        Assert.Equal("Atlético Serrano", match.Opponent);
+        Assert.Equal("Liga Nacional Série B", match.Competition);
+        Assert.Equal("Estádio Municipal Aurora", match.Stadium);
+        Assert.Equal("20:30", match.Kickoff);
+        Assert.Equal("3º", match.Home.LeaguePosition);
+        Assert.Equal("10°C, Calmo", match.Weather);
+    }
+
+    [Fact]
+    public async Task Players_are_on_the_pitch_on_the_bench_or_gone_with_the_minutes_they_came_and_went()
+    {
+        var match = await Client(new LiveGame("minute-55")).GetLiveMatchAsync();
+        var away = match.Away!.Players;
+
+        Assert.Equal(11, away.Count(player => player.Status == LivePlayerStatus.OnPitch));
+        Assert.Equal(2, away.Count(player => player.Status == LivePlayerStatus.SubbedOff));
+        Assert.Equal(10, away.Count(player => player.Status == LivePlayerStatus.Bench));
+        Assert.Equal(11, match.Home!.Players.Count(player => player.Status == LivePlayerStatus.OnPitch));
+        Assert.Equal(12, match.Home.Players.Count(player => player.Status == LivePlayerStatus.Bench));
+
+        // On the pitch first, goalkeeper first, then the bench, then those who left.
+        Assert.Equal(
+            [LivePlayerStatus.OnPitch, LivePlayerStatus.Bench, LivePlayerStatus.SubbedOff],
+            away.Select(player => player.Status).Distinct());
+        Assert.Equal("Cleber", away[0].Name);
+        Assert.Equal("GK", away[0].Position!.Code);
+
+        // A substitute on since 49' is no longer a "sub" to the game, and holds the slot of the one who left.
+        var on = away.Single(player => player.Name == "Nando Berto");
+        Assert.Equal(LivePlayerStatus.OnPitch, on.Status);
+        Assert.Equal(49, on.MinuteOn);
+        Assert.Null(on.MinuteOff);
+        Assert.Equal("AMR", on.Position!.Code);
+
+        var off = away.Single(player => player.Name == "Juninho");
+        Assert.Equal(LivePlayerStatus.SubbedOff, off.Status);
+        Assert.Equal(49, off.MinuteOff);
+        Assert.Equal(1, off.Goals);
+        Assert.Equal(1, off.Assists);
+        Assert.NotNull(off.Stats);
+
+        // The bench has no numbers to show, and no position.
+        var bench = away.First(player => player.Status == LivePlayerStatus.Bench);
+        Assert.Null(bench.Stats);
+        Assert.Null(bench.Position);
+        Assert.Null(bench.Rating);
+    }
+
+    [Fact]
+    public async Task Cards_goals_and_the_central_slots_side_come_from_the_players()
+    {
+        var match = await Client(new LiveGame("minute-55")).GetLiveMatchAsync();
+
+        Assert.Equal(2, match.Away!.YellowCards);
+        Assert.Equal(0, match.Away.RedCards);
+        Assert.Equal(0, match.Home!.YellowCards);
+        Assert.True(match.Away.Players.Single(player => player.Name == "Pedrinho").YellowCard);
+
+        var scorer = match.Home.Players.Single(player => player.Name == "Gilsinho");
+        Assert.Equal(2, scorer.Goals);
+        Assert.Equal(7.85, Math.Round(scorer.Rating!.Value, 2));
+
+        // Position masks: 2097168 is DC with the right-of-centre bit; 4 is DR.
+        Assert.Equal("DCR", match.Away.Players.Single(player => player.Name == "Mauri").Position!.Code);
+        Assert.Equal("DR", match.Home.Players.Single(player => player.Name == "Ravel").Position!.Code);
+    }
+
+    [Fact]
+    public async Task A_teams_numbers_are_the_sums_of_its_players_including_those_who_left()
+    {
+        var match = await Client(new LiveGame("minute-55")).GetLiveMatchAsync();
+        var data = Harvest("minute-55");
+
+        foreach (var (team, stats) in new[] { (match.Home!, "HomeStats"), (match.Away!, "AwayStats") })
+        {
+            var rows = data[stats]!.AsArray();
+
+            Assert.Equal(rows.Sum(row => row!["TotalShots"]!.GetValue<int>()), team.Stats.Shots);
+            Assert.Equal(rows.Sum(row => row!["ShotsOnTarget"]!.GetValue<int>()), team.Stats.ShotsOnTarget);
+            Assert.Equal(rows.Sum(row => row!["PassAttempts"]!.GetValue<int>()), team.Stats.PassesAttempted);
+            Assert.Equal(rows.Sum(row => row!["PassCompleted"]!.GetValue<int>()), team.Stats.PassesCompleted);
+            Assert.Equal(rows.Sum(row => row!["FoulsMade"]!.GetValue<int>()), team.Stats.FoulsCommitted);
+            Assert.Equal(rows.Sum(row => row!["ExpectedGoals"]!.GetValue<double>()), team.Stats.ExpectedGoals, 3);
+        }
+
+        // What the discovery read at minute 55: the home side's 5 shots (4 on target), 342 passes (299 completed) and
+        // 3 fouls; the away side's 6 shots, 312 passes and 7 fouls.
+        Assert.Equal(5, match.Home!.Stats.Shots);
+        Assert.Equal(4, match.Home.Stats.ShotsOnTarget);
+        Assert.Equal(342, match.Home.Stats.PassesAttempted);
+        Assert.Equal(299, match.Home.Stats.PassesCompleted);
+        Assert.Equal(87, match.Home.Stats.PassCompletionPercent);
+        Assert.Equal(3, match.Home.Stats.FoulsCommitted);
+        Assert.Equal(6, match.Away!.Stats.Shots);
+        Assert.Equal(312, match.Away.Stats.PassesAttempted);
+        Assert.Equal(7, match.Away.Stats.FoulsCommitted);
+    }
+
+    [Fact]
+    public async Task Reading_the_items_one_by_one_gives_the_same_match_when_the_game_answers_the_lists_with_nothing()
+    {
+        var lists = new LiveGame("minute-55");
+        var oneByOne = new LiveGame("minute-55", listsAnswer: ListsAnswer.EmptyRows);
+
+        var expected = await Client(lists).GetLiveMatchAsync();
+        var actual = await Client(oneByOne).GetLiveMatchAsync();
+
+        // The same match, but for the warning that the lists were read one by one.
+        Assert.Contains(actual.Warnings, warning => warning.Contains("one by one"));
+        actual.Warnings = [];
+        Assert.Equal(Json(expected), Json(actual));
+
+        // 46 match players and 2 x 23 numbers, each its own GET, after the game's flag, the match and the three lists; the
+        // game was asked once whether it was busy before the many reads.
+        Assert.Equal(46 + 23 + 23, oneByOne.Paths.Count(path => path.Contains("base=Match")));
+        Assert.Equal(1, oneByOne.ContinueReads);
+        Assert.Equal(5 + 92 + 1, oneByOne.Paths.Count);
+        Assert.Contains(oneByOne.Paths, path => Uri.UnescapeDataString(path).Contains("base=MatchPlayers[45].player"));
+        Assert.Contains(oneByOne.Paths, path => Uri.UnescapeDataString(path).Contains("base=MatchAwayTeamPlayers[22]&"));
+    }
+
+    [Fact]
+    public async Task Reading_one_by_one_also_happens_when_the_game_refuses_the_lists()
+    {
+        var game = new LiveGame("minute-55", listsAnswer: ListsAnswer.Refuse);
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        Assert.Equal("Gilsinho", Assert.Single(match.Home!.Players, player => player.Goals > 0).Name);
+        Assert.Contains(game.Paths, path => path.Contains("base=MatchPlayers"));
+    }
+
+    [Fact]
+    public async Task The_first_half_and_half_time_are_read_the_same_way()
+    {
+        var first = await Client(new LiveGame("minute-25")).GetLiveMatchAsync();
+        var half = await Client(new LiveGame("half-time")).GetLiveMatchAsync();
+
+        Assert.Equal(("FirstHalf", 25, 0, 1), (first.Period, first.Minute, first.HomeGoals, first.AwayGoals));
+        Assert.Equal(("HalfTime", 45, 0, 2), (half.Period, half.Minute, half.HomeGoals, half.AwayGoals));
+
+        // Nobody has come on yet: eleven and the full bench each.
+        Assert.All(new[] { first.Home!, first.Away!, half.Home!, half.Away! }, team =>
+        {
+            Assert.Equal(11, team.Players.Count(player => player.Status == LivePlayerStatus.OnPitch));
+            Assert.Equal(12, team.Players.Count(player => player.Status == LivePlayerStatus.Bench));
+        });
+    }
+
+    [Fact]
+    public async Task With_no_match_in_progress_the_answer_says_so_after_one_read()
+    {
+        var game = new LiveGame("minute-55", duringMatch: false);
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        Assert.False(match.InMatch);
+        Assert.Contains("No match is in progress", match.Message);
+        Assert.Null(match.Home);
+        Assert.Single(game.Paths);
+        Assert.Equal(0, game.ContinueReads);
+    }
+
+    [Fact]
+    public async Task A_match_without_its_screen_answers_like_none_when_the_game_is_not_busy()
+    {
+        var game = new LiveGame("minute-55", matchStatus: HttpStatusCode.InternalServerError, continueState: "CanContinue");
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        Assert.False(match.InMatch);
+        Assert.Contains("match screen isn't open", match.Message);
+    }
+
+    [Fact]
+    public async Task A_match_read_that_fails_while_the_game_processes_is_busy_not_no_match()
+    {
+        var game = new LiveGame("minute-55", matchStatus: HttpStatusCode.InternalServerError, continueState: "Processing");
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Client(game).GetLiveMatchAsync());
+
+        Assert.Contains("busy (Processing)", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_flag_the_game_did_not_answer_is_busy_or_the_match_is_tried_anyway()
+    {
+        var busy = new LiveGame("minute-55", duringMatch: null, continueState: "Processing");
+        var idle = new LiveGame("minute-55", duringMatch: null, continueState: "CanContinue");
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Client(busy).GetLiveMatchAsync());
+        var match = await Client(idle).GetLiveMatchAsync();
+
+        Assert.Contains("busy (Processing)", exception.Message);
+        Assert.True(match.InMatch);
+        Assert.Equal(55, match.Minute);
+    }
+
+    [Fact]
+    public async Task A_flag_the_game_did_not_answer_and_no_match_screen_is_no_match_with_a_clear_message_not_an_error()
+    {
+        var game = new LiveGame("minute-55", duringMatch: null, matchStatus: HttpStatusCode.InternalServerError);
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        Assert.False(match.InMatch);
+        Assert.Contains("didn't say whether a match is in progress", match.Message);
+    }
+
+    [Fact]
+    public async Task A_flag_read_the_game_fails_while_idle_still_tries_the_match()
+    {
+        var game = new LiveGame("minute-55", flagStatus: HttpStatusCode.InternalServerError);
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        Assert.True(match.InMatch);
+    }
+
+    [Fact]
+    public async Task A_match_read_that_fails_for_another_reason_keeps_its_reason_and_is_not_no_screen()
+    {
+        var game = new LiveGame("minute-55", matchStatus: HttpStatusCode.InternalServerError, matchError: "Out of memory in the plugin.");
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Client(game).GetLiveMatchAsync());
+
+        Assert.Contains("Out of memory in the plugin.", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_match_with_no_value_yet_is_a_match_without_its_screen()
+    {
+        var game = new LiveGame("minute-55", matchStatus: HttpStatusCode.InternalServerError, matchError: "The source record has no value yet.");
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        Assert.False(match.InMatch);
+        Assert.Contains("match screen isn't open", match.Message);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_plugins_own_missing_Match_root_error_is_no_match_not_an_error(bool flagAnswered)
+    {
+        var game = new LiveGame(
+            "minute-55", duringMatch: flagAnswered ? true : null, matchStatus: HttpStatusCode.BadRequest,
+            matchError: "No root binding named 'Match'. See /bindings for the available ones.");
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        Assert.False(match.InMatch);
+    }
+
+    [Fact]
+    public async Task Players_without_names_while_the_game_processes_fail_as_busy_and_a_healthy_read_never_asks()
+    {
+        var healthy = new LiveGame("minute-55", continueState: "Processing");
+        await Client(healthy).GetLiveMatchAsync();
+        Assert.Equal(0, healthy.ContinueReads);
+
+        var nameless = new LiveGame("minute-55", continueState: "Processing", listsAnswer: ListsAnswer.NamelessPlayers);
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Client(nameless).GetLiveMatchAsync());
+
+        Assert.Contains("busy (Processing)", exception.Message);
+        Assert.Contains("match players without a name", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_few_nameless_players_while_the_game_is_idle_are_left_out_with_a_warning()
+    {
+        var game = new LiveGame("minute-55", listsAnswer: ListsAnswer.OneNamelessPlayer);
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        Assert.Equal(22, match.Home!.Players.Count);
+        Assert.Equal(23, match.Away!.Players.Count);
+        Assert.Contains("1 match players(s) without a name", Assert.Single(match.Warnings));
+    }
+
+    [Fact]
+    public async Task The_service_turns_an_unreachable_game_into_a_game_unavailable_error_and_a_light_poll_drops_the_players()
+    {
+        var failing = Substitute.For<ILiveMatchGameClient>();
+        failing.GetLiveMatchAsync(true, default).ReturnsForAnyArgs<Task<LiveMatch>>(_ => throw new GameUnavailableException("The game is busy (Processing)."));
+
+        var error = await new LiveMatchService(failing).GetLiveMatchAsync();
+        Assert.True(error.HasError<FootballManager.Application.ResultErrors.GameUnavailableError>());
+
+        var game = Substitute.For<ILiveMatchGameClient>();
+        game.GetLiveMatchAsync(true, default).ReturnsForAnyArgs(_ => Task.FromResult(new LiveMatchBuilder().Match()));
+
+        var light = (await new LiveMatchService(game).GetLiveMatchAsync(includePlayers: false)).Value;
+        Assert.Empty(light.Home!.Players);
+        Assert.Empty(light.Away!.Players);
+        Assert.Equal(7, light.Home.Stats.Shots);
+    }
+
+    [Theory]
+    [InlineData("55:26", 55)]
+    [InlineData("00:03", 0)]
+    [InlineData("90:00", 90)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    [InlineData("soon", null)]
+    public void The_minute_is_the_clocks_whole_minutes(string? clock, int? minute)
+    {
+        Assert.Equal(minute, LiveMatches.Minute(clock));
+    }
+
+    // ---- the answer
+
+    [Fact]
+    public async Task The_response_says_what_it_is_not_and_leaves_out_what_is_zero()
+    {
+        var match = await Client(new LiveGame("minute-55")).GetLiveMatchAsync();
+
+        var response = match.Adapt<LiveMatchResponse>();
+
+        Assert.Equal(new LiveScoreResponse { Home = 2, Away = 2 }.Home, response.Score!.Home);
+        Assert.Equal("Home", response.HumanSide);
+        Assert.Contains("possession isn't available", response.StatsNote);
+        Assert.Contains(response.Unavailable!, line => line.StartsWith("possession"));
+        Assert.Contains(response.Unavailable!, line => line.StartsWith("the events timeline"));
+        Assert.Contains(response.Unavailable!, line => line.StartsWith("the minute of a goal or a card"));
+        var scorer = response.Home!.Players!.Single(player => player.Name == "Gilsinho");
+        Assert.Equal(2, scorer.Goals);
+        Assert.Equal(7.85, scorer.Rating);
+
+        // A player with nothing to report carries no flags or zero counts.
+        var quiet = response.Home.Players![0];
+        Assert.Null(quiet.Goals);
+        Assert.Null(quiet.Assists);
+        Assert.Null(quiet.YellowCard);
+        Assert.Null(quiet.RedCard);
+        Assert.Null(quiet.MinuteOn);
+        Assert.Equal("OnPitch", quiet.Status);
+
+        // Numbers are rounded to two decimals.
+        Assert.Equal(Math.Round(response.Home.Stats.ExpectedGoals, 2), response.Home.Stats.ExpectedGoals);
+        Assert.Equal(Math.Round(response.Away!.Stats.DistanceKm, 2), response.Away.Stats.DistanceKm);
+    }
+
+    [Fact]
+    public async Task With_no_match_the_response_has_only_in_match_and_the_message()
+    {
+        var match = await Client(new LiveGame("minute-55", duringMatch: false)).GetLiveMatchAsync();
+
+        var json = JsonSerializer.SerializeToNode(match.Adapt<LiveMatchResponse>(), ApiOptions)!.AsObject();
+
+        Assert.Equal(["inMatch", "message"], json.Select(pair => pair.Key).Order());
+        Assert.False(json["inMatch"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task The_players_are_left_out_of_the_response_when_the_service_cleared_them()
+    {
+        var match = new LiveMatchBuilder().Match();
+        match.Home!.Players.Clear();
+
+        var response = match.Adapt<LiveMatchResponse>();
+
+        Assert.Null(response.Home!.Players);
+        Assert.NotNull(response.Away!.Players);
+    }
+
+    [Fact]
+    public async Task The_tool_asks_the_endpoint_for_the_light_poll_or_the_whole_match()
+    {
+        var handler = new RecordingHandler("{}");
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient("FootballManagerApi").Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5120") });
+
+        await McpServer.Tools.LiveMatchTools.GetLiveMatch(factory);
+        await McpServer.Tools.LiveMatchTools.GetLiveMatch(factory, includePlayers: false);
+
+        Assert.Equal(
+            ["/api/v1/match/live?includePlayers=true", "/api/v1/match/live?includePlayers=false"],
+            handler.Requests.Select(request => request.Uri!.PathAndQuery));
+    }
+
+    // ---- squads of other sizes, matching, the slow path
+
+    [Fact]
+    public async Task A_competition_with_fewer_substitutes_is_split_by_the_real_sizes_whether_the_lists_answer_or_not()
+    {
+        foreach (var answer in new[] { ListsAnswer.Items, ListsAnswer.EmptyRows, ListsAnswer.RefuseButSizes })
+        {
+            var game = new LiveGame("", listsAnswer: answer, data: Synthetic(20, 20));
+
+            var match = await Client(game).GetLiveMatchAsync();
+
+            Assert.Equal(20, match.Home!.Players.Count);
+            Assert.Equal(20, match.Away!.Players.Count);
+            Assert.All(match.Home.Players, player => Assert.StartsWith("Fulano H", player.Name));
+            Assert.All(match.Away.Players, player => Assert.StartsWith("Fulano A", player.Name));
+            Assert.DoesNotContain(game.Paths, path => Uri.UnescapeDataString(path).Contains("MatchPlayers[40]"));
+            Assert.DoesNotContain(game.Paths, path => Uri.UnescapeDataString(path).Contains("MatchHomeTeamPlayers[20]"));
+
+            // Each player has the numbers of his own row.
+            Assert.Equal(103, match.Home.Players.Single(player => player.Name == "Fulano H3").Stats!.Shots);
+            Assert.Equal(205, match.Away.Players.Single(player => player.Name == "Fulano A5").Stats!.Shots);
+            Assert.Equal(answer != ListsAnswer.Items, match.Warnings.Any(warning => warning.Contains("one by one")));
+        }
+    }
+
+    [Fact]
+    public async Task When_the_game_refuses_the_lists_and_their_sizes_the_usual_sizes_are_tried_and_what_is_past_the_end_is_left_out()
+    {
+        var game = new LiveGame("", listsAnswer: ListsAnswer.Refuse, data: Synthetic(20, 20));
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        // The squads' worth asked, the items past the end failed one by one: taken as past the end, and the answer is whole.
+        Assert.Equal(20, match.Home!.Players.Count);
+        Assert.Equal(20, match.Away!.Players.Count);
+        Assert.Contains(match.Warnings, warning => warning.Contains("read one by one"));
+        Assert.DoesNotContain(match.Warnings, warning => warning.Contains("couldn't be read"));
+    }
+
+    [Fact]
+    public async Task The_reads_one_by_one_share_one_turn_taking_across_all_the_lists()
+    {
+        var game = new LiveGame("", listsAnswer: ListsAnswer.EmptyRows, data: Synthetic(20, 20), itemDelay: TimeSpan.FromMilliseconds(15));
+
+        await Client(game).GetLiveMatchAsync();
+
+        Assert.InRange(game.MostAtOnce, 2, 6);
+    }
+
+    [Fact]
+    public async Task A_total_deadline_ends_the_reads_one_by_one_and_what_was_not_read_is_empty_not_waited_for()
+    {
+        var game = new LiveGame("", listsAnswer: ListsAnswer.EmptyRows, data: Synthetic(20, 20), itemDelay: TimeSpan.FromMilliseconds(100));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        // Most rows are then empty: the answer can't be trusted, which is said, not hung on.
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(
+            () => Client(game, TimeSpan.FromMilliseconds(300)).GetLiveMatchAsync());
+
+        Assert.Contains("can't be trusted", exception.Message);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
+        Assert.True(game.Paths.Count(path => path.Contains("base=Match")) < 60);
+    }
+
+    [Fact]
+    public async Task One_item_that_fails_on_the_slow_path_is_left_out_with_a_warning_and_the_rest_is_kept()
+    {
+        var game = new LiveGame("", listsAnswer: ListsAnswer.EmptyRows, data: Synthetic(20, 20), failingItem: "MatchPlayers[5].player");
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        Assert.Equal(19, match.Home!.Players.Count);
+        Assert.Equal(20, match.Away!.Players.Count);
+        Assert.Contains(match.Warnings, warning => warning.Contains("1 match players(s) without a name"));
+        Assert.Contains(match.Warnings, warning => warning.Contains("1 of the 40 items"));
+        Assert.Contains(match.Warnings, warning => warning.Contains("read one by one"));
+
+        // The home side's player at place 6 still has his own numbers.
+        Assert.Equal(106, match.Home.Players.Single(player => player.Name == "Fulano H6").Stats!.Shots);
+    }
+
+    [Fact]
+    public async Task Numbers_are_matched_by_place_so_shirt_0_and_repeated_shirts_are_no_trouble()
+    {
+        // Every home player wears 0, and away players repeat 7 and 9.
+        var data = Synthetic(23, 23, (side, i) => side == "H" ? 0 : i % 2 == 0 ? 7 : 9);
+
+        var match = await Client(new LiveGame("", data: data)).GetLiveMatchAsync();
+
+        Assert.Empty(match.Warnings);
+
+        for (var i = 0; i < 11; i++)
+        {
+            Assert.Equal(100 + i, match.Home!.Players.Single(player => player.Name == $"Fulano H{i}").Stats!.Shots);
+            Assert.Equal(200 + i, match.Away!.Players.Single(player => player.Name == $"Fulano A{i}").Stats!.Shots);
+        }
+    }
+
+    [Fact]
+    public async Task When_the_places_do_not_line_up_the_name_and_number_find_the_row_and_a_player_nobody_answers_for_is_warned_about()
+    {
+        var data = Synthetic(23, 23);
+
+        // The home numbers list comes in another order: its first two rows swapped; and one away player has no row of his own.
+        var home = data["HomeStats"]!.AsArray();
+        (home[0], home[1]) = (home[1]!.DeepClone(), home[0]!.DeepClone());
+        var away = data["AwayStats"]!.AsArray();
+        away[4]!["Player.Name"] = "Outro Nome";
+        away[4]!["SquadNumber"] = 99;
+
+        var match = await Client(new LiveGame("", data: data)).GetLiveMatchAsync();
+
+        Assert.Equal(100, match.Home!.Players.Single(player => player.Name == "Fulano H0").Stats!.Shots);
+        Assert.Equal(101, match.Home.Players.Single(player => player.Name == "Fulano H1").Stats!.Shots);
+        Assert.Equal(200 + 3, match.Away!.Players.Single(player => player.Name == "Fulano A3").Stats!.Shots);
+        Assert.Null(match.Away.Players.Single(player => player.Name == "Fulano A4").Stats);
+        Assert.Contains("Fulano A4", Assert.Single(match.Warnings));
+    }
+
+    [Fact]
+    public async Task A_light_poll_skips_the_match_players_and_counts_cards_from_the_numbers()
+    {
+        var data = Synthetic(23, 23);
+        data["HomeStats"]![2]!["YellowCardedInMatch"] = true;
+        data["AwayStats"]![3]!["RedCardedInMatch"] = true;
+        var game = new LiveGame("", data: data);
+
+        var match = await Client(game).GetLiveMatchAsync(includePlayers: false);
+
+        Assert.Equal(4, game.Paths.Count);
+        Assert.DoesNotContain(game.Paths, path => path.Contains("MatchPlayers"));
+        Assert.Empty(match.Home!.Players);
+        Assert.Empty(match.Away!.Players);
+        Assert.Equal(1, match.Home.YellowCards);
+        Assert.Equal(1, match.Away.RedCards);
+        Assert.Equal(23 * 100 + 253, match.Home.Stats.Shots);
+        Assert.Empty(match.Warnings);
+    }
+
+    [Fact]
+    public async Task A_list_with_no_rows_is_said_in_a_warning_and_a_busy_game_hears_of_it()
+    {
+        var data = Synthetic(23, 23);
+        data["matchplayers"] = new JsonArray();
+
+        var match = await Client(new LiveGame("", data: data)).GetLiveMatchAsync();
+
+        Assert.Empty(match.Home!.Players);
+        Assert.Contains("no match players", Assert.Single(match.Warnings));
+
+        var busy = new LiveGame("", data: data, continueState: "Processing");
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Client(busy).GetLiveMatchAsync());
+        Assert.Contains("busy (Processing)", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_numbers_row_that_failed_on_the_slow_path_is_no_player_zeroed_but_a_player_without_numbers_with_a_warning()
+    {
+        var game = new LiveGame("", listsAnswer: ListsAnswer.EmptyRows, data: Synthetic(20, 20), failingItem: "MatchHomeTeamPlayers[3]");
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        Assert.Null(match.Home!.Players.Single(player => player.Name == "Fulano H3").Stats);
+        Assert.Equal(104, match.Home.Players.Single(player => player.Name == "Fulano H4").Stats!.Shots);
+        Assert.Contains(match.Warnings, warning => warning.Contains("Fulano H3") && warning.Contains("without numbers"));
+    }
+
+    [Fact]
+    public async Task With_the_size_unknown_only_items_the_plugin_says_are_out_of_range_are_cut_a_failure_at_the_end_still_counts()
+    {
+        var game = new LiveGame("", listsAnswer: ListsAnswer.Refuse, data: Synthetic(20, 20), failingItem: "MatchHomeTeamPlayers[19]");
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        Assert.Equal(20, match.Home!.Players.Count);
+        Assert.Null(match.Home.Players.Single(player => player.Name == "Fulano H19").Stats);
+        Assert.Contains(match.Warnings, warning => warning.Contains("1 of the 23 items of the match's 'MatchHomeTeamPlayers'"));
+    }
+
+    [Fact]
+    public async Task A_match_root_that_answers_nothing_while_the_flag_is_unsaid_is_a_slow_game_not_no_match()
+    {
+        var game = new LiveGame("minute-55", duringMatch: null, emptyMatch: true);
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Client(game).GetLiveMatchAsync());
+
+        Assert.Contains("Ask again", exception.Message);
+    }
+
+    // A match of invented players: home "Fulano H{i}" and away "Fulano A{i}", the first eleven starting; each side's numbers
+    // list has the same order, and shots are 100 + i (home) or 200 + i (away). The match players are home side first.
+    private static JsonObject Synthetic(int homeCount, int awayCount, Func<string, int, int>? shirt = null)
+    {
+        var players = new JsonArray();
+        var home = new JsonArray();
+        var away = new JsonArray();
+
+        foreach (var (side, count, stats) in new[] { ("H", homeCount, home), ("A", awayCount, away) })
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var name = $"Fulano {side}{i}";
+                var number = shirt?.Invoke(side, i) ?? i + 1;
+
+                players.Add(new JsonObject
+                {
+                    ["Person.Name"] = name,
+                    ["SquadNumber"] = number,
+                    ["IsSub"] = i >= 11,
+                    ["Condition"] = 90,
+                    ["MatchRating"] = 6.5,
+                    ["YellowCardedInMatch"] = false,
+                    ["RedCardedInMatch"] = false,
+                    ["Goals"] = 0,
+                    ["Assists"] = 0,
+                    ["CameOnMinute"] = 0,
+                    ["CameOffMinute"] = 0
+                });
+
+                stats.Add(new JsonObject
+                {
+                    ["Player.Name"] = name,
+                    ["SquadNumber"] = number,
+                    ["Position"] = 1,
+                    ["TotalShots"] = (side == "H" ? 100 : 200) + i,
+                    ["PlayerTeamSelectionIndex"] = i < 11 ? i : -1,
+                    ["YellowCardedInMatch"] = false,
+                    ["RedCardedInMatch"] = false
+                });
+            }
+        }
+
+        return new JsonObject
+        {
+            ["match"] = new JsonObject
+            {
+                ["MatchTime"] = "30:00",
+                ["MatchStatePeriod"] = "FirstHalf",
+                ["MatchHomeScore"] = 1,
+                ["MatchAwayScore"] = 0
+            },
+            ["matchplayers"] = players,
+            ["HomeStats"] = home,
+            ["AwayStats"] = away
+        };
+    }
+
+    // ---- the fake game
+
+    private static readonly JsonSerializerOptions ApiOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    private static string Json(LiveMatch match) => JsonSerializer.Serialize(match, ApiOptions);
+
+    private static LiveMatchBridgeClient Client(LiveGame game, TimeSpan? slowPathDeadline = null)
+    {
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(game) { BaseAddress = new Uri("http://localhost:5121") });
+
+        return new LiveMatchBridgeClient(new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState()))
+        {
+            SlowPathDeadline = slowPathDeadline ?? TimeSpan.FromSeconds(20)
+        };
+    }
+
+    private static JsonObject Harvest(string name) =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(FixturesDirectory(), $"harvest-{name}.json"), Encoding.UTF8))!.AsObject();
+
+    private static JsonObject Raw(string name) =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(FixturesDirectory(), name + ".json"), Encoding.UTF8))!.AsObject();
+
+    private static string FixturesDirectory([CallerFilePath] string path = "") =>
+        Path.Combine(Path.GetDirectoryName(path)!, "Fixtures", "LiveMatch");
+
+    private enum ListsAnswer { Items, EmptyRows, Refuse, RefuseButSizes, NamelessPlayers, OneNamelessPlayer }
+
+    // The plugin during a match: the game's flag, the Match, the lists of its players (or each item by itself), and the
+    // Continue button's state. The values are a harvest's; the match's context is the raw match-wide read.
+    private sealed class LiveGame(
+        string harvest, bool? duringMatch = true, HttpStatusCode matchStatus = HttpStatusCode.OK, string continueState = "CanContinue",
+        ListsAnswer listsAnswer = ListsAnswer.Items, JsonObject? data = null, string matchError = "The game didn't send 'Match' in time.",
+        HttpStatusCode flagStatus = HttpStatusCode.OK, TimeSpan? itemDelay = null, string? failingItem = null, bool emptyMatch = false) : HttpMessageHandler
+    {
+        private readonly JsonObject _data = data ?? Harvest(harvest);
+        private readonly object _lock = new();
+        private int _reading;
+
+        public List<string> Paths { get; } = [];
+
+        /// <summary>The most item reads the game had going at once.</summary>
+        public int MostAtOnce { get; private set; }
+
+        public int ContinueReads => Paths.Count(path => path.StartsWith("/get?root=continue"));
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.PathAndQuery;
+            var query = Uri.UnescapeDataString(path);
+            var isItem = IndexOf(query) is not null;
+
+            lock (_lock)
+            {
+                Paths.Add(path);
+
+                if (isItem)
+                {
+                    MostAtOnce = Math.Max(MostAtOnce, ++_reading);
+                }
+            }
+
+            try
+            {
+                if (isItem && itemDelay is { } delay)
+                {
+                    await Task.Delay(delay, cancellationToken);
+                }
+
+                var (status, body) = Answer(query);
+                return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+            }
+            finally
+            {
+                if (isItem)
+                {
+                    lock (_lock)
+                    {
+                        _reading--;
+                    }
+                }
+            }
+        }
+
+        private (HttpStatusCode, string) Answer(string query)
+        {
+            if (query.StartsWith("/get?root=continue"))
+            {
+                return (HttpStatusCode.OK, "{\"values\":{\"State\":\"" + continueState + "\"}}");
+            }
+
+            if (query.StartsWith("/get?root=game"))
+            {
+                if (flagStatus != HttpStatusCode.OK)
+                {
+                    return (flagStatus, "The game didn't send 'IsDuringMatch' in time.");
+                }
+
+                var value = duringMatch is { } flag ? (flag ? "true" : "false") : "null";
+                return (HttpStatusCode.OK, "{\"values\":{\"IsDuringMatch\":" + value + "}}");
+            }
+
+            if (matchStatus != HttpStatusCode.OK && !query.Contains("base=") && !query.Contains("list="))
+            {
+                return (matchStatus, matchError);
+            }
+
+            if (!query.Contains("base=") && !query.Contains("list="))
+            {
+                return (HttpStatusCode.OK, Record(emptyMatch ? new JsonObject() : MatchValues(), null));
+            }
+
+            var index = IndexOf(query);
+
+            if (index is not null)
+            {
+                if (failingItem is not null && query.Contains(failingItem))
+                {
+                    return (HttpStatusCode.InternalServerError, "The game didn't send the item in time.");
+                }
+
+                // An index past the end of the list is the plugin's ArgumentException, answered as a bad request.
+                return index.Value >= RowsOf(query).Count
+                    ? (HttpStatusCode.BadRequest, $"'{(query.Contains("MatchPlayers") ? "MatchPlayers" : "list")}' has {RowsOf(query).Count} items; [{index}] must be 0 to {RowsOf(query).Count - 1}.")
+                    : (HttpStatusCode.OK, ItemRead(query, index.Value));
+            }
+
+            if (listsAnswer == ListsAnswer.Refuse || listsAnswer == ListsAnswer.RefuseButSizes && !query.Contains("take=0"))
+            {
+                return (HttpStatusCode.BadRequest, "Nothing to list.");
+            }
+
+            return (HttpStatusCode.OK, ListRead(query));
+        }
+
+        // The Match: the raw wide read's context, with the harvest's clock, period and score over it.
+        private JsonObject MatchValues()
+        {
+            var values = Raw("match-wide")["values"]!.AsObject().DeepClone().AsObject();
+
+            foreach (var pair in _data["match"]!.AsObject())
+            {
+                if (pair.Key is "MatchTime" or "MatchTimeWithoutAddedTime" or "MatchStatePeriod" or "MatchHomeScore" or "MatchAwayScore" or "MatchInjuryTime")
+                {
+                    values[pair.Key] = pair.Value?.DeepClone();
+                }
+            }
+
+            values["MatchHomeTeamName"] = values["MatchHumanTeam.Name"]!.DeepClone();
+            values["MatchAwayTeamName"] = values["TeamOpponent.Name"]!.DeepClone();
+            return values;
+        }
+
+        private static string Record(JsonObject values, JsonArray? pending)
+        {
+            var record = new JsonObject { ["values"] = values };
+
+            if (pending is not null)
+            {
+                record["pending"] = pending;
+            }
+
+            return record.ToJsonString();
+        }
+
+        private JsonArray RowsOf(string query) =>
+            query.Contains("MatchPlayers") ? _data["matchplayers"]!.AsArray()
+            : _data[query.Contains("MatchHomeTeamPlayers") ? "HomeStats" : "AwayStats"]!.AsArray();
+
+        private static int? IndexOf(string query)
+        {
+            var open = query.IndexOf('[');
+            return open > 0 && query.Contains("base=") ? int.Parse(query[(open + 1)..query.IndexOf(']')]) : null;
+        }
+
+        // A read of one item by its place: the harvest's values as the plugin answered them.
+        private string ItemRead(string query, int index)
+        {
+            if (query.Contains("base=MatchPlayers["))
+            {
+                var row = _data["matchplayers"]![index]!.AsObject();
+                return Record(Values(row, "i", "uid", "pending"), row["pending"]?.DeepClone().AsArray());
+            }
+
+            var stats = _data[query.Contains("MatchHomeTeamPlayers[") ? "HomeStats" : "AwayStats"]![index]!.AsObject();
+            return Record(Values(stats, "i"), null);
+        }
+
+        // The list reads, synthesised: each item's values under the path asked (the players' under "player.").
+        private string ListRead(string query)
+        {
+            JsonArray rows;
+            var prefix = "";
+
+            if (query.Contains("list=MatchPlayers"))
+            {
+                rows = _data["matchplayers"]!.AsArray();
+                prefix = "player.";
+            }
+            else
+            {
+                rows = _data[query.Contains("list=MatchHomeTeamPlayers") ? "HomeStats" : "AwayStats"]!.AsArray();
+            }
+
+            var items = new JsonArray();
+            var take = query.Contains("take=0") ? 0 : rows.Count;
+
+            for (var i = 0; i < take; i++)
+            {
+                JsonObject values = listsAnswer == ListsAnswer.EmptyRows ? new JsonObject() : Values(rows[i]!.AsObject(), "i", "uid", "pending", "Performance");
+
+                if (prefix.Length > 0)
+                {
+                    values = new JsonObject(values.Select(pair => KeyValuePair.Create(prefix + pair.Key, pair.Value?.DeepClone())));
+                }
+
+                var nameless = listsAnswer == ListsAnswer.NamelessPlayers && prefix.Length > 0 || listsAnswer == ListsAnswer.OneNamelessPlayer && prefix.Length > 0 && i == 3;
+
+                if (nameless)
+                {
+                    values.Remove(prefix + "Person.Name");
+                }
+
+                items.Add(new JsonObject { ["values"] = values });
+            }
+
+            return new JsonObject { ["count"] = items.Count, ["total"] = rows.Count, ["items"] = items }.ToJsonString();
+        }
+
+        private static JsonObject Values(JsonObject row, params string[] leaveOut) =>
+            new(row.Where(pair => !leaveOut.Contains(pair.Key)).Select(pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone())));
+    }
+
+    // A small match built by hand, for the service and the response.
+    private sealed class LiveMatchBuilder
+    {
+        public LiveMatch Match() => new()
+        {
+            InMatch = true,
+            Period = "FirstHalf",
+            Clock = "12:00",
+            Minute = 12,
+            HomeGoals = 1,
+            AwayGoals = 0,
+            Home = Team("Real Vilanova", true),
+            Away = Team("Atlético Serrano", false)
+        };
+
+        private static LiveMatchTeam Team(string name, bool human) => new()
+        {
+            Name = name,
+            IsHuman = human,
+            Stats = new LiveMatchStats { Shots = 7, ExpectedGoals = 0.5849999, DistanceKm = 12.3456 },
+            Players = [new LiveMatchPlayer { Name = "A", SquadNumber = 1, Status = LivePlayerStatus.OnPitch }]
+        };
+    }
+}

@@ -1,0 +1,340 @@
+using System.Globalization;
+using System.Text.Json;
+using FootballManager.Domain.Matches;
+using FootballManager.Infrastructure.Constants;
+using FootballManager.Infrastructure.Dtos;
+using FootballManager.Infrastructure.Dtos.Matches;
+
+namespace FootballManager.Infrastructure.Mappings;
+
+// Builds the match in progress from what the match screen answers: the match itself, its 46 match players (home side
+// first) and each side's players' numbers. A team's numbers are summed from its players', because the game's own team
+// totals don't move while a match is live.
+internal static class LiveMatches
+{
+    internal const string NoMatch = "No match is in progress. Start a match (kick-off, or the match screen) and ask again.";
+
+    internal const string NoScreen =
+        "The game says a match is in progress, but its match screen isn't open, so there is nothing to read yet. "
+        + "Ask again once the match is showing.";
+
+    public static LiveMatch None(string message) => new() { InMatch = false, Message = message };
+
+    /// <summary>Whether a row has no name: not answered, blank, or listed among the paths the game left pending.</summary>
+    public static bool NameMissing(BridgeRecordDto<BridgeRowValues> row, string namePath)
+    {
+        return string.IsNullOrWhiteSpace(row.Values.Text(namePath))
+            || row.Pending?.Any(path => path == namePath || path == LiveMatchConstants.OfPlayer(namePath)) == true
+            || row.Errors?.Keys.Any(path => path == namePath || path == LiveMatchConstants.OfPlayer(namePath)) == true;
+    }
+
+    /// <param name="matchPlayers">All the match players' rows, home side first (empty when they weren't read).</param>
+    /// <param name="homeStats">All of the home side's numbers rows in the game's order, and those of them with a name.</param>
+    public static LiveMatch Build(
+        BridgeLiveMatchDto match,
+        IReadOnlyList<BridgeRecordDto<BridgeRowValues>> matchPlayers,
+        (IReadOnlyList<BridgeRecordDto<BridgeRowValues>> All, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> Kept) homeStats,
+        (IReadOnlyList<BridgeRecordDto<BridgeRowValues>> All, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> Kept) awayStats,
+        List<string> warnings)
+    {
+        // The match players run home side first, as many as the home side's numbers list has (a competition may name
+        // fewer than 12 substitutes, so it isn't always 23 each); if the lists don't add up to the players, half each.
+        var homeCount = homeStats.All.Count;
+
+        if (matchPlayers.Count > 0 && (homeStats.All.Count == 0 || homeCount + awayStats.All.Count != matchPlayers.Count))
+        {
+            homeCount = matchPlayers.Count / 2;
+
+            if (homeStats.All.Count > 0 || awayStats.All.Count > 0)
+            {
+                warnings.Add(
+                    $"The game's {matchPlayers.Count} match players and its {homeStats.All.Count} + {awayStats.All.Count} numbers rows don't add up, "
+                    + "so the players are split in half and the numbers may not belong to the right players.");
+            }
+        }
+
+        var homePlayers = Side("home", matchPlayers.Take(homeCount).ToList(), homeStats.All, warnings);
+        var awayPlayers = Side("away", matchPlayers.Skip(homeCount).ToList(), awayStats.All, warnings);
+
+        bool? humanIsHome = match.InvolvesHumanTeam == false ? null : match.IsHomeTeamHuman;
+        var withPlayers = matchPlayers.Count > 0;
+        var home = Team(match.HomeTeamName, humanIsHome == true, match.HomeLeaguePosition, homePlayers, homeStats.Kept, withPlayers);
+        var away = Team(match.AwayTeamName, humanIsHome == false, match.AwayLeaguePosition, awayPlayers, awayStats.Kept, withPlayers);
+
+        return new LiveMatch
+        {
+            InMatch = true,
+            Period = match.Period,
+            Clock = match.Clock,
+            Minute = Minute(match.Clock),
+            AddedTimeMinutes = match.AddedTime is > 0 ? match.AddedTime : null,
+            HomeGoals = match.HomeScore,
+            AwayGoals = match.AwayScore,
+            HumanSide = humanIsHome is { } isHome ? (isHome ? Venue.Home : Venue.Away) : null,
+            Opponent = match.Opponent ?? (humanIsHome switch { true => match.AwayTeamName, false => match.HomeTeamName, _ => null }),
+            Competition = match.Competition,
+            Stadium = match.Stadium,
+            Attendance = match.Attendance,
+            Kickoff = match.Kickoff,
+            Weather = Weather(match.Weather),
+            SubstitutionRules = Rules(match.Rules),
+            Home = home,
+            Away = away,
+            Warnings = warnings
+        };
+    }
+
+    /// <summary>The whole minutes of a "mm:ss" clock.</summary>
+    public static int? Minute(string? clock)
+    {
+        var minutes = clock?.Split(':')[0];
+        return int.TryParse(minutes, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : null;
+    }
+
+    private static LiveMatchTeam Team(
+        string? name, bool isHuman, string? leaguePosition, List<LiveMatchPlayer> players,
+        IReadOnlyList<BridgeRecordDto<BridgeRowValues>> stats, bool withPlayers)
+    {
+        return new LiveMatchTeam
+        {
+            Name = name ?? string.Empty,
+            IsHuman = isHuman,
+            LeaguePosition = leaguePosition,
+            // Without the match players read, the cards are those the numbers rows carry.
+            YellowCards = withPlayers ? players.Count(player => player.YellowCard) : stats.Count(row => row.Values.Flag(LiveMatchConstants.Yellow)),
+            RedCards = withPlayers ? players.Count(player => player.RedCard) : stats.Count(row => row.Values.Flag(LiveMatchConstants.Red)),
+            Stats = Sum(stats.Select(row => Stats(row.Values))),
+            Players = players
+        };
+    }
+
+    // A side's players: each match player with his numbers, ordered as the pitch reads: the eleven by slot, then the bench,
+    // then those who left. The two lists run in the same order (seen live: the numbers' row i is the side's player i), so a
+    // player's numbers are the row at his place when its name and squad number agree with his; failing that, the row with
+    // his name and number, then the only one left with his number (squad numbers may repeat, or be 0, so number alone is
+    // the last resort). A player no row answers for is shown without numbers, and the answer says so.
+    private static List<LiveMatchPlayer> Side(
+        string side, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> rows, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> stats,
+        List<string> warnings)
+    {
+        var taken = new HashSet<int>();
+        var entries = new List<(LiveMatchPlayer Player, int Slot)>();
+        var unmatched = new List<string>();
+
+        for (var index = 0; index < rows.Count; index++)
+        {
+            var row = rows[index];
+
+            if (NameMissing(row, LiveMatchConstants.PlayerName))
+            {
+                continue;
+            }
+
+            var found = Find(row.Values, index, stats, taken);
+
+            if (found is { } at)
+            {
+                taken.Add(at);
+            }
+            else if (stats.Count > 0)
+            {
+                unmatched.Add(row.Values.Text(LiveMatchConstants.PlayerName)!);
+            }
+
+            entries.Add(Player(row.Values, found is { } hit ? stats[hit].Values : null));
+        }
+
+        if (unmatched.Count > 0)
+        {
+            warnings.Add(
+                $"No numbers row of the {side} side matched {string.Join(", ", unmatched)} (by place, name or squad number), "
+                + "so they are shown without numbers.");
+        }
+
+        return entries
+            .OrderBy(entry => entry.Player.Status)
+            .ThenBy(entry => entry.Player.Status == LivePlayerStatus.OnPitch ? entry.Slot : 0)
+            .ThenBy(entry => entry.Player.Status is LivePlayerStatus.SubbedOff or LivePlayerStatus.SentOff ? entry.Player.MinuteOff ?? 0 : 0)
+            .Select(entry => entry.Player)
+            .ToList();
+    }
+
+    // The numbers row of the player at a place: see Side. Null when none answers for him.
+    private static int? Find(BridgeRowValues player, int place, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> stats, HashSet<int> taken)
+    {
+        var name = player.Text(LiveMatchConstants.PlayerName);
+        var number = player.Int(LiveMatchConstants.SquadNumber);
+
+        bool Agrees(int at, bool needName)
+        {
+            if (at < 0 || at >= stats.Count || taken.Contains(at))
+            {
+                return false;
+            }
+
+            // A row the game left empty (a failed read) says nothing, so it can't stand for a player.
+            if (stats[at].Values.IsEmpty || NameMissing(stats[at], LiveMatchConstants.StatsName))
+            {
+                return false;
+            }
+
+            var row = stats[at].Values;
+            var rowName = row.Text(LiveMatchConstants.StatsName);
+            var rowNumber = row.Int(LiveMatchConstants.SquadNumber);
+
+            // A name or a number the game left out of a row can't contradict; a name must be there to be the proof, though.
+            var nameOk = rowName is null || name is null
+                ? !needName
+                : string.Equals(rowName.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase);
+            var numberOk = rowNumber is null || number is null || rowNumber == number;
+
+            return nameOk && numberOk;
+        }
+
+        if (Agrees(place, needName: false))
+        {
+            return place;
+        }
+
+        for (var at = 0; at < stats.Count; at++)
+        {
+            if (Agrees(at, needName: true))
+            {
+                return at;
+            }
+        }
+
+        if (number is { } wanted)
+        {
+            var same = Enumerable.Range(0, stats.Count)
+                .Where(at => !taken.Contains(at) && stats[at].Values.Int(LiveMatchConstants.SquadNumber) == wanted)
+                .ToList();
+
+            return same.Count == 1 ? same[0] : null;
+        }
+
+        return null;
+    }
+
+    private static (LiveMatchPlayer Player, int Slot) Player(BridgeRowValues row, BridgeRowValues? stats)
+    {
+        var number = row.Int(LiveMatchConstants.SquadNumber) ?? 0;
+
+        var red = row.Flag(LiveMatchConstants.Red);
+        var cameOff = row.Int(LiveMatchConstants.CameOffMinute) is > 0 and var off ? off : (int?)null;
+        var cameOn = row.Int(LiveMatchConstants.CameOnMinute) is > 0 and var on ? on : (int?)null;
+
+        // Seen live: a substitute who has come on is no longer "IsSub", and one who left keeps his slot's position.
+        var status = red ? LivePlayerStatus.SentOff
+            : cameOff is not null ? LivePlayerStatus.SubbedOff
+            : row.Flag(LiveMatchConstants.IsSub) ? LivePlayerStatus.Bench
+            : LivePlayerStatus.OnPitch;
+
+        var mask = stats?.Number(LiveMatchConstants.StatsPosition) is { } bits and > 0 ? (ulong)bits : 0UL;
+        var rating = row.Number(LiveMatchConstants.Rating) is > 0 and var value ? value : (double?)null;
+
+        var player = new LiveMatchPlayer
+        {
+            Name = row.Text(LiveMatchConstants.PlayerName)!,
+            SquadNumber = number,
+            Status = status,
+            Position = status == LivePlayerStatus.Bench || mask == 0 ? null : PositionMasks.ToPosition(mask),
+            IsCaptain = row.Flag(LiveMatchConstants.IsCaptain),
+            Condition = row.Int(LiveMatchConstants.Condition),
+            Sharpness = row.Int(LiveMatchConstants.Sharpness),
+            Rating = rating,
+            Goals = row.Int(LiveMatchConstants.Goals) ?? stats?.Int(LiveMatchConstants.Goals) ?? 0,
+            Assists = row.Int(LiveMatchConstants.Assists) ?? stats?.Int(LiveMatchConstants.Assists) ?? 0,
+            YellowCard = row.Flag(LiveMatchConstants.Yellow),
+            RedCard = red,
+            MinuteOn = cameOn,
+            MinuteOff = cameOff,
+            Stats = status == LivePlayerStatus.Bench || stats is null ? null : Stats(stats)
+        };
+
+        return (player, stats?.Int(LiveMatchConstants.SlotIndex) is >= 0 and var slot ? slot : int.MaxValue);
+    }
+
+    private static LiveMatchStats Stats(BridgeRowValues row)
+    {
+        var attempted = row.Int(LiveMatchConstants.PassAttempts) ?? 0;
+        var completed = row.Int(LiveMatchConstants.PassCompleted) ?? 0;
+
+        return new LiveMatchStats
+        {
+            Shots = row.Int(LiveMatchConstants.Shots) ?? 0,
+            ShotsOnTarget = row.Int(LiveMatchConstants.ShotsOnTarget) ?? 0,
+            ExpectedGoals = row.Number(LiveMatchConstants.ExpectedGoals) ?? 0,
+            PassesAttempted = attempted,
+            PassesCompleted = completed,
+            PassCompletionPercent = Percent(completed, attempted),
+            KeyPasses = row.Int(LiveMatchConstants.KeyPasses) ?? 0,
+            FoulsCommitted = row.Int(LiveMatchConstants.FoulsMade) ?? 0,
+            FoulsSuffered = row.Int(LiveMatchConstants.FoulsAgainst) ?? 0,
+            TacklesAttempted = row.Int(LiveMatchConstants.TackleAttempts) ?? 0,
+            TacklesCompleted = row.Int(LiveMatchConstants.TackleCompleted) ?? 0,
+            Interceptions = row.Int(LiveMatchConstants.Interceptions) ?? 0,
+            PossessionWon = row.Int(LiveMatchConstants.PossessionWon) ?? 0,
+            PossessionLost = row.Int(LiveMatchConstants.PossessionLost) ?? 0,
+            Corners = row.Int(LiveMatchConstants.Corners) ?? 0,
+            Saves = row.Int(LiveMatchConstants.TotalSaves) ?? 0,
+            DistanceKm = row.Number(LiveMatchConstants.DistanceRan) ?? 0
+        };
+    }
+
+    private static LiveMatchStats Sum(IEnumerable<LiveMatchStats> all)
+    {
+        var total = new LiveMatchStats();
+
+        foreach (var stats in all)
+        {
+            total.Shots += stats.Shots;
+            total.ShotsOnTarget += stats.ShotsOnTarget;
+            total.ExpectedGoals += stats.ExpectedGoals;
+            total.PassesAttempted += stats.PassesAttempted;
+            total.PassesCompleted += stats.PassesCompleted;
+            total.KeyPasses += stats.KeyPasses;
+            total.FoulsCommitted += stats.FoulsCommitted;
+            total.FoulsSuffered += stats.FoulsSuffered;
+            total.TacklesAttempted += stats.TacklesAttempted;
+            total.TacklesCompleted += stats.TacklesCompleted;
+            total.Interceptions += stats.Interceptions;
+            total.PossessionWon += stats.PossessionWon;
+            total.PossessionLost += stats.PossessionLost;
+            total.Corners += stats.Corners;
+            total.Saves += stats.Saves;
+            total.DistanceKm += stats.DistanceKm;
+        }
+
+        total.PassCompletionPercent = Percent(total.PassesCompleted, total.PassesAttempted);
+        return total;
+    }
+
+    private static int? Percent(int part, int whole)
+    {
+        return whole > 0 ? (int)Math.Round(100.0 * part / whole, MidpointRounding.AwayFromZero) : null;
+    }
+
+    private static string? Weather(BridgeWeatherDto? weather)
+    {
+        var parts = new[] { weather?.WeatherDescriptionString, weather?.WeatherWindDescriptionString }
+            .Where(part => !string.IsNullOrWhiteSpace(part));
+
+        var text = string.Join(", ", parts);
+        return text.Length == 0 ? null : text;
+    }
+
+    // The rules as the game words them: one text, or a list of texts.
+    private static string? Rules(JsonElement? rules)
+    {
+        var text = rules switch
+        {
+            { ValueKind: JsonValueKind.String } value => value.GetString(),
+            { ValueKind: JsonValueKind.Array } value => string.Join(
+                " ", value.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString())),
+            _ => null
+        };
+
+        return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
+}

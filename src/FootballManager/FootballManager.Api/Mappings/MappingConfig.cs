@@ -113,6 +113,7 @@ public class MappingConfig
             .Map(dest => dest.Lineup, src => src.Lineup ?? new List<LineupChangeRequest>());
 
         RegisterMatches(config);
+        RegisterLiveMatch(config);
         RegisterScouting(config);
         RegisterMessages(config);
         RegisterTraining(config);
@@ -426,6 +427,30 @@ public class MappingConfig
             .Map(dest => dest.Analysis, src => src.Analysis, src => src.Analysis.Count > 0);
 
         Rounded(config.NewConfig<StyleAverages, StyleAveragesResponse>());
+    }
+
+    // A match in progress: what is zero, false or none is left out; the notes only come with a match to read.
+    private static void RegisterLiveMatch(TypeAdapterConfig config)
+    {
+        Rounded(config.NewConfig<LiveMatchStats, LiveMatchStatsResponse>());
+
+        Rounded(config.NewConfig<LiveMatchPlayer, LiveMatchPlayerResponse>())
+            .Map(dest => dest.IsCaptain, src => src.IsCaptain ? true : (bool?)null)
+            .Map(dest => dest.Goals, src => src.Goals > 0 ? src.Goals : (int?)null)
+            .Map(dest => dest.Assists, src => src.Assists > 0 ? src.Assists : (int?)null)
+            .Map(dest => dest.YellowCard, src => src.YellowCard ? true : (bool?)null)
+            .Map(dest => dest.RedCard, src => src.RedCard ? true : (bool?)null);
+
+        config.NewConfig<LiveMatchTeam, LiveMatchTeamResponse>()
+            .Map(dest => dest.Players, src => src.Players, src => src.Players.Count > 0);
+
+        config.NewConfig<LiveMatch, LiveMatchResponse>()
+            .Map(dest => dest.Score, src => src.HomeGoals == null || src.AwayGoals == null
+                ? null
+                : new LiveScoreResponse { Home = src.HomeGoals.Value, Away = src.AwayGoals.Value })
+            .Map(dest => dest.StatsNote, src => src.InMatch ? LiveMatchNotes.Stats : null)
+            .Map(dest => dest.Unavailable, src => src.InMatch ? LiveMatchNotes.Unavailable.ToList() : null)
+            .Map(dest => dest.Warnings, src => src.Warnings, src => src.Warnings.Count > 0);
     }
 
     // The game keeps full precision; two decimals is all a reader needs.
