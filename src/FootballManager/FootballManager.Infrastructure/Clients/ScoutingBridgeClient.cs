@@ -284,11 +284,12 @@ internal sealed class ScoutingBridgeClient(
             // rows at the places asked for count (the ones between are read and dropped); the run is kept whole.
             var wanted = places.Select(place => place.Position).ToHashSet();
             var used = part.Items.Where((_, i) => wanted.Contains(start + i)).ToList();
-            var identity = await ListIdentity.RequireNamedAsync(
-                bridge, used, "scouted players", tolerateSome: true, GameConstants.Name,
-                player => player.Name, (player, name) => player.Name = name, player => player.Id, "player", cancellationToken);
-
-            ListIdentity.Log(bridge, identity, "player");
+            // Only the check (busy, or most rows empty) is made here: the rows are left as read, so GetPlayersAsync finds
+            // the missing names too and gives the caller the warning.
+            await ListIdentity.RequireRowsAsync(
+                bridge, used, "scouted players", tolerateSome: true,
+                player => ListIdentity.Missing(player, player.Values.Name, GameConstants.Name),
+                player => player.Values.Id?.ToString(CultureInfo.InvariantCulture), cancellationToken);
 
             for (var i = 0; i < part.Items.Count; i++)
             {

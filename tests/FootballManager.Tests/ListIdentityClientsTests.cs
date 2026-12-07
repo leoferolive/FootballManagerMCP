@@ -202,6 +202,20 @@ public class ListIdentityClientsTests
     }
 
     [Fact]
+    public async Task A_player_read_by_place_without_a_name_keeps_the_warning_for_the_caller()
+    {
+        var game = new Game("CanContinue").Lists(("ScoutingCentreActions.Players", [
+            """{"UniqueId":1,"Name":"A"}""", """{"UniqueId":2,"Name":"B"}""", """{"UniqueId":3,"Name":"C"}""", """{"UniqueId":9}"""]));
+        ScoutedPlace[] places = [new(0, 1), new(1, 2), new(2, 3), new(3, 9)];
+
+        var page = await Scouting(game).GetPlayersAsync(
+            ScoutingSource.Recommendations, null, FocusPool.Recommended, [], false, false, places: places);
+
+        Assert.Equal(["A", "B", "C", "player 9"], page.Players.Select(p => p.Name));
+        Assert.Single(page.Warnings!);
+    }
+
+    [Fact]
     public async Task A_healthy_scouted_players_read_never_asks_the_continue_state()
     {
         var game = new Game("Processing").Lists(("ScoutingCentreActions.Players", ["""{"UniqueId":1,"Name":"A"}"""]));
