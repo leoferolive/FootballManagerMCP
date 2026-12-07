@@ -42,7 +42,7 @@ internal static class WriteRules
     /// <param name="continueState">The Continue button's State; null when the game didn't answer.</param>
     /// <param name="duringUnanswered">The game never answered IsDuringMatch (liveMatch then rests on the fixture flag alone).</param>
     /// <param name="liveMatch">True during the user's match, false when none, null when the game didn't say.</param>
-    public static WriteVerdict Evaluate(bool saveLoaded, string? continueState, bool? liveMatch, bool duringUnanswered = false)
+    public static WriteVerdict Evaluate(bool saveLoaded, string? continueState, bool? liveMatch, bool duringUnanswered)
     {
         if (!saveLoaded)
         {
@@ -61,11 +61,11 @@ internal static class WriteRules
                 + "writes are refused. Wait for it to return to CanContinue.");
         }
 
-        if (duringUnanswered && liveMatch is false && MatchAdjacentStates.Contains(continueState))
+        if (duringUnanswered && liveMatch is false && !DegradedIdleStates.Contains(continueState))
         {
             return WriteVerdict.Refuse(
-                $"The game didn't say whether a match is being played (IsDuringMatch), and the state '{continueState}' is next to a match, "
-                + "so nothing was written. Try again.");
+                $"The game didn't say whether a match is being played (IsDuringMatch), and in the state '{continueState}' that can't be ruled out "
+                + $"(only {string.Join(", ", System.Linq.Enumerable.OrderBy(DegradedIdleStates, state => state, StringComparer.Ordinal))} are trusted idle then), so nothing was written. Try again.");
         }
 
         return liveMatch switch
@@ -81,7 +81,7 @@ internal static class WriteRules
     // no true, both must say false, and one that didn't answer leaves it unknown (fails closed).
     // IsDuringMatch hasn't been captured answering while idle, so a missing answer is treated apart from a missing
     // fixture flag: with the fixture flag false and no IsDuringMatch answer the match is read as none (Live false) but
-    // DuringUnanswered is set, and Evaluate then lets through only the states not adjacent to a match.
+    // DuringUnanswered is set, and Evaluate then lets through only DegradedIdleStates.
     public readonly record struct LiveSignal(bool? Live, bool DuringUnanswered);
 
     public static LiveSignal Resolve(bool? fixtureLive, bool? duringMatch)
@@ -91,11 +91,12 @@ internal static class WriteRules
             : new LiveSignal(CombineLive(fixtureLive, duringMatch), false);
     }
 
-    // The allow-listed states next to a match: the user edits the tactic there right before the whistle, which is when
-    // a live match is the risk. Without a trustworthy live signal (IsDuringMatch unanswered) they stay refused.
-    public static readonly IReadOnlySet<string> MatchAdjacentStates = new HashSet<string>(StringComparer.Ordinal)
+    // Without a trustworthy live signal (IsDuringMatch unanswered) only these states let a change through: the ones seen
+    // idle in the match-day /write-check logs. Everything else on the allow-list, and anything unknown, is refused, the
+    // states next to a match above all (Tactics, SubmitTeam...), where a match may be starting.
+    public static readonly IReadOnlySet<string> DegradedIdleStates = new HashSet<string>(StringComparer.Ordinal)
     {
-        "Tactics", "TeamNews", "SubmitTeam", "SquadNumbers", "PenaltyTakers"
+        "CanContinue", "Messages", "Fixtures", "Results"
     };
 
     public static bool? CombineLive(bool? fixtureLive, bool? duringMatch)
@@ -113,7 +114,7 @@ internal static class WriteRules
     // write got this far. Returns why the write must stop, or null to go ahead. A Continue clicked between the guard
     // and the write shows as a state off the allow-list, a live match or a date other than the one the write began
     // on; a binding with no answer fails closed like everywhere else.
-    public static string? Revalidate(string? continueState, bool? liveMatch, string? expectedDate, string? currentDate, bool duringUnanswered = false)
+    public static string? Revalidate(string? continueState, bool? liveMatch, string? expectedDate, string? currentDate, bool duringUnanswered)
     {
         var verdict = Evaluate(true, continueState, liveMatch, duringUnanswered);
 

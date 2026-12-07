@@ -25,8 +25,8 @@ public class WriteRulesTests
     {
         var live = WriteRules.CombineLive(false, true);
 
-        Assert.False(WriteRules.Evaluate(true, "CanContinue", live).Allowed);
-        Assert.NotNull(WriteRules.Revalidate("CanContinue", live, "2028-07-11", "2028-07-11"));
+        Assert.False(WriteRules.Evaluate(true, "CanContinue", live, false).Allowed);
+        Assert.NotNull(WriteRules.Revalidate("CanContinue", live, "2028-07-11", "2028-07-11", false));
     }
 
     [Theory]
@@ -35,23 +35,39 @@ public class WriteRulesTests
     [InlineData("SubmitTeam")]
     [InlineData("SquadNumbers")]
     [InlineData("PenaltyTakers")]
-    public void Without_an_IsDuringMatch_answer_the_states_next_to_a_match_are_refused(string state)
+    [InlineData("Training")]
+    [InlineData("NeedAction")]
+    [InlineData("NextUnreadMessage")]
+    [InlineData("TransferHub")]
+    [InlineData("Processing")]
+    [InlineData("SomethingNewInFM28")]
+    public void Without_an_IsDuringMatch_answer_everything_but_the_vetted_idle_states_is_refused(string state)
     {
         var live = WriteRules.Resolve(false, null);
 
         Assert.True(live.DuringUnanswered);
         var verdict = WriteRules.Evaluate(true, state, live.Live, live.DuringUnanswered);
         Assert.False(verdict.Allowed);
-        Assert.Contains("IsDuringMatch", verdict.Reason);
         Assert.NotNull(WriteRules.Revalidate(state, live.Live, "d", "d", live.DuringUnanswered));
+    }
+
+    [Theory]
+    [InlineData("Tactics")]
+    [InlineData("TransferHub")]
+    public void The_refusal_for_an_unanswered_IsDuringMatch_says_so(string state)
+    {
+        var verdict = WriteRules.Evaluate(true, state, false, true);
+
+        Assert.Contains("IsDuringMatch", verdict.Reason);
+        Assert.Contains(state, verdict.Reason);
     }
 
     [Theory]
     [InlineData("CanContinue")]
     [InlineData("Messages")]
-    [InlineData("Training")]
     [InlineData("Fixtures")]
-    public void Without_an_IsDuringMatch_answer_the_other_allow_listed_states_still_go_through(string state)
+    [InlineData("Results")]
+    public void Without_an_IsDuringMatch_answer_the_vetted_idle_states_go_through(string state)
     {
         var live = WriteRules.Resolve(false, null);
 
@@ -91,7 +107,7 @@ public class WriteRulesTests
     [InlineData("YouthSetup")]
     public void Idle_career_screens_let_a_change_through(string state)
     {
-        Assert.True(WriteRules.Evaluate(true, state, false).Allowed);
+        Assert.True(WriteRules.Evaluate(true, state, false, false).Allowed);
     }
 
     // Every other value of the game's ContinueFlowState (FM 27.1.1).
@@ -123,7 +139,7 @@ public class WriteRulesTests
     [InlineData("Portal")]
     public void Processing_saving_and_match_flow_states_are_refused_with_the_state_named(string state)
     {
-        var verdict = WriteRules.Evaluate(true, state, false);
+        var verdict = WriteRules.Evaluate(true, state, false, false);
 
         Assert.False(verdict.Allowed);
         Assert.Contains($"'{state}'", verdict.Reason);
@@ -144,7 +160,7 @@ public class WriteRulesTests
     [Fact]
     public void A_state_a_patch_adds_is_refused_by_default()
     {
-        var verdict = WriteRules.Evaluate(true, "SomethingNewInFM28", false);
+        var verdict = WriteRules.Evaluate(true, "SomethingNewInFM28", false, false);
 
         Assert.False(verdict.Allowed);
         Assert.Contains("SomethingNewInFM28", verdict.Reason);
@@ -153,13 +169,13 @@ public class WriteRulesTests
     [Fact]
     public void The_allow_list_is_case_sensitive()
     {
-        Assert.False(WriteRules.Evaluate(true, "cancontinue", false).Allowed);
+        Assert.False(WriteRules.Evaluate(true, "cancontinue", false, false).Allowed);
     }
 
     [Fact]
     public void No_save_has_its_own_message_whatever_else_was_read()
     {
-        var verdict = WriteRules.Evaluate(false, "CanContinue", false);
+        var verdict = WriteRules.Evaluate(false, "CanContinue", false, false);
 
         Assert.False(verdict.Allowed);
         Assert.Contains("No save is loaded", verdict.Reason);
@@ -170,7 +186,7 @@ public class WriteRulesTests
     [InlineData("")]
     public void An_unanswered_state_fails_closed(string? state)
     {
-        var verdict = WriteRules.Evaluate(true, state, false);
+        var verdict = WriteRules.Evaluate(true, state, false, false);
 
         Assert.False(verdict.Allowed);
         Assert.Contains("didn't say what it is doing", verdict.Reason);
@@ -179,7 +195,7 @@ public class WriteRulesTests
     [Fact]
     public void A_live_match_still_refuses_in_an_allowed_state()
     {
-        var verdict = WriteRules.Evaluate(true, "CanContinue", true);
+        var verdict = WriteRules.Evaluate(true, "CanContinue", true, false);
 
         Assert.False(verdict.Allowed);
         Assert.Contains("A match is being played", verdict.Reason);
@@ -188,7 +204,7 @@ public class WriteRulesTests
     [Fact]
     public void An_unknown_live_match_fails_closed()
     {
-        var verdict = WriteRules.Evaluate(true, "CanContinue", null);
+        var verdict = WriteRules.Evaluate(true, "CanContinue", null, false);
 
         Assert.False(verdict.Allowed);
         Assert.Contains("didn't say whether a match", verdict.Reason);
@@ -222,7 +238,7 @@ public class WriteRulesTests
     [Fact]
     public void Revalidate_lets_the_write_through_while_nothing_changed()
     {
-        Assert.Null(WriteRules.Revalidate("Tactics", false, "2028-07-11", "2028-07-11"));
+        Assert.Null(WriteRules.Revalidate("Tactics", false, "2028-07-11", "2028-07-11", false));
     }
 
     [Theory]
@@ -232,7 +248,7 @@ public class WriteRulesTests
     [InlineData(null)]
     public void Revalidate_stops_the_write_when_the_continue_state_left_the_allow_list(string? state)
     {
-        var reason = WriteRules.Revalidate(state, false, "2028-07-11", "2028-07-11");
+        var reason = WriteRules.Revalidate(state, false, "2028-07-11", "2028-07-11", false);
 
         Assert.NotNull(reason);
         Assert.Contains("nothing was written", reason);
@@ -241,22 +257,22 @@ public class WriteRulesTests
     [Fact]
     public void Revalidate_stops_the_write_when_a_match_started()
     {
-        Assert.Contains("match", WriteRules.Revalidate("Tactics", true, "2028-07-11", "2028-07-11"));
-        Assert.NotNull(WriteRules.Revalidate("Tactics", null, "2028-07-11", "2028-07-11"));
+        Assert.Contains("match", WriteRules.Revalidate("Tactics", true, "2028-07-11", "2028-07-11", false));
+        Assert.NotNull(WriteRules.Revalidate("Tactics", null, "2028-07-11", "2028-07-11", false));
     }
 
     [Fact]
     public void Revalidate_stops_the_write_when_the_date_moved_or_is_unknown()
     {
-        var moved = WriteRules.Revalidate("CanContinue", false, "2028-07-11", "2028-07-12");
+        var moved = WriteRules.Revalidate("CanContinue", false, "2028-07-11", "2028-07-12", false);
 
         Assert.Contains("2028-07-12", moved);
-        Assert.NotNull(WriteRules.Revalidate("CanContinue", false, "2028-07-11", null));
+        Assert.NotNull(WriteRules.Revalidate("CanContinue", false, "2028-07-11", null, false));
     }
 
     [Fact]
     public void Revalidate_checks_the_state_before_the_date()
     {
-        Assert.Contains("Processing", WriteRules.Revalidate("Processing", false, "2028-07-11", "2028-07-12"));
+        Assert.Contains("Processing", WriteRules.Revalidate("Processing", false, "2028-07-11", "2028-07-12", false));
     }
 }

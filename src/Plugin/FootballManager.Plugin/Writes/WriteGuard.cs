@@ -19,8 +19,8 @@ namespace FootballManager.Plugin.Writes;
 // A live match is read from two bindings, any true meaning live (WriteRules.Resolve): the game's IsDuringMatch (root
 // Game; the next fixture's flag stays false while a match shows as MatchLoading, seen live in FM 27.1.1) and the next
 // fixture's IsLiveMatch. IsDuringMatch hasn't been captured answering while idle, so it is waited for only a few
-// hundred ms: unanswered with the fixture flag false, the states next to a match stay refused and the rest go through
-// (a warning is logged); unanswered with the fixture flag unknown refuses.
+// hundred ms: unanswered with the fixture flag false, only the idle states (WriteRules.DegradedIdleStates) go through
+// and the rest are refused (a warning is logged); unanswered with the fixture flag unknown refuses.
 //
 // The game answers the next fixture's IsLiveMatch with true during its match and null otherwise (not false). Without
 // a next fixture the path runs through an empty record, which the game never answers: the fixture itself, answered
@@ -127,7 +127,7 @@ internal static class WriteGuard
 
         if (!saveLoaded)
         {
-            return (new Check(WriteRules.Evaluate(false, null, null), false, null, null, null), null);
+            return (new Check(WriteRules.Evaluate(false, null, null, false), false, null, null, null), null);
         }
 
         // Kept apart from the result so that a failure while polling (the request expired) still disposes what was
@@ -189,7 +189,7 @@ internal static class WriteGuard
 
         if (read.Live.DuringUnanswered)
         {
-            WriteLatch.Log.LogWarning("The game didn't answer IsDuringMatch; the live match rests on the next fixture's flag, and states next to a match are refused.");
+            WriteLatch.Log.LogWarning("The game didn't answer IsDuringMatch; the live match rests on the next fixture's flag, and only the idle states are let through.");
         }
 
         return (
