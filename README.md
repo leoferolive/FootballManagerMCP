@@ -347,7 +347,7 @@ grosseira, não uma recomendação de compra: encaixe tático, taxa, disponibili
 - **Entre ligas.** As estatísticas por 90 minutos de ligas diferentes não são ajustadas ao nível da liga: ao comparar com uma liga
   estrangeira (o titular vem da sua liga) ou com uma lista de observação (jogadores de qualquer liga) há um aviso em `warnings`
   e `productionRatio` deve ser lido como aproximado. Uma estatística em que o titular tem 0 (inclusive onde menos é melhor,
-  como perdas de bola) não entra na comparação. `metricsNeeded` e `metricRatioCap` mostram o mínimo de estatísticas
+  como perdas de bola) não entra na comparação. `minMetricRatio` (por candidato) é a menor das razões por estatística (0 a 1,5), para que uma média alta que esconde uma estatística perto de 0 apareça; `metricsNeeded` e `metricRatioCap` mostram o mínimo de estatísticas
   por candidato e o teto da razão (1,5).
 - **Ordem e cortes.** `rankBy` `production` (padrão: maior produção primeiro) ou `cost` (menor `wageVsIncumbent` primeiro);
   custos desconhecidos ficam por último. `maxAge`, `minMinutes` (padrão 900) e `limit` (padrão 10, até 30) cortam a lista; os

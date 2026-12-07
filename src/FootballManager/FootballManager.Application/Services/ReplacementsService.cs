@@ -542,6 +542,7 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
             Minutes = candidate.Minutes,
             ProductionRatio = Math.Round(production, 1),
             MetricsCompared = ratios.Count,
+            MinMetricRatio = ratios.Count > 0 ? ratios.Min(r => r.Ratio) : 0,
             MetricRatios = ratios,
             PerformanceScore = candidate.PerformanceScore is { } score ? Math.Round(score, 1) : null,
             CostConfidence = confidence,

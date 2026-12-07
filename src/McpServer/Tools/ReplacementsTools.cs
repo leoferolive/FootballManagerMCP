@@ -13,7 +13,7 @@ public static class ReplacementsTools
                  "clubs, the user's league unless competition says otherwise; also carry performanceScore, the mean of their " +
                  "percentiles among the peers), or the user's scouting lists: recommendations, shortlist, search (placed in the group by the position the scouts rate them best in; " +
                  "the search must already be set, see run_player_search). Per candidate: productionRatio (mean of his per-stat ratios to the incumbent's x 100, each capped at 1.5; " +
-                 "100 = the same; metricRatios has each), wage ({ amount, display }), wageVsIncumbent (his wage / the incumbent's: a unit-free ratio, " +
+                 "100 = the same; metricRatios has each, minMetricRatio the lowest of them so an average hiding a stat near 0 shows), wage ({ amount, display }), wageVsIncumbent (his wage / the incumbent's: a unit-free ratio, " +
                  "below 1 = cheaper) and costConfidence: 'known' (the wage his club pays now, from the contract; wageBasis 'club' or 'fullContract'), " +
                  "'estimated' (midpoint of the scouts' wage-demand range, wageBasis 'scoutRangeMidpoint': what he would ask, not what he is paid, " +
                  "wide while little scouted; wageRange has the game's text; known candidates look cheaper than estimated ones, as what he is paid now is usually below what he would ask) or 'unknown' (fog of war: no ratio; listed only with " +

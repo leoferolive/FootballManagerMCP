@@ -97,6 +97,9 @@ public class ReplacementCandidateResponse
     public double ProductionRatio { get; set; }
 
     public int MetricsCompared { get; set; }
+
+    /// <summary>The lowest of his per-stat ratios (each clamped 0..1.5): a good average hiding a stat near 0 shows here.</summary>
+    public double MinMetricRatio { get; set; }
     public List<ReplacementMetricRatioResponse> MetricRatios { get; set; } = [];
 
     /// <summary>Plain mean of his percentiles among the competition's peers (league source only).</summary>

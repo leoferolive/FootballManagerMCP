@@ -135,6 +135,8 @@ public class ReplacementsServiceTests
         Assert.Equal("club", first.WageBasis);
         Assert.Equal("400m R$ p/m", first.Wage!.Display);
         Assert.Equal(3, first.MetricsCompared);
+        Assert.Equal(first.MetricRatios.Min(r => r.Ratio), first.MinMetricRatio);
+        Assert.True(audit.Candidates[1].MinMetricRatio < 1);
         Assert.Equal(93.3, audit.Candidates[1].ProductionRatio);
         Assert.Equal(1000, audit.Incumbent.Wage!.Amount);
         Assert.Equal(70, audit.Incumbent.PerformanceScore);
