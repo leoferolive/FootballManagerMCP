@@ -6,6 +6,30 @@ namespace FootballManager.Tests;
 public class WriteRulesTests
 {
     [Theory]
+    [InlineData(true, null, true)]
+    [InlineData(null, true, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(false, null, null)]
+    [InlineData(null, false, null)]
+    [InlineData(null, null, null)]
+    public void A_live_match_is_any_true_signal_and_unknown_without_one(bool? fixtureLive, bool? duringMatch, bool? expected)
+    {
+        Assert.Equal(expected, WriteRules.CombineLive(fixtureLive, duringMatch));
+    }
+
+    // The case seen live (MatchLoading was refused anyway): only IsDuringMatch knew the match was on.
+    [Fact]
+    public void A_match_only_IsDuringMatch_knows_about_refuses_and_is_caught_when_revalidating()
+    {
+        var live = WriteRules.CombineLive(false, true);
+
+        Assert.False(WriteRules.Evaluate(true, "CanContinue", live).Allowed);
+        Assert.NotNull(WriteRules.Revalidate("CanContinue", live, "2028-07-11", "2028-07-11"));
+    }
+
+    [Theory]
     [InlineData("CanContinue")]
     [InlineData("NeedAction")]
     [InlineData("NextUnreadMessage")]

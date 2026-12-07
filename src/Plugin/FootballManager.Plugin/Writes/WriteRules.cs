@@ -68,6 +68,19 @@ internal static class WriteRules
         };
     }
 
+    // A match is live when either signal says so: the next fixture's IsLiveMatch or the game's IsDuringMatch. The first
+    // can stay false for a user's match that is already loading or rolling (seen live), so a true on either wins; with
+    // no true, both must say false, and one that didn't answer leaves it unknown (fails closed).
+    public static bool? CombineLive(bool? fixtureLive, bool? duringMatch)
+    {
+        if (fixtureLive is true || duringMatch is true)
+        {
+            return true;
+        }
+
+        return fixtureLive is false && duringMatch is false ? false : null;
+    }
+
     // The check repeated just before the write, from the last values the guard's bindings received. The game updates
     // them a few frames after a change, so this narrows the window rather than closing it. A save is loaded: the
     // write got this far. Returns why the write must stop, or null to go ahead. A Continue clicked between the guard

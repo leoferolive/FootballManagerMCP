@@ -11,6 +11,11 @@ internal sealed class BridgeWriteCheckDto
     [JsonPropertyName("reason")]
     public string? Reason { get; set; }
 
+    // The plugin's combined live-match answer (the game's IsDuringMatch or the next fixture's IsLiveMatch); absent from
+    // a plugin built before this signal.
+    [JsonPropertyName("liveMatch")]
+    public bool? LiveMatch { get; set; }
+
     [JsonPropertyName("date")]
     public string? Date { get; set; }
 }

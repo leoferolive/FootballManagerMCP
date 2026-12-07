@@ -76,7 +76,7 @@ public class StatusService(IStatusGameClient gameClient, IGameIdsClient idsClien
             Save = readings.Save,
             // Without a save there's no career to read: the game answers nothing sensible.
             Career = loaded ? new CareerStatus { Date = readings.Date, Team = readings.Team } : null,
-            Flow = loaded ? new FlowStatus { ContinueState = readings.ContinueState, LiveMatch = readings.LiveMatch } : null,
+            Flow = loaded ? new FlowStatus { ContinueState = readings.ContinueState, LiveMatch = readings.LiveMatch, MatchPeriod = readings.MatchPeriod, MatchTime = readings.MatchTime } : null,
             Writes = WritesOf(readings, loaded),
             Compatibility = compatibility,
             Warnings = warnings

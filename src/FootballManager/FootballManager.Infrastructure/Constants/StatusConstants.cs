@@ -20,6 +20,11 @@ internal static class StatusConstants
     /// <summary>The Continue button's own state, as a plugin query (without its timeoutMs).</summary>
     public static readonly string ContinueQuery = $"/get?root={ContinueRoot}&props={ContinueState}";
 
+    /// <summary>The match being played (the game's Match root): its period and clock.</summary>
+    public const string MatchPeriod = "MatchStatePeriod";
+    public const string MatchTime = "MatchTime";
+    public static readonly string MatchQuery = $"/get?root=Match&props={MatchPeriod},{MatchTime}";
+
     public const string GameDate = "CurrentGameDate";
     public const string ContinueRoot = "continue";
     public const string ContinueState = "State";

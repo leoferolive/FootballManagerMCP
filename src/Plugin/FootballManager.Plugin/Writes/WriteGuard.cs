@@ -16,6 +16,10 @@ namespace FootballManager.Plugin.Writes;
 // change), so the window shrinks to that update delay rather than closing: a Continue clicked in the last frames
 // before the write may still get through.
 //
+// A live match is read from two bindings, any true meaning live (WriteRules.CombineLive): the game's IsDuringMatch (root
+// Game; the next fixture's flag stays false while a match shows as MatchLoading, seen live in FM 27.1.1) and the next
+// fixture's IsLiveMatch. Unanswered IsDuringMatch (and no true elsewhere) refuses: it fails closed.
+//
 // The game answers the next fixture's IsLiveMatch with true during its match and null otherwise (not false). Without
 // a next fixture the path runs through an empty record, which the game never answers: the fixture itself, answered
 // as empty, says there's no match then. It comes as null, or after the season's last match as the game's null
@@ -28,6 +32,7 @@ internal static class WriteGuard
     private const string GameRoot = "game";
     private const string ContinueStatePath = "State";
     private const string DatePath = "CurrentGameDate";
+    private const string DuringMatchPath = "IsDuringMatch";
     private const string NullReferenceType = "SI.Bindable.NullReference";
 
     public static void EnsureConfirmed(bool confirmed)
@@ -131,7 +136,7 @@ internal static class WriteGuard
             read = await MainThreadDispatcher.RunAcrossFramesAsync(
                 () => started = StartReads(),
                 reads =>
-                    reads.State.PathBindings[0].Received && reads.Date.PathBindings[0].Received
+                    reads.State.PathBindings[0].Received && reads.Game.PathBindings[0].Received && reads.Game.PathBindings[1].Received
                     && (reads.Human.PathBindings[1].Received || NoFixture(reads.Human.PathBindings[0])),
                 reads =>
                 {
@@ -140,7 +145,7 @@ internal static class WriteGuard
                         return (
                             reads,
                             reads.State.PathBindings[0].Received ? reads.State.PathBindings[0].Value as string : null,
-                            reads.Date.PathBindings[0].Received ? reads.Date.PathBindings[0].Value as string : null,
+                            reads.Game.PathBindings[0].Received ? reads.Game.PathBindings[0].Value as string : null,
                             LiveMatchOf(reads));
                     }
                     finally
@@ -183,7 +188,11 @@ internal static class WriteGuard
     internal static bool? LiveMatchOf(GuardReads reads)
     {
         var live = reads.Human.PathBindings[1];
-        return live.Received ? live.Value is true : NoFixture(reads.Human.PathBindings[0]) ? false : null;
+        var during = reads.Game.PathBindings[1];
+
+        return WriteRules.CombineLive(
+            live.Received ? live.Value is true : NoFixture(reads.Human.PathBindings[0]) ? false : null,
+            during.Received ? during.Value is true : null);
     }
 
     private static GuardReads StartReads()
@@ -197,8 +206,8 @@ internal static class WriteGuard
 
             try
             {
-                var date = PropertyRequest.Start(GameBindings.ValueOf(GameBindings.FindRoot(GameRoot)), [DatePath], []);
-                return new GuardReads(human, state, date);
+                var game = PropertyRequest.Start(GameBindings.ValueOf(GameBindings.FindRoot(GameRoot)), [DatePath, DuringMatchPath], []);
+                return new GuardReads(human, state, game);
             }
             catch
             {
@@ -255,7 +264,7 @@ internal sealed class WriteLatch : IAsyncDisposable
         }
 
         var state = _reads.State.PathBindings[0];
-        var date = _reads.Date.PathBindings[0];
+        var date = _reads.Game.PathBindings[0];
 
         var reason = WriteRules.Revalidate(
             state.Received ? state.Value as string : null,
@@ -296,12 +305,12 @@ internal sealed class WriteLatch : IAsyncDisposable
     internal static readonly BepInEx.Logging.ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("MCPFM.WriteLatch");
 }
 
-internal sealed record GuardReads(PropertyRequest Human, PropertyRequest State, PropertyRequest Date) : IDisposable
+internal sealed record GuardReads(PropertyRequest Human, PropertyRequest State, PropertyRequest Game) : IDisposable
 {
     public void Dispose()
     {
         Human.Dispose();
         State.Dispose();
-        Date.Dispose();
+        Game.Dispose();
     }
 }
