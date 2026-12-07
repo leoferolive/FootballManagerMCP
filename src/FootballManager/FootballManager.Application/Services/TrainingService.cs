@@ -36,6 +36,9 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
     // (2); the ids above are rest periods, which the game then shows as the days left rather than the period picked.
     public const long NoFocus = -1;
     public const long AutomaticIntensity = -1;
+
+    // The game's id for no out-of-possession role (the "---" row of the dropdown).
+    public const long NoOutOfPossessionRole = 50;
     public const long HighestIntensity = 2;
 
     // The game shows a change a frame or more after it's sent.
@@ -139,9 +142,9 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
             errors.Add(new ValidationError("players", [$"Each player once: {string.Join(", ", players)} come more than once."]));
         }
 
-        foreach (var player in edits.Players.Where(player => player.Focus is null && player.Intensity is null))
+        foreach (var player in edits.Players.Where(player => player.Focus is null && player.Intensity is null && player.OutOfPossessionRole is null))
         {
-            errors.Add(new ValidationError("players", [$"Player {player.PlayerId}: give a focus, an intensity or both."]));
+            errors.Add(new ValidationError("players", [$"Player {player.PlayerId}: give a focus, an intensity, an out-of-possession role or more of them."]));
         }
 
         foreach (var session in edits.Sessions.Where(session => session.Slot is < 0 or >= SessionsPerDay))
@@ -166,6 +169,7 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
         var errors = new List<IError>();
         var focuses = training.FocusOptions.ToDictionary(option => option.Id);
         var intensities = training.IntensityOptions.ToDictionary(option => option.Id);
+        var roles = training.OutOfPossessionRoleOptions.ToDictionary(option => option.Id);
 
         foreach (var edit in edits.Players)
         {
@@ -219,7 +223,33 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
                 }
             }
 
-            if (change.Focus is not null || change.Intensity is not null)
+            if (edit.OutOfPossessionRole is { } role)
+            {
+                var now = player.OutOfPossessionRoleId ?? NoOutOfPossessionRole;
+
+                if (!player.CanEditOutOfPossessionRole)
+                {
+                    errors.Add(new ValidationError("players", [$"{player.Name}'s out-of-possession role is set by the staff; the user can take his training back in the game."]));
+                }
+                else if (!player.OutOfPossessionRoleChoices.Contains(role) || !roles.TryGetValue(role, out var option))
+                {
+                    errors.Add(new ValidationError("players", [$"{player.Name} can't train out-of-possession role {role}; his choices are {string.Join(", ", player.OutOfPossessionRoleChoices)}."]));
+                }
+                else if (now == role)
+                {
+                    changes.Notes.Add($"{player.Name} already trains that out-of-possession role ({option.Name}).");
+                }
+                else
+                {
+                    change.OutOfPossessionRole = new OptionChange
+                    {
+                        From = roles.TryGetValue(now, out var from) ? from : new TrainingOption { Id = now, Name = player.OutOfPossessionRole ?? "---" },
+                        To = option
+                    };
+                }
+            }
+
+            if (change.Focus is not null || change.Intensity is not null || change.OutOfPossessionRole is not null)
             {
                 changes.Players.Add(change);
             }
@@ -279,6 +309,12 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
             if (player.Focus?.To is { } focus)
             {
                 sends.Add(($"{player.Name}'s focus", player.Focus, () => gameClient.SetFocusAsync(player.PlayerId, focus.Id, CancellationToken.None)));
+            }
+
+            if (player.OutOfPossessionRole?.To is { } role)
+            {
+                sends.Add(($"{player.Name}'s out-of-possession role", player.OutOfPossessionRole,
+                    () => gameClient.SetOutOfPossessionRoleAsync(player.PlayerId, role.Id, CancellationToken.None)));
             }
 
             if (player.Intensity?.To is { } intensity)
@@ -373,6 +409,11 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
                 focus.Done = (player?.Focus?.Id ?? NoFocus) == focus.To?.Id;
             }
 
+            if (change.OutOfPossessionRole is { } role)
+            {
+                role.Done = (player?.OutOfPossessionRoleId ?? NoOutOfPossessionRole) == role.To?.Id;
+            }
+
             if (change.Intensity is { } intensity)
             {
                 var now = player?.Intensity?.Id;
@@ -392,7 +433,7 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
             change.Change.Done = session?.Type == change.Change.To?.Id;
         }
 
-        return changes.Players.All(p => p.Focus?.Done != false && p.Intensity?.Done != false)
+        return changes.Players.All(p => p.Focus?.Done != false && p.Intensity?.Done != false && p.OutOfPossessionRole?.Done != false)
                && changes.Sessions.All(s => s.Change.Done == true);
     }
 }

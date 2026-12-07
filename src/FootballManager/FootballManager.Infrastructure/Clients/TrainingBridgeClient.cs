@@ -52,6 +52,7 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
             SessionTypes = categories,
             Schedule = (await calendar).Schedule,
             FocusOptions = Union(squad.Select(player => TrainingRows.Of(player.FocusChoices))),
+            OutOfPossessionRoleOptions = Union(squad.Select(player => TrainingRows.Roles(player.OutOfPossessionChoices))),
             IntensityOptions = Union(squad.Select(player => TrainingRows.Of(player.IntensityChoices, TrainingConstants.Holidays))),
             Players = squad.BuildAdapter()
                 .AddParameters(MappingConfig.RoleKeysParameter, (await keys).Roles(inPossession: true))
@@ -81,6 +82,27 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
         await bridge.WriteAsync<JsonElement>(
             OnPlayerTraining(playerId).ToWrite("/native",
                 ("event", TrainingConstants.FocusEvent),
+                ("data", JsonSerializer.Serialize(data)),
+                ("template", "none")),
+            cancellationToken);
+    }
+
+    public async Task SetOutOfPossessionRoleAsync(int playerId, long role, CancellationToken cancellationToken = default)
+    {
+        await gameIds.GetForWriteAsync(WriteFeature.Training, cancellationToken);
+        // The player's out-of-possession record with the new row, as the game's own dropdown sends it.
+        var data = new Dictionary<string, string>();
+
+        foreach (var field in TrainingConstants.OutOfPossessionFlags)
+        {
+            data[field] = $"@{TrainingConstants.OutOfPossessionRecord}.{field}";
+        }
+
+        data[TrainingConstants.OutOfPossessionRowField] = $"@{TrainingConstants.OutOfPossessionRows}[{Selector}={role}]";
+
+        await bridge.WriteAsync<JsonElement>(
+            OnPlayerTraining(playerId).ToWrite("/native",
+                ("event", TrainingConstants.OutOfPossessionEvent),
                 ("data", JsonSerializer.Serialize(data)),
                 ("template", "none")),
             cancellationToken);

@@ -20,6 +20,9 @@ public class PlayerTraining
     /// <summary>The out-of-possession role he trains for, when one is set.</summary>
     public string? OutOfPossessionRole { get; set; }
 
+    /// <summary>The id of his out-of-possession role (TrainingOverview.OutOfPossessionRoleOptions); 50 when none is set.</summary>
+    public long? OutOfPossessionRoleId { get; set; }
+
     /// <summary>His additional focus, when he has one.</summary>
     public TrainingOption? Focus { get; set; }
 
@@ -43,6 +46,12 @@ public class PlayerTraining
 
     /// <summary>Whether the user sets his intensity (false while he's injured: the medical staff do).</summary>
     public bool CanEditIntensity { get; set; }
+
+    /// <summary>Whether the user sets his out-of-possession role (false while the staff handle his training).</summary>
+    public bool CanEditOutOfPossessionRole { get; set; }
+
+    /// <summary>The ids of the out-of-possession roles his own dropdown offers, 50 (none) among them.</summary>
+    public List<long> OutOfPossessionRoleChoices { get; set; } = [];
 
     /// <summary>The ids of the additional focuses his own dropdown offers (keepers, outfield and injured players differ).</summary>
     public List<long> FocusChoices { get; set; } = [];

@@ -105,7 +105,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Testes | `offer_trials` | Oferece períodos de teste de 1 a 4 semanas a até 50 jogadores de uma vez (por exemplo, jogadores livres encontrados com a busca de jogadores) |
 | | `end_trials` | Encerra períodos de teste, ou retira ofertas ainda não respondidas, de até 50 jogadores de uma vez |
 | Treino | `get_training` | As sessões desta semana e da próxima, e a posição de treino, função, foco adicional, intensidade e avaliação de cada jogador |
-| | `set_training` | Altera o foco adicional e a intensidade dos jogadores (ou os coloca em descanso), e as sessões do cronograma |
+| | `set_training` | Altera o foco adicional, a função sem bola de treino (ids de `outOfPossessionRoleOptions` do `get_training`, 50 = nenhuma) e a intensidade dos jogadores (ou os coloca em descanso), e as sessões do cronograma |
 | Banco de dados | `search_database` | A caixa de busca do jogo: qualquer jogador, membro da comissão técnica, clube, competição ou país do mundo |
 | Caixa de entrada | `get_inbox` | As suas mensagens, das mais novas para as mais antigas, com as matérias de imprensa encaminhadas se pedir |
 | Finanças | `get_finances` | Só leitura: orçamentos de transferências (inicial, comprado e **restante**, este lido do orçamento atual do clube e conferido ao vivo só uma vez, valor 0: confirme na tela Clube > Finanças antes de dizer que uma contratação é inviável) e salarial (total, restante, comprado), gasto e comprometido em salários e saldo do clube. Cada valor traz `amount` (número cru do jogo) e, quando o jogo tem, `display` (o texto dele, na sua moeda e período). **A unidade do `amount` não está confirmada** (hipótese: libras, salários por semana): veja `rawUnit`. O que o jogo não responde é omitido, com aviso; com `canViewBudgets` falso os orçamentos vêm `{}` |
@@ -1106,7 +1106,7 @@ Mude a porta do plugin no `mcpfm.bridge.cfg` e o `InfrastructureSettings__GameBr
   estatística apenas da temporada atual, e só para as ligas que o jogo simula por completo.
 - **Só times principais, pelo que foi testado.** Depois de ler outro time, o `get_team` volta para o time principal do
   seu clube. Se você treina um time B, um time de base ou uma seleção, confira o seu time depois de usá-lo.
-- **Ainda não coberto:** posições e funções de treino, responder mensagens, fazer propostas de transferência ou de
+- **Ainda não coberto:** posição e função com bola do treino individual (o evento do jogo que as grava ainda não foi descoberto: falta uma gravação feita à mão na tela de treino individual), responder mensagens, fazer propostas de transferência ou de
   contrato, avançar o jogo e os dias de jogo.
 - **Os testes param no plugin.** Tudo o que conversa com o próprio jogo é verificado à mão, dentro do jogo.
 

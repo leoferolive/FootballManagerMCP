@@ -12,7 +12,7 @@ public class TrainingChanges
     /// <summary>What didn't go as planned, e.g. the game stopping partway.</summary>
     public List<string> Notes { get; set; } = [];
 
-    /// <summary>The changes (each focus, intensity and session) by how they ended; a plan's are all Planned.</summary>
+    /// <summary>The changes (each focus, intensity, out-of-possession role and session) by how they ended; a plan's are all Planned.</summary>
     public StepCounts Counts => StepCounts.Of(Changes().Select(Status));
 
     /// <summary>The counts in one line, e.g. "3 Done, 1 Failed, 5 Skipped".</summary>
@@ -21,7 +21,7 @@ public class TrainingChanges
     /// <summary>Each focus, intensity and session change, in the order they're sent.</summary>
     public IEnumerable<OptionChange> Changes()
     {
-        return Players.SelectMany(player => new[] { player.Focus, player.Intensity }).OfType<OptionChange>()
+        return Players.SelectMany(player => new[] { player.Focus, player.Intensity, player.OutOfPossessionRole }).OfType<OptionChange>()
             .Concat(Sessions.Select(session => session.Change));
     }
 

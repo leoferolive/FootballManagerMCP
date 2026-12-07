@@ -45,6 +45,9 @@ internal static class TrainingConstants
     public const string RoleId = "PlayerTraining.TrainingPosition.TargetRole.TacticsRoleID";
     public const string RoleName = "PlayerTraining.TrainingPosition.TargetRole.TacticsRoleName";
     public const string OutOfPossessionRole = "PlayerTraining.OOPTraining.IndividualOOPTrainingRoleRow";
+    public const string OutOfPossessionCanEdit = "PlayerTraining.OOPTraining.CanEdit";
+    public const string OutOfPossessionHumanControlled = "PlayerTraining.OOPTraining.HumanControlled";
+    public const string OutOfPossessionList = "PlayerTraining.OOPTraining.PossibleIndividualOOPTrainingRoles";
     public const string Focus = "PlayerTraining.AdditionalFocus.IndividualTrainingTypeRow";
     public const string FocusCanEdit = "PlayerTraining.AdditionalFocus.CanEdit";
     public const string FocusHumanControlled = "PlayerTraining.AdditionalFocus.HumanControlled";
@@ -59,10 +62,22 @@ internal static class TrainingConstants
 
     public static readonly string[] PlayerProperties =
     [
-        GameConstants.UniqueId, GameConstants.Name, Position, PositionChoice, RoleId, RoleName, OutOfPossessionRole, Focus,
-        FocusCanEdit, FocusHumanControlled, Intensity, IntensityAutomatic, IntensityCanEdit, RestDays, Rating, Workload,
+        GameConstants.UniqueId, GameConstants.Name, Position, PositionChoice, RoleId, RoleName, OutOfPossessionRole, OutOfPossessionCanEdit,
+        OutOfPossessionHumanControlled, OutOfPossessionList, Focus, FocusCanEdit, FocusHumanControlled, Intensity, IntensityAutomatic, IntensityCanEdit, RestDays, Rating, Workload,
         FocusList, IntensityList
     ];
+
+    // An out-of-possession role goes as the OOP record with the new row in it (the dropdown's row alone does nothing, as
+    // with the focus): the record's flags as they are and the row picked from the player's own roles by its id. The
+    // roles are in groups (defenders, midfielders, forwards) after the unset row, which carries the id below. The
+    // record's other fields (the role itself, its list) are left out: the game takes the row.
+    public const string OutOfPossessionEvent = "EventFmxPlayerOOPTrainingRoleChanged";
+    public const string OutOfPossessionRecord = "OOPTraining";
+    public const string OutOfPossessionRowField = "IndividualOOPTrainingRoleRow";
+    public const string OutOfPossessionRows = "OOPTraining.PossibleIndividualOOPTrainingRoles";
+    public const long NoOutOfPossessionRole = 50;
+
+    public static readonly string[] OutOfPossessionFlags = ["CanEdit", "Available", "HumanControlled", "EventData", "UnavailableReason"];
 
     // A training position "as in matches", the default; and the label of an unset choice (no focus, no role).
     public const long MatchPosition = 0;

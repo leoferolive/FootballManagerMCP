@@ -12,6 +12,10 @@ public sealed class PlayerTrainingArgument
                  "players have their own; injured players also have rehabilitation.")]
     public long? Focus { get; set; }
 
+    [Description("An out-of-possession role's id from get_training's outOfPossessionRoleOptions (the role he trains for " +
+                 "without the ball), or 50 for none. Goalkeepers and outfield players have their own.")]
+    public long? OutOfPossessionRole { get; set; }
+
     [Description("An id from get_training's intensityOptions: -1 automatic (the game picks), 0 half, 1 normal, 2 double, " +
                  "or a rest period (no pitch or gym work for some days).")]
     public long? Intensity { get; set; }

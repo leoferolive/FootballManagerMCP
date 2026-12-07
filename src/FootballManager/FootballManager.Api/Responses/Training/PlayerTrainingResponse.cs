@@ -9,6 +9,9 @@ public class PlayerTrainingResponse
     public string? RoleName { get; set; }
     public bool FollowsMatchRole { get; set; }
     public string? OutOfPossessionRole { get; set; }
+
+    /// <summary>The out-of-possession role's id (outOfPossessionRoleOptions); 50 when none is set.</summary>
+    public long? OutOfPossessionRoleId { get; set; }
     public TrainingOptionResponse? Focus { get; set; }
     public TrainingOptionResponse? Intensity { get; set; }
 
@@ -25,4 +28,7 @@ public class PlayerTrainingResponse
 
     /// <summary>True when the medical staff set his intensity (he's injured); left out otherwise.</summary>
     public bool? IntensityLocked { get; set; }
+
+    /// <summary>True when the staff set his out-of-possession role, so it can't be set here; left out otherwise.</summary>
+    public bool? OutOfPossessionRoleLocked { get; set; }
 }

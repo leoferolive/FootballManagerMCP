@@ -136,7 +136,8 @@ public class MappingConfig
         config.NewConfig<PlayerTraining, PlayerTrainingResponse>()
             .Map(dest => dest.IntensityIsAutomatic, src => src.IntensityIsAutomatic ? true : (bool?)null)
             .Map(dest => dest.FocusLocked, src => src.CanEditFocus ? (bool?)null : true)
-            .Map(dest => dest.IntensityLocked, src => src.CanEditIntensity ? (bool?)null : true);
+            .Map(dest => dest.IntensityLocked, src => src.CanEditIntensity ? (bool?)null : true)
+            .Map(dest => dest.OutOfPossessionRoleLocked, src => src.CanEditOutOfPossessionRole ? (bool?)null : true);
 
         config.NewConfig<SessionChange, SessionChangeResponse>()
             .Map(dest => dest.From, src => src.Change.From)

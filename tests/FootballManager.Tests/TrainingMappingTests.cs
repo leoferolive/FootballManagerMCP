@@ -1,3 +1,6 @@
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
 using FootballManager.Domain.Training;
 using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Training;
@@ -63,6 +66,42 @@ public class TrainingMappingTests
         Assert.Equal([-1L, 1L, 10L, 11L], training.IntensityChoices);
     }
 
+    // The out-of-possession part of a training squad read, as the game answered it (Fixtures/Training/oop-roles.json: a
+    // goalkeeper and a centre-back): the roles come in groups after the unset row, with ids of their own.
+    [Fact]
+    public void The_out_of_possession_roles_read_as_the_game_answered_them()
+    {
+        MapsterSetup.Ensure();
+        var items = JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(SourcePath())!, "Fixtures", "Training", "oop-roles.json"), Encoding.UTF8))
+            .RootElement.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("values").Deserialize<BridgePlayerTrainingDto>(new JsonSerializerOptions(JsonSerializerDefaults.Web))!)
+            .ToList();
+
+        var keeper = items[0].Adapt<PlayerTraining>(_config);
+        var defender = items[1].Adapt<PlayerTraining>(_config);
+
+        Assert.Equal(-31, keeper.OutOfPossessionRoleId);
+        Assert.Equal(-28, defender.OutOfPossessionRoleId);
+        Assert.Equal("Defesa Central", defender.OutOfPossessionRole);
+        Assert.True(keeper.CanEditOutOfPossessionRole);
+        Assert.Contains(50, keeper.OutOfPossessionRoleChoices);
+        Assert.Contains(-27, defender.OutOfPossessionRoleChoices);
+        Assert.DoesNotContain(-27, keeper.OutOfPossessionRoleChoices);
+        Assert.Equal(defender.OutOfPossessionRoleChoices.Distinct().Count(), defender.OutOfPossessionRoleChoices.Count);
+    }
+
+    [Fact]
+    public void An_unset_role_is_id_50_and_has_no_name()
+    {
+        var player = new BridgePlayerTrainingDto { OutOfPossessionRole = Row(50, "---").RowData, OutOfPossessionCanEdit = true, OutOfPossessionHumanControlled = false };
+
+        var training = player.Adapt<PlayerTraining>(_config);
+
+        Assert.Null(training.OutOfPossessionRole);
+        Assert.Equal(50, training.OutOfPossessionRoleId);
+        Assert.False(training.CanEditOutOfPossessionRole);
+    }
+
     [Fact]
     public void A_submenu_row_carries_its_submenu_label()
     {
@@ -92,6 +131,8 @@ public class TrainingMappingTests
         Assert.False(session.CanEdit);
         Assert.Equal("Extérieur", training.Match);
     }
+
+    private static string SourcePath([CallerFilePath] string path = "") => path;
 
     private static BridgeOptionDto Row(long id, string name)
     {

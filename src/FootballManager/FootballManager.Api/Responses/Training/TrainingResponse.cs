@@ -7,5 +7,6 @@ public class TrainingResponse
     public List<TrainingSessionCategoryResponse> SessionTypes { get; set; } = [];
     public List<TrainingOptionResponse> FocusOptions { get; set; } = [];
     public List<TrainingOptionResponse> IntensityOptions { get; set; } = [];
+    public List<TrainingOptionResponse> OutOfPossessionRoleOptions { get; set; } = [];
     public List<PlayerTrainingResponse> Players { get; set; } = [];
 }

@@ -20,6 +20,9 @@ public interface ITrainingGameClient
     /// <summary>Sets a player's additional focus (-1 for none), as his focus dropdown does.</summary>
     Task SetFocusAsync(int playerId, long focus, CancellationToken cancellationToken = default);
 
+    /// <summary>Sets a player's out-of-possession training role (50 for none), as his role dropdown does.</summary>
+    Task SetOutOfPossessionRoleAsync(int playerId, long role, CancellationToken cancellationToken = default);
+
     /// <summary>Sets a player's training intensity, or rests him, as his intensity dropdown does.</summary>
     Task SetIntensityAsync(int playerId, long intensity, CancellationToken cancellationToken = default);
 

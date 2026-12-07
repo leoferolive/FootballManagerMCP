@@ -7,4 +7,5 @@ public class PlayerTrainingChange
     public string Name { get; set; } = string.Empty;
     public OptionChange? Focus { get; set; }
     public OptionChange? Intensity { get; set; }
+    public OptionChange? OutOfPossessionRole { get; set; }
 }

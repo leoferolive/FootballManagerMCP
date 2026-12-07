@@ -304,6 +304,59 @@ public class TrainingServiceTests
         await _game.DidNotReceiveWithAnyArgs().SetFocusAsync(default, default);
     }
 
+    [Fact]
+    public async Task An_out_of_possession_role_is_planned_from_what_is_set_and_sent_once_applied()
+    {
+        var after = Training();
+        after.Players[1].OutOfPossessionRoleId = -27;
+        after.Players[1].OutOfPossessionRole = "Central de Antecipação";
+        _game.GetTrainingAsync(Arg.Any<CancellationToken>()).Returns(Training(), Training(), after);
+
+        var plan = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, OutOfPossessionRole = -27 }]), apply: false)).Value;
+
+        var planned = Assert.Single(plan.Players).OutOfPossessionRole!;
+        Assert.Equal(-28, planned.From!.Id);
+        Assert.Equal(-27, planned.To!.Id);
+        Assert.Equal("1 Planned", plan.Summary);
+        await _game.DidNotReceiveWithAnyArgs().SetOutOfPossessionRoleAsync(default, default);
+
+        var applied = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, OutOfPossessionRole = -27 }]), apply: true)).Value;
+
+        await _game.Received(1).SetOutOfPossessionRoleAsync(Winger, -27, Arg.Any<CancellationToken>());
+        Assert.True(applied.Players.Single().OutOfPossessionRole!.Done);
+        Assert.Equal("1 Done", applied.Summary);
+    }
+
+    [Fact]
+    public async Task An_out_of_possession_role_outside_the_players_choices_or_set_by_the_staff_is_refused()
+    {
+        var outside = await _training.SetTrainingAsync(Edits([new() { PlayerId = Keeper, OutOfPossessionRole = -27 }]), apply: false);
+        var locked = await _training.SetTrainingAsync(Edits([new() { PlayerId = Injured, OutOfPossessionRole = -27 }]), apply: false);
+
+        Assert.Contains("can't train out-of-possession role -27", Assert.IsType<ValidationError>(outside.Errors.Single()).ErrorMessages.Single());
+        Assert.Contains("set by the staff", Assert.IsType<ValidationError>(locked.Errors.Single()).ErrorMessages.Single());
+    }
+
+    [Fact]
+    public async Task No_out_of_possession_role_is_id_50_and_a_player_with_none_already_has_it()
+    {
+        var clear = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, OutOfPossessionRole = TrainingService.NoOutOfPossessionRole }]), apply: false)).Value;
+        var already = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Keeper, OutOfPossessionRole = TrainingService.NoOutOfPossessionRole }]), apply: false)).Value;
+
+        Assert.Equal(50, clear.Players.Single().OutOfPossessionRole!.To!.Id);
+        Assert.Empty(already.Players);
+        Assert.Contains("already trains that out-of-possession role", Assert.Single(already.Notes));
+    }
+
+    [Fact]
+    public async Task An_out_of_possession_role_the_game_does_not_show_counts_as_unknown()
+    {
+        var changes = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, OutOfPossessionRole = -27 }]), apply: true)).Value;
+
+        Assert.False(changes.Players.Single().OutOfPossessionRole!.Done);
+        Assert.Equal("1 Unknown", changes.Summary);
+    }
+
     private static TrainingEdits Edits(List<PlayerTrainingEdit>? players = null, List<SessionEdit>? sessions = null)
     {
         return new TrainingEdits { Players = players ?? [], Sessions = sessions ?? [] };
@@ -344,19 +397,22 @@ public class TrainingServiceTests
             ],
             FocusOptions = [Option(-1, "---"), Option(9, "Vivacité"), Option(23, "Passes"), Option(31, "Couverture GB"), Option(32, "Relances (GB)")],
             IntensityOptions = [Option(-1, "Automatique"), Option(0, "Semi-intensité"), Option(1, "Intensité normale"), Option(12, "3 jours")],
+            OutOfPossessionRoleOptions = [Option(-31, "Guarda-Redes"), Option(-28, "Defesa Central"), Option(-27, "Central de Antecipação"), Option(50, "---")],
             Players =
             [
                 new PlayerTraining
                 {
                     PlayerId = Keeper, Name = "Joe Massaro", CanEditFocus = true, CanEditIntensity = true, Focus = Option(32, "Relances (GB)"),
-                    Intensity = Option(1, "Intensité normale"), FocusChoices = [-1, 9, 31, 32], IntensityChoices = [-1, 0, 1, 12]
+                    Intensity = Option(1, "Intensité normale"), FocusChoices = [-1, 9, 31, 32], IntensityChoices = [-1, 0, 1, 12],
+                    CanEditOutOfPossessionRole = true, OutOfPossessionRoleChoices = [-31, 50]
                 },
                 new PlayerTraining
                 {
                     PlayerId = Winger, Name = "Osian Dillon", CanEditFocus = true, CanEditIntensity = true, Intensity = Option(1, "Intensité normale"),
-                    IntensityIsAutomatic = true, FocusChoices = [-1, 9, 23], IntensityChoices = [-1, 0, 1, 12]
+                    IntensityIsAutomatic = true, FocusChoices = [-1, 9, 23], IntensityChoices = [-1, 0, 1, 12],
+                    CanEditOutOfPossessionRole = true, OutOfPossessionRoleId = -28, OutOfPossessionRole = "Defesa Central", OutOfPossessionRoleChoices = [-28, -27, 50]
                 },
-                new PlayerTraining { PlayerId = Injured, Name = "Adam Smith", CanEditFocus = true, FocusChoices = [-1, 9, 23], IntensityChoices = [-1, 0, 1, 12] }
+                new PlayerTraining { PlayerId = Injured, Name = "Adam Smith", CanEditFocus = true, FocusChoices = [-1, 9, 23], IntensityChoices = [-1, 0, 1, 12], OutOfPossessionRoleChoices = [-28, -27, 50] }
             ]
         };
     }
