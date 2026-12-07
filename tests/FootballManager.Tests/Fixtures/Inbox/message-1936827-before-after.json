@@ -1,0 +1,14 @@
+{
+  "before": {
+    "UniqueId": 1936827,
+    "CanRespond": true,
+    "NewsHasResponded": false,
+    "LatestResponseString": ""
+  },
+  "after": {
+    "UniqueId": 1936827,
+    "CanRespond": true,
+    "NewsHasResponded": true,
+    "LatestResponseString": "Conforme solicitado, o pessoal foi adicionado \u00e0 sua lista de Sem Interesse."
+  }
+}
