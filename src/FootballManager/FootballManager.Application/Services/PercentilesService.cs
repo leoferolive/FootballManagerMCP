@@ -133,9 +133,11 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
             }
             else
             {
-                await PoolsByLeagueAsync(query, own, date, runs, warnings, cancellationToken);
+                var unanswered = await PoolsByLeagueAsync(query, own, date, runs, warnings, cancellationToken);
 
-                if (runs.Count == 0 && warnings.Any(w => w.Contains("Its players are not ranked", StringComparison.Ordinal)))
+                // Nothing ranked because the game didn't answer (busy, gone, a league unreadable): that is the error, not a
+                // report of players not found.
+                if (runs.Count == 0 && (unanswered || warnings.Any(w => w.Contains("Its players are not ranked", StringComparison.Ordinal))))
                 {
                     throw new GameUnavailableException(string.Join(' ', warnings));
                 }
@@ -330,13 +332,14 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
     // the game's search box is reached by his place in its results, which the next search replaces (and can retype the
     // search_database query). A player whose league can't be found goes to the user's league, where he is found or not as ever.
     // A foreign league the game can't answer for is left out with a warning, and its players are not found.
-    private async Task PoolsByLeagueAsync(
+    private async Task<bool> PoolsByLeagueAsync(
         PercentilesQuery query, CompetitionTeams user, DateOnly? date, List<PoolRun> runs, List<string> warnings,
         CancellationToken cancellationToken)
     {
         var unplaced = new List<int>();
         var failed = new List<CompetitionTeams>();
         var limited = new List<int>();
+        var unanswered = false;
 
         // The user's league when every club of it is kept for the date: his own players are then found with no lookup.
         if (date is { } day && user.Teams.Count <= MaxTeams && user.Teams.All(club => cache.Get(day, club.Id) is not null))
@@ -364,7 +367,9 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
             }
             catch (Exception exception) when (exception is GameUnavailableException or GameRejectedException or PlayerNotLocatedException)
             {
-                // One player the game can't place, or league it can't read, doesn't spoil the others: he is just not found.
+                // One player the game can't place, or league it can't read, doesn't spoil the others: he is just not found. A game
+                // that didn't answer at all (busy, not running) is told as such if nobody is ranked; a 400 is about this player.
+                unanswered |= exception is GameUnavailableException && !exception.Message.Contains("(400)", StringComparison.Ordinal);
                 warnings.Add($"Player {id} isn't ranked: {exception.Message}");
                 continue;
             }
@@ -427,6 +432,8 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
         {
             warnings.Add($"Not ranked: league limit. Players {string.Join(", ", limited)} play in more than the {MaxLeagues} leagues one call reads; ask for them separately.");
         }
+
+        return unanswered;
     }
 
     private static Result<(PositionGroup? Group, int Minutes, List<MetricSpec>? Metrics)> Check(PercentilesQuery query, int maxPlayers)

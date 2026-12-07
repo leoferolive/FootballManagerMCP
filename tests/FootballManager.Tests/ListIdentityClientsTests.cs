@@ -1,3 +1,4 @@
+using System.Net;
 using FootballManager.Application.Exceptions;
 using FootballManager.Domain.Competitions;
 using FootballManager.Domain.Players;
@@ -299,6 +300,46 @@ public class ListIdentityClientsTests
         Assert.Equal(1, place.SearchType);
     }
 
+    // Live 2026-12-07: the search's list is built lazily; the first read by id answered "nothing has UniqueId", the next one
+    // a moment later found him. That answer is asked again once.
+    [Fact]
+    public async Task A_player_the_search_lists_only_on_the_second_read_by_id_is_found()
+    {
+        var game = new Game("CanContinue")
+            .Record("PersonList[UniqueId=2000177455]", """{"values":{"UniqueId":2000177455,"Name":"Maximiliano Solari"}}""")
+            .FailWith400("PersonList[UniqueId=2000177455]", "'HumanPersonSearch.PersonList' is empty: nothing has UniqueId '2000177455'.", times: 1);
+        var editor = Editor(game.Bridge());
+
+        var places = await ((IPlayerPlaces)editor).PlacesOfAsync([2000177455]);
+
+        Assert.Equal("HumanPersonSearch.PersonList[UniqueId=2000177455]", Assert.Single(places).Value.Path);
+        Assert.Equal(2, game.ReadsOf("PersonList[UniqueId=2000177455]"));
+    }
+
+    [Fact]
+    public async Task A_player_the_search_never_lists_is_asked_for_by_id_only_twice_and_not_found()
+    {
+        var game = new Game("CanContinue")
+            .FailWith400("PersonList[UniqueId=2000177455]", "'HumanPersonSearch.PersonList' is empty: nothing has UniqueId '2000177455'.", times: int.MaxValue);
+        var editor = Editor(game.Bridge());
+
+        var places = await ((IPlayerPlaces)editor).PlacesOfAsync([2000177455]);
+
+        Assert.Empty(places);
+        Assert.Equal(2, game.ReadsOf("PersonList[UniqueId=2000177455]"));
+    }
+
+    private static ScoutingEditorBridgeClient Editor(GameBridge bridge)
+    {
+        var teams = new TeamsBridgeClient(bridge, new GameVocabulary(bridge), new DatabaseSearchBridgeClient(bridge, new SearchedRecords()));
+        var scouting = Substitute.For<FootballManager.Application.Interfaces.IScoutingGameClient>();
+        scouting.GetFocusesAsync(Arg.Any<CancellationToken>()).Returns([]);
+        return new ScoutingEditorBridgeClient(
+            bridge, scouting, new RemovedFocusLog(), new SearchPositions(),
+            new DatabaseSearchBridgeClient(bridge, new SearchedRecords()), teams, new CompetitionPlaces(),
+            new GameIds(bridge, new ResolvedIdsCache(), NullLogger<GameIds>.Instance, TimeProvider.System));
+    }
+
     // ---- database search: a result's name (kept by place)
 
     private static Game SearchGame(string state, params string[] rows) => new Game(state)
@@ -493,6 +534,18 @@ public class ListIdentityClientsTests
             return this;
         }
 
+        private readonly Dictionary<string, (string Reason, int Left)> _failures = [];
+        private string? _failing;
+
+        // The next `times` reads of a path holding this key answer 400 with this reason (the plugin's plain-text error).
+        public Game FailWith400(string key, string reason, int times)
+        {
+            _failures[key] = (reason, times);
+            return this;
+        }
+
+        public int ReadsOf(string key) => _handler?.Paths.Count(path => Uri.UnescapeDataString(path).Contains(key)) ?? 0;
+
         public GameBridge Bridge(ILogger<GameBridge>? logger = null)
         {
             _handler = new RouteHandler(path =>
@@ -521,8 +574,29 @@ public class ListIdentityClientsTests
                         .Append(FootballManager.Infrastructure.Constants.GameConstants.StatusFlagsEnum).Select(name => "\"" + name + "\":{}")) + "}";
                 }
 
+                if (_failing is { } reason)
+                {
+                    _failing = null;
+                    return reason;
+                }
+
                 return _routes.FirstOrDefault(route => plain.Contains(route.Key)).Body
                     ?? """{"values":{"TeamName":"Ituano"},"count":0,"items":[]}""";
+            }, path =>
+            {
+                var plain = Uri.UnescapeDataString(path);
+
+                foreach (var (key, (reason, left)) in _failures)
+                {
+                    if (left > 0 && plain.Contains(key))
+                    {
+                        _failures[key] = (reason, left - 1);
+                        _failing = reason;
+                        return HttpStatusCode.BadRequest;
+                    }
+                }
+
+                return HttpStatusCode.OK;
             });
 
             var factory = Substitute.For<IHttpClientFactory>();

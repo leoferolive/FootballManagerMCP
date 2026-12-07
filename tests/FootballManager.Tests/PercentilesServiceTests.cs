@@ -800,6 +800,20 @@ public class PercentilesServiceTests
         Assert.Contains(result.Value.Warnings, w => w.Contains("Player 2000218802 isn't ranked") && w.Contains("nothing has UniqueId"));
     }
 
+    // A busy game is told as busy, not as a player that couldn't be found.
+    [Fact]
+    public async Task A_busy_game_while_looking_for_the_only_player_is_game_unavailable_not_a_not_found_report()
+    {
+        _leagues.GetLeagueOfPlayerAsync(2000177455, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
+            throw new GameUnavailableException("The game is busy (Processing): ask again when it is idle (the Continue button back to CanContinue)."));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000177455], Metrics: [Tackles]));
+
+        Assert.True(result.IsFailed);
+        var error = Assert.IsType<GameUnavailableError>(Assert.Single(result.Errors));
+        Assert.Contains("busy (Processing)", error.Message);
+    }
+
     [Fact]
     public async Task A_player_whose_club_has_no_division_is_not_found_with_that_reason()
     {

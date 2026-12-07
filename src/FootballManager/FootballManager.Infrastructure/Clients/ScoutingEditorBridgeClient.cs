@@ -31,6 +31,10 @@ internal sealed class ScoutingEditorBridgeClient(
     private static readonly TimeSpan SettleTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan SettlePoll = TimeSpan.FromMilliseconds(200);
 
+    // Live 2026-12-07: the search's list is built lazily, so the first read by id can answer "nothing has UniqueId" for a
+    // player it does hold, and the same read a moment later finds him: that answer is asked again once, after this pause.
+    private static readonly TimeSpan UnlistedRetryDelay = TimeSpan.FromMilliseconds(300);
+
     private const int MaxStarSteps = 20;
 
     // What a write needs to know of a player, and shows of him after.
@@ -287,21 +291,30 @@ internal sealed class ScoutingEditorBridgeClient(
         }
 
         return await ReadSearchPlaceAsync(
-            playerId, $"{ScoutingConstants.PersonSearch}[{GameConstants.UniqueId}={Format(playerId)}]", cancellationToken);
+            playerId, $"{ScoutingConstants.PersonSearch}[{GameConstants.UniqueId}={Format(playerId)}]", cancellationToken, retryUnlisted: true);
     }
 
-    private async Task<ScoutedPlayer?> ReadSearchPlaceAsync(int playerId, string path, CancellationToken cancellationToken)
+    private async Task<ScoutedPlayer?> ReadSearchPlaceAsync(
+        int playerId, string path, CancellationToken cancellationToken, bool retryUnlisted = false)
     {
         BridgeRecordDto<BridgeScoutedPlayerDto> player;
 
         try
         {
-            player = await bridge.GetRecordAsync<BridgeScoutedPlayerDto>(
-                ScoutingBridgeClient.InSearch(BridgeQuery.FromHuman(), ScoutingConstants.PlayerSearch)
-                    .Base(path)
-                    .WithHumanAndTeam()
-                    .Props(PlayerFlags),
-                cancellationToken);
+            player = await ReadSearchRecordAsync(path, cancellationToken);
+        }
+        catch (GameUnavailableException exception) when (retryUnlisted && IsUnlisted(exception))
+        {
+            await Task.Delay(UnlistedRetryDelay, cancellationToken);
+
+            try
+            {
+                player = await ReadSearchRecordAsync(path, cancellationToken);
+            }
+            catch (GameUnavailableException)
+            {
+                return null;
+            }
         }
         catch (GameUnavailableException)
         {
@@ -316,6 +329,23 @@ internal sealed class ScoutingEditorBridgeClient(
 
         _players[playerId] = new PlayerPlace(GameConstants.HumanRoot, path, ScoutingConstants.PlayerSearch);
         return player.Values.Adapt<ScoutedPlayer>();
+    }
+
+    private Task<BridgeRecordDto<BridgeScoutedPlayerDto>> ReadSearchRecordAsync(string path, CancellationToken cancellationToken)
+    {
+        return bridge.GetRecordAsync<BridgeScoutedPlayerDto>(
+            ScoutingBridgeClient.InSearch(BridgeQuery.FromHuman(), ScoutingConstants.PlayerSearch)
+                .Base(path)
+                .WithHumanAndTeam()
+                .Props(PlayerFlags),
+            cancellationToken);
+    }
+
+    // The game's 400 for a selector by id that matches nobody (not a busy or silent game, which isn't asked again).
+    private static bool IsUnlisted(GameUnavailableException exception)
+    {
+        return exception.Message.Contains("(400)", StringComparison.Ordinal)
+               && exception.Message.Contains("has UniqueId", StringComparison.Ordinal);
     }
 
     // The players of these ids that the lists hold, each in the first list holding him.
