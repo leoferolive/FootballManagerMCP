@@ -22,6 +22,32 @@
     "minMinutes": {
       "type": "integer"
     },
+    "pools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "competition": {
+            "type": "string"
+          },
+          "teams": {
+            "type": "integer"
+          },
+          "clubsRead": {
+            "type": "integer"
+          },
+          "playersRead": {
+            "type": "integer"
+          },
+          "fromCache": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "competition"
+        ]
+      }
+    },
     "players": {
       "type": "array",
       "items": {
@@ -34,6 +60,12 @@
             "type": "string"
           },
           "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "competition": {
             "type": [
               "string",
               "null"

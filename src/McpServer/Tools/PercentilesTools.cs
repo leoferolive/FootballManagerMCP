@@ -11,8 +11,7 @@ public static class PercentilesTools
                  "the player's value, his percentile (0-100, higher is ALWAYS better: stats where less is better, such as " +
                  "possession lost, fouls, goal mistakes per 90 and goals conceded, are flipped and marked lowerIsBetter), the " +
                  "median of the peers' values and his own, and n (the values behind it, his included; rough:true under 10). " +
-                 "Peers are the players of all the clubs of one competition (the user's league by default, or a competition " +
-                 "get_team lists, e.g. a cup) who CAN play the group (GK, CB, FB, DM, CM, AM, W, ST: both sides merged; a " +
+                 "Peers are the players of all the clubs of one competition who CAN play the group (GK, CB, FB, DM, CM, AM, W, ST: both sides merged; a " +
                  "player can be a peer in several groups) and have at least minMinutes season minutes (default 900); the whole " +
                  "league is used, not the top 100 of get_competition_stats. The player's own group is, of the ones he can play, " +
                  "the first of CB, DM, CM, AM, ST, FB, W (a 'D (RC)' is ranked as a CB, an 'AM (RLC)' as an AM, 'DM, M (C)' as " +
@@ -34,11 +33,19 @@ public static class PercentilesTools
                  "tackles and interceptions (1-3), so read the single stats too; goalsMinusExpectedGoalsPer90 = goals - xG per " +
                  "90 (penalties are in both). Stats the game didn't track for a player (detailed false: pressing, passing, " +
                  "physical, defending) are listed in unavailable, never as zeros, and the peers without them are left out of " +
-                 "that stat's ranking. Players must be in the competition's clubs (else notFound): peers are limited to the " +
-                 "user's league and competitions get_team lists, with every team the game lists in them; a scouted player of " +
-                 "another league can't be ranked, and percentiles of different leagues aren't interchangeable. Early in the " +
+                 "that stat's ranking. Without competition each player is ranked against the league of HIS OWN club (his club's " +
+                 "division, at most 40 teams): a scouted player of another league is found where the server finds players (a " +
+                 "squad, a scouting list, a competition's stats, or a search_database result) and gets that league's peers; the " +
+                 "user's own players get the user's league. Each player carries his competition, and pools lists every pool " +
+                 "(competition, teams, clubsRead, playersRead, fromCache); with players of several leagues a warning says " +
+                 "percentiles of different leagues aren't comparable. With competition (a name get_team lists, e.g. a cup) all " +
+                 "players must be in its clubs (else notFound). A free agent has no league (notFound). Finding a player through the game's search box can retype the " +
+                 "query already in the search_database box (screen state only, as in get_player_history). At most 3 leagues per " +
+                 "call (the rest: warning 'league limit'); a league the game can't answer for is warned about and its players " +
+                 "are notFound. The top-level competition, teams, playersRead and fromCache describe the FIRST pool only: " +
+                 "read pools and each player's competition. Early in the " +
                  "season few players reach 900 minutes: a warning says so; lower minMinutes and treat the percentiles as rough. " +
-                 "The first call of a game date reads every club's squad (about 20 reads, tens of seconds, and the game is " +
+                 "The first call of a game date reads every club's squad of each league used (about 20 reads per league, tens of seconds, and the game is " +
                  "busy meanwhile: don't run it alongside writes); each squad is kept for the game date, so later calls are " +
                  "instant (fromCache true) and a club the game failed to answer for is read again next time (the warning says " +
                  "'N of M clubs read'). The kept squads don't change within a date: pass refresh=true after a match was played " +
@@ -48,7 +55,8 @@ public static class PercentilesTools
         [Description("FM ids of the players to rank, 1 to 10 (the id of get_squad, get_team, get_scouted_players, search results).")]
         List<int> players,
         [Description("The competition whose clubs are the peers, named as get_team's 'Competition' lists it in the game's " +
-                     "language (case and accents don't matter); the user's league when left out. Must have at most 40 teams.")]
+                     "language (case and accents don't matter). Left out: each player is ranked against his own club's league. " +
+                     "Must have at most 40 teams.")]
         string? competition = null,
         [Description("GK, CB, FB, DM, CM, AM, W or ST. Left out: each player's default of the groups he can play " +
                      "(CB before FB, DM before CM, AM before W; the game gives the positions he can play, not the one he plays most).")]

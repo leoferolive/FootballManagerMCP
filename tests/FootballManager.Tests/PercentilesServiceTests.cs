@@ -63,6 +63,7 @@ public class PercentilesServiceTests
     private const string Tackles = "tacklesCompletedPer90";
 
     private readonly ITeamsGameClient _game = Substitute.For<ITeamsGameClient>();
+    private readonly IPlayerLeagueGameClient _leagues = Substitute.For<IPlayerLeagueGameClient>();
     private readonly PeerPoolCache _cache = new();
     private readonly PercentilesService _service;
     private readonly Dictionary<int, List<Player>> _squads = [];
@@ -70,7 +71,7 @@ public class PercentilesServiceTests
 
     public PercentilesServiceTests()
     {
-        _service = new PercentilesService(_game, _cache);
+        _service = new PercentilesService(_game, _leagues, _cache);
         // The cup has the league's two clubs too: a team is in every competition it plays.
         _game.GetCompetitionTeamsAsync(Arg.Any<CancellationToken>()).Returns(
         [
@@ -634,5 +635,203 @@ public class PercentilesServiceTests
 
         Assert.Equal("competition", Assert.IsType<ValidationError>(Assert.Single(result.Errors)).PropertyName);
         await _game.DidNotReceive().GetSquadAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    // A league the user doesn't play in: clubs 50 and 51, six centre-backs each, tackles per 90 from 101 up.
+    private void Foreign_league(int minutes = 1500)
+    {
+        for (var i = 1; i <= 12; i++)
+        {
+            var team = i <= 6 ? 50 : 51;
+            _squads.TryAdd(team, []);
+            _squads[team].Add(Peer(200 + i, PitchPosition.DC, minutes, true, ("TacklesCompletedPer90", 100 + i)));
+        }
+
+        _leagues.GetLeagueOfPlayerAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(call => call.Arg<int>() > 200
+            ? new CompetitionTeams("Liga Vizinha", [new KnownTeam(50, "Delta", "Liga Vizinha"), new KnownTeam(51, "Eco", "Liga Vizinha")], 500)
+            : null);
+    }
+
+    [Fact]
+    public async Task A_player_of_another_league_is_ranked_against_his_own_league_and_the_pool_is_named()
+    {
+        Foreign_league();
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([212], Metrics: [Tackles]));
+
+        var player = Only(result);
+        Assert.Empty(result.Value.NotFound);
+        Assert.Equal("Liga Vizinha", player.Competition);
+        Assert.Equal("Liga Vizinha", result.Value.Competition);
+        Assert.Equal(12, Metric(player, Tackles).N);
+        Assert.Equal(11.5 / 12 * 100, Metric(player, Tackles).Percentile!.Value, 9);
+        var pool = Assert.Single(result.Value.Pools);
+        Assert.Equal(("Liga Vizinha", 2, 2, 12), (pool.Competition, pool.Teams, pool.ClubsRead, pool.PlayersRead));
+        // The user's league isn't read when nobody is in it.
+        await _game.DidNotReceive().GetSquadAsync(1, Arg.Any<CancellationToken>());
+        Assert.DoesNotContain(result.Value.Warnings, w => w.Contains("different leagues"));
+    }
+
+    [Fact]
+    public async Task Players_of_two_leagues_are_each_ranked_in_their_own_with_a_warning_that_they_are_not_comparable()
+    {
+        Centre_backs();
+        Foreign_league();
+        _leagues.GetLeagueOfPlayerAsync(Arg.Is<int>(id => id <= 12), Arg.Any<CancellationToken>())
+            .Returns(new CompetitionTeams("liga", [new KnownTeam(1, "Alfa", "Liga")]));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([12, 212], Metrics: [Tackles]));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["Liga", "Liga Vizinha"], result.Value.Players.Select(p => p.Competition));
+        Assert.Equal(["Liga", "Liga Vizinha"], result.Value.Pools.Select(p => p.Competition));
+        Assert.Contains(result.Value.Warnings, w => w.Contains("different leagues") && w.Contains("aren't comparable"));
+        Assert.Equal(11.5 / 12 * 100, Metric(result.Value.Players[0], Tackles).Percentile!.Value, 9);
+    }
+
+    [Fact]
+    public async Task A_player_whose_league_cant_be_found_is_looked_for_in_the_users_league_as_before()
+    {
+        Centre_backs();
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([12, 999], Metrics: [Tackles]));
+
+        Assert.Equal([999], result.Value.NotFound);
+        Assert.Equal("Liga", Assert.Single(result.Value.Players).Competition);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("Not ranked") && w.Contains("999"));
+    }
+
+    [Fact]
+    public async Task A_league_with_too_many_teams_is_not_read_and_the_player_is_not_ranked()
+    {
+        Centre_backs();
+        _leagues.GetLeagueOfPlayerAsync(500, Arg.Any<CancellationToken>()).Returns(
+            new CompetitionTeams("Gigante", [.. Enumerable.Range(100, PercentilesService.MaxTeams + 1).Select(i => new KnownTeam(i, $"T{i}", "Gigante"))]));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([500, 12], Metrics: [Tackles]));
+
+        Assert.Equal([500], result.Value.NotFound);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("Gigante has 41 teams"));
+        Assert.Equal(12, Assert.Single(result.Value.Players).PlayerId);
+    }
+
+    [Fact]
+    public async Task An_explicit_competition_and_the_internal_call_never_look_for_a_players_league()
+    {
+        Centre_backs();
+
+        await _service.GetPercentilesAsync(new PercentilesQuery([12], "Liga"));
+        await _service.GetPercentilesForManyAsync(new PercentilesQuery([12]));
+
+        await _leagues.DidNotReceive().GetLeagueOfPlayerAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_league_pool_is_kept_per_club_for_the_date_so_a_second_player_of_it_reads_nothing()
+    {
+        Foreign_league();
+
+        await _service.GetPercentilesAsync(new PercentilesQuery([212]));
+        var again = await _service.GetPercentilesAsync(new PercentilesQuery([205]));
+
+        Assert.True(again.Value.FromCache);
+        Assert.True(Assert.Single(again.Value.Pools).FromCache);
+        await _game.Received(2).GetSquadAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    private static CompetitionTeams Foreign(int id, string name, params int[] clubs)
+    {
+        return new CompetitionTeams(name, [.. clubs.Select(c => new KnownTeam(c, $"C{c}", name))], id);
+    }
+
+    [Fact]
+    public async Task Two_leagues_with_the_same_name_but_different_ids_are_two_pools()
+    {
+        _squads[50] = [.. Enumerable.Range(1, 6).Select(i => Peer(300 + i, PitchPosition.DC, 1500, true, ("TacklesCompletedPer90", i)))];
+        _squads[60] = [.. Enumerable.Range(1, 6).Select(i => Peer(400 + i, PitchPosition.DC, 1500, true, ("TacklesCompletedPer90", i)))];
+        _leagues.GetLeagueOfPlayerAsync(301, Arg.Any<CancellationToken>()).Returns(Foreign(1, "Premier", 50));
+        _leagues.GetLeagueOfPlayerAsync(401, Arg.Any<CancellationToken>()).Returns(Foreign(2, "Premier", 60));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([301, 401], Metrics: [Tackles]));
+
+        Assert.Equal(2, result.Value.Pools.Count);
+        Assert.Empty(result.Value.NotFound);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("different leagues"));
+    }
+
+    [Fact]
+    public async Task A_league_lookup_that_fails_leaves_the_player_not_found_and_keeps_the_other_leagues()
+    {
+        _squads[50] = [.. Enumerable.Range(1, 6).Select(i => Peer(300 + i, PitchPosition.DC, 1500, true, ("TacklesCompletedPer90", i)))];
+        _leagues.GetLeagueOfPlayerAsync(301, Arg.Any<CancellationToken>()).Returns(Foreign(1, "Premier", 50));
+        _leagues.GetLeagueOfPlayerAsync(999, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ => throw new GameUnavailableException("busy"));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([301, 999], Metrics: [Tackles]));
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(result.Value.Players);
+        Assert.Equal([999], result.Value.NotFound);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("busy"));
+    }
+
+    [Fact]
+    public async Task The_users_league_is_recognised_by_its_clubs_even_when_the_game_spells_its_name_differently()
+    {
+        Centre_backs();
+        _leagues.GetLeagueOfPlayerAsync(12, Arg.Any<CancellationToken>()).Returns(Foreign(77, "Líga (Short)", 1, 2));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([12, 5], Metrics: [Tackles]));
+
+        var pool = Assert.Single(result.Value.Pools);
+        Assert.Equal("Liga", pool.Competition);
+        Assert.Equal(2, result.Value.Players.Count);
+    }
+
+    [Fact]
+    public async Task No_more_than_three_leagues_are_read_in_a_call_and_the_rest_are_warned_about()
+    {
+        for (var n = 1; n <= 4; n++)
+        {
+            _squads[70 + n] = [.. Enumerable.Range(1, 6).Select(i => Peer(n * 1000 + i, PitchPosition.DC, 1500, true, ("TacklesCompletedPer90", i)))];
+            _leagues.GetLeagueOfPlayerAsync(n * 1000 + 1, Arg.Any<CancellationToken>()).Returns(Foreign(n, $"L{n}", 70 + n));
+        }
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([1001, 2001, 3001, 4001], Metrics: [Tackles]));
+
+        Assert.Equal(PercentilesService.MaxLeagues, result.Value.Pools.Count);
+        Assert.Equal([4001], result.Value.NotFound);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("league limit") && w.Contains("4001"));
+    }
+
+    [Fact]
+    public async Task A_foreign_league_the_game_cant_answer_for_is_warned_about_without_failing_the_call()
+    {
+        Centre_backs();
+        _squads[50] = [Peer(301, PitchPosition.DC, 1500)];
+        _game.GetSquadAsync(50, Arg.Any<CancellationToken>()).Returns<Task<List<Player>>>(_ => throw new GameUnavailableException("busy"));
+        _leagues.GetLeagueOfPlayerAsync(301, Arg.Any<CancellationToken>()).Returns(Foreign(1, "Premier", 50));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([12, 301], Metrics: [Tackles]));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([301], result.Value.NotFound);
+        Assert.Equal(12, Assert.Single(result.Value.Players).PlayerId);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("Premier") && w.Contains("not ranked"));
+    }
+
+    [Fact]
+    public async Task A_club_that_failed_is_not_kept_so_the_next_call_reads_it_again()
+    {
+        _squads[50] = [.. Enumerable.Range(1, 6).Select(i => Peer(300 + i, PitchPosition.DC, 1500))];
+        _leagues.GetLeagueOfPlayerAsync(301, Arg.Any<CancellationToken>()).Returns(Foreign(1, "Premier", 50, 51));
+        var failing = true;
+        _game.GetSquadAsync(51, Arg.Any<CancellationToken>()).Returns<Task<List<Player>>>(_ => failing ? throw new GameUnavailableException("moved") : Task.FromResult(new List<Player>()));
+
+        await _service.GetPercentilesAsync(new PercentilesQuery([301]));
+        failing = false;
+        await _service.GetPercentilesAsync(new PercentilesQuery([301]));
+
+        await _game.Received(2).GetSquadAsync(51, Arg.Any<CancellationToken>());
+        await _game.Received(1).GetSquadAsync(50, Arg.Any<CancellationToken>());
     }
 }
