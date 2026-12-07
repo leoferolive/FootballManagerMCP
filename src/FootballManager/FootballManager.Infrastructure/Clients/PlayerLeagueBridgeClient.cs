@@ -1,6 +1,8 @@
+using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Teams;
 using FootballManager.Infrastructure.Constants;
+using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Teams;
 
 namespace FootballManager.Infrastructure.Clients;
@@ -22,13 +24,24 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
         var divisionPath = $"{place.Path}.{TeamConstants.PersonDivision}";
         var root = place.Root == GameConstants.GameRoot ? BridgeQuery.FromGame().WithHumanAndTeam() : BridgeQuery.FromHuman();
 
-        var division = await bridge.GetRecordAsync<BridgeTeamDto>(
-            place.On(root).Base(divisionPath).Props([GameConstants.UniqueId, GameConstants.Name]), cancellationToken);
+        BridgeRecordDto<BridgeTeamDto> division;
+
+        try
+        {
+            division = await bridge.GetRecordAsync<BridgeTeamDto>(
+                place.On(root).Base(divisionPath).Props([GameConstants.UniqueId, GameConstants.Name]), cancellationToken);
+        }
+        catch (GameUnavailableException exception) when (exception.Message.Contains("(400)", StringComparison.Ordinal))
+        {
+            // The game found him a moment ago and now has no such item: the list moved on (recommendations are renewed).
+            throw new PlayerNotLocatedException(
+                $"he is no longer {Where(place)}: the game's list changed since it listed him. Look him up again and retry ({exception.Message})", exception);
+        }
 
         // A free agent has no club, a club no division: the game answers with nothing in them.
         if (division.Values is not { Id: { } divisionId, Name: { } divisionName })
         {
-            return null;
+            throw new PlayerNotLocatedException("he has no club, or his club has no division, so he has no league to be ranked against.");
         }
 
         var listPath = $"{divisionPath}.{TeamConstants.TeamList}";
@@ -51,5 +64,12 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
             rows.Where(row => row.Id is not null && row.Name is not null).Select(row => new KnownTeam(row.Id!.Value, row.Name!, divisionName)).DistinctBy(t => t.Id).ToList(),
             divisionId,
             ListIdentity.Warnings(identity, "team") is { Count: > 0 } dropped ? dropped : null);
+    }
+
+    private static string Where(PlayerPlace place)
+    {
+        return place.Path.StartsWith(ScoutingConstants.Recommendations, StringComparison.Ordinal) ? "in the recommendations"
+            : place.Path.StartsWith(ScoutingConstants.PersonSearch, StringComparison.Ordinal) ? "in the player search"
+            : "where the game listed him";
     }
 }

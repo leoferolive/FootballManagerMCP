@@ -90,7 +90,20 @@ public class PlayerLeagueBridgeClientTests
         Found(77, new PlayerPlace("Human", "Scouting.Players[0]"));
         _game.NoDivision = true;
 
-        Assert.Null(await _leagues.GetLeagueOfPlayerAsync(77));
+        var thrown = await Assert.ThrowsAsync<FootballManager.Application.Exceptions.PlayerNotLocatedException>(() => _leagues.GetLeagueOfPlayerAsync(77));
+        Assert.Contains("no division", thrown.Message, StringComparison.Ordinal);
+    }
+
+    // Live 2026-12-07: the recommendations were renewed between finding Almazbekov and reading his division; the game answered 400.
+    [Fact]
+    public async Task A_player_gone_from_the_recommendations_is_not_located_with_that_reason_not_as_a_game_failure()
+    {
+        Found(2000218802, new PlayerPlace("Human", "ScoutingCentreActions.Players[UniqueId=2000218802]"));
+        _game.Gone = true;
+
+        var thrown = await Assert.ThrowsAsync<FootballManager.Application.Exceptions.PlayerNotLocatedException>(() => _leagues.GetLeagueOfPlayerAsync(2000218802));
+
+        Assert.Contains("no longer in the recommendations", thrown.Message, StringComparison.Ordinal);
     }
 
     private sealed class Places : IPlayerPlaces
@@ -111,11 +124,21 @@ public class PlayerLeagueBridgeClientTests
 
         public bool WrongTeam { get; set; }
 
+        public bool Gone { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
             Requests.Add(path);
             string body;
+
+            if (Gone)
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    Content = new StringContent("'ScoutingCentreActions.Players' is empty: nothing has UniqueId '2000218802'.\nat FootballManager.Plugin", Encoding.UTF8, "text/plain")
+                });
+            }
 
             if (path.Contains("base=", StringComparison.Ordinal)
                 && path.Contains("TeamList[1]", StringComparison.Ordinal) && !path.Contains("list=", StringComparison.Ordinal))

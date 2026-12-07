@@ -133,14 +133,18 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
             }
             else
             {
-                await PoolsByLeagueAsync(query, own, date, runs, warnings, cancellationToken);
+                var unanswered = await PoolsByLeagueAsync(query, own, date, runs, warnings, cancellationToken);
 
-                if (runs.Count == 0 && warnings.Any(w => w.Contains("Its players are not ranked", StringComparison.Ordinal)))
+                // Nothing ranked because the game didn't answer (busy, gone, a league unreadable): that is the error, not a
+                // report of players not found.
+                if (runs.Count == 0 && (unanswered || warnings.Any(w => w.Contains("Its players are not ranked", StringComparison.Ordinal))))
                 {
                     throw new GameUnavailableException(string.Join(' ', warnings));
                 }
 
-                if (runs.Count == 0)
+                // The user's own league, where the players the game couldn't place are looked for, is too big to read: that is the
+                // `competition` to change. Players each left out with a warning of his own are a report of not-found players instead.
+                if (runs.Count == 0 && warnings.Any(w => w.Contains("aren't ranked", StringComparison.Ordinal)))
                 {
                     return Result.Fail<PercentileReport>(new ValidationError("competition", warnings));
                 }
@@ -328,13 +332,14 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
     // the game's search box is reached by his place in its results, which the next search replaces (and can retype the
     // search_database query). A player whose league can't be found goes to the user's league, where he is found or not as ever.
     // A foreign league the game can't answer for is left out with a warning, and its players are not found.
-    private async Task PoolsByLeagueAsync(
+    private async Task<bool> PoolsByLeagueAsync(
         PercentilesQuery query, CompetitionTeams user, DateOnly? date, List<PoolRun> runs, List<string> warnings,
         CancellationToken cancellationToken)
     {
         var unplaced = new List<int>();
         var failed = new List<CompetitionTeams>();
         var limited = new List<int>();
+        var unanswered = false;
 
         // The user's league when every club of it is kept for the date: his own players are then found with no lookup.
         if (date is { } day && user.Teams.Count <= MaxTeams && user.Teams.All(club => cache.Get(day, club.Id) is not null))
@@ -360,10 +365,12 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
             {
                 league = await leagues.GetLeagueOfPlayerAsync(id, cancellationToken);
             }
-            catch (GameUnavailableException exception)
+            catch (Exception exception) when (exception is GameUnavailableException or GameRejectedException or PlayerNotLocatedException)
             {
-                // One league the game can't read doesn't spoil the leagues already ranked: the player is just not found.
-                warnings.Add($"{exception.Message} Player {id} isn't ranked.");
+                // One player the game can't place, or league it can't read, doesn't spoil the others: he is just not found. A game
+                // that didn't answer at all (busy, not running) is told as such if nobody is ranked; a 400 is about this player.
+                unanswered |= exception is GameUnavailableException && !exception.Message.Contains("(400)", StringComparison.Ordinal);
+                warnings.Add($"Player {id} isn't ranked: {exception.Message}");
                 continue;
             }
 
@@ -425,6 +432,8 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
         {
             warnings.Add($"Not ranked: league limit. Players {string.Join(", ", limited)} play in more than the {MaxLeagues} leagues one call reads; ask for them separately.");
         }
+
+        return unanswered;
     }
 
     private static Result<(PositionGroup? Group, int Minutes, List<MetricSpec>? Metrics)> Check(PercentilesQuery query, int maxPlayers)
@@ -610,14 +619,14 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
         PercentilesQuery query, List<PoolRun> runs, List<string> warnings, PositionGroup? forced, int minMinutes, List<MetricSpec>? named,
         bool byLeague)
     {
-        var first = runs[0];
+        var first = runs.FirstOrDefault();
         var report = new PercentileReport
         {
-            Competition = first.Pool.Competition,
-            Date = first.Pool.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            FromCache = first.Read.Read == 0 && first.Read.Failed.Count == 0,
-            Teams = first.Pool.Teams,
-            PlayersRead = first.Pool.Players.Count,
+            Competition = first?.Pool.Competition ?? string.Empty,
+            Date = first?.Pool.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            FromCache = first is not null && first.Read.Read == 0 && first.Read.Failed.Count == 0,
+            Teams = first?.Pool.Teams ?? 0,
+            PlayersRead = first?.Pool.Players.Count ?? 0,
             MinMinutes = minMinutes
         };
 
@@ -684,13 +693,19 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
                 "percentiles of different leagues aren't comparable (the league's level and style set what a good number is).");
         }
 
-        if (report.NotFound.Count > 0)
+        // A player already explained by a warning of his own (his league unreadable, too big, gone from his list) isn't named again.
+        var unexplained = report.NotFound
+            .Where(id => !report.Warnings.Any(w => w.Contains($"layer {id} isn't ranked", StringComparison.Ordinal)))
+            .ToList();
+
+        if (unexplained.Count > 0)
         {
             report.Warnings.Add(byLeague
-                ? $"Not ranked: {string.Join(", ", report.NotFound)}. A player is ranked against the league of his club: the game has to " +
+                ? $"Not ranked: {string.Join(", ", unexplained)}. A player is ranked against the league of his club: the game has to " +
                   "find him (his club's squad, a scouting list, a competition's stats, or a search_database result) and his club to " +
-                  "have a division of at most 40 teams. A free agent has no league; ask for a competition."
-                : $"Not in the clubs of {runs[0].Pool.Competition}: {string.Join(", ", report.NotFound)}. Peers come from the clubs of one " +
+                  "have a division of at most 40 teams. A free agent has no league; ask for a competition. A player the game lists only in a " +
+                  "search that has since changed isn't found: run the search again, or ask for his league as the competition."
+                : $"Not in the clubs of {runs[0].Pool.Competition}: {string.Join(", ", unexplained)}. Peers come from the clubs of one " +
                   "competition the user's league or competitions list; leave competition out to rank a player against his own league.");
         }
 
