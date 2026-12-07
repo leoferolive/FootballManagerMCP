@@ -4,8 +4,10 @@ using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Scouting;
+using FootballManager.Domain.Transfers;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
+using FootballManager.Infrastructure.Dtos.Competitions;
 using FootballManager.Infrastructure.Dtos.Scouting;
 using FootballManager.Infrastructure.Dtos.Tactics.Editing;
 using FootballManager.Infrastructure.Mappings;
@@ -411,6 +413,28 @@ internal sealed class ScoutingEditorBridgeClient(
         return menu.Values.Items.BuildAdapter()
             .AddParameters(MappingConfig.DoActionEventParameter, ids.DoActionEvent)
             .AdaptToType<List<MenuEntry>>();
+    }
+
+    public async Task<PlayerTransferStatuses> GetTransferStatusesAsync(int playerId, CancellationToken cancellationToken = default)
+    {
+        var place = await PlaceAsync(playerId, cancellationToken);
+
+        var statuses = await bridge.GetRecordAsync<BridgeTransferStatusesDto>(
+            place.Read().WithHumanAndTeam().Props([ContractConstants.TransferStatus, TransferConstants.LoanStatus]), cancellationToken);
+
+        return new PlayerTransferStatuses(StatusOf(statuses.Values.Transfer), StatusOf(statuses.Values.Loan));
+    }
+
+    private static TransferStatusInfo? StatusOf(BridgeTransferStatusDto? status)
+    {
+        return status is null
+            ? null
+            : new TransferStatusInfo
+            {
+                Category = status.TransferStatusCategory,
+                Text = status.TransferStatusDescription?.Text,
+                Hint = string.IsNullOrWhiteSpace(status.TransferStatusDescription?.Hint) ? null : status.TransferStatusDescription.Hint
+            };
     }
 
     // The menu actions the game offers for the player now, keyed as the game lists them ("#<action id>").

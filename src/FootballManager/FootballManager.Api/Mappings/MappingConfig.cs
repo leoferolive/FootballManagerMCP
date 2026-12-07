@@ -331,6 +331,18 @@ public class MappingConfig
                 }
             });
 
+        config.NewConfig<TransferStatusChanges, TransferStatusChangesResponse>()
+            .Map(dest => dest.TransferStatus, src => src.Transfer)
+            .Map(dest => dest.LoanStatus, src => src.Loan)
+            .Map(dest => dest.Count, src => src.Players.Count)
+            .Map(dest => dest.Skipped, src => src.Skipped.Count > 0 ? src.Skipped : null)
+            .Map(dest => dest.NotFound, src => src.NotFound.Count > 0 ? src.NotFound : null)
+            .Map(dest => dest.Notes, src => src.Notes.Count > 0 ? src.Notes : null);
+
+        config.NewConfig<TransferStatusChange, TransferStatusPlayerResponse>()
+            .Map(dest => dest.Name, src => src.PlayerName)
+            .Map(dest => dest.Unconfirmed, src => src.Unconfirmed ? true : (bool?)null);
+
         config.NewConfig<PlayerScoutingChange, TrialPlayerResponse>()
             .Map(dest => dest.Name, src => src.PlayerName)
             .Map(dest => dest.Unconfirmed, src => src.Unconfirmed ? true : (bool?)null);

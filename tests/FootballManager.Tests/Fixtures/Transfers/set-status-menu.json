@@ -1,0 +1,181 @@
+{
+  "values": {
+    "Items": [
+      {
+        "Text": "Definir Situação de Transferência",
+        "ID": 1766943801,
+        "Event": 0,
+        "Disabled": false,
+        "ChildList": []
+      },
+      {
+        "Text": "Situação de Transferência",
+        "ID": 1766943801,
+        "Event": 0,
+        "Disabled": false,
+        "ChildList": [
+          {
+            "RowData": {
+              "Text": "Na lista de transferências",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Sem estatuto definido",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          }
+        ]
+      },
+      {
+        "Text": "Empréstimo",
+        "ID": 1766943801,
+        "Event": 0,
+        "Disabled": false,
+        "ChildList": [
+          {
+            "RowData": {
+              "Text": "Disponível para empréstimo",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Sem estatuto definido",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Indisponível para empréstimo",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          }
+        ]
+      },
+      {
+        "Text": "Opções de Ofertas de Transferências",
+        "ID": 1766943801,
+        "Event": 0,
+        "Disabled": false,
+        "ChildList": [
+          {
+            "RowData": {
+              "Text": "Tratarei pessoalmente",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Aceitar todas as propostas",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Aceitar ofertas acima ou iguais ao preço pedido",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Rejeitar todas as propostas de transferência",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Rejeitar ofertas abaixo ou iguais ao preço pedido",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Aceitar ofertas acima ou iguais ao preço pedido, rejeitar ofertas abaixo",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Rejeitar ofertas abaixo ou iguais ao preço pedido, aceitar ofertas acima",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Aceitar todas as propostas de empréstimo",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Rejeitar todas as propostas de empréstimo",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Aceitar propostas de empréstimo que correspondem ou melhoram o tempo de jogo pedido",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Rejeitar propostas de empréstimo que não melhorem o tempo de jogo pedido",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Aceitar propostas de empréstimo que correspondem ou melhoram o tempo de jogo pedido, rejeitar propostas que não o façam",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          },
+          {
+            "RowData": {
+              "Text": "Rejeitar propostas de empréstimo que não melhorem o tempo de jogo pedido, aceitar propostas que o façam",
+              "ID": 1766943801,
+              "Event": 44
+            },
+            "ChildList": []
+          }
+        ]
+      }
+    ]
+  }
+}

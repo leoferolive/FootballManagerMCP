@@ -1,4 +1,5 @@
 using FootballManager.Domain.Scouting;
+using FootballManager.Domain.Transfers;
 
 namespace FootballManager.Application.Interfaces;
 
@@ -57,6 +58,9 @@ public interface IScoutingEditorGameClient
 
     /// <summary>The player's menu for <paramref name="action"/>, or null when the game doesn't offer it for him.</summary>
     Task<List<MenuEntry>?> GetMenuAsync(int playerId, PlayerMenuAction action, CancellationToken cancellationToken = default);
+
+    /// <summary>The player's transfer and loan status as the game holds them now.</summary>
+    Task<PlayerTransferStatuses> GetTransferStatusesAsync(int playerId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Picks the menu entry at <paramref name="entry"/> (an index per level, from the top) and returns the player as
