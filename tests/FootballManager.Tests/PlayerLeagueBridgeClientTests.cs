@@ -58,11 +58,24 @@ public class PlayerLeagueBridgeClientTests
 
         var squad = await _teams.GetSquadAsync(62);
 
-        var request = _game.Requests[0];
+        var request = _game.Requests.Single(r => r.Contains(".Players", StringComparison.Ordinal));
         Assert.Contains("list=Search.Results[2].RowData.Club.MainTeam.Division.TeamList[1].Players", request, StringComparison.Ordinal);
         Assert.Contains("ref=team:Search.Results[2].RowData.Club.MainTeam.Division.TeamList[1]", request, StringComparison.Ordinal);
         Assert.Contains("Type:2", request, StringComparison.Ordinal);
         Assert.Equal(9, Assert.Single(squad).Id);
+    }
+
+    [Fact]
+    public async Task A_team_whose_path_no_longer_leads_to_it_fails_instead_of_being_read()
+    {
+        Found(77, new PlayerPlace("game", "Search.Results[2].RowData"));
+        await _leagues.GetLeagueOfPlayerAsync(77);
+        _game.WrongTeam = true;
+        _game.Requests.Clear();
+
+        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(() => _teams.GetSquadAsync(62));
+
+        Assert.DoesNotContain(_game.Requests, r => r.Contains(".Players", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -96,13 +109,20 @@ public class PlayerLeagueBridgeClientTests
 
         public bool NoDivision { get; set; }
 
+        public bool WrongTeam { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
             Requests.Add(path);
             string body;
 
-            if (path.Contains("TeamList[1].Players", StringComparison.Ordinal))
+            if (path.Contains("base=", StringComparison.Ordinal)
+                && path.Contains("TeamList[1]", StringComparison.Ordinal) && !path.Contains("list=", StringComparison.Ordinal))
+            {
+                body = $"{{\"values\":{{\"UniqueId\":{(WrongTeam ? 999 : 62)}}}}}";
+            }
+            else if (path.Contains("TeamList[1].Players", StringComparison.Ordinal))
             {
                 body = "{\"count\":1,\"items\":[{\"values\":{\"UniqueId\":9,\"Name\":\"Estrangeiro\",\"PositionCombined\":4,\"Minutes\":{\"PropertyValue\":1800,\"Count\":20}}}]}";
             }

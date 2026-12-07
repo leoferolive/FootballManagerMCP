@@ -49,6 +49,7 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
         return new CompetitionTeams(
             divisionName,
             rows.Where(row => row.Id is not null && row.Name is not null).Select(row => new KnownTeam(row.Id!.Value, row.Name!, divisionName)).DistinctBy(t => t.Id).ToList(),
-            divisionId);
+            divisionId,
+            ListIdentity.Warnings(identity, "team") is { Count: > 0 } dropped ? dropped : null);
     }
 }

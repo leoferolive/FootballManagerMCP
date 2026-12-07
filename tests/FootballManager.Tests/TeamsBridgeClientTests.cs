@@ -118,6 +118,19 @@ public class TeamsBridgeClientTests
     }
 
     [Fact]
+    public async Task Learning_a_league_does_not_replace_the_path_of_a_team_the_users_lists_reach()
+    {
+        // Team 2 is in the user's league at TeamList[1]; a foreign list holds a team with that id at another place.
+        await _teams.GetCompetitionTeamsAsync();
+        _teams.Learn(new PlayerPlace("game", "Search.Results[2].RowData"), "Search.Results[2].RowData.Club.MainTeam.Division.TeamList", [(2, "T2")]);
+        _game.Requests.Clear();
+
+        await _teams.GetSquadAsync(2);
+
+        Assert.Contains("list=Club.MainTeam.Division.TeamList[1].Players", _game.Requests[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_team_the_game_never_listed_is_refused()
     {
         await Assert.ThrowsAsync<ArgumentException>(() => _teams.GetSquadAsync(404));

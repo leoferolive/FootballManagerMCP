@@ -13,6 +13,7 @@ public class PercentileReportResponse
     /// <summary>True when the clubs were not read again: the pool was kept from an earlier request on the same game date.</summary>
     public bool FromCache { get; set; }
 
+    /// <summary>Teams, players read and fromCache above describe the first pool only: see pools.</summary>
     public int Teams { get; set; }
 
     /// <summary>Every player read in the competition, whatever his position or minutes.</summary>
@@ -28,7 +29,7 @@ public class PercentileReportResponse
 
     public List<PlayerPercentilesResponse> Players { get; set; } = [];
 
-    /// <summary>Ids asked for that no squad of the competition holds.</summary>
+    /// <summary>Ids asked for that no pool holds (his league couldn't be found or read, or the competition asked for doesn't have him).</summary>
     public List<int>? NotFound { get; set; }
 
     public List<string>? Warnings { get; set; }

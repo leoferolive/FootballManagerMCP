@@ -116,6 +116,11 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
             {
                 await PoolsByLeagueAsync(query, own, date, runs, warnings, cancellationToken);
 
+                if (runs.Count == 0 && warnings.Any(w => w.Contains("Its players are not ranked", StringComparison.Ordinal)))
+                {
+                    throw new GameUnavailableException(string.Join(' ', warnings));
+                }
+
                 if (runs.Count == 0)
                 {
                     return Result.Fail<PercentileReport>(new ValidationError("competition", warnings));
@@ -154,15 +159,45 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
         return new PoolRun(found, new PeerPool(found.Name, date, found.Teams.Count, read.Players), read);
     }
 
+    /// <summary>Most leagues one call reads (each costs about a league's clubs of reads).</summary>
+    public const int MaxLeagues = 3;
+
+    private static bool IsUserLeague(CompetitionTeams league, CompetitionTeams user)
+    {
+        // The user's league has no id: a division is his when it holds the user's clubs.
+        return league.Teams.Any(team => user.Teams.Any(own => own.Id == team.Id))
+               || (league.Id is null && GameNames.Normalise(league.Name) == GameNames.Normalise(user.Name));
+    }
+
+    private static bool Same(CompetitionTeams a, CompetitionTeams b)
+    {
+        return ReferenceEquals(a, b)
+               || (a.Id is { } id && b.Id is { } other ? id == other : GameNames.Normalise(a.Name) == GameNames.Normalise(b.Name));
+    }
+
     // No competition asked for: each player is ranked against the league of his club (the user's league when it's that one, as
     // before). A league's squads are read as soon as it is found, before the next player is looked for: a player found through
-    // the game's search box is reached by his place in its results, which the next search replaces. A player whose league
-    // can't be found goes to the user's league, where he is found or not as ever.
+    // the game's search box is reached by his place in its results, which the next search replaces (and can retype the
+    // search_database query). A player whose league can't be found goes to the user's league, where he is found or not as ever.
+    // A foreign league the game can't answer for is left out with a warning, and its players are not found.
     private async Task PoolsByLeagueAsync(
         PercentilesQuery query, CompetitionTeams user, DateOnly? date, List<PoolRun> runs, List<string> warnings,
         CancellationToken cancellationToken)
     {
         var unplaced = new List<int>();
+        var failed = new List<CompetitionTeams>();
+        var limited = new List<int>();
+
+        // The user's league when every club of it is kept for the date: his own players are then found with no lookup.
+        if (date is { } day && user.Teams.Count <= MaxTeams && user.Teams.All(club => cache.Get(day, club.Id) is not null))
+        {
+            var kept = await ReadPoolAsync(user, date, cancellationToken);
+
+            if (query.Players.Any(id => kept.Pool.Players.Any(p => p.Id == id)))
+            {
+                runs.Add(kept);
+            }
+        }
 
         foreach (var id in query.Players)
         {
@@ -177,11 +212,12 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
                 continue;
             }
 
-            var target = GameNames.Normalise(league.Name) == GameNames.Normalise(user.Name) ? user : league;
+            var target = IsUserLeague(league, user) ? user : league;
+            warnings.AddRange(league.Warnings?.Where(w => !warnings.Contains(w)) ?? []);
 
-            if (runs.Any(run => run.Competition.Name == target.Name))
+            if (runs.Any(run => Same(run.Competition, target)) || failed.Any(f => Same(f, target)))
             {
-                // His club's league was read already and doesn't list him.
+                // His club's league was read (or couldn't be) already and doesn't list him.
                 continue;
             }
 
@@ -191,19 +227,42 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
                 continue;
             }
 
-            runs.Add(await ReadPoolAsync(target, date, cancellationToken));
+            if (runs.Count >= MaxLeagues)
+            {
+                limited.Add(id);
+                continue;
+            }
+
+            try
+            {
+                runs.Add(await ReadPoolAsync(target, date, cancellationToken));
+            }
+            catch (GameUnavailableException exception) when (!ReferenceEquals(target, user))
+            {
+                failed.Add(target);
+                warnings.Add($"{exception.Message} Its players are not ranked.");
+            }
         }
 
-        if (unplaced.Count > 0 && runs.All(run => run.Competition.Name != user.Name))
+        if (unplaced.Count > 0 && !runs.Any(run => ReferenceEquals(run.Competition, user)))
         {
             if (user.Teams.Count > MaxTeams)
             {
                 warnings.Add($"{user.Name} has {user.Teams.Count} teams, more than the {MaxTeams} that can be read in one request: players {string.Join(", ", unplaced)} aren't ranked.");
             }
+            else if (runs.Count >= MaxLeagues)
+            {
+                limited.AddRange(unplaced);
+            }
             else
             {
                 runs.Add(await ReadPoolAsync(user, date, cancellationToken));
             }
+        }
+
+        if (limited.Count > 0)
+        {
+            warnings.Add($"Not ranked: league limit. Players {string.Join(", ", limited)} play in more than the {MaxLeagues} leagues one call reads; ask for them separately.");
         }
     }
 

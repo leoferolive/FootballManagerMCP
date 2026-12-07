@@ -5,6 +5,7 @@ namespace FootballManager.Domain.Percentiles;
 /// <summary>Players ranked in each stat against the players of their position group in a competition.</summary>
 public class PercentileReport
 {
+    /// <summary>The competition of the first pool (see <see cref="Pools"/>); each player's own is on him.</summary>
     public required string Competition { get; set; }
 
     /// <summary>The game's date the peers' numbers were read on (yyyy-MM-dd); null when the game didn't say.</summary>
@@ -28,7 +29,7 @@ public class PercentileReport
 
     public List<PlayerPercentiles> Players { get; set; } = [];
 
-    /// <summary>Ids asked for that no squad of the competition holds.</summary>
+    /// <summary>Ids asked for that no pool holds (his league couldn't be found or read, or the competition asked for doesn't have him).</summary>
     public List<int> NotFound { get; set; } = [];
 
     public List<string> Warnings { get; set; } = [];

@@ -39,7 +39,11 @@ public static class PercentilesTools
                  "user's own players get the user's league. Each player carries his competition, and pools lists every pool " +
                  "(competition, teams, clubsRead, playersRead, fromCache); with players of several leagues a warning says " +
                  "percentiles of different leagues aren't comparable. With competition (a name get_team lists, e.g. a cup) all " +
-                 "players must be in its clubs (else notFound). A free agent has no league (notFound). Early in the " +
+                 "players must be in its clubs (else notFound). A free agent has no league (notFound). Finding a player through the game's search box can retype the " +
+                 "query already in the search_database box (screen state only, as in get_player_history). At most 3 leagues per " +
+                 "call (the rest: warning 'league limit'); a league the game can't answer for is warned about and its players " +
+                 "are notFound. The top-level competition, teams, playersRead and fromCache describe the FIRST pool only: " +
+                 "read pools and each player's competition. Early in the " +
                  "season few players reach 900 minutes: a warning says so; lower minMinutes and treat the percentiles as rough. " +
                  "The first call of a game date reads every club's squad of each league used (about 20 reads per league, tens of seconds, and the game is " +
                  "busy meanwhile: don't run it alongside writes); each squad is kept for the game date, so later calls are " +

@@ -144,7 +144,9 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         // A team is reached by its place in the list, so a row without an id leaves its place empty.
         for (var i = 0; i < teams.Count; i++)
         {
-            if (teams[i] is { Id: { } id, Name: { } name })
+            // A team the user's lists already reach keeps its stable path; one learnt through an earlier player is replaced by the
+            // path that is valid now.
+            if (teams[i] is { Id: { } id, Name: { } name } && (!_teams.TryGetValue(id, out var existing) || existing.Via is not null))
             {
                 _teams[id] = new TeamPlace(TeamConstants.Item(teamListPath, i), name, place.Root == GameConstants.GameRoot, place);
             }
@@ -213,6 +215,20 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
         try
         {
+            // A path through a player's place is positional and the game's search can replace what it leads to: the team there must
+            // be the one asked for, or the club fails (and its squad is never kept as another's).
+            if (team.Via is not null)
+            {
+                var at = await bridge.GetRecordAsync<BridgeTeamDto>(
+                    OnTeam(team).Base(team.Path).Props([GameConstants.UniqueId]), cancellationToken);
+
+                if (at.Values.Id != teamId)
+                {
+                    throw new Application.Exceptions.GameUnavailableException(
+                        $"The path to {team.Name} no longer leads to it (the game's search has moved on).");
+                }
+            }
+
             var squad = await bridge.GetListAsync<BridgePlayerDto>(
                 OnTeam(team)
                     .List($"{team.Path}.{TeamConstants.Players}")
