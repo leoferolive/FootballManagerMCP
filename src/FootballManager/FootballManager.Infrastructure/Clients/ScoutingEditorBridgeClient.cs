@@ -25,7 +25,7 @@ internal sealed class ScoutingEditorBridgeClient(
     TeamsBridgeClient teams,
     CompetitionPlaces competitionPlaces,
     GameIds gameIds)
-    : IScoutingEditorGameClient
+    : IScoutingEditorGameClient, IPlayerPlaces
 {
     // The game shows a change a frame or more after its event.
     private static readonly TimeSpan SettleTimeout = TimeSpan.FromSeconds(3);
@@ -208,6 +208,12 @@ internal sealed class ScoutingEditorBridgeClient(
 
         // Not the whole player search, as FindPlayerAsync does for one: thousands of results take minutes to read.
         return found;
+    }
+
+    public async Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)
+    {
+        var found = await FindPlayersAsync(playerIds, cancellationToken);
+        return found.Keys.ToDictionary(id => id, id => _players[id]);
     }
 
     private static List<int> Missing(IReadOnlyCollection<int> playerIds, Dictionary<int, ScoutedPlayer> found)

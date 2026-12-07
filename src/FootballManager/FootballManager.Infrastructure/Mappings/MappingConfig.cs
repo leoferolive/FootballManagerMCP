@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using FootballManager.Domain.Competitions;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Finances;
+using FootballManager.Domain.History;
 using FootballManager.Domain.Matches;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
@@ -17,6 +18,7 @@ using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Competitions;
 using FootballManager.Infrastructure.Dtos.Database;
 using FootballManager.Infrastructure.Dtos.Finances;
+using FootballManager.Infrastructure.Dtos.History;
 using FootballManager.Infrastructure.Dtos.Matches;
 using FootballManager.Infrastructure.Dtos.Messages;
 using FootballManager.Infrastructure.Dtos.Players;
@@ -105,6 +107,7 @@ public partial class MappingConfig
         RegisterMessages(config);
         RegisterStatus(config);
         RegisterFinances(config);
+        RegisterHistory(config);
         RegisterDatabase(config);
         RegisterTraining(config);
         RegisterCompetitions(config);
@@ -279,6 +282,68 @@ public partial class MappingConfig
     {
         config.NewConfig<BridgeSessionDto, SaveStatus>()
             .Map(dest => dest.Name, src => src.LoadedSave);
+    }
+
+    // A player's past seasons. The game sends "-" for a figure of a season without matches and a count as text in some
+    // totals: the DTOs read both as a number or none (LenientNumberJsonConverter), so a season without matches has
+    // appearances 0 and the rest left out.
+    private static void RegisterHistory(TypeAdapterConfig config)
+    {
+        config.NewConfig<BridgeSeasonLineDto, PlayerSeasonLine>()
+            .Map(dest => dest.Type, src => Text(src.Type))
+            .Map(dest => dest.Appearances, src => Count(src.Appearances))
+            .Map(dest => dest.Goals, src => Count(src.Goals))
+            .Map(dest => dest.Assists, src => Count(src.Assists))
+            .Map(dest => dest.PlayerOfTheMatchAwards, src => Count(src.PlayerOfTheMatchAwards))
+            .Map(dest => dest.YellowCards, src => Count(src.YellowCards))
+            .Map(dest => dest.RedCards, src => Count(src.RedCards))
+            .Map(dest => dest.CleanSheets, src => Count(src.CleanSheets))
+            .Map(dest => dest.Conceded, src => Count(src.Conceded))
+            .Map(dest => dest.AverageRating, src => Rating(src.AverageRating));
+
+        config.NewConfig<BridgeSeasonEntryDto, PlayerSeasonEntry>()
+            .Map(dest => dest.Year, src => Text(src.Year))
+            .Map(dest => dest.Club, src => Text(src.Club))
+            .Map(dest => dest.Division, src => Text(src.Division))
+            .Map(dest => dest.Transfer, src => Text(src.Transfer))
+            .Map(dest => dest.League, src => new PlayerSeasonLine
+            {
+                Type = Text(src.LeagueType),
+                Appearances = Count(src.LeagueAppearances),
+                Goals = Count(src.LeagueGoals),
+                Assists = Count(src.LeagueAssists),
+                AverageRating = Rating(src.LeagueAverageRating),
+                PassCompletionPercentage = src.LeaguePassCompletionPercentage,
+                TacklesWonPer90 = src.LeagueTacklesWonPer90,
+                DribblesMadePer90 = src.LeagueDribblesMadePer90,
+                PlayerOfTheMatchAwards = Count(src.LeaguePlayerOfTheMatchAwards),
+                YellowCards = Count(src.LeagueYellowCards),
+                RedCards = Count(src.LeagueRedCards),
+                CleanSheets = Count(src.LeagueCleanSheets),
+                Conceded = Count(src.LeagueConceded)
+            })
+            .Ignore(dest => dest.Competitions!);
+
+        config.NewConfig<BridgeCareerTotalsDto, PlayerCareerTotals>()
+            .Map(dest => dest.LeagueAppearances, src => Count(src.LeagueAppearances))
+            .Map(dest => dest.LeagueGoals, src => Count(src.LeagueGoals))
+            .Map(dest => dest.LeagueAssists, src => Count(src.LeagueAssists))
+            .Map(dest => dest.LeagueAverageRating, src => Rating(src.LeagueAverageRating))
+            .Map(dest => dest.LeagueCleanSheets, src => Count(src.LeagueCleanSheets))
+            .Map(dest => dest.LeaguePlayerOfTheMatchAwards, src => Count(src.LeaguePlayerOfTheMatchAwards))
+            .Map(dest => dest.Appearances, src => Count(src.Appearances))
+            .Map(dest => dest.Goals, src => Count(src.Goals));
+    }
+
+    private static int? Count(double? value)
+    {
+        return value is { } number ? (int)Math.Round(number) : null;
+    }
+
+    // The game gives 0, not nothing, for a rating it hasn't any match for.
+    private static double? Rating(double? value)
+    {
+        return value > 0 ? value : null;
     }
 
     // The game's numbers stay raw (pounds sterling); only the remaining wage budget has the game's own text. A value

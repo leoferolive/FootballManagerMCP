@@ -1,0 +1,41 @@
+{
+  "count": 6,
+  "items": [
+    {
+      "values": {
+        "SeasonYear": "2028",
+        "Team.Name": "Ituano"
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2027",
+        "Team.Name": "Ituano"
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2027",
+        "Team.Name": "Maringá"
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2027",
+        "Team.Name": "Vasco da Gama"
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2026",
+        "Team.Name": "Vasco da Gama"
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2025",
+        "Team.Name": "Vasco da Gama"
+      }
+    }
+  ]
+}

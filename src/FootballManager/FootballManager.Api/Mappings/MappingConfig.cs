@@ -6,6 +6,7 @@ using FootballManager.Api.Requests.Tactics.Editing;
 using FootballManager.Api.Requests.Training;
 using FootballManager.Api.Responses.Database;
 using FootballManager.Api.Responses.Finances;
+using FootballManager.Api.Responses.History;
 using FootballManager.Api.Responses.Matches;
 using FootballManager.Api.Responses.Messages;
 using FootballManager.Api.Responses.Percentiles;
@@ -22,6 +23,7 @@ using FootballManager.Domain.Competitions;
 using FootballManager.Domain.CostBenefit;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Finances;
+using FootballManager.Domain.History;
 using FootballManager.Domain.Matches;
 using FootballManager.Domain.Percentiles;
 using FootballManager.Domain.Messages;
@@ -105,6 +107,7 @@ public class MappingConfig
         RegisterCompetitions(config);
         RegisterStatus(config);
         RegisterFinances(config);
+        RegisterHistory(config);
 
         config.NewConfig<DatabaseSearch, DatabaseSearchResponse>()
             .Map(dest => dest.Count, src => src.Results.Count);
@@ -156,6 +159,20 @@ public class MappingConfig
             .Map(dest => dest.Stats, src => src.Stats.ToDictionary(
                 stat => stat.Stat.ToString(),
                 stat => stat.Adapt<CompetitionStatValueResponse>()));
+    }
+
+    // Flags and lists that only repeat the usual case are left out; the figures are rounded as the game shows them.
+    private static void RegisterHistory(TypeAdapterConfig config)
+    {
+        config.NewConfig<PlayerHistoryReport, PlayerHistoryReportResponse>()
+            .Map(dest => dest.NotFound, src => src.NotFound.Count > 0 ? src.NotFound : null)
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
+        Rounded(config.NewConfig<PlayerHistory, PlayerHistoryResponse>())
+            .Map(dest => dest.Hidden, src => src.Hidden ? true : (bool?)null);
+
+        Rounded(config.NewConfig<PlayerSeasonLine, PlayerSeasonLineResponse>());
+        Rounded(config.NewConfig<PlayerCareerTotals, PlayerCareerTotalsResponse>());
     }
 
     // The raw numbers' unit isn't confirmed: the response says so next to them.

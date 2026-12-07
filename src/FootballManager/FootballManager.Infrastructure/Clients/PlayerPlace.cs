@@ -28,4 +28,10 @@ internal sealed record PlayerPlace(
     {
         return On(Root == GameConstants.GameRoot ? BridgeQuery.FromGame() : BridgeQuery.FromHuman()).Base(Path);
     }
+
+    /// <summary>A list under the player (his career's seasons, say), or one of its items' own lists, read from his root.</summary>
+    public BridgeQuery ReadList(string path)
+    {
+        return On(Root == GameConstants.GameRoot ? BridgeQuery.FromGame() : BridgeQuery.FromHuman()).List($"{Path}.{path}");
+    }
 }
