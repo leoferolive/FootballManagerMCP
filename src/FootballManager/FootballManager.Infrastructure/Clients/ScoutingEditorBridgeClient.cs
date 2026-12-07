@@ -276,15 +276,22 @@ internal sealed class ScoutingEditorBridgeClient(
         return player;
     }
 
-    // The player at the place in the search where it was last listed, if he's still there.
+    // The player at the place in the search where it was last listed, if he's still there; else by his id, through the
+    // list's selector (one read, not the whole search), as the ranking's moved places are found.
     private async Task<ScoutedPlayer?> FindInSearchAsync(int playerId, CancellationToken cancellationToken)
     {
-        if (searchPositions.Of(playerId) is not { } position)
+        if (searchPositions.Of(playerId) is { } position
+            && await ReadSearchPlaceAsync(playerId, $"{ScoutingConstants.PersonSearch}[{Format(position)}]", cancellationToken) is { } there)
         {
-            return null;
+            return there;
         }
 
-        var path = $"{ScoutingConstants.PersonSearch}[{Format(position)}]";
+        return await ReadSearchPlaceAsync(
+            playerId, $"{ScoutingConstants.PersonSearch}[{GameConstants.UniqueId}={Format(playerId)}]", cancellationToken);
+    }
+
+    private async Task<ScoutedPlayer?> ReadSearchPlaceAsync(int playerId, string path, CancellationToken cancellationToken)
+    {
         BridgeRecordDto<BridgeScoutedPlayerDto> player;
 
         try
@@ -298,7 +305,7 @@ internal sealed class ScoutingEditorBridgeClient(
         }
         catch (GameUnavailableException)
         {
-            // The search has fewer results now than that place: he's looked for by id.
+            // The search has fewer results now than that place, or nobody in it has that id.
             return null;
         }
 

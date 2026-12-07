@@ -770,6 +770,49 @@ public class PercentilesServiceTests
         Assert.Equal(12, Assert.Single(result.Value.Players).PlayerId);
     }
 
+    // Live 2026-12-07 (Almazbekov): the game answered 400 "'ScoutingCentreActions.Players' is empty: nothing has UniqueId '2000218802'",
+    // and with no other player the whole call failed as an invalid `competition`.
+    [Fact]
+    public async Task A_player_gone_from_the_recommendations_is_not_found_with_his_own_warning_and_the_call_succeeds()
+    {
+        _leagues.GetLeagueOfPlayerAsync(2000218802, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
+            throw new PlayerNotLocatedException("he is no longer in the recommendations: the game's list changed since it listed him."));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000218802], Metrics: [Tackles]));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([2000218802], result.Value.NotFound);
+        Assert.Empty(result.Value.Players);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("Player 2000218802 isn't ranked: he is no longer in the recommendations"));
+        Assert.DoesNotContain(result.Value.Warnings, w => w.Contains("Not ranked:"));
+    }
+
+    [Fact]
+    public async Task A_raw_400_from_the_game_for_one_player_is_not_an_invalid_competition()
+    {
+        _leagues.GetLeagueOfPlayerAsync(2000218802, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
+            throw new GameUnavailableException("The game couldn't answer (400): 'ScoutingCentreActions.Players' is empty: nothing has UniqueId '2000218802'."));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000218802], Metrics: [Tackles]));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([2000218802], result.Value.NotFound);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("Player 2000218802 isn't ranked") && w.Contains("nothing has UniqueId"));
+    }
+
+    [Fact]
+    public async Task A_player_whose_club_has_no_division_is_not_found_with_that_reason()
+    {
+        _leagues.GetLeagueOfPlayerAsync(2000177455, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
+            throw new PlayerNotLocatedException("he has no club, or his club has no division, so he has no league to be ranked against."));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000177455], Metrics: [Tackles]));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([2000177455], result.Value.NotFound);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("no division"));
+    }
+
     [Fact]
     public async Task An_explicit_competition_and_the_internal_call_never_look_for_a_players_league()
     {

@@ -276,6 +276,29 @@ public class ListIdentityClientsTests
         Assert.Contains("1 of 2 players of A without a name", exception.Message);
     }
 
+    // Live 2026-12-07: Solari was in the player search (ST 18-28), but this process had never listed it (no place kept), so
+    // he went unplaced; the search's selector by id finds him with one read.
+    [Fact]
+    public async Task A_player_in_the_search_that_this_process_never_listed_is_found_by_his_id_and_kept_with_his_place()
+    {
+        var game = new Game("CanContinue").Record(
+            "PersonList[UniqueId=2000177455]", """{"values":{"UniqueId":2000177455,"Name":"Maximiliano Solari"}}""");
+        var bridge = game.Bridge();
+        var teams = new TeamsBridgeClient(bridge, new GameVocabulary(bridge), new DatabaseSearchBridgeClient(bridge, new SearchedRecords()));
+        var scouting = Substitute.For<FootballManager.Application.Interfaces.IScoutingGameClient>();
+        scouting.GetFocusesAsync(Arg.Any<CancellationToken>()).Returns([]);
+        var editor = new ScoutingEditorBridgeClient(
+            bridge, scouting, new RemovedFocusLog(), new SearchPositions(),
+            new DatabaseSearchBridgeClient(bridge, new SearchedRecords()), teams, new CompetitionPlaces(),
+            new GameIds(bridge, new ResolvedIdsCache(), NullLogger<GameIds>.Instance, TimeProvider.System));
+
+        var places = await ((IPlayerPlaces)editor).PlacesOfAsync([2000177455]);
+
+        var place = Assert.Single(places).Value;
+        Assert.Equal("HumanPersonSearch.PersonList[UniqueId=2000177455]", place.Path);
+        Assert.Equal(1, place.SearchType);
+    }
+
     // ---- database search: a result's name (kept by place)
 
     private static Game SearchGame(string state, params string[] rows) => new Game(state)
