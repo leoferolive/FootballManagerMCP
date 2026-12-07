@@ -39,6 +39,33 @@ public class SquadContractTests
         {"Name":"Diego Minete","FullContract.EndDate":"2027-12-31","FullContract.HasEndDate":true,"FullContract.Wage":{"DisplayValue":"15m R$ p/m","SortValue":561},"ContextContractWeeklyWage":{"DisplayValue":"N/D","PropertyValue":0}}
         """;
 
+    // The game's text for a value it has no estimate for (issue 127): a negative amount in the save's currency.
+    [Theory]
+    [InlineData("R$-6")]
+    [InlineData("-6 R$")]
+    [InlineData("R$ -6")]
+    public async Task A_negative_value_the_game_writes_for_an_unknown_estimate_is_absent(string written)
+    {
+        var json = $$$"""{"Name":"Lucca","TransferValueRange":{"AskingPrice":-1,"SortValue":-6,"TransferValueRangeMaxValue":-6,"TransferValueRangeString":"{{{written}}}"}}""";
+
+        var squad = await Client(new FakeSquadGame(json)).GetSquadAsync([], false, false, [], true, CancellationToken.None);
+
+        Assert.Null(Assert.Single(squad.Players).Contract!.Value);
+    }
+
+    [Theory]
+    [InlineData("20m R$ - 180m R$")]
+    [InlineData("0 R$")]
+    [InlineData("Não está à venda")]
+    public async Task The_games_own_value_text_is_kept(string written)
+    {
+        var json = $$$"""{"Name":"Saulo","TransferValueRange":{"AskingPrice":-1,"TransferValueRangeString":"{{{written}}}"}}""";
+
+        var squad = await Client(new FakeSquadGame(json)).GetSquadAsync([], false, false, [], true, CancellationToken.None);
+
+        Assert.Equal(written, Assert.Single(squad.Players).Contract!.Value);
+    }
+
     [Fact]
     public async Task The_whole_contracts_wage_is_read_beside_what_the_club_pays()
     {
