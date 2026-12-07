@@ -5,7 +5,7 @@ namespace FootballManager.Application.Services;
 /// <summary>A player of a competition's squads, with what's needed to rank him.</summary>
 internal sealed record PeerPlayer(
     int Id, string Name, int TeamId, string TeamName, List<PositionGroup> Groups, PositionGroup? DefaultGroup, int Minutes,
-    PlayerSeasonDetail? Detail);
+    PlayerSeasonDetail? Detail, int? Age = null, PlayerContract? Contract = null, bool ClubWageUnanswered = false);
 
 /// <summary>Every player of a competition's squads, read once on a game date.</summary>
 internal sealed class PeerPool

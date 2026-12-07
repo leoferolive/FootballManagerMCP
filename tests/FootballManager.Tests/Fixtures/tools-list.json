@@ -64,6 +64,33 @@
     "hasOutputSchema": false
   },
   {
+    "name": "find_replacements",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Replacement audit"
+    },
+    "properties": {
+      "candidatesRead": "integer|null",
+      "competition": "string|null",
+      "includeUnknownCost": "boolean|null",
+      "limit": "integer|null",
+      "maxAge": "integer|null",
+      "maxWageRatio": "number|null",
+      "metrics": "array|null",
+      "minMinutes": "integer|null",
+      "minProduction": "number|null",
+      "playerId": "integer",
+      "positionGroup": "string|null",
+      "rankBy": "string|null",
+      "source": "string|null"
+    },
+    "required": [
+      "playerId"
+    ],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_competition_stats",
     "annotations": {
       "openWorldHint": false,

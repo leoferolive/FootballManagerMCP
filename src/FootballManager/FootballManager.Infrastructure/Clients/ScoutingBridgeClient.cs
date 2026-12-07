@@ -172,19 +172,33 @@ internal sealed class ScoutingBridgeClient(
             searchPositions.Remember(list.Items.Select(player => player.Values.Id).ToList());
         }
 
+        var mapped = identity.Kept
+            .Select(player => player.Values)
+            .ToList()
+            .BuildAdapter()
+            .AddParameters(MappingConfig.TacticKeysParameter, await keys)
+            .AddParameters(MappingConfig.StatusKeysParameter, await statusKeys)
+            .AddParameters(MappingConfig.StatGroupsParameter, stats?.Groups ?? [])
+            .AddParameters(MappingConfig.StatUsageParameter, stats is not null)
+            .AdaptToType<List<ScoutedPlayer>>();
+
+        if (stats?.WithContract == true)
+        {
+            // A contract value the game left pending or rejected stays null: unknown, not zero.
+            for (var index = 0; index < mapped.Count; index++)
+            {
+                var row = identity.Kept[index];
+                var unanswered = (row.Pending ?? []).Concat((IEnumerable<string>?)row.Errors?.Keys ?? []).ToList();
+                mapped[index].Contract = row.Values.Adapt<PlayerContract>();
+                mapped[index].ClubWageUnanswered = unanswered.Contains(ContractConstants.Wage);
+            }
+        }
+
         return new ScoutedPlayerPage
         {
             Moved = moved,
             Warnings = warnings.Count > 0 ? warnings : null,
-            Players = identity.Kept
-                .Select(player => player.Values)
-                .ToList()
-                .BuildAdapter()
-                .AddParameters(MappingConfig.TacticKeysParameter, await keys)
-                .AddParameters(MappingConfig.StatusKeysParameter, await statusKeys)
-                .AddParameters(MappingConfig.StatGroupsParameter, stats?.Groups ?? [])
-                .AddParameters(MappingConfig.StatUsageParameter, stats is not null)
-                .AdaptToType<List<ScoutedPlayer>>(),
+            Players = mapped,
             Total = list.Total ?? list.Count,
             Search = await search
         };
@@ -415,6 +429,11 @@ internal sealed class ScoutingBridgeClient(
         if (stats is not null)
         {
             paths.AddRange(PlayerStatConstants.PathsFor(stats.Groups, withUsage: true));
+
+            if (stats.WithContract)
+            {
+                paths.AddRange(ContractConstants.CostProperties);
+            }
         }
 
         foreach (var attribute in attributes)

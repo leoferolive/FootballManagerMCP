@@ -248,19 +248,24 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
     // A wage counts as known when the game sent a raw amount above zero: what the club pays, else (the game says "N/D") the
     // whole contract's wage, flagged as such. The fallback is only safe when the club's wage was answered: if it is pending or
     // rejected, a missing wage is unknown, not N/D. Other half-sent values of the contract don't matter for the cost.
-    private static (MoneyValue Wage, string Basis)? CostWage(Player player)
+    internal static (MoneyValue Wage, string Basis)? CostWage(Player player)
     {
-        if (player.Contract?.Wage is { Amount: > 0 } paid)
+        return CostWage(player.Contract, player.ClubWageUnanswered);
+    }
+
+    internal static (MoneyValue Wage, string Basis)? CostWage(PlayerContract? contract, bool clubWageUnanswered)
+    {
+        if (contract?.Wage is { Amount: > 0 } paid)
         {
             return (paid, WageBases.Club);
         }
 
-        if (player.ClubWageUnanswered)
+        if (clubWageUnanswered)
         {
             return null;
         }
 
-        return player.Contract?.FullWage is { Amount: > 0 } full ? (full, WageBases.FullContract) : null;
+        return contract?.FullWage is { Amount: > 0 } full ? (full, WageBases.FullContract) : null;
     }
 
     /// <summary>Whole months from one date to a later one (a part month doesn't count); 0 when the end isn't after the start.</summary>

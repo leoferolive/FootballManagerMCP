@@ -11,6 +11,7 @@ using FootballManager.Api.Responses.Matches;
 using FootballManager.Api.Responses.Messages;
 using FootballManager.Api.Responses.Percentiles;
 using FootballManager.Api.Responses.Players;
+using FootballManager.Api.Responses.Replacements;
 using FootballManager.Api.Responses.Scouting;
 using FootballManager.Api.Responses.Status;
 using FootballManager.Api.Responses.Tactics;
@@ -29,6 +30,7 @@ using FootballManager.Domain.Matches;
 using FootballManager.Domain.Percentiles;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
+using FootballManager.Domain.Replacements;
 using FootballManager.Domain.Scouting;
 using FootballManager.Domain.Status;
 using FootballManager.Domain.Tactics;
@@ -84,6 +86,14 @@ public class MappingConfig
             .Map(dest => dest.WagePercentileInSquad, src => src.WagePercentileInSquad == null ? null : (double?)Math.Round(src.WagePercentileInSquad.Value, 1))
             .Map(dest => dest.PerformancePercentileInSquad, src => src.PerformancePercentileInSquad == null ? null : (double?)Math.Round(src.PerformancePercentileInSquad.Value, 1))
             .Map(dest => dest.ValueGap, src => src.ValueGap == null ? null : (double?)Math.Round(src.ValueGap.Value, 1));
+
+        config.NewConfig<ReplacementAudit, ReplacementAuditResponse>()
+            .Map(dest => dest.RawUnit, src => MoneyValue.RawUnit)
+            .Map(dest => dest.Method, src => ReplacementAudit.Method)
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
+        config.NewConfig<ReplacementMetric, ReplacementMetricResponse>()
+            .Map(dest => dest.LowerIsBetter, src => src.LowerIsBetter ? true : (bool?)null);
 
         // Scores as a rating: the game's text by default, a number or {min, max} with numericRatings=true (see RatingResponse).
         // Positions as FM writes them: "DCL". Mapster inlines these, null sources included.

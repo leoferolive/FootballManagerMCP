@@ -73,6 +73,43 @@ public class TeamsBridgeClientTests
         Assert.Equal(1800, player.StatGroups!.Usage.Minutes);
     }
 
+    // The cost of a candidate: what the player's club pays, the whole contract's wage and its end come with the squad (#116).
+    [Fact]
+    public async Task A_squad_player_comes_with_his_contract_wage_for_the_replacement_cost()
+    {
+        await _teams.GetCompetitionTeamsAsync();
+        _game.Requests.Clear();
+
+        var player = Assert.Single(await _teams.GetSquadAsync(2));
+
+        Assert.Contains("ContextContractWeeklyWage", _game.Requests[0], StringComparison.Ordinal);
+        Assert.Contains("FullContract.Wage", _game.Requests[0], StringComparison.Ordinal);
+
+        // Only what the cost needs: not the contract's kind, its status text or the transfer status.
+        Assert.DoesNotContain("ContractStatusWithType", _game.Requests[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("FullContract.ContractType", _game.Requests[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("TransferStatusDetails", _game.Requests[0], StringComparison.Ordinal);
+        Assert.Equal(672, player.Contract!.Wage!.Amount);
+        Assert.Equal("18m R$ p/m", player.Contract.Wage.Display);
+        Assert.Equal(700, player.Contract.FullWage!.Amount);
+        Assert.Equal("2028-12-31", player.Contract.EndDate);
+        Assert.False(player.ClubWageUnanswered);
+    }
+
+    [Fact]
+    public async Task A_club_wage_the_game_left_pending_is_flagged_so_it_reads_as_unknown_not_as_no_wage()
+    {
+        _game.WagePending = true;
+        await _teams.GetCompetitionTeamsAsync();
+
+        var player = Assert.Single(await _teams.GetSquadAsync(2));
+
+        Assert.Null(player.Contract!.Wage);
+        Assert.True(player.ClubWageUnanswered);
+        Assert.True(player.ContractIncomplete);
+        Assert.Equal(700, player.Contract.FullWage!.Amount);
+    }
+
     // A club whose row came without a name (the game busy) isn't read short: that club fails, and the percentiles report it.
     [Fact]
     public async Task A_club_with_a_row_the_game_sent_without_a_name_fails_instead_of_being_read_short()
@@ -152,6 +189,8 @@ public class TeamsBridgeClientTests
 
         public bool NamelessPlayer { get; set; }
 
+        public bool WagePending { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
@@ -171,9 +210,15 @@ public class TeamsBridgeClientTests
             {
                 body = "{\"count\":1,\"items\":[{\"values\":{\"UniqueId\":7,\"Name\":\"Lateral\",\"PositionCombined\":4,\"ExpectedGoals\":{\"PropertyValue\":9.0,\"Count\":20},\"Minutes\":{\"PropertyValue\":1800,\"Count\":20}},\"pending\":[\"Goals\"]}]}";
             }
+            else if (WagePending && path.Contains("list=Club.MainTeam.Division.TeamList[1].Players", StringComparison.Ordinal))
+            {
+                body = "{\"count\":1,\"items\":[{\"values\":{\"UniqueId\":7,\"Name\":\"Lateral\",\"PositionCombined\":4,\"Minutes\":{\"PropertyValue\":1800,\"Count\":20},\"FullContract.Wage\":{\"DisplayValue\":\"20m R$ p/m\",\"SortValue\":700}},\"pending\":[\"ContextContractWeeklyWage\"]}]}";
+            }
             else if (path.Contains("list=Club.MainTeam.Division.TeamList[1].Players", StringComparison.Ordinal))
             {
-                body = "{\"count\":1,\"items\":[{\"values\":{\"UniqueId\":7,\"Name\":\"Lateral\",\"PositionCombined\":4,\"Minutes\":{\"PropertyValue\":1800,\"Count\":20}}}]}";
+                body = "{\"count\":1,\"items\":[{\"values\":{\"UniqueId\":7,\"Name\":\"Lateral\",\"PositionCombined\":4,\"Minutes\":{\"PropertyValue\":1800,\"Count\":20}," +
+                       "\"ContextContractWeeklyWage\":{\"DisplayValue\":\"18m R$ p/m\",\"PropertyValue\":672}," +
+                       "\"FullContract.Wage\":{\"DisplayValue\":\"20m R$ p/m\",\"SortValue\":700},\"FullContract.EndDate\":\"2028-12-31\",\"FullContract.HasEndDate\":true}}]}";
             }
             else if (path.Contains("list=Club.MainTeam.Division.TeamList", StringComparison.Ordinal))
             {

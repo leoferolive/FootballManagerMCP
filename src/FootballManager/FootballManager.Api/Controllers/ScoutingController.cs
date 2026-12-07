@@ -70,7 +70,7 @@ public class ScoutingController(
         CancellationToken cancellationToken = default)
     {
         var result = await scoutingService.GetPlayersAsync(
-            source, focusId, pool, includeAttributes, includeHidden, includeReport, limit, statGroups, minMinutes, sortBy, scanLimit, cancellationToken);
+            source, focusId, pool, includeAttributes, includeHidden, includeReport, limit, statGroups, minMinutes, sortBy, scanLimit, cancellationToken: cancellationToken);
 
         return result.ToGetResult<ScoutedPlayerList, ScoutedPlayerListResponse>(l => l.Adapt<ScoutedPlayerListResponse>());
     }

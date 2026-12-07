@@ -20,6 +20,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<PeerPoolCache>();
         services.AddScoped<IPercentilesService, PercentilesService>();
         services.AddScoped<ICostBenefitService, CostBenefitService>();
+        services.AddScoped<IReplacementsService, ReplacementsService>();
         services.AddScoped<IScoutingService, ScoutingService>();
         services.AddScoped<IScoutingEditingService, ScoutingEditingService>();
         services.AddScoped<IPlayerSearchService, PlayerSearchService>();

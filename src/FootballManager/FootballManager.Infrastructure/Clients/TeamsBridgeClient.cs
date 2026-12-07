@@ -232,15 +232,25 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             var squad = await bridge.GetListAsync<BridgePlayerDto>(
                 OnTeam(team)
                     .List($"{team.Path}.{TeamConstants.Players}")
-                    .Props(SquadPathsFor(groups)),
+                    .Props(SquadPathsFor(groups).Concat(ContractConstants.CostProperties).Distinct()),
                 cancellationToken,
                 gapsExpected: true);
 
             // One empty row (the game busy processing) spoils a peer pool: the club is read as failed, not as short.
             var identity = await ListIdentity.RequireAsync(bridge, squad.Items, $"players of {team.Name}", tolerateSome: false, cancellationToken);
 
+            // The contract (the wage this player's club pays, the whole contract's wage, the end, the value) comes with each
+            // player, for the cost of a candidate. A path the game left pending or rejected stays null: unknown, not zero.
             return identity.Kept
-                .Select(player => player.Values.BuildAdapter().AddParameters(MappingConfig.StatGroupsParameter, groups).AdaptToType<Player>())
+                .Select(row =>
+                {
+                    var player = row.Values.BuildAdapter().AddParameters(MappingConfig.StatGroupsParameter, groups).AdaptToType<Player>();
+                    var unanswered = (row.Pending ?? []).Concat((IEnumerable<string>?)row.Errors?.Keys ?? []).ToList();
+                    player.Contract = row.Values.Adapt<PlayerContract>();
+                    player.ContractIncomplete = unanswered.Intersect(ContractConstants.CostProperties).Any();
+                    player.ClubWageUnanswered = unanswered.Contains(ContractConstants.Wage);
+                    return player;
+                })
                 .ToList();
         }
         finally

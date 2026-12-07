@@ -130,6 +130,61 @@ public class PercentilesServiceTests
         return player.Metrics.Single(m => m.Key == key);
     }
 
+    // The peer list the replacement audit picks from (#116): the group's players of the competition with each value, percentile and contract.
+    [Fact]
+    public async Task The_peer_metrics_list_the_groups_players_with_values_percentiles_and_contracts_and_rank_the_reference_among_them()
+    {
+        Centre_backs();
+        _squads[1][0].Contract = new PlayerContract { Wage = new FootballManager.Domain.Common.MoneyValue { Amount = 500, Display = "5m" }, EndDate = "2028-06-30" };
+        _squads[1][0].ClubWageUnanswered = true;
+        var reference = _squads[2][5];
+
+        var result = await _service.GetPeerMetricsAsync(
+            new PeerMetricsQuery(PositionGroup.CB, "Liga", 900, ["tacklesCompletedPer90", "possessionLostPer90"], reference));
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Errors.Select(e => e.Message)));
+        var peers = result.Value;
+        Assert.Equal(["tacklesCompletedPer90", "possessionLostPer90"], peers.Metrics.Select(m => m.Key));
+        Assert.Equal([false, true], peers.Metrics.Select(m => m.LowerIsBetter));
+        Assert.Equal(11, peers.Players.Count);
+        Assert.DoesNotContain(peers.Players, p => p.PlayerId == reference.Id);
+
+        // The best tackler of twelve and the one who loses the ball least (a lower number is better): 11.5 of 12 each.
+        Assert.Equal([12, 1], peers.Reference!.Values);
+        Assert.Equal(11.5 / 12 * 100, peers.Reference.Percentiles[0]!.Value, 6);
+        Assert.Equal(11.5 / 12 * 100, peers.Reference.PerformanceScore!.Value, 6);
+
+        var first = peers.Players.Single(p => p.PlayerId == 1);
+        Assert.Equal([1, 12], first.Values);
+        Assert.Equal(500, first.Contract!.Wage!.Amount);
+        Assert.True(first.ClubWageUnanswered);
+        Assert.Equal("Alfa", first.Team);
+        Assert.Equal(1500, first.Minutes);
+    }
+
+    [Fact]
+    public async Task The_peer_metrics_rank_a_reference_from_another_league_among_the_competitions_peers_and_apply_the_minutes()
+    {
+        Centre_backs();
+        _squads[1][0] = Peer(1, PitchPosition.DC, 300, true, ("TacklesCompletedPer90", 1), ("PossessionLostPer90", 12));
+        var abroad = Peer(99, PitchPosition.DC, 1500, true, ("TacklesCompletedPer90", 6.5), ("PossessionLostPer90", 6.5));
+
+        var result = await _service.GetPeerMetricsAsync(
+            new PeerMetricsQuery(PositionGroup.CB, "Liga", 900, ["tacklesCompletedPer90", "possessionLostPer90"], abroad));
+
+        var peers = result.Value;
+        Assert.Equal(11, peers.Players.Count);
+        Assert.DoesNotContain(peers.Players, p => p.PlayerId == 1);
+        Assert.Equal(99, peers.Reference!.PlayerId);
+        Assert.Equal([6.5, 6.5], peers.Reference.Values);
+        Assert.NotNull(peers.Reference.PerformanceScore);
+
+        var unknown = await _service.GetPeerMetricsAsync(new PeerMetricsQuery(PositionGroup.CB, "Nowhere"));
+        Assert.True(unknown.HasError<ValidationError>());
+        var bad = await _service.GetPeerMetricsAsync(new PeerMetricsQuery(PositionGroup.CB, "Liga", Metrics: ["nope"]));
+        Assert.True(bad.HasError<ValidationError>());
+    }
+
     [Fact]
     public async Task The_internal_call_ranks_more_than_the_limit_from_one_read_of_the_clubs_and_the_tool_call_keeps_its_limit()
     {
