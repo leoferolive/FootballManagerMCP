@@ -97,6 +97,13 @@ public class TransferStatusEditingTests
     }
 
     [Fact]
+    public async Task An_undefined_listing_value_is_rejected_not_read_as_a_fallback()
+    {
+        Assert.True((await _service.SetAsync([1], (TransferListing)99, null, null, apply: false)).IsFailed);
+        Assert.True((await _service.SetAsync([1], null, (LoanListing)99, null, apply: false)).IsFailed);
+    }
+
+    [Fact]
     public async Task Applying_needs_the_count_the_user_agreed_to()
     {
         Assert.True((await _service.SetAsync([1], TransferListing.Listed, null, null, apply: true)).IsFailed);

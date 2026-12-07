@@ -144,6 +144,16 @@ public class TransferStatusEditingService(IScoutingEditorGameClient editor, ILog
             errors.Add(new ValidationError("transferStatus", ["Say what to set: transferStatus, loanStatus, or both."]));
         }
 
+        if (transfer is { } t && !Enum.IsDefined(t))
+        {
+            errors.Add(new ValidationError("transferStatus", [$"Unknown value {(int)t}; use a listed one."]));
+        }
+
+        if (loan is { } l && !Enum.IsDefined(l))
+        {
+            errors.Add(new ValidationError("loanStatus", [$"Unknown value {(int)l}; use a listed one."]));
+        }
+
         if (apply && expectedPlayers is null)
         {
             errors.Add(new ValidationError("expectedPlayers",
