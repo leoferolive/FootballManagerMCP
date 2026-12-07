@@ -24,8 +24,22 @@ internal static class InboxConstants
     public const string IsPriority = "NewsItemIsPriority";
     public const string CanReply = "CanRespond";
     public const string HasReplied = "NewsHasResponded";
+    // The kind of card the message opens (NewsItemAction) and the text of the answer already given.
+    public const string ActionType = "NewsActionData.NewsItemAction";
+    public const string LatestResponse = "LatestResponseString";
     public const string IsForwarded = "IsForwarded";
     public const string Source = "NewsMediaSource.Name";
+
+    // The answers of the message open on the Messages screen: the plugin reads the open card (/message-card) and sends the
+    // answer (/reply-message), since the card's answers live in the screen's own bindings, not in the message's data. The
+    // event is sent by the plugin by name; the game's number for it is only checked here.
+    public const string CardEndpoint = "/message-card";
+    public const string ReplyEndpoint = "/reply-message";
+    public const string ReplyEvent = "EventFmxNewsResponseAction";
+
+    public const string PluginPredatesMessageCard =
+        "The MCPFM plugin in the game predates answering messages (it has no /message-card): update/rebuild the plugin, "
+        + "close and reopen the game. Nothing was sent.";
 
     // A forwarded message attaches the article; any other attaches itself.
     public const string Article = "AttachmentsNewsItem.NewsBodyString";
@@ -33,6 +47,6 @@ internal static class InboxConstants
     public static readonly string[] MessageProperties =
     [
         GameConstants.UniqueId, Date, Time, Sender, Title, Subtitle, Body, IsRead, IsImportant, IsPriority, CanReply,
-        HasReplied, IsForwarded, Source
+        HasReplied, ActionType, LatestResponse, IsForwarded, Source
     ];
 }

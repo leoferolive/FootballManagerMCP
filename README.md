@@ -108,7 +108,8 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Treino | `get_training` | As sessões desta semana e da próxima, e a posição de treino, função, foco adicional, intensidade e avaliação de cada jogador |
 | | `set_training` | Altera a posição e a função com bola de treino (`position` com o código FM, ex. `DR`, e `role` com a chave; `match` volta ao que o jogador faz nas partidas), o foco adicional, a função sem bola de treino (ids de `outOfPossessionRoleOptions` do `get_training`, 50 = nenhuma) e a intensidade dos jogadores (ou os coloca em descanso), e as sessões do cronograma |
 | Banco de dados | `search_database` | A caixa de busca do jogo: qualquer jogador, membro da comissão técnica, clube, competição ou país do mundo |
-| Caixa de entrada | `get_inbox` | As suas mensagens, das mais novas para as mais antigas, com as matérias de imprensa encaminhadas se pedir |
+| Caixa de entrada | `get_inbox` | As suas mensagens, das mais novas para as mais antigas, com as matérias de imprensa encaminhadas se pedir. Cada mensagem traz `canReply`/`hasReplied`, `latestResponse` (o texto da resposta já dada, nas palavras do jogo) e `actionType` (o tipo de cartão do jogo, um número: o mesmo valor vem com tipos diferentes de mensagem). Com `includeReplies`, a mensagem que está **aberta** na tela Mensagens do jogo traz `isOpen` e `replyOptions` (índice, rótulo, `isDisabled`, `isRecommended`, `isSupported`): o jogo só monta as respostas de uma mensagem para o cartão aberto, então as das outras não existem; sem mensagem aberta vem um aviso pedindo para abri-la. Só lê |
+| | `reply_to_message` | Responde a mensagem aberta no jogo com uma das respostas do cartão (por índice ou rótulo exato), como o seu clique: simulação por padrão, `apply` com o `planToken`. A mensagem tem de ser a aberta (senão nada é enviado e a resposta diz qual está aberta) e só botões de resposta simples são enviados: uma resposta que abre diálogo ou painel (proposta de contrato, conversa) é listada como não suportada, para você responder no jogo. Depois de aplicar, a mensagem é relida (`hasReplied`, `latestResponse`); se o jogo não a mostra respondida, o passo fica `Unknown`. O `planToken` cobre a mensagem, o rótulo e os números da resposta e o cartão aberto: se o cartão mudou (por exemplo, respostas reordenadas, de modo que o índice passou a ser outra resposta), o apply é recusado com 409. A simulação traz `wirePlan`, o evento que o plugin enviaria, para conferir com o do jogo. Só envia botões que o jogo marca como resposta simples (lista de permissão). Exige o plugin recompilado (com um antigo, recusa pedindo para atualizá-lo) |
 | Finanças | `get_finances` | Só leitura: orçamentos de transferências (inicial, comprado e **restante**, este lido do orçamento atual do clube e conferido ao vivo só uma vez, valor 0: confirme na tela Clube > Finanças antes de dizer que uma contratação é inviável) e salarial (total, restante, comprado), gasto e comprometido em salários e saldo do clube. Cada valor traz `amount` (número cru do jogo) e, quando o jogo tem, `display` (o texto dele, na sua moeda e período). **A unidade do `amount` não está confirmada** (hipótese: libras, salários por semana): veja `rawUnit`. O que o jogo não responde é omitido, com aviso; com `canViewBudgets` falso os orçamentos vêm `{}` |
 | Transferências | `get_transfer_status` | Só leitura: o acompanhamento das negociações. `incomingOffers` (propostas formais de outros clubes por jogadores do elenco, com clube `{id, name}`, tipo, valor e data), `interests` (clubes só interessados, sem proposta), `listed` (jogadores na lista de transferências e/ou de empréstimos), `expiringContracts` (contratos que acabam em até `expiringWithinMonths` meses, 6 por padrão, com `canBeOfferedContract`) e `outgoingOffers` (as propostas que **você** fez, com estágio da negociação). Valores em `{amount, display}`: quote `display`; o `amount` (quando o jogo manda número) segue a unidade presumida em libras, **sem conferência** nos valores de transferência. Textos no idioma do jogo |
 
@@ -470,7 +471,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
   jogo.
 - **Toda alteração é primeiro uma simulação.** As ferramentas que alteram algo (`set_tactic`, `run_player_search`,
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
-  `create_shortlist`, `offer_trials`, `end_trials`, `set_training`) apenas verificam e descrevem a alteração, a menos
+  `create_shortlist`, `offer_trials`, `end_trials`, `set_training`, `reply_to_message`) apenas verificam e descrevem a alteração, a menos
   que sejam chamadas com `apply: true`. As descrições delas instruem a IA a pedir a sua confirmação antes de aplicar.
 - **Aplicar exige o `planToken` da simulação mostrada.** Toda simulação (`apply` ausente) de uma ferramenta de escrita
   devolve um `planToken` (e `planTokenExpiresAt`) quando há algo a aplicar, e `apply: true` só vale com esse token e os
@@ -517,6 +518,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
 | `set_transfer_status` | não | sim | sim | Muda a situação de transferência/empréstimo (repetir leva ao mesmo estado; listar convida propostas, e o jogo pode gerar notícias e efeitos de moral). Para desfazer, use `NotSet` |
   | `shortlist_player` | não | sim | sim | Também retira jogadores da lista (`remove`) |
   | `scout_player`, `scout_team` | não | sim | não | Gastam orçamento de observação, sem volta; repetir gasta de novo |
+  | `reply_to_message` | não | sim | não | A resposta pode ter consequências que o jogo não desfaz (promessas, falas à imprensa); responder de novo muda ou repete o efeito |
   | `create_recruitment_focus`, `create_shortlist`, `offer_trials` | não | não | não | Acrescentam ao save (o `offer_trials` pode colocar o jogador no elenco na hora). Repetir falha por nome repetido ou pula quem já recebeu oferta. Ficam como não idempotentes por cautela |
 
 - **A observação mostra o custo antes.** A observação não tem preço antecipado: ela custa viagens e despesas conforme o
@@ -1109,7 +1111,7 @@ Mude a porta do plugin no `mcpfm.bridge.cfg` e o `InfrastructureSettings__GameBr
   estatística apenas da temporada atual, e só para as ligas que o jogo simula por completo.
 - **Só times principais, pelo que foi testado.** Depois de ler outro time, o `get_team` volta para o time principal do
   seu clube. Se você treina um time B, um time de base ou uma seleção, confira o seu time depois de usá-lo.
-- **Ainda não coberto:** responder mensagens, fazer propostas de transferência ou de
+- **Ainda não coberto:** responder mensagens que abrem diálogo ou painel (as de botão simples, sim), fazer propostas de transferência ou de
   contrato, avançar o jogo e os dias de jogo.
 - **Os testes param no plugin.** Tudo o que conversa com o próprio jogo é verificado à mão, dentro do jogo.
 

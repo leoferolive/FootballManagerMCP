@@ -167,7 +167,7 @@ internal static class NativeEventSender
     }
 
     // By name as /events shows it (EventFmxChangeFormation) or by number.
-    private static uint ParseEvent(string text)
+    internal static uint ParseEvent(string text)
     {
         if (uint.TryParse(text, out var id))
         {

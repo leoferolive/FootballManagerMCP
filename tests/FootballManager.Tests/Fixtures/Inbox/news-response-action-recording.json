@@ -1,0 +1,102 @@
+{
+  "note": "Recorded on the test save while the user answered message 1936827 (a single 'Adicionar jogadores a Lista de Sem Interesse' button). The native event is what the game sends; its Target is the card's SpeakTo record (ids change per opened card).",
+  "events": [
+    {
+      "type": "ui",
+      "key": "FM.UI.SpeakToActionEvent",
+      "utc": "14:37:36.684",
+      "fields": {
+        "NPC": {
+          "$ref": "Person",
+          "index": 346414,
+          "ids": {
+            "UIRecordID": 28,
+            "#1198877028": 2579744,
+            "DatabaseReferenceField": 17123630
+          }
+        },
+        "SpeakTo": {
+          "$ref": "SpeakTo",
+          "ids": {
+            "UIRecordID": 102,
+            "#1198877028": 2579744,
+            "#1398040932": 2,
+            "ID": 1731802697,
+            "ParentUiHandlerUniqueId": 3592
+          }
+        },
+        "Event": 27,
+        "RejectConfirmationEvent": 0,
+        "ResponseValue": 1,
+        "ResponseId": 3,
+        "ActionId": 0,
+        "ActionData": {
+          "$type": "DynamicReference"
+        },
+        "ActionProps": {
+          "$type": "DynamicReference"
+        },
+        "ConfirmationStrings": {
+          "$type": "DynamicReference"
+        },
+        "OkStrings": {
+          "$type": "DynamicReference"
+        },
+        "PanelAttached": {
+          "$type": "PanelID"
+        },
+        "ResponseActionDataReferences": {
+          "$type": "List`1"
+        },
+        "DynamicCardId": -1,
+        "ResponseActionId": -1,
+        "IsExitButton": false,
+        "IsContinueMatchFlowButton": false,
+        "LaunchedFromQuickAction": false,
+        "LaunchedFromDropdown": false,
+        "RequiresConfirmation": false,
+        "IsInductionSpeakTo": false
+      }
+    },
+    {
+      "type": "native",
+      "key": "EventFmxNewsResponseAction",
+      "utc": "14:37:36.689",
+      "fields": {
+        "event": "EventFmxNewsResponseAction",
+        "eventId": 27,
+        "via": "GameInteropSubsystem.SendEvent",
+        "Target": {
+          "$ref": "SpeakTo",
+          "ids": {
+            "UIRecordID": 102,
+            "#1198877028": 2579744,
+            "#1398040932": 2,
+            "ID": 1731802697,
+            "ParentUiHandlerUniqueId": 3592
+          }
+        },
+        "Data": {
+          "type": "SI.Core.ReferenceTypedValue",
+          "value": {
+            "NPC": {
+              "$ref": "Person",
+              "index": 346414,
+              "ids": {
+                "UIRecordID": 28,
+                "#1198877028": 2579744,
+                "DatabaseReferenceField": 17123630
+              }
+            },
+            "ActionResponseId": 3,
+            "ActionResponseValue": 1,
+            "ActionID": 0,
+            "ActionProps": {},
+            "ActionData": {}
+          },
+          "shape": "Ref<Record>{NPC: Ref<PersonReference>, ActionResponseId: Num(SignedWhole), ActionResponseValue: Num(SignedWhole), ActionID: Num(UnsignedWhole), ActionProps: Ref<DynamicReference>{}, ActionData: Ref<DynamicReference>{}}"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "_note": "What /message-card answers for an open message with a plain answer and one that opens a dialog. COMPOSED from the shapes seen live on the test save (the card's SpeakTo.Actions row with its ActionTitle/IsSimpleButton/IsPopupButton/IsHeader/IsExitButton/Hint/IsOpenPanelAction/MenuIconID/Ticked/Recommended/IsDisabled fields, and the EventFmxNewsResponseAction recorded in news-response-action-recording.json: ActionResponseId 3, ActionResponseValue 1, ActionID 0). The response id/value field names inside a row were NOT readable before the plugin's untruncated read: confirm them with the live checklist.",
+  "open": true,
+  "newsItemId": 1936827,
+  "newsItem": {
+    "$ref": "NewsItem",
+    "ids": {
+      "UIRecordID": 70,
+      "UniqueId": 1936827
+    }
+  },
+  "speakTo": {
+    "$ref": "SpeakTo",
+    "ids": {
+      "UIRecordID": 102,
+      "ID": 1731802697,
+      "ParentUiHandlerUniqueId": 3592
+    }
+  },
+  "npc": {
+    "$ref": "Person",
+    "index": 346414
+  },
+  "actions": {
+    "IsValid": true,
+    "ActionsForDropdown": [
+      {
+        "RowData": {
+          "ActionTitle": "Adicionar jogadores \u00e0 Lista de Sem Interesse",
+          "ActionSubTitle": "",
+          "ActionDescription": "",
+          "AdviceString": "",
+          "IsSimpleButton": true,
+          "IsPopupButton": false,
+          "IsHeader": false,
+          "IsExitButton": false,
+          "Hint": "",
+          "IsOpenPanelAction": false,
+          "MenuIconID": -1,
+          "Ticked": false,
+          "Recommended": true,
+          "IsDisabled": false,
+          "ActionResponseId": 3,
+          "ActionResponseValue": 1,
+          "ActionID": 0,
+          "ActionProps": {},
+          "ActionData": {}
+        }
+      },
+      {
+        "RowData": {
+          "ActionTitle": "Ver o relat\u00f3rio completo",
+          "ActionSubTitle": "",
+          "ActionDescription": "",
+          "AdviceString": "",
+          "IsSimpleButton": true,
+          "IsPopupButton": true,
+          "IsHeader": false,
+          "IsExitButton": false,
+          "Hint": "",
+          "IsOpenPanelAction": false,
+          "MenuIconID": -1,
+          "Ticked": false,
+          "Recommended": false,
+          "IsDisabled": false,
+          "ActionResponseId": 3,
+          "ActionResponseValue": 2,
+          "ActionID": 0,
+          "ActionProps": {},
+          "ActionData": {}
+        }
+      }
+    ],
+    "ActionsForButtonsList": [
+      {
+        "ActionTitle": "Adicionar jogadores \u00e0 Lista de Sem Interesse",
+        "ActionSubTitle": "",
+        "ActionDescription": "",
+        "AdviceString": "",
+        "IsSimpleButton": true,
+        "IsPopupButton": false,
+        "IsHeader": false,
+        "IsExitButton": false,
+        "Hint": "",
+        "IsOpenPanelAction": false,
+        "MenuIconID": -1,
+        "Ticked": false,
+        "Recommended": true,
+        "IsDisabled": false,
+        "ActionResponseId": 3,
+        "ActionResponseValue": 1,
+        "ActionID": 0,
+        "ActionProps": {},
+        "ActionData": {}
+      }
+    ],
+    "HasRequiredAction": false,
+    "RecommendedActionIndex": 0,
+    "NpcCount": 1
+  },
+  "actionsTruncated": false
+}

@@ -221,7 +221,19 @@ public class MappingConfig
             .Map(dest => dest.IsPriority, src => src.IsPriority ? true : (bool?)null)
             .Map(dest => dest.CanReply, src => src.CanReply ? true : (bool?)null)
             .Map(dest => dest.HasReplied, src => src.HasReplied ? true : (bool?)null)
-            .Map(dest => dest.IsForwarded, src => src.IsForwarded ? true : (bool?)null);
+            .Map(dest => dest.IsForwarded, src => src.IsForwarded ? true : (bool?)null)
+            .Map(dest => dest.IsOpen, src => src.IsOpen ? true : (bool?)null);
+
+        config.NewConfig<MessageReplyOption, ReplyOptionResponse>()
+            .Map(dest => dest.IsDisabled, src => src.IsDisabled ? true : (bool?)null)
+            .Map(dest => dest.IsRecommended, src => src.IsRecommended ? true : (bool?)null);
+
+        config.NewConfig<MessageReplyChange, MessageReplyResponse>()
+            .Map(dest => dest.Title, src => string.IsNullOrEmpty(src.Title) ? null : src.Title)
+            .Map(dest => dest.HasReplied, src => src.Applied ? src.HasReplied : (bool?)null)
+            .Map(dest => dest.LatestResponse, src => src.Applied && !string.IsNullOrEmpty(src.LatestResponse) ? src.LatestResponse : null)
+            .Map(dest => dest.WirePlan, src => src.Applied ? null : src.WirePlan)
+            .Map(dest => dest.Notes, src => src.Notes.Count > 0 ? src.Notes : null);
     }
 
     // Flags and empty lists that only repeat the usual case are left out, keeping long player lists short.

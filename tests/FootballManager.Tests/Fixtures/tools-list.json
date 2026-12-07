@@ -155,6 +155,7 @@
     },
     "properties": {
       "includeArticles": "boolean",
+      "includeReplies": "boolean",
       "limit": "integer|null",
       "skip": "integer",
       "unreadOnly": "boolean"
@@ -425,6 +426,27 @@
     },
     "required": [
       "focusId"
+    ],
+    "hasOutputSchema": false
+  },
+  {
+    "name": "reply_to_message",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Reply to a message"
+    },
+    "properties": {
+      "apply": "boolean",
+      "messageId": "integer",
+      "option": "string",
+      "planToken": "string|null"
+    },
+    "required": [
+      "messageId",
+      "option"
     ],
     "hasOutputSchema": false
   },
