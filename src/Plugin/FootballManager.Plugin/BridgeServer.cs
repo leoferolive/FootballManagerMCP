@@ -304,7 +304,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         var timeout = AnswerTimeout(query);
 
         await using var latch = await AcquireIfSendingAsync(query, send, timeout);
-        return await MessageCard.ReplyAsync(newsItemId, responseId, responseValue, actionId, send, latch);
+        return await MessageCard.ReplyAsync(newsItemId, responseId, responseValue, actionId, NullIfEmpty(query["cardId"]), send, latch);
     }
 
     private static async Task<string> MoveAsync(NameValueCollection query)

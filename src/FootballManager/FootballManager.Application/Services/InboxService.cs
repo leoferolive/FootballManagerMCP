@@ -176,6 +176,8 @@ public class InboxService(IInboxGameClient gameClient, ILogger<InboxService>? lo
                      (message.HasReplied ? ": it was answered already" : "") + ". Nothing was sent."]));
             }
 
+            chosen.CardId = card.CardId;
+
             var change = new MessageReplyChange
             {
                 Applied = apply,

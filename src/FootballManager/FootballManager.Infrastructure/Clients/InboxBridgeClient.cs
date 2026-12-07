@@ -113,6 +113,11 @@ internal sealed class InboxBridgeClient(GameBridge bridge, GameIds gameIds) : II
             ("actionId", option.ActionId.ToString(CultureInfo.InvariantCulture))
         ];
 
+        if (option.CardId.Length > 0)
+        {
+            parameters.Add(("cardId", option.CardId));
+        }
+
         if (dryRun)
         {
             parameters.Add(("dryRun", "true"));

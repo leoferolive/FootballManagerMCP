@@ -73,7 +73,7 @@ internal static class MessageCard
     // Sends the answer the action holds, to the open card of the message named. Main thread work inside; the caller
     // holds the write guard's latch, verified right before the event goes. A dry run builds the same event and says
     // what it would send.
-    public static Task<string> ReplyAsync(int newsItemId, int responseId, int responseValue, uint actionId, bool send, WriteLatch latch)
+    public static Task<string> ReplyAsync(int newsItemId, int responseId, int responseValue, uint actionId, string? cardId, bool send, WriteLatch latch)
     {
         return MainThreadDispatcher.RunAsync(() =>
         {
@@ -96,6 +96,11 @@ internal static class MessageCard
             {
                 throw new ArgumentException(
                     $"The message open in the game is {open}, not {newsItemId}: nothing was sent. Open message {newsItemId} in the game first.");
+            }
+
+            if (!SameCard(card, cardId))
+            {
+                throw new ArgumentException("The card open in the game is not the one the answer was read from: it was closed and opened again. Nothing was sent.");
             }
 
             var actions = card.Actions is null ? (JsonElement?)null : JsonDocument.Parse(Data.Json.Compact(TypedValueReader.Read(GameBindings.ValueOf(card.Actions)))).RootElement;
@@ -150,6 +155,41 @@ internal static class MessageCard
         });
     }
 
+    // Whether the open card's SpeakTo ids are exactly those the caller read (a JSON object of name to number).
+    private static bool SameCard(Card card, string? cardId)
+    {
+        if (string.IsNullOrWhiteSpace(cardId) || TypedValueReader.AsReference(GameBindings.ValueOf(card.SpeakTo)) is not { } reference)
+        {
+            return false;
+        }
+
+        if (TypedValueReader.ReadReference(reference).GetValueOrDefault("ids") is not Dictionary<string, int> now)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var expected = JsonDocument.Parse(cardId);
+
+            if (expected.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            var read = expected.RootElement.EnumerateObject().ToList();
+
+            return read.Count == now.Count
+                   && read.All(property => property.Value.ValueKind == JsonValueKind.Number
+                                           && property.Value.TryGetInt32(out var value)
+                                           && now.TryGetValue(property.Name, out var current) && current == value);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
     // Whether any answer row of the card carries exactly these numbers (the rows' names as the game gives them; a
     // missing action id is 0, as the game sends it).
     private static bool Holds(JsonElement actions, int responseId, int responseValue, uint actionId)
@@ -165,7 +205,8 @@ internal static class MessageCard
             {
                 var row = Property(item, "RowData") is { ValueKind: JsonValueKind.Object } wrapped ? wrapped : item;
 
-                if (Whole(row, "ActionResponseId", "ResponseId") == responseId
+                if (IsPlainAnswer(row)
+                    && Whole(row, "ActionResponseId", "ResponseId") == responseId
                     && Whole(row, "ActionResponseValue", "ResponseValue") == responseValue
                     && (Whole(row, "ActionID", "ActionId") ?? 0) == actionId)
                 {
@@ -175,6 +216,29 @@ internal static class MessageCard
         }
 
         return false;
+    }
+
+    // The row still meets what the tool needs to send it (as MessageCardReader requires when it lists it): enabled, a
+    // plain answer button, nothing to confirm, no data or props to carry, nothing else to start or open.
+    private static bool IsPlainAnswer(JsonElement row)
+    {
+        static bool Flag(JsonElement row, string name) => Property(row, name) is { ValueKind: JsonValueKind.True };
+
+        static bool Content(JsonElement row, string name) => Property(row, name) switch
+        {
+            { ValueKind: JsonValueKind.Object } value => value.EnumerateObject().Any(),
+            { ValueKind: JsonValueKind.Array } value => value.GetArrayLength() > 0,
+            _ => false
+        };
+
+        return !Flag(row, "IsDisabled")
+               && Flag(row, "IsSimpleButton")
+               && !Flag(row, "IsPopupButton") && !Flag(row, "IsOpenPanelAction") && !Flag(row, "IsHeader")
+               && !Flag(row, "IsExitButton") && !Flag(row, "IsContinueMatchFlowButton")
+               && !Flag(row, "RequiresConfirmation") && !Content(row, "ConfirmationStrings") && !Content(row, "OkStrings")
+               && !Content(row, "ActionData") && !Content(row, "ActionProps")
+               && (Whole(row, "ResponseActionId") ?? -1) == -1
+               && (Whole(row, "DynamicCardId") ?? -1) == -1;
     }
 
     private static JsonElement? Property(JsonElement element, string name)

@@ -31,4 +31,7 @@ public class MessageReplyOption
 
     public int ResponseValue { get; set; }
     public uint ActionId { get; set; }
+
+    /// <summary>The ids of the card the answer was read from; the plugin checks the card open when it sends is that one.</summary>
+    public string CardId { get; set; } = string.Empty;
 }
