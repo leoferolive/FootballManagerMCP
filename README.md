@@ -89,7 +89,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Partidas | `get_matches` | A sua temporada até agora, jogo a jogo, com a formação usada; filtros `last`, `competition`, `from`, `to`, `includeUpcoming` |
 | | `get_match` | Uma partida em detalhe: os números dos dois times, gols, cartões vermelhos, disputas de pênaltis, substituições, a posição, função e estatísticas de cada jogador, e a análise pós-jogo do jogo |
 | Adversários | `get_team` | Um relatório de observação de qualquer time: campanha, estilo em casa e fora, formações e titulares habituais, elenco |
-| Comparação | `get_player_percentiles` | Percentis de jogadores (1 a 10) contra os pares da mesma posição nos clubes de uma competição, com mediana, `n` e métricas compostas |
+| Comparação | `get_player_percentiles` | Percentis de jogadores (1 a 10) contra os pares da mesma posição nos clubes de uma competição (ou da própria liga do jogador), com mediana, `n` e métricas compostas |
 | | `get_player_history` | Só leitura: as temporadas passadas de 1 a 10 jogadores (padrão 3, máx. 10; por temporada e clube, mais novas primeiro): ano, clube, divisão, texto da transferência e a linha da liga (jogos, gols, assistências, nota média, % de passes, desarmes e dribles por 90, craque do jogo, cartões, jogos sem sofrer gol), com os totais de carreira na liga, a nota média ponderada por jogos e a tendência. `leagueOnly=false` traz também uma linha por tipo de competição. Veja a seção abaixo |
 | | `get_squad_cost_benefit` | Só leitura: o desempenho (média dos percentis) de cada jogador do **seu elenco** ao lado de salário, fim de contrato e idade, com razões de custo relativas ao elenco. Veja a seção abaixo |
 | Observação | `get_scouting` | A sua estrutura de recrutamento: olheiros, focos, orçamento |
@@ -227,6 +227,19 @@ jogador; `rough: true` abaixo de 10). Os pares são os jogadores de todos os clu
 `get_team` a lista, com todos os times que o jogo lista nela; a liga do usuário por padrão; no máximo 40 times) que **podem
 jogar** o grupo de posição (`GK`, `CB`, `FB`, `DM`, `CM`, `AM`, `W`, `ST`; lados juntos; um jogador pode ser par em vários
 grupos) e têm `minMinutes` de temporada (0 a 5000, padrão 900). Vale a liga inteira, não o top-100 do `get_competition_stats`.
+
+- **Jogadores de outras ligas.** Sem `competition`, cada jogador é ranqueado contra os pares **da própria liga**: o servidor
+  o acha (elenco do clube, lista de observação, estatísticas de competição ou um resultado de `search_database`), lê a divisão
+  do clube dele (`Club.MainTeam.Division.TeamList`, no máximo 40 times) e usa os elencos como pool, com o mesmo cache por clube
+  e por data do jogo e a mesma leitura parcial ("N de M clubes lidos"). Jogadores da liga do usuário continuam contra a liga
+  do usuário. Cada jogador traz `competition` (o pool usado) e a resposta traz `pools` (liga, `teams`, `clubsRead`,
+  `playersRead`, `fromCache` de cada um); os campos do topo (`competition`, `teams`, ...) descrevem o primeiro pool. Com
+  jogadores de ligas diferentes, um aviso diz que os percentis não são comparáveis entre ligas. Ligas sem estatísticas
+  detalhadas seguem com `unavailable`, nunca com zeros. Jogador sem clube (sem contrato) ou fora do que o jogo consegue achar
+  volta em `notFound`. Com `competition` informado nada muda (só clubes das competições do usuário). Ler uma liga estrangeira
+  inteira custa o mesmo que a do usuário (uns 20 clubes na primeira chamada da data); jogadores de ligas diferentes somam as
+  leituras. Não validado ao vivo: o caminho pelo jogador achado na busca (posicional nos resultados), o tempo de uma liga
+  estrangeira e ligas não acompanhadas.
 
 - **Cálculo.** Percentil = parcela dos valores que o jogador supera, empate valendo meio (`(abaixo + 0,5 x iguais) / n x 100`,
   com o próprio jogador entre os iguais): o melhor de 20 tem 97,5, todos iguais dão 50. Com menos de 5 valores (o do próprio

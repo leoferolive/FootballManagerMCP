@@ -13,6 +13,10 @@ internal static class TeamConstants
     public const string OwnFixtures = OwnTeam + "." + FixtureList;
     public const string CompetitionTeams = "Competition.TeamList";
 
+    // Under a person: his club's division, and its teams (the league a scouted player plays in).
+    public const string PersonDivision = "Club.MainTeam.Division";
+    public const string TeamList = "TeamList";
+
     // On a team record.
     public const string FixtureList = "FixtureList";
     public const string Players = "Players";

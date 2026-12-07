@@ -20,6 +20,12 @@ public class PercentileReport
 
     public int MinMinutes { get; set; }
 
+    /// <summary>
+    /// The peer pools used, in the order they were first needed: the competition asked for or the user's league, and, when none
+    /// was asked for, the league of each player the user's league doesn't hold (percentiles of different pools aren't comparable).
+    /// </summary>
+    public List<PercentilePool> Pools { get; set; } = [];
+
     public List<PlayerPercentiles> Players { get; set; } = [];
 
     /// <summary>Ids asked for that no squad of the competition holds.</summary>
@@ -28,11 +34,29 @@ public class PercentileReport
     public List<string> Warnings { get; set; } = [];
 }
 
+/// <summary>One pool of peers: a competition's clubs, as many as could be read.</summary>
+public class PercentilePool
+{
+    public required string Competition { get; set; }
+    public int Teams { get; set; }
+
+    /// <summary>Clubs whose squads were read (or kept from the same game date); under Teams when the game didn't answer for some.</summary>
+    public int ClubsRead { get; set; }
+
+    public int PlayersRead { get; set; }
+
+    /// <summary>Whether no club had to be read for this request (all kept from an earlier one on the same date).</summary>
+    public bool FromCache { get; set; }
+}
+
 public class PlayerPercentiles
 {
     public int PlayerId { get; set; }
     public required string Name { get; set; }
     public string? Team { get; set; }
+
+    /// <summary>The competition whose clubs' players he was ranked against (his league, when none was asked for).</summary>
+    public string? Competition { get; set; }
 
     /// <summary>The group he was compared in.</summary>
     public PositionGroup? PositionGroup { get; set; }

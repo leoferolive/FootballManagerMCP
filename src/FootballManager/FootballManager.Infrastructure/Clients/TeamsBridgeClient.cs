@@ -37,7 +37,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
     }
 
     // Where each known team is, by id, once listed: its path, from the game root when found by the search.
-    private readonly Dictionary<int, (string Path, string Name, bool OnGame)> _teams = [];
+    private readonly Dictionary<int, TeamPlace> _teams = [];
 
     public async Task<List<KnownTeam>> GetTeamsAsync(CancellationToken cancellationToken = default)
     {
@@ -130,8 +130,25 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             return null;
         }
 
-        _teams[id] = (path, name, OnGame: true);
+        _teams[id] = new TeamPlace(path, name, OnGame: true);
         return new KnownTeam(id, name, team.Values.League ?? string.Empty);
+    }
+
+    /// <summary>
+    /// Makes the teams of a division known, reached through the place of a player of one of its clubs (his club's division's
+    /// team list), so their squads can be read by id in this request. The paths are positional under that player's place:
+    /// read the squads before looking for another player, which can move the game's search.
+    /// </summary>
+    internal void Learn(PlayerPlace place, string teamListPath, IReadOnlyList<(int? Id, string? Name)> teams)
+    {
+        // A team is reached by its place in the list, so a row without an id leaves its place empty.
+        for (var i = 0; i < teams.Count; i++)
+        {
+            if (teams[i] is { Id: { } id, Name: { } name })
+            {
+                _teams[id] = new TeamPlace(TeamConstants.Item(teamListPath, i), name, place.Root == GameConstants.GameRoot, place);
+            }
+        }
     }
 
     /// <summary>
@@ -227,10 +244,10 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
     // Five reads in all, each over the whole fixture list (rows in the same order): the summaries with the lineup in
     // possession, the home side's numbers, the away side's, the lineup out of possession; and the squad.
     private async Task<TeamSeason> ReadSeasonAsync(
-        int teamId, (string Path, string Name, bool OnGame) team, IReadOnlyCollection<PlayerStatGroup> statGroups,
+        int teamId, TeamPlace team, IReadOnlyCollection<PlayerStatGroup> statGroups,
         CancellationToken cancellationToken)
     {
-        var (path, name, _) = team;
+        var (path, name) = (team.Path, team.Name);
         var fixtureList = $"{path}.{TeamConstants.FixtureList}";
 
         var keys = vocabulary.KeysAsync(cancellationToken);
@@ -299,9 +316,12 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
     }
 
     // The team as context, and the fixture list sized like the user's (its path may go through the user's fixtures).
-    private static BridgeQuery OnTeam((string Path, string Name, bool OnGame) team)
+    private static BridgeQuery OnTeam(TeamPlace team)
     {
-        return (team.OnGame ? BridgeQuery.FromGame() : BridgeQuery.FromHuman())
+        var root = team.OnGame ? BridgeQuery.FromGame() : BridgeQuery.FromHuman();
+
+        // A team reached through a player's place needs that place's own contexts (a competition's stats table, say).
+        return (team.Via is { } via ? via.On(root) : root)
             .FixtureWindow()
             .Ref(TeamConstants.TeamContext, team.Path);
     }
@@ -333,7 +353,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             if (teams.Items[i].Values is { Id: { } id, Name: { } name } && known.All(team => team.Id != id))
             {
                 known.Add(new KnownTeam(id, name, competition));
-                _teams[id] = (TeamConstants.Item(listPath, i), name, OnGame: false);
+                _teams[id] = new TeamPlace(TeamConstants.Item(listPath, i), name, OnGame: false);
             }
         }
     }
@@ -373,7 +393,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
     // One side's numbers in every fixture of the list.
     private Task<BridgeListDto<BridgeMatchSideDto>> SidesAsync(
-        (string Path, string Name, bool OnGame) team, string fixtureList, bool isHome, CancellationToken cancellationToken)
+        TeamPlace team, string fixtureList, bool isHome, CancellationToken cancellationToken)
     {
         return bridge.GetListAsync<BridgeMatchSideDto>(
             OnTeam(team).List(fixtureList).Context(MatchConstants.IsHomeTeam, isHome).Props([MatchConstants.TeamStats]),
@@ -410,3 +430,6 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         return stats is null || ((stats.Shots ?? 0) == 0 && (stats.ExpectedGoals ?? 0) == 0);
     }
 }
+
+// A known team's path from its root, and the player's place it was reached through when it was found that way.
+internal sealed record TeamPlace(string Path, string Name, bool OnGame, PlayerPlace? Via = null);

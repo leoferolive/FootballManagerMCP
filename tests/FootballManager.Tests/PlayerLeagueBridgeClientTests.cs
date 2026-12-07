@@ -1,0 +1,125 @@
+using System.Net;
+using System.Text;
+using FootballManager.Infrastructure.Clients;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+
+namespace FootballManager.Tests;
+
+// A scouted player's league: his club's division and its teams are read under the place he was found at, and those teams'
+// squads are then read through the same place (with its contexts), since they have no list of their own to be found in.
+public class PlayerLeagueBridgeClientTests
+{
+    private readonly Game _game = new();
+    private readonly Places _places = new();
+    private readonly TeamsBridgeClient _teams;
+    private readonly PlayerLeagueBridgeClient _leagues;
+
+    static PlayerLeagueBridgeClientTests()
+    {
+        FootballManager.Api.Mappings.MapsterSetup.Ensure();
+    }
+
+    public PlayerLeagueBridgeClientTests()
+    {
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(_game) { BaseAddress = new Uri("http://localhost:5121") });
+        var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
+        _teams = new TeamsBridgeClient(bridge, new GameVocabulary(bridge), new DatabaseSearchBridgeClient(bridge, new SearchedRecords()));
+        _leagues = new PlayerLeagueBridgeClient(bridge, _places, _teams);
+    }
+
+    private void Found(int id, PlayerPlace place)
+    {
+        _places.Found = new Dictionary<int, PlayerPlace> { [id] = place };
+    }
+
+    [Fact]
+    public async Task A_players_league_is_his_clubs_division_with_every_team()
+    {
+        Found(77, new PlayerPlace("game", "Search.Results[2].RowData"));
+
+        var league = await _leagues.GetLeagueOfPlayerAsync(77);
+
+        Assert.NotNull(league);
+        Assert.Equal("Liga Vizinha", league.Name);
+        Assert.Equal(500, league.Id);
+        Assert.Equal([61, 62, 63], league.Teams.Select(t => t.Id));
+        Assert.All(league.Teams, t => Assert.Equal("Liga Vizinha", t.Competition));
+        Assert.Contains(_game.Requests, r => r.Contains("base=Search.Results[2].RowData.Club.MainTeam.Division", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_teams_of_his_league_are_read_through_his_place_with_its_contexts()
+    {
+        Found(77, new PlayerPlace("game", "Search.Results[2].RowData", Contexts: [new("Type", 2L)]));
+        await _leagues.GetLeagueOfPlayerAsync(77);
+        _game.Requests.Clear();
+
+        var squad = await _teams.GetSquadAsync(62);
+
+        var request = _game.Requests[0];
+        Assert.Contains("list=Search.Results[2].RowData.Club.MainTeam.Division.TeamList[1].Players", request, StringComparison.Ordinal);
+        Assert.Contains("ref=team:Search.Results[2].RowData.Club.MainTeam.Division.TeamList[1]", request, StringComparison.Ordinal);
+        Assert.Contains("Type:2", request, StringComparison.Ordinal);
+        Assert.Equal(9, Assert.Single(squad).Id);
+    }
+
+    [Fact]
+    public async Task A_player_the_game_cant_find_has_no_league()
+    {
+        Assert.Null(await _leagues.GetLeagueOfPlayerAsync(77));
+    }
+
+    [Fact]
+    public async Task A_free_agent_with_no_club_has_no_league()
+    {
+        Found(77, new PlayerPlace("Human", "Scouting.Players[0]"));
+        _game.NoDivision = true;
+
+        Assert.Null(await _leagues.GetLeagueOfPlayerAsync(77));
+    }
+
+    private sealed class Places : IPlayerPlaces
+    {
+        public Dictionary<int, PlayerPlace> Found { get; set; } = [];
+
+        public Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Found);
+        }
+    }
+
+    private sealed class Game : HttpMessageHandler
+    {
+        public List<string> Requests { get; } = [];
+
+        public bool NoDivision { get; set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
+            Requests.Add(path);
+            string body;
+
+            if (path.Contains("TeamList[1].Players", StringComparison.Ordinal))
+            {
+                body = "{\"count\":1,\"items\":[{\"values\":{\"UniqueId\":9,\"Name\":\"Estrangeiro\",\"PositionCombined\":4,\"Minutes\":{\"PropertyValue\":1800,\"Count\":20}}}]}";
+            }
+            else if (path.Contains("Division.TeamList", StringComparison.Ordinal))
+            {
+                body = "{\"count\":3,\"items\":[" + string.Join(",", new[] { 61, 62, 63 }.Select(id => $"{{\"values\":{{\"UniqueId\":{id},\"Name\":\"T{id}\"}}}}")) + "]}";
+            }
+            else if (path.Contains("base=", StringComparison.Ordinal) && path.Contains("Division", StringComparison.Ordinal))
+            {
+                body = NoDivision ? "{\"values\":{}}" : "{\"values\":{\"UniqueId\":500,\"Name\":\"Liga Vizinha\"}}";
+            }
+            else
+            {
+                body = "{}";
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+        }
+    }
+}

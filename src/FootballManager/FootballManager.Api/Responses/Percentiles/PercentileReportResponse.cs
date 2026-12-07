@@ -4,7 +4,7 @@ namespace FootballManager.Api.Responses.Percentiles;
 
 public class PercentileReportResponse
 {
-    /// <summary>The competition whose clubs' players are the peers.</summary>
+    /// <summary>The competition whose clubs' players are the peers (of the first pool; each player's own is his competition).</summary>
     public required string Competition { get; set; }
 
     /// <summary>The game's date (yyyy-MM-dd) the peers' numbers were read on.</summary>
@@ -19,6 +19,13 @@ public class PercentileReportResponse
     public int PlayersRead { get; set; }
 
     public int MinMinutes { get; set; }
+
+    /// <summary>
+    /// Every peer pool used: the competition asked for, or the league of each player (the user's league for his own players),
+    /// with the clubs read of its teams. Percentiles of different pools aren't comparable.
+    /// </summary>
+    public List<PercentilePoolResponse> Pools { get; set; } = [];
+
     public List<PlayerPercentilesResponse> Players { get; set; } = [];
 
     /// <summary>Ids asked for that no squad of the competition holds.</summary>
@@ -27,11 +34,28 @@ public class PercentileReportResponse
     public List<string>? Warnings { get; set; }
 }
 
+public class PercentilePoolResponse
+{
+    public required string Competition { get; set; }
+    public int Teams { get; set; }
+
+    /// <summary>Clubs whose squads are among the peers; under teams when the game didn't answer for some.</summary>
+    public int ClubsRead { get; set; }
+
+    public int PlayersRead { get; set; }
+
+    /// <summary>True when no club was read again for this request.</summary>
+    public bool FromCache { get; set; }
+}
+
 public class PlayerPercentilesResponse
 {
     public int PlayerId { get; set; }
     public required string Name { get; set; }
     public string? Team { get; set; }
+
+    /// <summary>The competition whose clubs' players he was ranked against: his own league when no competition was asked for.</summary>
+    public string? Competition { get; set; }
 
     /// <summary>The group he was ranked in: the one asked for, else the default of his groups (CB before FB, DM before CM, AM before W).</summary>
     public PositionGroup? PositionGroup { get; set; }
