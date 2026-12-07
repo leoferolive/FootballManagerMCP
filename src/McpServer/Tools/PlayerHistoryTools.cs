@@ -18,13 +18,13 @@ public static class PlayerHistoryTools
                  "player-of-the-match awards, plus appearances and goals in all competitions), weightedAverageRating (the " +
                  "seasons given, each weighted by its appearances) and ratingTrend ('up', 'down' or 'steady': the newest " +
                  "season against the weighted rating of the older ones given, 0.1 either way; absent with fewer than two " +
-                 "seasons that have a rating). leagueOnly=false adds, to each entry, a line per kind of competition the game " +
+                 "seasons that have a rating or when the newest has under 5 appearances, since it may be in progress). leagueOnly=false adds, to each entry, a line per kind of competition the game " +
                  "keeps (league, cup, continental, ... and all together), in the game's language: one more read per season. " +
                  "The game has no xG, pressures or progressive passes for past seasons, only these basics, and a rating " +
                  "is the average of that season's matches, so compare it across competitions with care. The current season " +
                  "(still being played) is the first entry. The player must be reachable like the other player tools: in the " +
                  "user's squad, the scouting lists, a search the user ran or a competition's stats read " +
-                 "(else notFound); search_database finds any player in the game. A player whose career the game hides from " +
+                 "(else notFound; search_database finds any player in the game). Finding a player through the game's search box can retype a previous search_database query there (screen state only; with an older plugin the guard may refuse it and the call fails). Costs: one extra read per season-and-club entry with leagueOnly=false, plus one list read per player; 10 players by 10 seasons that way can take tens of seconds. A player whose career the game hides from " +
                  "the user has hidden=true and no seasons. Returns an error when the game isn't running.")]
     public static async Task<string> GetPlayerHistory(
         IHttpClientFactory httpFactory,

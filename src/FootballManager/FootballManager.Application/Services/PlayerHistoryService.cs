@@ -21,6 +21,7 @@ public class PlayerHistoryService(IPlayerHistoryGameClient gameClient) : IPlayer
 
     /// <summary>A rating moves "up" or "down" when the newest season is at least this far from the older ones.</summary>
     public const double TrendThreshold = 0.1;
+    public const int TrendMinAppearances = 5;
 
     public async Task<Result<PlayerHistoryReport>> GetHistoryAsync(
         IReadOnlyList<int>? players, int? seasons = null, bool leagueOnly = true, CancellationToken cancellationToken = default)
@@ -80,6 +81,12 @@ public class PlayerHistoryService(IPlayerHistoryGameClient gameClient) : IPlayer
             .ToList();
 
         if (years.Count < 2)
+        {
+            return null;
+        }
+
+        // A newest season with a handful of games (it may be in progress) says nothing about a trend.
+        if (years[0].Sum(entry => entry.League!.Appearances!.Value) < TrendMinAppearances)
         {
             return null;
         }

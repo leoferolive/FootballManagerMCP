@@ -64,7 +64,9 @@ internal sealed class PlayerHistoryBridgeClient(GameBridge bridge, IPlayerPlaces
     }
 
     // The lines of each kept entry, from the entry of the other list at the same place, once it is checked to be the same
-    // season and club.
+    // season and club. The lists are matched by position, so a list that gained or lost an entry between the two reads (or
+    // a season with a club the other list splits differently) shifts the indexes; the year-and-club check catches that and
+    // falls back to the league line with a warning, but two entries of the same year and club at swapped positions would pass it.
     private async Task AddCompetitionsAsync(
         PlayerPlace place, PlayerHistory player, List<int> indexes, List<string> warnings, CancellationToken cancellationToken)
     {
