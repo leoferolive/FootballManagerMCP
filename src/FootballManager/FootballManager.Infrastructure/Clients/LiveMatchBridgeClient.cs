@@ -114,7 +114,8 @@ internal sealed class LiveMatchBridgeClient(GameBridge bridge) : ILiveMatchGameC
     // The plugin's refusals that mean there is no Match to read (its screen isn't open), as opposed to any other failure.
     private static bool NoMatchRoot(GameUnavailableException exception) =>
         exception.Message.Contains("didn't send 'Match'", StringComparison.Ordinal)
-        || exception.Message.Contains("no value yet", StringComparison.Ordinal);
+        || exception.Message.Contains("no value yet", StringComparison.Ordinal)
+        || exception.Message.Contains("No root binding named 'Match'", StringComparison.Ordinal);
 
     // The rows to go on with, by the rule the other lists follow: while the game is busy a row can come back without its
     // name, which fails the read with a message to ask again when it is idle; a few such rows are left out with a warning.

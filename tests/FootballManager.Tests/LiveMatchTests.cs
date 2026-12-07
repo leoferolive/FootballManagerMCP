@@ -304,6 +304,20 @@ public class LiveMatchTests
         Assert.Contains("match screen isn't open", match.Message);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_plugins_own_missing_Match_root_error_is_no_match_not_an_error(bool flagAnswered)
+    {
+        var game = new LiveGame(
+            "minute-55", duringMatch: flagAnswered ? true : null, matchStatus: HttpStatusCode.BadRequest,
+            matchError: "No root binding named 'Match'. See /bindings for the available ones.");
+
+        var match = await Client(game).GetLiveMatchAsync();
+
+        Assert.False(match.InMatch);
+    }
+
     [Fact]
     public async Task Players_without_names_while_the_game_processes_fail_as_busy_and_a_healthy_read_never_asks()
     {
