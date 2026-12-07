@@ -20,7 +20,26 @@ public interface IPercentilesService
     /// against the same peers and the pool's warnings are said once). Not exposed to callers of the tool, which keeps its limit.
     /// </summary>
     Task<Result<PercentileReport>> GetPercentilesForManyAsync(PercentilesQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// For other services: every player of one competition's clubs who can play a group (with the minutes), with his value and
+    /// percentile in each stat and his contract, from the one peer pool read (kept for the game date). The reference player is
+    /// ranked among the same peers (his own numbers when his club isn't in the competition) and kept apart.
+    /// </summary>
+    Task<Result<PeerMetrics>> GetPeerMetricsAsync(PeerMetricsQuery query, CancellationToken cancellationToken = default);
 }
+
+/// <param name="Group">The position group whose players are listed.</param>
+/// <param name="Competition">The competition whose clubs are read, as get_team names it; null for the user's league.</param>
+/// <param name="MinMinutes">Players need this many season minutes; null for <see cref="PercentilesService.DefaultMinMinutes"/>.</param>
+/// <param name="Metrics">Stat keys and composites to read; null for the group's defaults.</param>
+/// <param name="Reference">A player to rank among them, read with his season numbers (<see cref="Player.StatGroups"/>); optional.</param>
+public sealed record PeerMetricsQuery(
+    PositionGroup Group,
+    string? Competition = null,
+    int? MinMinutes = null,
+    IReadOnlyList<string>? Metrics = null,
+    Player? Reference = null);
 
 /// <param name="Players">FM ids of the players to rank (1 to <see cref="PercentilesService.MaxPlayers"/>).</param>
 /// <param name="Competition">The competition whose clubs are the peers, as get_team names it; null for the user's league.</param>
@@ -133,6 +152,135 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
         {
             return Result.Fail<PercentileReport>(new GameUnavailableError(exception.Message));
         }
+    }
+
+    public async Task<Result<PeerMetrics>> GetPeerMetricsAsync(PeerMetricsQuery query, CancellationToken cancellationToken = default)
+    {
+        var checkedQuery = Check(new PercentilesQuery([1], query.Competition, query.Group.ToString(), query.MinMinutes, query.Metrics), 1);
+
+        if (checkedQuery.IsFailed)
+        {
+            return checkedQuery.ToResult<PeerMetrics>();
+        }
+
+        var (_, minMinutes, named) = checkedQuery.Value;
+
+        try
+        {
+            var competition = Find(query.Competition, await gameClient.GetCompetitionTeamsAsync(cancellationToken));
+
+            if (competition.IsFailed)
+            {
+                return competition.ToResult<PeerMetrics>();
+            }
+
+            if (TooBig(competition.Value) is { } big)
+            {
+                return big.ToResult<PeerMetrics>();
+            }
+
+            var date = await gameClient.GetGameDateAsync(cancellationToken);
+            var run = await ReadPoolAsync(competition.Value, date, cancellationToken);
+            return Result.Ok(PeerMetricsOf(query, run, minMinutes, named));
+        }
+        catch (GameUnavailableException exception)
+        {
+            return Result.Fail<PeerMetrics>(new GameUnavailableError(exception.Message));
+        }
+    }
+
+    private static PeerMetrics PeerMetricsOf(PeerMetricsQuery query, PoolRun run, int minMinutes, List<MetricSpec>? named)
+    {
+        var (pool, read) = (run.Pool, run.Read);
+        var specs = named ?? PercentileMetrics.DefaultsFor(query.Group).Select(key => PercentileMetrics.Resolve(key)!).ToList();
+        var result = new PeerMetrics
+        {
+            Competition = pool.Competition,
+            Date = pool.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            Teams = pool.Teams,
+            ClubsRead = pool.Teams - read.Failed.Count,
+            PlayersRead = pool.Players.Count,
+            FromCache = read.Read == 0 && read.Failed.Count == 0,
+            MinMinutes = minMinutes,
+            PositionGroup = query.Group
+        };
+
+        if (read.Failed.Count > 0)
+        {
+            result.Warnings.Add(
+                $"{result.ClubsRead} of {pool.Teams} clubs read; the game didn't answer for {string.Join(", ", read.Failed.Select(f => f.Club))}. " +
+                "Their players are not among the candidates: ask again to read them (the others are kept).");
+        }
+
+        PeerPlayer? reference = null;
+
+        if (query.Reference is { } own)
+        {
+            reference = pool.Players.FirstOrDefault(p => p.Id == own.Id)
+                        ?? new PeerPlayer(
+                            own.Id, own.Name, -1, string.Empty, PositionGroups.Of(own), PositionGroups.Default(own),
+                            own.StatGroups?.Usage.Minutes ?? 0, own.StatGroups, own.Age, own.Contract, own.ClubWageUnanswered);
+        }
+
+        var peers = pool.Players
+            .Where(p => p.Groups.Contains(query.Group) && p.Minutes >= minMinutes && p.Minutes > 0 && p.Id != reference?.Id)
+            .ToList();
+
+        // The ranks are among the peers and the reference together, as his own percentiles are among his peers and him.
+        var ranked = reference is null ? peers : [.. peers, reference];
+        var columns = specs
+            .Select(spec => ranked.Select(p => spec.Value(p, pool)).OfType<double>().ToList())
+            .ToList();
+
+        for (var i = 0; i < specs.Count; i++)
+        {
+            result.Metrics.Add(new PeerMetricInfo
+            {
+                Key = specs[i].Key,
+                Group = specs[i].Group,
+                LowerIsBetter = specs[i].LowerIsBetter,
+                AllEqual = columns[i].Count > 0 && columns[i].All(v => Math.Abs(v - columns[i][0]) <= 1e-9)
+            });
+        }
+
+        PeerMetricsPlayer Row(PeerPlayer p)
+        {
+            var row = new PeerMetricsPlayer
+            {
+                PlayerId = p.Id,
+                Name = p.Name,
+                Age = p.Age,
+                Team = string.IsNullOrEmpty(p.TeamName) ? null : p.TeamName,
+                TeamId = p.TeamId,
+                Minutes = p.Minutes,
+                Detailed = p.Detail?.Usage.Detailed,
+                Contract = p.Contract,
+                ClubWageUnanswered = p.ClubWageUnanswered
+            };
+
+            for (var i = 0; i < specs.Count; i++)
+            {
+                var value = specs[i].Value(p, pool);
+                row.Values.Add(value);
+                row.Percentiles.Add(value is { } v && columns[i].Count >= MinPeers
+                    ? PercentileMath.Rank(columns[i], v, specs[i].LowerIsBetter)
+                    : null);
+            }
+
+            var informative = row.Percentiles.Where((x, i) => x is not null && !result.Metrics[i].AllEqual).Select(x => x!.Value).ToList();
+            row.PerformanceScore = informative.Count > 0 ? informative.Average() : null;
+            return row;
+        }
+
+        result.Players = peers.Select(Row).ToList();
+        result.Reference = reference is null ? null : Row(reference);
+
+        if (reference is not null && reference.Minutes < minMinutes)
+        {
+            result.Warnings.Add($"The reference player has {reference.Minutes} minutes this season, under the {minMinutes} asked for: his numbers are rough.");
+        }
+
+        return result;
     }
 
     private sealed record PoolRun(CompetitionTeams Competition, PeerPool Pool, ClubsRead Read);
@@ -447,7 +595,10 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
                 PositionGroups.Of(player),
                 PositionGroups.Default(player),
                 player.StatGroups?.Usage.Minutes ?? 0,
-                player.StatGroups)).ToList(), null);
+                player.StatGroups,
+                player.Age,
+                player.Contract,
+                player.ClubWageUnanswered)).ToList(), null);
         }
         catch (GameUnavailableException exception)
         {

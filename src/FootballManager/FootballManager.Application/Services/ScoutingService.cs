@@ -36,6 +36,7 @@ public interface IScoutingService
         int? minMinutes = null,
         string? sortBy = null,
         int? scanLimit = null,
+        bool includeContract = false,
         CancellationToken cancellationToken = default);
 }
 
@@ -79,6 +80,7 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
         int? minMinutes = null,
         string? sortBy = null,
         int? scanLimit = null,
+        bool includeContract = false,
         CancellationToken cancellationToken = default)
     {
         if (source == ScoutingSource.Focus && focusId is null)
@@ -143,7 +145,7 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
         }
 
         var ranked = minMinutes is not null || sortKey is not null;
-        var stats = ranked || readGroups.Count > 0 ? new ScoutedStatsRead(readGroups) : null;
+        var stats = ranked || readGroups.Count > 0 || includeContract ? new ScoutedStatsRead(readGroups, includeContract) : null;
 
         // Hidden values are never fetched unless asked for, so they can't leak into an answer by accident.
         var attributes = new List<AttributeDefinition>();

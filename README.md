@@ -92,6 +92,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Comparação | `get_player_percentiles` | Percentis de jogadores (1 a 10) contra os pares da mesma posição nos clubes de uma competição (ou da própria liga do jogador), com mediana, `n` e métricas compostas |
 | | `get_player_history` | Só leitura: as temporadas passadas de 1 a 10 jogadores (padrão 3, máx. 10; por temporada e clube, mais novas primeiro): ano, clube, divisão, texto da transferência e a linha da liga (jogos, gols, assistências, nota média, % de passes, desarmes e dribles por 90, craque do jogo, cartões, jogos sem sofrer gol), com os totais de carreira na liga, a nota média ponderada por jogos e a tendência. `leagueOnly=false` traz também uma linha por tipo de competição. Veja a seção abaixo |
 | | `get_squad_cost_benefit` | Só leitura: o desempenho (média dos percentis) de cada jogador do **seu elenco** ao lado de salário, fim de contrato e idade, com razões de custo relativas ao elenco. Veja a seção abaixo |
+| | `find_replacements` | Só leitura: dado um jogador **seu** (o titular), lista jogadores de uma liga ou das suas listas de observação que fazem pelo menos X% (padrão 90) da produção dele por 90 minutos nas estatísticas da posição e custam menos, ordenados, com `costConfidence` (`known`, `estimated`, `unknown`). Veja a seção abaixo |
 | Observação | `get_scouting` | A sua estrutura de recrutamento: olheiros, focos, orçamento |
 | | `get_scouted_players` | Jogadores de uma lista de observação (recomendações, lista de observação/shortlist, um foco, a busca de jogadores) |
 | | `run_player_search` | Faz a busca de jogadores do jogo com filtros (idade, posições, nota, filtros rápidos, interesse) |
@@ -314,8 +315,39 @@ os de `get_player_percentiles` (a primeira chamada de uma data do jogo lê os cl
 - **Contrato e idade.** `contractMonthsLeft` = meses inteiros da data do jogo até `contractEndDate` (0 se já passou);
   `expiringSoon` é verdadeiro com 6 meses ou menos. `ageStage`: `young` até 21, `developing` 22-23, `peak` 24-29, `veteran`
   30-32, `late` 33+ (uma tabela só, para todas as posições, escolha de desenho; goleiros rendem até mais tarde). `value` é o texto do jogo.
-- **Ainda não.** Jogadores de outros clubes e da lista de observação (o salário deles ainda não é lido) e a "auditoria de
-  substituição" ficam para a issue #116.
+- **Outros clubes e a busca.** `get_squad_cost_benefit` só cobre o seu elenco; para jogadores de outros clubes use
+  `find_replacements`, abaixo.
+
+**Auditoria de substituição (`find_replacements`).** Dado um titular seu (`playerId`, do `get_squad`), lista quem faz pelo menos
+`minProduction`% (padrão 90, de 50 a 150) da produção dele nas estatísticas do grupo de posição e custa menos. É uma triagem
+grosseira, não uma recomendação de compra: encaixe tático, taxa, disponibilidade e vontade do jogador não entram.
+
+- **Candidatos (`source`).** `league` (padrão): os jogadores dos clubes de uma competição (`competition`, a sua liga se omitida;
+  uma liga estrangeira funciona, com o mesmo custo e cache do `get_player_percentiles`: a primeira chamada de uma data lê os
+  clubes). `recommendations`, `shortlist` ou `search`: as suas listas de observação (a busca precisa estar montada, veja
+  `run_player_search`), no máximo `candidatesRead` jogadores (padrão 100, até 200); eles entram no grupo pela posição em que os
+  olheiros o avaliam melhor e só são comparados pelas estatísticas, sem percentil entre pares. Os jogadores do seu elenco nunca são candidatos.
+- **">= X% da produção".** Para cada estatística por 90 minutos do grupo (o conjunto padrão de `get_player_percentiles`, ou
+  `metrics`) em que o titular tem valor **acima de zero**, a razão do candidato é o valor dele / o do titular (onde menos é
+  melhor, o do titular / o dele), nunca abaixo de 0 e **limitada a 1,5**, para que um valor extremo não pague o resto.
+  `productionRatio` = média simples das razões x 100 (100 = produz o mesmo; 90 = 90%). Escolha de desenho: razão por métrica
+  contra os valores do próprio titular (e não a média de percentis), porque diz "quanto do que ele faz eu mantenho", sem
+  depender de quantos pares há na liga. Estatísticas em que todos os pares têm o mesmo valor (liga sem rastreio) ou em que o
+  candidato não tem valor saem da média; ele precisa de pelo menos metade das estatísticas (e de 3, quando há 3 ou mais),
+  e `metricRatios` mostra cada uma. As estatísticas se sobrepõem e um ano de taxas por 90 é ruidoso. Candidatos da liga trazem também
+  `performanceScore` (média dos percentis entre os pares da competição, a mesma nota do `get_squad_cost_benefit`).
+- **Custo (sem alegar moeda).** `wageVsIncumbent` = salário cru do candidato / o do titular, uma razão sem unidade (abaixo de 1
+  = mais barato); o `amount` cru é em libras esterlinas por semana e **não é a sua moeda**: cite `wage.display`. Só entram os
+  com `wageVsIncumbent` abaixo de `maxWageRatio` (padrão 1, de 0,1 a 2). `costConfidence`:
+  `known` = o salário que o clube dele paga hoje, lido do contrato (`wageBasis` `club`, ou `fullContract` quando o jogo não dá
+  o do clube); `estimated` = ponto médio da faixa de salário pedido que os olheiros estimam (`wageBasis` `scoutRangeMidpoint`,
+  `wageRange` traz o texto do jogo): é o que ele **pediria** ao seu clube, não o que ganha, e a faixa é larga enquanto ele
+  é pouco observado; `unknown` = nenhum dos dois (névoa de guerra): sem razão, fora da lista a menos que `includeUnknownCost`,
+  e contado em `leftOutUnknownCost`. Se o próprio titular não tem salário, o custo não é comparado (aviso) e ninguém recebe razão.
+- **Ordem e cortes.** `rankBy` `production` (padrão: maior produção primeiro) ou `cost` (menor `wageVsIncumbent` primeiro);
+  custos desconhecidos ficam por último. `maxAge`, `minMinutes` (padrão 900) e `limit` (padrão 10, até 30) cortam a lista; os
+  contadores `candidatesRead`, `comparable`, `qualified` e `matching` mostram o funil. Leituras limitadas: uma do elenco e uma
+  competição (cache por data) ou até `candidatesRead` observados.
 
 **Respostas menores (filtros opcionais).** As respostas entram inteiras no contexto do modelo, então três ferramentas
 aceitam filtros. Todos são opcionais e, sem eles, a resposta é a de sempre. Pesos medidos num save real (Ituano, 38
@@ -471,7 +503,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
 
   | Ferramentas | Somente leitura | Destrutiva | Idempotente | Motivo |
   |---|---|---|---|---|
-  | `get_*` (18, com `get_team`, `get_player_percentiles`, `get_player_history`, `get_transfer_status` e `get_squad_cost_benefit`) e `search_database` | sim | | | Não alteram o save. `get_team`, `get_player_history` e `search_database` mexem só em estado de tela, como descrito acima |
+  | `get_*` (18, com `get_team`, `get_player_percentiles`, `get_player_history`, `get_transfer_status`, `get_squad_cost_benefit` e `find_replacements`) e `search_database` | sim | | | Não alteram o save. `get_team`, `get_player_history` e `search_database` mexem só em estado de tela, como descrito acima |
   | `set_tactic`, `set_training` | não | sim | sim | Sobrescrevem o slot, o XI e as sessões; repetir leva ao mesmo estado |
   | `run_player_search` | não | sim | sim | Substitui os filtros da sua busca |
   | `remove_recruitment_focus`, `end_trials` | não | sim | sim | Removem um foco; dispensam jogadores em teste |

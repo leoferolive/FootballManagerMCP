@@ -1,3 +1,4 @@
+using FootballManager.Domain.Common;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Tactics;
 
@@ -58,6 +59,21 @@ public class ScoutedPlayer
 
     /// <summary>The scouts' estimate of his wage demands.</summary>
     public string? Wage { get; set; }
+
+    /// <summary>
+    /// The low end of the scouts' wage-demand range as a raw number (pounds sterling per week, the unit of
+    /// <see cref="MoneyValue.RawUnit"/>), with the game's text; what he would ask the user's club, not what he is paid now. Null when unknown.
+    /// </summary>
+    public MoneyValue? MinWage { get; set; }
+
+    /// <summary>The high end of the same range; equal to <see cref="MinWage"/> once he is fully scouted.</summary>
+    public MoneyValue? MaxWage { get; set; }
+
+    /// <summary>His contract with his club (the wage it pays, the whole contract's wage, end, value). Only filled when asked for.</summary>
+    public PlayerContract? Contract { get; set; }
+
+    /// <summary>True when the wage his club pays was pending or rejected by the game: a missing one is then unknown, not N/D.</summary>
+    public bool ClubWageUnanswered { get; set; }
 
     public string? StrongestArea { get; set; }
     public string? WeakestArea { get; set; }

@@ -127,7 +127,7 @@ public class NumericRatingsTests : IClassFixture<ApiFactory>
     public async Task A_scouted_players_stars_and_attributes_follow_the_format()
     {
         var scouting = Substitute.For<IScoutingService>();
-        scouting.GetPlayersAsync(default, default, default, default, default, default, default, default, default, default, default, default)
+        scouting.GetPlayersAsync(default, default, default, default, default, default, default, default, default, default, default, default, default)
             .ReturnsForAnyArgs(Result.Ok(new ScoutedPlayerList
             {
                 Players =

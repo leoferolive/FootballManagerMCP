@@ -215,6 +215,29 @@ public class ListIdentityClientsTests
         Assert.Single(page.Warnings!);
     }
 
+    // The scouts' wage range keeps the game's raw sort values and, when asked for, the contract comes too (#116).
+    [Fact]
+    public async Task A_scouted_player_comes_with_his_wage_range_and_his_contract_when_asked_for()
+    {
+        var game = new Game("CanContinue").Lists(("ScoutingCentreActions.Players", [
+            "{\"UniqueId\":1,\"Name\":\"A\",\"ScoutedMinWage\":{\"SortValue\":1270,\"DisplayValue\":\"34,2m R$ p/m\"},\"ScoutedMaxWage\":{\"SortValue\":1671,\"DisplayValue\":\"45m R$ p/m\"}," +
+            "\"ContextContractWeeklyWage\":{\"DisplayValue\":\"18m R$ p/m\",\"PropertyValue\":672},\"FullContract.Wage\":{\"DisplayValue\":\"18m R$ p/m\",\"SortValue\":672},\"FullContract.EndDate\":\"2028-12-31\",\"FullContract.HasEndDate\":true}"]));
+
+        var page = await Scouting(game).GetPlayersAsync(
+            ScoutingSource.Recommendations, null, FocusPool.Recommended, [], false, false, stats: new ScoutedStatsRead([], WithContract: true));
+
+        var player = Assert.Single(page.Players);
+        Assert.Equal(1270, player.MinWage!.Amount);
+        Assert.Equal(1671, player.MaxWage!.Amount);
+        Assert.Equal("34,2m R$ p/m - 45m R$ p/m", player.Wage);
+        Assert.Equal(672, player.Contract!.Wage!.Amount);
+        Assert.Equal("2028-12-31", player.Contract.EndDate);
+        Assert.False(player.ClubWageUnanswered);
+
+        var without = await Scouting(game).GetPlayersAsync(ScoutingSource.Recommendations, null, FocusPool.Recommended, [], false, false);
+        Assert.Null(Assert.Single(without.Players).Contract);
+    }
+
     [Fact]
     public async Task A_healthy_scouted_players_read_never_asks_the_continue_state()
     {

@@ -477,6 +477,10 @@ public partial class MappingConfig
             .Map(dest => dest.Knowledge, src => src.Knowledge == null ? null : Text(src.Knowledge.Text))
             .Map(dest => dest.Value, src => Range(src.MinValue, src.MaxValue))
             .Map(dest => dest.Wage, src => Range(Display(src.MinWage), Display(src.MaxWage)))
+            .Map(dest => dest.MinWage, src => Money.FullWage(src.MinWage))
+            .Map(dest => dest.MaxWage, src => Money.FullWage(src.MaxWage))
+            .Ignore(dest => dest.Contract)
+            .Ignore(dest => dest.ClubWageUnanswered)
             .Map(dest => dest.StrongestArea, src => Text(src.StrongestArea))
             .Map(dest => dest.WeakestArea, src => Text(src.WeakestArea))
             .Map(dest => dest.IsShortlisted, src => src.IsShortlisted == true)
@@ -488,6 +492,14 @@ public partial class MappingConfig
             .Map(dest => dest.StatGroups, src => PlayerStatGroupsMapper.Read(src, RequestedStatGroups(), StatUsageRequested()))
             // The report's date always comes back when the report was asked for; a player never scouted has a blank one.
             .Map(dest => dest.Report, src => IsBlankDate(src.ReportDate) ? null : src);
+
+        // The contract of a scouted player, read like a squad player's (the same paths and rules).
+        config.NewConfig<BridgeScoutedPlayerDto, PlayerContract>()
+            .Map(dest => dest.EndDate, src => ContractEnd(src.ContractHasEndDate, src.ContractEndDate))
+            .Map(dest => dest.Wage, src => Money.Wage(src.ContractWage))
+            .Map(dest => dest.FullWage, src => Money.FullWage(src.ContractFullWage))
+            .Map(dest => dest.Value, src => ContractValue(src.ContractValue))
+            .Map(dest => dest.AskingPrice, src => Money.Price(src.ContractValue == null ? null : src.ContractValue.AskingPrice));
 
         config.NewConfig<BridgeScoutedPlayerDto, ScoutReport>()
             .Map(dest => dest.Date, src => src.ReportDate)

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FootballManager.Infrastructure.Constants;
+using FootballManager.Infrastructure.Dtos.Competitions;
 using FootballManager.Infrastructure.Dtos.Players;
 using FootballManager.Infrastructure.Dtos.Tactics;
 using FootballManager.Infrastructure.Serialization;
@@ -67,6 +68,22 @@ internal sealed class BridgeScoutedPlayerDto
 
     [JsonPropertyName(ScoutingConstants.MaxWage)]
     public BridgeSortedValueDto? MaxWage { get; set; }
+
+    // His contract, only present when asked for (the replacement audit's cost): same paths as a squad player's.
+    [JsonPropertyName(ContractConstants.EndDate)]
+    public string? ContractEndDate { get; set; }
+
+    [JsonPropertyName(ContractConstants.HasEndDate)]
+    public bool? ContractHasEndDate { get; set; }
+
+    [JsonPropertyName(ContractConstants.Wage)]
+    public BridgeOptionDto? ContractWage { get; set; }
+
+    [JsonPropertyName(ContractConstants.FullWage)]
+    public BridgeSortedValueDto? ContractFullWage { get; set; }
+
+    [JsonPropertyName(ContractConstants.TransferValue)]
+    public BridgeTransferValueDto? ContractValue { get; set; }
 
     /// <summary>A position mask, as the tactics screen's.</summary>
     [JsonPropertyName(ScoutingConstants.BestPosition)]
