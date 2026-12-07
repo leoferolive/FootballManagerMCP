@@ -30,6 +30,44 @@ public class WriteRulesTests
     }
 
     [Theory]
+    [InlineData("Tactics")]
+    [InlineData("TeamNews")]
+    [InlineData("SubmitTeam")]
+    [InlineData("SquadNumbers")]
+    [InlineData("PenaltyTakers")]
+    public void Without_an_IsDuringMatch_answer_the_states_next_to_a_match_are_refused(string state)
+    {
+        var live = WriteRules.Resolve(false, null);
+
+        Assert.True(live.DuringUnanswered);
+        var verdict = WriteRules.Evaluate(true, state, live.Live, live.DuringUnanswered);
+        Assert.False(verdict.Allowed);
+        Assert.Contains("IsDuringMatch", verdict.Reason);
+        Assert.NotNull(WriteRules.Revalidate(state, live.Live, "d", "d", live.DuringUnanswered));
+    }
+
+    [Theory]
+    [InlineData("CanContinue")]
+    [InlineData("Messages")]
+    [InlineData("Training")]
+    [InlineData("Fixtures")]
+    public void Without_an_IsDuringMatch_answer_the_other_allow_listed_states_still_go_through(string state)
+    {
+        var live = WriteRules.Resolve(false, null);
+
+        Assert.True(WriteRules.Evaluate(true, state, live.Live, live.DuringUnanswered).Allowed);
+        Assert.Null(WriteRules.Revalidate(state, live.Live, "d", "d", live.DuringUnanswered));
+    }
+
+    [Fact]
+    public void An_unknown_fixture_flag_without_IsDuringMatch_stays_unknown_and_a_true_still_wins()
+    {
+        Assert.Equal(new WriteRules.LiveSignal(null, false), WriteRules.Resolve(null, null));
+        Assert.Equal(new WriteRules.LiveSignal(true, false), WriteRules.Resolve(true, null));
+        Assert.Equal(new WriteRules.LiveSignal(false, false), WriteRules.Resolve(false, false));
+    }
+
+    [Theory]
     [InlineData("CanContinue")]
     [InlineData("NeedAction")]
     [InlineData("NextUnreadMessage")]

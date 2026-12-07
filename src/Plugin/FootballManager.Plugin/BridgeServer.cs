@@ -230,6 +230,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
             ["saveLoaded"] = check.SaveLoaded,
             ["continueState"] = check.ContinueState,
             ["liveMatch"] = check.LiveMatch,
+            ["duringMatchAnswered"] = check.DuringMatchAnswered,
             ["date"] = check.Date,
             ["allowedStates"] = WriteRules.AllowedStates.OrderBy(state => state, StringComparer.Ordinal).ToList()
         });

@@ -40,8 +40,9 @@ internal static class WriteRules
 
     /// <param name="saveLoaded">False when the user's manager is a null reference: no career open.</param>
     /// <param name="continueState">The Continue button's State; null when the game didn't answer.</param>
+    /// <param name="duringUnanswered">The game never answered IsDuringMatch (liveMatch then rests on the fixture flag alone).</param>
     /// <param name="liveMatch">True during the user's match, false when none, null when the game didn't say.</param>
-    public static WriteVerdict Evaluate(bool saveLoaded, string? continueState, bool? liveMatch)
+    public static WriteVerdict Evaluate(bool saveLoaded, string? continueState, bool? liveMatch, bool duringUnanswered = false)
     {
         if (!saveLoaded)
         {
@@ -60,6 +61,13 @@ internal static class WriteRules
                 + "writes are refused. Wait for it to return to CanContinue.");
         }
 
+        if (duringUnanswered && liveMatch is false && MatchAdjacentStates.Contains(continueState))
+        {
+            return WriteVerdict.Refuse(
+                $"The game didn't say whether a match is being played (IsDuringMatch), and the state '{continueState}' is next to a match, "
+                + "so nothing was written. Try again.");
+        }
+
         return liveMatch switch
         {
             true => WriteVerdict.Refuse("A match is being played; writes are refused until it's over."),
@@ -71,6 +79,25 @@ internal static class WriteRules
     // A match is live when either signal says so: the next fixture's IsLiveMatch or the game's IsDuringMatch. The first
     // can stay false for a user's match that is already loading or rolling (seen live), so a true on either wins; with
     // no true, both must say false, and one that didn't answer leaves it unknown (fails closed).
+    // IsDuringMatch hasn't been captured answering while idle, so a missing answer is treated apart from a missing
+    // fixture flag: with the fixture flag false and no IsDuringMatch answer the match is read as none (Live false) but
+    // DuringUnanswered is set, and Evaluate then lets through only the states not adjacent to a match.
+    public readonly record struct LiveSignal(bool? Live, bool DuringUnanswered);
+
+    public static LiveSignal Resolve(bool? fixtureLive, bool? duringMatch)
+    {
+        return fixtureLive is false && duringMatch is null
+            ? new LiveSignal(false, true)
+            : new LiveSignal(CombineLive(fixtureLive, duringMatch), false);
+    }
+
+    // The allow-listed states next to a match: the user edits the tactic there right before the whistle, which is when
+    // a live match is the risk. Without a trustworthy live signal (IsDuringMatch unanswered) they stay refused.
+    public static readonly IReadOnlySet<string> MatchAdjacentStates = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Tactics", "TeamNews", "SubmitTeam", "SquadNumbers", "PenaltyTakers"
+    };
+
     public static bool? CombineLive(bool? fixtureLive, bool? duringMatch)
     {
         if (fixtureLive is true || duringMatch is true)
@@ -86,9 +113,9 @@ internal static class WriteRules
     // write got this far. Returns why the write must stop, or null to go ahead. A Continue clicked between the guard
     // and the write shows as a state off the allow-list, a live match or a date other than the one the write began
     // on; a binding with no answer fails closed like everywhere else.
-    public static string? Revalidate(string? continueState, bool? liveMatch, string? expectedDate, string? currentDate)
+    public static string? Revalidate(string? continueState, bool? liveMatch, string? expectedDate, string? currentDate, bool duringUnanswered = false)
     {
-        var verdict = Evaluate(true, continueState, liveMatch);
+        var verdict = Evaluate(true, continueState, liveMatch, duringUnanswered);
 
         if (!verdict.Allowed)
         {

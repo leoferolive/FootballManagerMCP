@@ -140,6 +140,30 @@ public class StatusBridgeClientTests
     }
 
     [Fact]
+    public async Task A_plugin_saying_not_live_does_not_override_the_fixtures_true()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":true}}";
+
+        var readings = await ClientFor(path =>
+            path.StartsWith("/write-check") ? Ok("{\"allowed\":true,\"reason\":null,\"liveMatch\":false,\"date\":\"2028-07-11\"}")
+            : Answer(path, career)).ReadAsync();
+
+        Assert.True(readings.LiveMatch);
+    }
+
+    [Fact]
+    public async Task A_plugin_without_a_live_answer_leaves_the_fixtures_reading()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":true}}";
+
+        var readings = await ClientFor(path =>
+            path.StartsWith("/write-check") ? Ok("{\"allowed\":true,\"reason\":null,\"liveMatch\":null,\"date\":\"2028-07-11\"}")
+            : Answer(path, career)).ReadAsync();
+
+        Assert.True(readings.LiveMatch);
+    }
+
+    [Fact]
     public async Task Without_a_live_match_the_match_is_not_read()
     {
         const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":null}}";

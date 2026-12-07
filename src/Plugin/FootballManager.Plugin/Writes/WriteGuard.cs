@@ -16,9 +16,11 @@ namespace FootballManager.Plugin.Writes;
 // change), so the window shrinks to that update delay rather than closing: a Continue clicked in the last frames
 // before the write may still get through.
 //
-// A live match is read from two bindings, any true meaning live (WriteRules.CombineLive): the game's IsDuringMatch (root
+// A live match is read from two bindings, any true meaning live (WriteRules.Resolve): the game's IsDuringMatch (root
 // Game; the next fixture's flag stays false while a match shows as MatchLoading, seen live in FM 27.1.1) and the next
-// fixture's IsLiveMatch. Unanswered IsDuringMatch (and no true elsewhere) refuses: it fails closed.
+// fixture's IsLiveMatch. IsDuringMatch hasn't been captured answering while idle, so it is waited for only a few
+// hundred ms: unanswered with the fixture flag false, the states next to a match stay refused and the rest go through
+// (a warning is logged); unanswered with the fixture flag unknown refuses.
 //
 // The game answers the next fixture's IsLiveMatch with true during its match and null otherwise (not false). Without
 // a next fixture the path runs through an empty record, which the game never answers: the fixture itself, answered
@@ -33,6 +35,9 @@ internal static class WriteGuard
     private const string ContinueStatePath = "State";
     private const string DatePath = "CurrentGameDate";
     private const string DuringMatchPath = "IsDuringMatch";
+    // IsDuringMatch is waited for only this long: it isn't known to answer while idle, and the other reads must not be
+    // held up for the whole timeout by it.
+    private const int DuringMatchDeadlineMs = 400;
     private const string NullReferenceType = "SI.Bindable.NullReference";
 
     public static void EnsureConfirmed(bool confirmed)
@@ -44,7 +49,7 @@ internal static class WriteGuard
     }
 
     // What the guard read and decided; also the /write-check answer (a read, it writes nothing).
-    public sealed record Check(WriteVerdict Verdict, bool SaveLoaded, string? ContinueState, bool? LiveMatch, string? Date);
+    public sealed record Check(WriteVerdict Verdict, bool SaveLoaded, string? ContinueState, bool? LiveMatch, string? Date, bool DuringMatchAnswered = true);
 
     /// <summary>
     /// Checks that a write is allowed now and returns the latch that keeps the guard's bindings bound until disposed.
@@ -129,14 +134,16 @@ internal static class WriteGuard
         // started: RunAcrossFramesAsync discards finish's result when polling throws. The teardown is queued on the
         // main thread, so it runs once that thread does (right away unless the game is stalled).
         GuardReads? started = null;
-        (GuardReads Reads, string? State, string? Date, bool? LiveMatch) read;
+        (GuardReads Reads, string? State, string? Date, WriteRules.LiveSignal Live) read;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
 
         try
         {
             read = await MainThreadDispatcher.RunAcrossFramesAsync(
                 () => started = StartReads(),
                 reads =>
-                    reads.State.PathBindings[0].Received && reads.Game.PathBindings[0].Received && reads.Game.PathBindings[1].Received
+                    reads.State.PathBindings[0].Received && reads.Game.PathBindings[0].Received &&
+                    (reads.Game.PathBindings[1].Received || clock.ElapsedMilliseconds >= DuringMatchDeadlineMs)
                     && (reads.Human.PathBindings[1].Received || NoFixture(reads.Human.PathBindings[0])),
                 reads =>
                 {
@@ -180,17 +187,26 @@ internal static class WriteGuard
             throw;
         }
 
-        return (new Check(WriteRules.Evaluate(true, read.State, read.LiveMatch), true, read.State, read.LiveMatch, read.Date), keep ? read.Reads : null);
+        if (read.Live.DuringUnanswered)
+        {
+            WriteLatch.Log.LogWarning("The game didn't answer IsDuringMatch; the live match rests on the next fixture's flag, and states next to a match are refused.");
+        }
+
+        return (
+            new Check(
+                WriteRules.Evaluate(true, read.State, read.Live.Live, read.Live.DuringUnanswered), true, read.State, read.Live.Live, read.Date,
+                !read.Live.DuringUnanswered),
+            keep ? read.Reads : null);
     }
 
     // The game answers true during its match and null otherwise; with no answer and no fixture it's no match.
     // Reads the bindings' last values: main thread only.
-    internal static bool? LiveMatchOf(GuardReads reads)
+    internal static WriteRules.LiveSignal LiveMatchOf(GuardReads reads)
     {
         var live = reads.Human.PathBindings[1];
         var during = reads.Game.PathBindings[1];
 
-        return WriteRules.CombineLive(
+        return WriteRules.Resolve(
             live.Received ? live.Value is true : NoFixture(reads.Human.PathBindings[0]) ? false : null,
             during.Received ? during.Value is true : null);
     }
@@ -266,11 +282,14 @@ internal sealed class WriteLatch : IAsyncDisposable
         var state = _reads.State.PathBindings[0];
         var date = _reads.Game.PathBindings[0];
 
+        var live = WriteGuard.LiveMatchOf(_reads);
+
         var reason = WriteRules.Revalidate(
             state.Received ? state.Value as string : null,
-            WriteGuard.LiveMatchOf(_reads),
+            live.Live,
             _expectedDate,
-            date.Received ? date.Value as string : null);
+            date.Received ? date.Value as string : null,
+            live.DuringUnanswered);
 
         if (reason is not null)
         {
