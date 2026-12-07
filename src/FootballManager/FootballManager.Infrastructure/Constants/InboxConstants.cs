@@ -24,6 +24,9 @@ internal static class InboxConstants
     public const string IsPriority = "NewsItemIsPriority";
     public const string CanReply = "CanRespond";
     public const string HasReplied = "NewsHasResponded";
+    // The kind of card the message opens (NewsItemAction) and the text of the answer already given.
+    public const string ActionType = "NewsActionData.NewsItemAction";
+    public const string LatestResponse = "LatestResponseString";
     public const string IsForwarded = "IsForwarded";
     public const string Source = "NewsMediaSource.Name";
 
@@ -33,6 +36,6 @@ internal static class InboxConstants
     public static readonly string[] MessageProperties =
     [
         GameConstants.UniqueId, Date, Time, Sender, Title, Subtitle, Body, IsRead, IsImportant, IsPriority, CanReply,
-        HasReplied, IsForwarded, Source
+        HasReplied, ActionType, LatestResponse, IsForwarded, Source
     ];
 }

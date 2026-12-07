@@ -12,7 +12,9 @@ public static class InboxTools
                  "players asking to talk, press conferences, and press articles the staff forward. For each message: " +
                  "its id, date and time, sender, title, subtitle (what it's about), body, whether it's been read, and " +
                  "flags the game sets: isImportant, isPriority, canReply (the game offers answers to pick in the " +
-                 "message), hasReplied, isForwarded (a press article; source is where it was published). Also the " +
+                 "message), hasReplied, latestResponse (the answer already given, in the game's words), actionType (the " +
+                 "game's card type for the message, a number: the same one can come with different kinds of message), " +
+                 "isForwarded (a press article; source is where it was published). Also the " +
                  "inbox's total and how many are unread, and warnings when the game sent some messages without a title " +
                  "(it may be busy). Text is in the game's display language. This only reads: " +
                  "it doesn't mark anything as read. Returns an error when the game isn't running or no save is loaded.")]

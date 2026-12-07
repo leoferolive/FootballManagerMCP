@@ -23,6 +23,8 @@ public class ListIdentityClientsTests
 
     private const string Empty = "{}";
 
+    private static string SourcePath([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
+
     // ---- inbox: the message's title, labelled by its id
 
     private const string InboxList = "HumanPortalFilteredMessages";
@@ -53,6 +55,28 @@ public class ListIdentityClientsTests
         Assert.Equal(2, inbox.Warnings!.Count);
         Assert.Contains("message 9", inbox.Warnings[0]);
         Assert.Contains("1 message(s) without a name or id", inbox.Warnings[1]);
+    }
+
+    [Fact]
+    public async Task Inbox_messages_carry_the_card_type_and_the_answer_already_given()
+    {
+        // Messages as the game answered in the test copy (Fixtures/Inbox): two still open to answers, three answered.
+        var path = Path.Combine(Path.GetDirectoryName(SourcePath())!, "Fixtures", "Inbox", "messages-with-replies.json");
+        using var captured = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path, System.Text.Encoding.UTF8));
+        var rows = captured.RootElement.GetProperty("items").EnumerateArray().Select(item => item.GetRawText()).ToArray();
+        var game = new Game("CanContinue").Lists((InboxList, rows));
+
+        var inbox = await Inbox(game).GetInboxAsync(false, 0, 10, false);
+
+        var open = inbox.Messages.Single(m => m.Id == 1936827);
+        Assert.True(open.CanReply);
+        Assert.Equal(116, open.ActionType);
+        Assert.Null(open.LatestResponse);
+
+        var answered = inbox.Messages.Where(m => m.HasReplied).ToList();
+        Assert.NotEmpty(answered);
+        Assert.All(answered, m => Assert.False(string.IsNullOrEmpty(m.LatestResponse)));
+        Assert.Contains(answered, m => m.LatestResponse == "Discutiu o assunto com Diego Minete.");
     }
 
     [Fact]

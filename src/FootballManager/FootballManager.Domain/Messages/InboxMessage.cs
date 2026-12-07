@@ -28,6 +28,15 @@ public class InboxMessage
 
     public bool HasReplied { get; set; }
 
+    /// <summary>
+    /// The game's kind of card for the message (its NewsItemAction), which decides what answers it offers. The same
+    /// number can come with different messages: it's a card type, not a message type.
+    /// </summary>
+    public int? ActionType { get; set; }
+
+    /// <summary>The text of the answer already given, as the game words it ("Discutiu o assunto com ...").</summary>
+    public string? LatestResponse { get; set; }
+
     /// <summary>A press article passed on by the club's staff.</summary>
     public bool IsForwarded { get; set; }
 

@@ -18,6 +18,10 @@ public class InboxMessageResponse
     public bool? HasReplied { get; set; }
     public bool? IsForwarded { get; set; }
 
+    /// <summary>The game's card type for the message (NewsItemAction), and the answer already given.</summary>
+    public int? ActionType { get; set; }
+    public string? LatestResponse { get; set; }
+
     /// <summary>For a forwarded article: where it was published, and its text when asked for.</summary>
     public string? Source { get; set; }
     public string? Article { get; set; }
