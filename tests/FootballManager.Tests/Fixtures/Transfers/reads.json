@@ -1,0 +1,128 @@
+{
+ "Team.Players[23].ActiveTransferOffersList[0].Club": {
+  "source": {
+   "$ref": "Club",
+   "index": 2172
+  },
+  "values": {
+   "UniqueId": 102366,
+   "Name": "Cartaginés"
+  }
+ },
+ "Team.Players[24].ActiveTransferOffersAndAllInterestsList[0].Club": {
+  "source": {
+   "$ref": "Club",
+   "index": 32799
+  },
+  "values": {
+   "UniqueId": 2000028043,
+   "Name": "Kryvbas"
+  }
+ },
+ "Team.Players[30].ActiveTransferOffersAndAllInterestsList[0].Club": {
+  "source": {
+   "$ref": "Club",
+   "index": 2350
+  },
+  "values": {
+   "UniqueId": 107305,
+   "Name": "RB Omiya Ardija"
+  }
+ },
+ "Team.Players[34].ActiveTransferOffersAndAllInterestsList[0].Club": {
+  "source": {
+   "$ref": "Club",
+   "index": 32851
+  },
+  "values": {
+   "UniqueId": 2000029691,
+   "Name": "Tirol (CE)"
+  }
+ },
+ "Team.Players[34].ActiveTransferOffersAndAllInterestsList[1].Club": {
+  "source": {
+   "$ref": "Club",
+   "index": 36025
+  },
+  "values": {
+   "UniqueId": 2000154412,
+   "Name": "Centro Oeste"
+  }
+ },
+ "Team.Players[34].ActiveTransferOffersAndAllInterestsList[2].Club": {
+  "source": {
+   "$ref": "Club",
+   "index": 3551
+  },
+  "values": {
+   "UniqueId": 301331,
+   "Name": "Tocantinópolis"
+  }
+ },
+ "Team.Players[35].ActiveTransferOffersAndAllInterestsList[0].Club": {
+  "source": {
+   "$ref": "Club",
+   "index": 3837
+  },
+  "values": {
+   "UniqueId": 313279,
+   "Name": "Bragantino (PA)"
+  }
+ },
+ "Team.Club": {
+  "source": {
+   "$ref": "Club",
+   "index": 2325
+  },
+  "values": {
+   "UniqueId": 107216
+  }
+ },
+ "Team.Club.TransferActivity": {
+  "source": {
+   "$ref": "TransferActivity"
+  },
+  "values": {
+   "TransferActivityPlayerListAll": [
+    {
+     "$ref": "TransferActivityPerson"
+    }
+   ]
+  }
+ },
+ "Team.Club.TransferActivity.TransferActivityPlayerListAll[0]": {
+  "source": {
+   "$ref": "TransferActivityPerson"
+  },
+  "values": {
+   "TransferOffers": [
+    {
+     "$ref": "TransferActivityTransferOffer"
+    }
+   ]
+  }
+ },
+ "Team.Club.TransferActivity.TransferActivityPlayerListAll[0].TransferOffers[0]": {
+  "source": {
+   "$ref": "TransferActivityTransferOffer"
+  },
+  "values": {
+   "UniqueId": 25373,
+   "TransferOfferType": 1,
+   "TransferOfferTypeString": "Transferência",
+   "TransferOfferStatus": 8,
+   "TransferOfferStatusString": "Contrato",
+   "TotalTransferCost": 0,
+   "TransferActivityTableFeeString1": "<b>0 R$</b>",
+   "Wage": "2,7m R$ p/m",
+   "OfferRequiresResponse": false,
+   "CanRejectCancelWithdrawOffer": true,
+   "BuyingClub.UniqueId": 107216,
+   "BuyingClub.Name": "Ituano",
+   "SellingClub.UniqueId": 107205,
+   "SellingClub.Name": "ABC FC",
+   "Person.UniqueId": 2002148429,
+   "Person.Name": "Marcelo"
+  }
+ }
+}

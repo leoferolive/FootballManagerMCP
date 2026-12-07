@@ -13,6 +13,7 @@ using FootballManager.Domain.Tactics;
 using FootballManager.Domain.Tactics.Editing;
 using FootballManager.Domain.Tactics.Effectiveness;
 using FootballManager.Domain.Training;
+using FootballManager.Domain.Transfers;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Competitions;
@@ -28,6 +29,7 @@ using FootballManager.Infrastructure.Dtos.Tactics;
 using FootballManager.Infrastructure.Dtos.Tactics.Editing;
 using FootballManager.Infrastructure.Dtos.Tactics.Effectiveness;
 using FootballManager.Infrastructure.Dtos.Training;
+using FootballManager.Infrastructure.Dtos.Transfers;
 using Mapster;
 
 namespace FootballManager.Infrastructure.Mappings;
@@ -111,6 +113,69 @@ public partial class MappingConfig
         RegisterDatabase(config);
         RegisterTraining(config);
         RegisterCompetitions(config);
+        RegisterTransfers(config);
+    }
+
+    // What the transfer report reads: the squad's contract and status, the offers and interests in a player's lists (text in the
+    // game's language, "-" for what an interest doesn't have) and the proposals of the transfer activity screen (with numbers).
+    // The player, the club and the source are set by the client, which knows them.
+    private static void RegisterTransfers(TypeAdapterConfig config)
+    {
+        config.NewConfig<BridgePlayerDto, TransferSquadPlayer>()
+            .Map(dest => dest.Id, src => src.Id ?? 0)
+            .Map(dest => dest.Name, src => src.Name ?? string.Empty)
+            .Map(dest => dest.ContractEndDate, src => ContractEnd(src.ContractHasEndDate, src.ContractEndDate))
+            .Map(dest => dest.CanBeOfferedContract, src => src.CanBeOfferedContract)
+            .Map(dest => dest.ActiveTransferOffersCount, src => src.ActiveTransferOffersCount)
+            .Map(dest => dest.TransferStatus, src => StatusInfo(src.ContractTransferStatus))
+            .Map(dest => dest.LoanStatus, src => StatusInfo(src.LoanStatus));
+
+        config.NewConfig<BridgeOfferEntryDto, TransferOffer>()
+            .Map(dest => dest.Date, src => IsoDate(src.Date))
+            .Map(dest => dest.Type, src => Dash(src.TransferOfferType))
+            .Map(dest => dest.Fee, src => Money.Of(null, Dash(src.TotalTransferCost)));
+
+        config.NewConfig<BridgeOfferEntryDto, TransferInterest>()
+            .Map(dest => dest.Kind, src => Dash(src.TransferInterestTypeString));
+
+        config.NewConfig<BridgeActivityOfferDto, TransferOffer>()
+            .Map(dest => dest.Type, src => Dash(src.TypeText))
+            .Map(dest => dest.TypeId, src => src.Type)
+            .Map(dest => dest.Status, src => Dash(src.StatusText))
+            .Map(dest => dest.StatusId, src => src.Status)
+            .Map(dest => dest.Fee, src => Money.Of(src.Cost, StripTags(src.FeeText)))
+            .Map(dest => dest.Wage, src => Money.Of(null, Dash(src.Wage)));
+    }
+
+    private static TransferStatusInfo? StatusInfo(BridgeTransferStatusDto? status)
+    {
+        return status is null
+            ? null
+            : new TransferStatusInfo
+            {
+                Category = status.TransferStatusCategory,
+                Text = Text(status.TransferStatusDescription?.Text),
+                Hint = Text(status.TransferStatusDescription?.Hint)
+            };
+    }
+
+    // The game writes a missing value as "-"; its texts use no-break spaces ("0 R$").
+    private static string? Dash(string? value)
+    {
+        var text = Text(value)?.Replace('\u00A0', ' ').Trim();
+        return text is null or "-" or "" ? null : text;
+    }
+
+    // yyyy-MM-dd as the plugin writes the game's dates; the display's own format and "-" are not dates the client can trust.
+    private static string? IsoDate(string? date)
+    {
+        return DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? date : null;
+    }
+
+    // The activity screen wraps its fee in bold tags.
+    private static string? StripTags(string? value)
+    {
+        return value is null ? null : Dash(System.Text.RegularExpressions.Regex.Replace(value, "<[^>]+>", string.Empty));
     }
 
     // A competition's stats screen, and the contract of a player in it as the game shows the user.
