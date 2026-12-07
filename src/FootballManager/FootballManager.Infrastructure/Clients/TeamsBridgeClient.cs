@@ -232,7 +232,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             var squad = await bridge.GetListAsync<BridgePlayerDto>(
                 OnTeam(team)
                     .List($"{team.Path}.{TeamConstants.Players}")
-                    .Props(SquadPathsFor(groups).Concat(ContractConstants.Properties).Distinct()),
+                    .Props(SquadPathsFor(groups).Concat(ContractConstants.CostProperties).Distinct()),
                 cancellationToken,
                 gapsExpected: true);
 
@@ -247,7 +247,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
                     var player = row.Values.BuildAdapter().AddParameters(MappingConfig.StatGroupsParameter, groups).AdaptToType<Player>();
                     var unanswered = (row.Pending ?? []).Concat((IEnumerable<string>?)row.Errors?.Keys ?? []).ToList();
                     player.Contract = row.Values.Adapt<PlayerContract>();
-                    player.ContractIncomplete = unanswered.Intersect(ContractConstants.Properties).Any();
+                    player.ContractIncomplete = unanswered.Intersect(ContractConstants.CostProperties).Any();
                     player.ClubWageUnanswered = unanswered.Contains(ContractConstants.Wage);
                     return player;
                 })

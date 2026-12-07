@@ -337,13 +337,18 @@ grosseira, não uma recomendação de compra: encaixe tático, taxa, disponibili
   e `metricRatios` mostra cada uma. As estatísticas se sobrepõem e um ano de taxas por 90 é ruidoso. Candidatos da liga trazem também
   `performanceScore` (média dos percentis entre os pares da competição, a mesma nota do `get_squad_cost_benefit`).
 - **Custo (sem alegar moeda).** `wageVsIncumbent` = salário cru do candidato / o do titular, uma razão sem unidade (abaixo de 1
-  = mais barato); o `amount` cru é em libras esterlinas por semana e **não é a sua moeda**: cite `wage.display`. Só entram os
+  = mais barato); o `amount` cru é tratado como libras esterlinas por semana, como os salários do elenco, e **não é a sua moeda**: cite `wage.display`. Conferido ao vivo num save em R$: o salário do contrato e a faixa dos olheiros trazem números crus cerca de 27 vezes menores que o texto em R$ por mês (mesmo fator dos salários do elenco), e o salário do contrato igualou o do contrato inteiro nas 12 linhas de outros clubes lidas das listas de observação. **Não conferido**: os mesmos caminhos nas linhas de elenco dos clubes de uma liga (fonte `league`) e o salário de jogador emprestado (pode ser só uma parte). Só entram os
   com `wageVsIncumbent` abaixo de `maxWageRatio` (padrão 1, de 0,1 a 2). `costConfidence`:
   `known` = o salário que o clube dele paga hoje, lido do contrato (`wageBasis` `club`, ou `fullContract` quando o jogo não dá
   o do clube); `estimated` = ponto médio da faixa de salário pedido que os olheiros estimam (`wageBasis` `scoutRangeMidpoint`,
   `wageRange` traz o texto do jogo): é o que ele **pediria** ao seu clube, não o que ganha, e a faixa é larga enquanto ele
-  é pouco observado; `unknown` = nenhum dos dois (névoa de guerra): sem razão, fora da lista a menos que `includeUnknownCost`,
-  e contado em `leftOutUnknownCost`. Se o próprio titular não tem salário, o custo não é comparado (aviso) e ninguém recebe razão.
+  é pouco observado (uma faixa que os olheiros não conhecem é `unknown`, nunca um salário); `unknown` = nenhum dos dois (névoa de guerra): sem razão, fora da lista a menos que `includeUnknownCost`,
+  e contado em `leftOutUnknownCost`. O salário `known` é o que ele ganha hoje no clube dele, em geral abaixo do que pediria numa transferência (`estimated`): quando os dois aparecem na lista há um aviso, e `wageVsIncumbent`, `maxWageRatio` e `rankBy=cost` favorecem os `known`. Se a base do titular (`fullContract`) difere da do candidato há um aviso. Se o próprio titular não tem salário, o custo não é comparado (aviso) e ninguém recebe razão.
+- **Entre ligas.** As estatísticas por 90 minutos de ligas diferentes não são ajustadas ao nível da liga: ao comparar com uma liga
+  estrangeira (o titular vem da sua liga) ou com uma lista de observação (jogadores de qualquer liga) há um aviso em `warnings`
+  e `productionRatio` deve ser lido como aproximado. Uma estatística em que o titular tem 0 (inclusive onde menos é melhor,
+  como perdas de bola) não entra na comparação. `metricsNeeded` e `metricRatioCap` mostram o mínimo de estatísticas
+  por candidato e o teto da razão (1,5).
 - **Ordem e cortes.** `rankBy` `production` (padrão: maior produção primeiro) ou `cost` (menor `wageVsIncumbent` primeiro);
   custos desconhecidos ficam por último. `maxAge`, `minMinutes` (padrão 900) e `limit` (padrão 10, até 30) cortam a lista; os
   contadores `candidatesRead`, `comparable`, `qualified` e `matching` mostram o funil. Leituras limitadas: uma do elenco e uma

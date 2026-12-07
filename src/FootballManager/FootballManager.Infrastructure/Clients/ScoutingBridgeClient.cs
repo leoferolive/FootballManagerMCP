@@ -432,7 +432,7 @@ internal sealed class ScoutingBridgeClient(
 
             if (stats.WithContract)
             {
-                paths.AddRange(ContractConstants.Properties);
+                paths.AddRange(ContractConstants.CostProperties);
             }
         }
 

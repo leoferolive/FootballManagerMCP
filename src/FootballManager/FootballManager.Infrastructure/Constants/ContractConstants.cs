@@ -30,6 +30,10 @@ internal static class ContractConstants
         EndDate, HasEndDate, Type, Status, Wage, FullWage, TransferValue, TransferStatus
     ];
 
+    // What the cost of another club's player needs (peer squads, scouted players): the wage, the whole contract's wage, the end
+    // and the value text; not the contract's kind or the transfer status, which only the contract screen shows.
+    public static readonly string[] CostProperties = [Wage, FullWage, EndDate, HasEndDate, TransferValue];
+
     // What the squad read asks for: the contract screen's paths and the two above.
     public static readonly string[] SquadProperties = [.. Properties, CanBeOffered, ActiveOffersCount];
 }

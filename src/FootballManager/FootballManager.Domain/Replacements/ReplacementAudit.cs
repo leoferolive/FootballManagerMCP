@@ -32,20 +32,25 @@ public class ReplacementAudit
     public const string Method =
         "For each stat of the position group (positionGroup's default set, or the metrics asked for) where the incumbent's per-90 " +
         "value is above 0, the candidate's ratio is his value / the incumbent's (a stat where less is better: the incumbent's / his), " +
-        "never below 0 and capped at 1.5 so one extreme stat can't pay for the rest. productionRatio is the plain mean of those " +
+        "never below 0 and capped at 1.5 so one extreme stat can't pay for the rest (a stat where less is better and the incumbent has 0 isn't compared). productionRatio is the plain mean of those " +
         "ratios x 100 (100 = produces what the incumbent does; 90 = 90% of it), over the metricsCompared stats; stats on which every " +
         "peer has the same value (an untracked league) or the candidate has none are left out, and a candidate needs at least half of " +
         "the stats (and 3, when there are 3 or more). The stats overlap (a striker's shots, shots on target and npxG count several " +
         "times) and one season's per-90 rates are noisy, so read it as a rough screen, not a verdict. Candidates qualify at " +
         "productionRatio >= minProduction (default 90). Cost: wageVsIncumbent = the candidate's raw wage / the incumbent's: a " +
-        "unit-free ratio, below 1 = cheaper, never money (quote wage.display). costConfidence 'known' = the wage his club pays now " +
+        "unit-free ratio, below 1 = cheaper, never money (quote wage.display). Per-90 numbers of different leagues aren't level-adjusted " +
+        "(a foreign league, or a scouting list, mixes leagues of other levels and styles): read productionRatio as rough there. costConfidence 'known' = the wage his club pays now " +
         "from the game's contract (wageBasis 'club', or 'fullContract' when the game gave none for the club); 'estimated' = the " +
         "midpoint of the scouts' wage-demand range (wageBasis 'scoutRangeMidpoint': what he would ask, not what he is paid, and " +
-        "wide while he is little scouted); 'unknown' = neither (no ratio; listed only with includeUnknownCost). Only candidates " +
+        "wide while he is little scouted; the wage he is paid now is usually lower, so known candidates look cheaper than estimated ones " +
+        "in wageVsIncumbent, maxWageRatio and rankBy 'cost'; a range the scouts don't know is unknown, not a wage); 'unknown' = neither (no ratio; listed only with includeUnknownCost). Only candidates " +
         "with wageVsIncumbent below maxWageRatio (default 1) are listed. Ranked by productionRatio (rankBy 'production') or by the " +
         "lowest wageVsIncumbent (rankBy 'cost'), unknown costs last. League candidates also carry performanceScore (the plain mean " +
-        "of their percentiles among the competition's peers of the group, as get_squad_cost_benefit's). Contract and wage are " +
-        "what the game shows the user, nothing is read from hidden data. No buy advice: fit, fee, availability and the player's " +
+        "of their percentiles among the competition's peers of the group, as get_squad_cost_benefit's). Units, verified live in a R$ save: the " +
+        "contract wage and the scouts' wage range both carry raw numbers about 27 times smaller than their R$ per-month display, the " +
+        "same factor as the squad's wages (GBP per week); the contract wage equalled the whole contract's wage on all 12 other-club rows read from " +
+        "the scouting lists. NOT verified: the same contract paths on the squad rows of a league's clubs (the 'league' source) read live, " +
+        "and a wage shown for a player on loan (it may be a share). Nothing is read from hidden data. No buy advice: fit, fee, availability and the player's " +
         "own willingness aren't judged.";
 
     public const string CostConfidenceKnown = "known";
@@ -71,6 +76,12 @@ public class ReplacementAudit
 
     /// <summary>The stats compared, with the incumbent's value in each.</summary>
     public List<ReplacementMetric> Metrics { get; set; } = [];
+
+    /// <summary>How many of the stats compared a candidate needs a value in (half of them, and 3 when there are 3 or more).</summary>
+    public int MetricsNeeded { get; set; }
+
+    /// <summary>The cap of a single stat's ratio, 1.5.</summary>
+    public double MetricRatioCap { get; set; } = MaxMetricRatio;
 
     /// <summary>Players read as candidates (before any filter).</summary>
     public int CandidatesRead { get; set; }

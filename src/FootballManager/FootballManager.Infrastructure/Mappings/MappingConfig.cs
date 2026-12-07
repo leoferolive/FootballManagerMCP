@@ -477,10 +477,9 @@ public partial class MappingConfig
             .Map(dest => dest.Knowledge, src => src.Knowledge == null ? null : Text(src.Knowledge.Text))
             .Map(dest => dest.Value, src => Range(src.MinValue, src.MaxValue))
             .Map(dest => dest.Wage, src => Range(Display(src.MinWage), Display(src.MaxWage)))
-            .Map(dest => dest.MinWage, src => Money.FullWage(src.MinWage))
-            .Map(dest => dest.MaxWage, src => Money.FullWage(src.MaxWage))
-            .Ignore(dest => dest.Contract)
-            .Ignore(dest => dest.ClubWageUnanswered)
+            .Map(dest => dest.MinWage, src => ScoutedWage(src.MinWage))
+            .Map(dest => dest.MaxWage, src => ScoutedWage(src.MaxWage))
+            .Ignore(nameof(ScoutedPlayer.Contract), nameof(ScoutedPlayer.ClubWageUnanswered))
             .Map(dest => dest.StrongestArea, src => Text(src.StrongestArea))
             .Map(dest => dest.WeakestArea, src => Text(src.WeakestArea))
             .Map(dest => dest.IsShortlisted, src => src.IsShortlisted == true)
@@ -902,6 +901,13 @@ public partial class MappingConfig
     private static string? Display(BridgeSortedValueDto? value)
     {
         return value is null ? null : Text(value.DisplayValue);
+    }
+
+    // The scouts' wage bound: raw sort value and text. A wage the scouts don't know comes as the largest integer with the text "-":
+    // that is no number, so it is unknown (null), never a wage.
+    private static FootballManager.Domain.Common.MoneyValue? ScoutedWage(BridgeSortedValueDto? wage)
+    {
+        return Amount(wage?.DisplayValue) is null ? null : Money.FullWage(wage);
     }
 
     // "7,76M € - 9,21M €", or the one value when both ends are the same (a fully scouted player).

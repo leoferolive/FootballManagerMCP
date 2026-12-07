@@ -234,6 +234,14 @@ public class ListIdentityClientsTests
         Assert.Equal("2028-12-31", player.Contract.EndDate);
         Assert.False(player.ClubWageUnanswered);
 
+        // A wage the scouts don't know comes as the largest integer with the text "-": unknown, never a wage.
+        var hidden = new Game("CanContinue").Lists(("ScoutingCentreActions.Players", [
+            "{\"UniqueId\":2,\"Name\":\"B\",\"ScoutedMinWage\":{\"SortValue\":2147483647,\"DisplayValue\":\"-\"},\"ScoutedMaxWage\":{\"SortValue\":2147483647,\"DisplayValue\":\"-\"}}"]));
+        var unknown = Assert.Single((await Scouting(hidden).GetPlayersAsync(
+            ScoutingSource.Recommendations, null, FocusPool.Recommended, [], false, false, stats: new ScoutedStatsRead([], WithContract: true))).Players);
+        Assert.Null(unknown.MinWage);
+        Assert.Null(unknown.MaxWage);
+
         var without = await Scouting(game).GetPlayersAsync(ScoutingSource.Recommendations, null, FocusPool.Recommended, [], false, false);
         Assert.Null(Assert.Single(without.Players).Contract);
     }

@@ -131,6 +131,14 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
             audit.Competition = pool.Competition;
             audit.Date = pool.Date;
             warnings.AddRange(pool.Warnings);
+
+            if (reference is { TeamId: -1 })
+            {
+                warnings.Add(
+                    $"{incumbent.Name}'s club isn't in {pool.Competition}: his numbers come from his own league and are set against this one's players as they are. " +
+                    "Per-90 numbers of different leagues aren't level-adjusted (the league's level and style set what a number is worth), so read productionRatio as rough.");
+            }
+
             metrics = pool.Metrics
                 .Select((m, i) => (m.Key, m.LowerIsBetter, reference?.Values[i], m.AllEqual))
                 .ToList();
@@ -184,6 +192,7 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
         }
 
         var needed = Math.Max(Math.Min(MinMetrics, used.Count), (used.Count + 1) / 2);
+        audit.MetricsNeeded = needed;
         var rows = new List<ReplacementCandidate>();
         audit.CandidatesRead = candidates.Count;
 
@@ -258,7 +267,7 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
         }
 
         audit.Candidates = ordered;
-        warnings.AddRange(Notes(audit, source));
+        warnings.AddRange(Notes(audit, source, cost?.Basis));
         audit.Warnings = warnings;
         return Result.Ok(audit);
     }
@@ -267,7 +276,7 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
         int Id, string Name, int? Age, string? Team, int Minutes, List<double?> Values, double? PerformanceScore, PlayerContract? Contract,
         bool ClubWageUnanswered, MoneyValue? MinWage, MoneyValue? MaxWage, string? RangeText);
 
-    private static IEnumerable<string> Notes(ReplacementAudit audit, ReplacementSource source)
+    private static IEnumerable<string> Notes(ReplacementAudit audit, ReplacementSource source, string? incumbentBasis)
     {
         if (audit.CandidatesRead == 0)
         {
@@ -286,9 +295,23 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
             yield return "costConfidence 'estimated' is the midpoint of the scouts' wage-demand range: what he would ask the user's club, not what he is paid now, and wide while he is little scouted.";
         }
 
+        if (audit.Candidates.Any(c => c.CostConfidence == ReplacementAudit.CostConfidenceKnown)
+            && audit.Candidates.Any(c => c.CostConfidence == ReplacementAudit.CostConfidenceEstimated))
+        {
+            yield return "known is the wage he is paid now at his club, usually lower than what he would ask in a transfer (estimated), so known candidates look cheaper: " +
+                         "wageVsIncumbent, maxWageRatio and rankBy 'cost' favour them over the estimated ones.";
+        }
+
+        if (incumbentBasis is { } basis
+            && audit.Candidates.Any(c => c.WageBasis is { } other && other != basis && other != ReplacementAudit.ScoutRangeMidpoint))
+        {
+            yield return $"The incumbent's wage is on the '{basis}' basis while some candidates' is on another ('club' or 'fullContract'): those ratios compare a club's share with a whole contract.";
+        }
+
         if (source != ReplacementSource.League)
         {
-            yield return "Scouting candidates are placed in the group by the position the scouts rate them best in, and compared on the stats only (no percentile among peers).";
+            yield return "Scouting candidates are placed in the group by the position the scouts rate them best in, and compared on the stats only (no percentile among peers). " +
+                         "They play in any league, and per-90 numbers of different leagues aren't level-adjusted, so read productionRatio as rough.";
         }
     }
 

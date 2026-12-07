@@ -16,11 +16,11 @@ public static class ReplacementsTools
                  "100 = the same; metricRatios has each), wage ({ amount, display }), wageVsIncumbent (his wage / the incumbent's: a unit-free ratio, " +
                  "below 1 = cheaper) and costConfidence: 'known' (the wage his club pays now, from the contract; wageBasis 'club' or 'fullContract'), " +
                  "'estimated' (midpoint of the scouts' wage-demand range, wageBasis 'scoutRangeMidpoint': what he would ask, not what he is paid, " +
-                 "wide while little scouted; wageRange has the game's text) or 'unknown' (fog of war: no ratio; listed only with " +
-                 "includeUnknownCost, else counted in leftOutUnknownCost). THE RAW AMOUNTS ARE POUNDS STERLING (wages per week; NOT the user's " +
-                 "currency): these are ratios, never money; quote wage.display. Only candidates with wageVsIncumbent below maxWageRatio (default 1) " +
+                 "wide while little scouted; wageRange has the game's text; known candidates look cheaper than estimated ones, as what he is paid now is usually below what he would ask) or 'unknown' (fog of war: no ratio; listed only with " +
+                 "includeUnknownCost, else counted in leftOutUnknownCost). THE RAW AMOUNTS ARE ASSUMED POUNDS STERLING per week like the squad's wages (checked live for the contract wage and the scouts' range " +
+                 "in a R$ save; NOT checked for league squad rows; NOT the user's currency): these are ratios, never money; quote wage.display. Only candidates with wageVsIncumbent below maxWageRatio (default 1) " +
                  "are listed; rankBy 'production' (default) or 'cost' (cheapest first), unknown costs last. The stats overlap and one season's " +
-                 "rates are noisy: a rough screen, not a buy recommendation (fit, fee and willingness aren't judged). method has the formulas. " +
+                 "rates are noisy: a rough screen (per-90 numbers of different leagues aren't level-adjusted), not a buy recommendation (fit, fee and willingness aren't judged). method has the formulas. " +
                  "Bounded: one squad read, one competition's clubs (kept for the game date: the first call of a date takes tens of " +
                  "seconds) or up to candidatesRead scouted players. Errors when the game isn't running.")]
     public static async Task<string> FindReplacements(

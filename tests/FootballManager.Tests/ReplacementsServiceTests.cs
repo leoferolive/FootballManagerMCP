@@ -380,12 +380,31 @@ public class ReplacementsServiceTests
         Assert.Null(audit.Candidates[2].WageVsIncumbent);
         Assert.Equal(4, audit.CandidatesRead);
         Assert.Contains(audit.Warnings, w => w.Contains("estimated", StringComparison.Ordinal));
+        Assert.Contains(audit.Warnings, w => w.Contains("look cheaper", StringComparison.Ordinal));
+        Assert.Contains(audit.Warnings, w => w.Contains("aren't level-adjusted", StringComparison.Ordinal));
         Assert.Contains(audit.Warnings, w => w.Contains("best in", StringComparison.Ordinal));
         Assert.Contains(audit.Warnings, w => w.Contains("no detailed season numbers", StringComparison.Ordinal));
         await fakes.Percentiles.DidNotReceiveWithAnyArgs().GetPeerMetricsAsync(default!, default);
         await fakes.Scouting.Received(1).GetPlayersAsync(
             ScoutingSource.Shortlist, null, FocusPool.Recommended, false, false, false, 100, Arg.Any<IReadOnlyCollection<string>>(), 900, null, null, true,
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_reference_from_another_league_and_mixed_wage_bases_are_warned_about()
+    {
+        var pool = Pool(Peer(10, 4, 2, 10, 400));
+        pool.Reference!.TeamId = -1;
+        var incumbent = Incumbent(wage: null);
+        incumbent.Contract = Contract(null, full: 1000);
+        var (service, _) = Service(incumbent, pool);
+
+        var audit = (await service.FindReplacementsAsync(new ReplacementsQuery(1))).Value;
+
+        Assert.Contains(audit.Warnings, w => w.Contains("aren't level-adjusted", StringComparison.Ordinal));
+        Assert.Contains(audit.Warnings, w => w.Contains("whole contract", StringComparison.Ordinal));
+        Assert.Equal(3, audit.MetricsNeeded);
+        Assert.Equal(1.5, audit.MetricRatioCap);
     }
 
     // ---- the answer

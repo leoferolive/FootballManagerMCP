@@ -29,6 +29,12 @@ public class ReplacementAuditResponse
     /// <summary>The stats compared, with the incumbent's value in each.</summary>
     public List<ReplacementMetricResponse> Metrics { get; set; } = [];
 
+    /// <summary>How many of the stats compared a candidate needs a value in.</summary>
+    public int MetricsNeeded { get; set; }
+
+    /// <summary>The cap of a single stat's ratio.</summary>
+    public double MetricRatioCap { get; set; }
+
     /// <summary>Players read as candidates, before any filter.</summary>
     public int CandidatesRead { get; set; }
 

@@ -84,6 +84,11 @@ public class TeamsBridgeClientTests
 
         Assert.Contains("ContextContractWeeklyWage", _game.Requests[0], StringComparison.Ordinal);
         Assert.Contains("FullContract.Wage", _game.Requests[0], StringComparison.Ordinal);
+
+        // Only what the cost needs: not the contract's kind, its status text or the transfer status.
+        Assert.DoesNotContain("ContractStatusWithType", _game.Requests[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("FullContract.ContractType", _game.Requests[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("TransferStatusDetails", _game.Requests[0], StringComparison.Ordinal);
         Assert.Equal(672, player.Contract!.Wage!.Amount);
         Assert.Equal("18m R$ p/m", player.Contract.Wage.Display);
         Assert.Equal(700, player.Contract.FullWage!.Amount);
