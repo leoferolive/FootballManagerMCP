@@ -80,16 +80,18 @@ public class ScoutTeamTests
         {
             TeamId = 1,
             TeamName = "A team",
-            Players = [new ScoutedPlayer { Id = 10, Name = "One" }]
+            Players = [new ScoutedPlayer { Id = 10, Name = "One" }, new ScoutedPlayer { Id = 11, Name = "Two" }]
         });
         _editor.GetMenuAsync(10, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns([]);
+        _editor.GetMenuAsync(11, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns(AnyScoutMenu());
 
-        var result = await _editing.ScoutTeamAsync(1, "Bruno", ScoutingDuration.OneWeek, expectedPlayers: null, apply: false);
+        var result = await _editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: null, apply: false);
 
         Assert.True(result.IsSuccess);
         var skipped = Assert.Single(result.Value.Skipped);
-        Assert.Contains("empty menu", skipped.Reason);
-        Assert.Empty(result.Value.Players);
+        Assert.Equal(10, skipped.PlayerId);
+        Assert.Contains("empty scout menu", skipped.Reason);
+        Assert.Equal(11, Assert.Single(result.Value.Players).PlayerId);
     }
 
     [Fact]
