@@ -233,6 +233,7 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
                 Moved = scan ? page.Moved : (int?)null,
                 Scanned = scanned,
                 Players = players,
+                Warnings = page.Warnings,
                 HiddenDataMasked = includeHidden && players.Count > 0 && !players.Any(p => p.HasHiddenValues)
             });
         }

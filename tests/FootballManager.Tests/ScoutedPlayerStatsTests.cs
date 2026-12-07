@@ -746,7 +746,7 @@ public class ScoutedPlayerStatsTests
         private static string Values(int id)
         {
             var k = id - 1000;
-            return "{\"UniqueId\":" + id + ",\"Minutes\":{\"PropertyValue\":" + (1000 + 10 * k) + ",\"Count\":10}," +
+            return "{\"UniqueId\":" + id + ",\"Name\":\"Player " + id + "\",\"Minutes\":{\"PropertyValue\":" + (1000 + 10 * k) + ",\"Count\":10}," +
                    "\"Appearances\":20,\"DistanceRan\":{\"PropertyValue\":" + (k + 100) + ",\"Count\":10}," +
                    "\"PossessionLost\":{\"PropertyValue\":50,\"Count\":10},\"PressuresAttempted\":{\"PropertyValue\":" + (k + 1) + ",\"Count\":10}," +
                    "\"PressuresCompleted\":{\"PropertyValue\":1,\"Count\":10},\"ScoutRecommendationGrade\":" + (k % 5) + "}";

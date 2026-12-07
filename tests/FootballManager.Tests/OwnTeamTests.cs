@@ -261,7 +261,7 @@ public class OwnTeamTests
                 : path.StartsWith("/enums", StringComparison.Ordinal)
                 ? "{" + string.Join(",", FootballManager.Infrastructure.Constants.TacticConstants.Enums.Select(name => $"\"{name}\":{{}}")) + "}"
                 : path.Contains("list=", StringComparison.Ordinal)
-                ? Uri.UnescapeDataString(path).Contains("TeamList", StringComparison.Ordinal)
+                ? Uri.UnescapeDataString(path) is var plain && plain.Contains("TeamList", StringComparison.Ordinal) && !plain.Contains("FixtureList", StringComparison.Ordinal)
                     ? "{\"count\":1,\"items\":[{\"values\":{\"UniqueId\":5,\"Name\":\"Other\"}}]}"
                     : "{\"count\":0,\"items\":[]}"
                 : "{}";

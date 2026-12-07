@@ -13,4 +13,7 @@ public class ScoutedPlayerPage
 
     /// <summary>The search screen's state, for the player search.</summary>
     public PlayerSearchStatus? Search { get; set; }
+
+    /// <summary>Things the caller should know about the answer, e.g. players the game sent without a name; null when none.</summary>
+    public List<string>? Warnings { get; set; }
 }
