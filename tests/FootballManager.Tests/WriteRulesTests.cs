@@ -95,7 +95,7 @@ public class WriteRulesTests
         var verdict = WriteRules.Evaluate(true, "CanContinue", signal.Live, signal.DuringUnanswered, signal.NoFixture);
 
         Assert.False(verdict.Allowed);
-        Assert.Contains("opening whistle", verdict.Reason);
+        Assert.Contains("didn't say in time", verdict.Reason);
         Assert.NotNull(WriteRules.Revalidate("CanContinue", signal.Live, "d", "d", signal.DuringUnanswered, signal.NoFixture));
     }
 
@@ -110,28 +110,27 @@ public class WriteRulesTests
 
     // States and values read live, every 2 s through a match day.
     [Theory]
-    [InlineData("CanContinue", false, true)]
-    [InlineData("Messages", false, true)]
-    [InlineData("Fixtures", false, true)]
-    [InlineData("Results", false, true)]
-    [InlineData("NeedAction", false, true)]
-    [InlineData("SubmitTeam", false, true)]
-    [InlineData("LeaveMatch", false, true)]
-    [InlineData("Match", true, false)]
-    [InlineData("TeamTalk", true, false)]
-    [InlineData("StepOntoThePitch", true, false)]
-    [InlineData("MatchLoading", true, false)]
-    [InlineData("SecondHalf", true, false)]
-    [InlineData("FullTimeTeamTalk", true, false)]
-    [InlineData("LeaveMatch", true, false)]
-    [InlineData("CanContinue", true, false)]
-    public void The_states_and_IsDuringMatch_values_seen_live_decide_as_expected(string state, bool isDuringMatch, bool allowedWhenIdleStateOnList)
+    [InlineData("CanContinue", false)]
+    [InlineData("Messages", false)]
+    [InlineData("Fixtures", false)]
+    [InlineData("Results", false)]
+    [InlineData("NeedAction", false)]
+    [InlineData("SubmitTeam", false)]
+    [InlineData("Match", true)]
+    [InlineData("TeamTalk", true)]
+    [InlineData("StepOntoThePitch", true)]
+    [InlineData("MatchLoading", true)]
+    [InlineData("SecondHalf", true)]
+    [InlineData("FullTimeTeamTalk", true)]
+    [InlineData("LeaveMatch", true)]
+    [InlineData("CanContinue", true)]
+    public void The_states_and_IsDuringMatch_values_seen_live_decide_as_expected(string state, bool isDuringMatch)
     {
         var signal = WriteRules.Resolve(false, isDuringMatch);
         var verdict = WriteRules.Evaluate(true, state, signal.Live, signal.DuringUnanswered);
 
         Assert.Equal(isDuringMatch, signal.Live);
-        Assert.Equal(allowedWhenIdleStateOnList && WriteRules.AllowedStates.Contains(state), verdict.Allowed);
+        Assert.Equal(!isDuringMatch && WriteRules.AllowedStates.Contains(state), verdict.Allowed);
     }
 
     [Fact]

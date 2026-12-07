@@ -12,7 +12,7 @@ internal static class WriteRules
     // "Resposta necessária" (a response needed). So these say what the flow is doing, not what the user sees. The
     // game is idle in each of them: nothing runs in the background that a change could
     // collide with. The ones near a match stay open on purpose: before the whistle is when the user wants to change the
-    // tactic (Tactics, SubmitTeam, SquadNumbers, PenaltyTakers); the match itself is still caught by IsLiveMatch.
+    // tactic (Tactics, SubmitTeam, SquadNumbers, PenaltyTakers); the match itself is still caught by IsDuringMatch or the next fixture's flag.
     // Allowed:
     //   CanContinue          idle, nothing pending (seen live).
     //   NeedAction           a decision is pending; the game is idle (to be confirmed in game).
@@ -67,8 +67,8 @@ internal static class WriteRules
         if (duringUnanswered && liveMatch is false && continueState == "CanContinue" && !noFixture)
         {
             return WriteVerdict.Refuse(
-                "The game didn't say whether a match is being played (IsDuringMatch), and in the state 'CanContinue' a match may be starting "
-                + "(it read true there at the opening whistle) while a fixture is still ahead, so nothing was written. Try again.");
+                "The game didn't say in time whether a match is starting; with a fixture ahead that can't be ruled out in 'CanContinue'. "
+                + "Wait a moment and try again.");
         }
 
         if (duringUnanswered && liveMatch is false && !DegradedIdleStates.Contains(continueState))
@@ -89,8 +89,8 @@ internal static class WriteRules
     // A match is live when either signal says so: the next fixture's IsLiveMatch or the game's IsDuringMatch. The first
     // can stay false for a user's match that is already loading or rolling (seen live), so a true on either wins; with
     // no true, both must say false, and one that didn't answer leaves it unknown (fails closed).
-    // IsDuringMatch hasn't been captured answering while idle, so a missing answer is treated apart from a missing
-    // fixture flag: with the fixture flag false and no IsDuringMatch answer the match is read as none (Live false) but
+    // IsDuringMatch answers false while idle (captured live, if slowly: peaks of 978 ms), but a missing answer is still
+    // treated apart from a missing fixture flag: with the fixture flag false and no IsDuringMatch answer the match is read as none (Live false) but
     // DuringUnanswered is set, and Evaluate then lets through only DegradedIdleStates.
     public readonly record struct LiveSignal(bool? Live, bool DuringUnanswered, bool NoFixture = false);
 

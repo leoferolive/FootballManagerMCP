@@ -124,6 +124,12 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
             readings.LiveMatch = pluginLive;
         }
 
+        // IsDuringMatch never answered: a false from the fixture flag alone isn't "no match", it's unknown (a true stays).
+        if (checkRead is { DuringUnanswered: true } && readings.LiveMatch is not true)
+        {
+            readings.LiveMatch = null;
+        }
+
         if (readings.LiveMatch is true)
         {
             await ReadMatchClockAsync(http, readings, cancellationToken);
@@ -156,7 +162,7 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
 
             var check = await response.Content.ReadFromJsonAsync<BridgeWriteCheckDto>(JsonOptions, timeout.Token);
             return check is { Allowed: { } allowed }
-                ? new WriteCheckRead(new WriteStatus { Allowed = allowed, Reason = allowed ? null : check.Reason }, check.LiveMatch)
+                ? new WriteCheckRead(new WriteStatus { Allowed = allowed, Reason = allowed ? null : check.Reason }, check.LiveMatch, check.DuringMatchAnswered is false)
                 : null;
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException
@@ -167,7 +173,7 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
         }
     }
 
-    private sealed record WriteCheckRead(WriteStatus Status, bool? LiveMatch);
+    private sealed record WriteCheckRead(WriteStatus Status, bool? LiveMatch, bool DuringUnanswered = false);
 
     // The period and clock of the match being played, best effort: the Match root only exists during a match, so a
     // read that fails or is pending leaves them out without touching the rest of the status.

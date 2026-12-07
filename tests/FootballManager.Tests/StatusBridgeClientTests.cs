@@ -122,6 +122,19 @@ public class StatusBridgeClientTests
         Assert.DoesNotContain(paths, path => path.Contains("root=Human"));
     }
 
+    // IsDuringMatch timed out in the plugin: the fixture flag's false is not "no match", so the status says unknown.
+    [Fact]
+    public async Task A_plugin_that_got_no_IsDuringMatch_answer_makes_the_live_match_unknown()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":null}}";
+
+        var readings = await ClientFor(path =>
+            path.StartsWith("/write-check") ? Ok("{\"allowed\":false,\"reason\":\"x\",\"liveMatch\":false,\"duringMatchAnswered\":false,\"date\":\"2028-07-11\"}")
+            : Answer(path, career)).ReadAsync();
+
+        Assert.Null(readings.LiveMatch);
+    }
+
     // Live, FM 27.1.1: the fixture's flag stayed null during a match (Continue state MatchLoading) while the plugin's
     // /write-check, reading the game's IsDuringMatch too, said true.
     [Fact]
