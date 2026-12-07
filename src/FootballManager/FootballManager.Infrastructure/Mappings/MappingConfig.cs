@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using FootballManager.Domain.Competitions;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Finances;
@@ -31,7 +32,7 @@ using Mapster;
 
 namespace FootballManager.Infrastructure.Mappings;
 
-public class MappingConfig
+public partial class MappingConfig
 {
     /// <summary>The Mapster parameter giving a phase's role names by mask, for a role's key (TacticKeys.Roles).</summary>
     public const string RoleKeysParameter = "roleKeys";
@@ -900,10 +901,16 @@ public class MappingConfig
         return hasEndDate == true && !IsBlankDate(endDate) ? endDate : null;
     }
 
+    // A value text whose first number is negative ("R$-6") is likely the game's sentinel for an unknown estimate (not
+    // observed live): absent, not a fake amount. Its own words ("Nao esta a venda") and ranges ("6-8M", "20m - 180m") are kept.
     private static string? ContractValue(BridgeTransferValueDto? value)
     {
-        return value == null ? null : Text(value.TransferValueRangeString);
+        var text = value == null ? null : Text(value.TransferValueRangeString);
+        return text != null && NegativeAmount().IsMatch(text) ? null : text;
     }
+
+    [GeneratedRegex(@"^\P{Nd}*[-−]\p{Nd}")]
+    private static partial Regex NegativeAmount();
 
     // The game dates what never happened 1 January 1900, written in the display language's format.
     private static bool IsBlankDate(string? date)
