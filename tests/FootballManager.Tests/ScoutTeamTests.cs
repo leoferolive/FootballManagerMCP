@@ -74,6 +74,27 @@ public class ScoutTeamTests
     }
 
     [Fact]
+    public async Task A_player_whose_menu_comes_back_empty_is_skipped_with_that_reason_and_the_run_goes_on()
+    {
+        _editor.GetTeamPlayersAsync(1, Arg.Any<CancellationToken>()).Returns(new TeamPlayers
+        {
+            TeamId = 1,
+            TeamName = "A team",
+            Players = [new ScoutedPlayer { Id = 10, Name = "One" }, new ScoutedPlayer { Id = 11, Name = "Two" }]
+        });
+        _editor.GetMenuAsync(10, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns([]);
+        _editor.GetMenuAsync(11, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns(AnyScoutMenu());
+
+        var result = await _editing.ScoutTeamAsync(1, null, ScoutingDuration.OneWeek, expectedPlayers: null, apply: false);
+
+        Assert.True(result.IsSuccess);
+        var skipped = Assert.Single(result.Value.Skipped);
+        Assert.Equal(10, skipped.PlayerId);
+        Assert.Contains("empty scout menu", skipped.Reason);
+        Assert.Equal(11, Assert.Single(result.Value.Players).PlayerId);
+    }
+
+    [Fact]
     public async Task Players_already_scouted_are_skipped()
     {
         _editor.GetTeamPlayersAsync(1, Arg.Any<CancellationToken>()).Returns(new TeamPlayers

@@ -457,6 +457,40 @@ public class ScoutingEditingServiceTests
         Assert.Contains("Give the full name", ambiguous);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Bruno")]
+    public async Task An_empty_menu_is_reported_as_the_game_not_building_it_not_as_a_missing_scout(string? scout)
+    {
+        GivePlayer();
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns([]);
+
+        var result = await _editing.ScoutPlayerAsync(PlayerId, scout, ScoutingDuration.OneWeek, apply: true);
+        var message = Messages(result);
+
+        Assert.True(result.IsFailed);
+        Assert.Contains("empty menu", message);
+        Assert.Contains("from the player's screen in the game", message);
+        Assert.DoesNotContain("name a scout", message);
+        Assert.DoesNotContain("The game offers: ", message);
+        await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);
+    }
+
+    [Fact]
+    public async Task An_empty_shortlist_menu_keeps_its_own_message_not_the_scout_one()
+    {
+        GivePlayer(shortlisted: true);
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.RemoveFromShortlist, Arg.Any<CancellationToken>()).Returns([]);
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.AddToShortlist, Arg.Any<CancellationToken>()).Returns([]);
+
+        var off = Messages(await _editing.UnshortlistPlayerAsync(PlayerId, apply: true));
+        var on = Messages(await _editing.ShortlistPlayerAsync(PlayerId, null, ShortlistDuration.Indefinitely, apply: true));
+
+        Assert.Contains("no entry to take him off the shortlist", off);
+        Assert.Contains("no entry to shortlist him", on);
+        Assert.DoesNotContain("scout", off + on);
+    }
+
     [Fact]
     public async Task A_menu_without_any_scout_entry_needs_a_named_scout()
     {
