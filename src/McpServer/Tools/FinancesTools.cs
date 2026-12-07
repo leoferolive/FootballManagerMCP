@@ -9,8 +9,8 @@ public static class FinancesTools
     [McpServerTool(Name = "get_finances", Title = "Club finances", ReadOnly = true, OpenWorld = false)]
     [Description("Get the user's club's finances from their running Football Manager 27 save, read live from the game, " +
                  "changing nothing: the transfer budget (transferBudget.initial: what the season started with; " +
-                 "transferBudget.remaining and .total when the game answers them), the wage budget (wageBudget.remaining, " +
-                 "plus .total when the game answers it), what the wages cost (wageBudget.currentSpending, and " +
+                 "transferBudget.remaining when the game answers it: it comes from the club's current transfer budget and has been checked live only once (value 0), so confirm it against the user's Clube > Finanças screen before telling the user a signing is unaffordable, and never infer it from initial), the wage budget (wageBudget.remaining, " +
+                 "plus .total, which is currentSpending + remaining, checked live), what the wages cost (wageBudget.currentSpending, and " +
                  "wageBudget.committedSpending counting contracts already agreed), budget the user bought from one budget " +
                  "for the other (purchased), the club's overall balance and the transfer fees paid last year. Each value is " +
                  "{ amount, display }: amount is the raw number the game keeps and display is the game's own text in the " +

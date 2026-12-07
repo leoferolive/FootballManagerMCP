@@ -21,17 +21,18 @@ using NSubstitute.ExceptionExtensions;
 
 namespace FootballManager.Tests;
 
-// The club's finances: the plugin's answer (the values read live in issue #19, FM27 27.1.1, Ituano) through the
+// The club's finances: the plugin's answer (the values read live in issue #19, FM27 27.1.1, Ituano; dates are the save's in-game ones) through the
 // client, the service and the response. The unit of the raw numbers is unconfirmed, so what's checked is that they
 // aren't relabelled and that what the game didn't answer stays null.
 public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
-    private const string WithPendingTotals = """
-        {"values":{"Club.RemainingWageBudget":681,"Club.RemainingWageBudgetWithText":"18m R$ p/m","Club.OriginalTransferBudget":4335,
-        "Club.OverallBalance":294536,"Club.CurrentWageSpending":49291,"Club.CommittedWageSpending":47572,
+    // Read live (in-game date 2028-07-17, Ituano): TransferBudget 0 (the history of the remaining budget ends at 0), WageBudget 49972 =
+    // current spending 50272 + remaining -300 ("R$-8m p/m"). The FinanceTotals* paths stay pending.
+    private const string Live = """
+        {"values":{"Club.RemainingWageBudget":-300,"Club.RemainingWageBudgetWithText":"R$-8m p/m","Club.OriginalTransferBudget":4335,
+        "Club.OverallBalance":304584,"Club.CurrentWageSpending":50272,"Club.CommittedWageSpending":48553,
         "Club.HumanPurchasedTransferBudget":0,"Club.HumanPurchasedWageBudget":0,"Club.LastYearTransferStatsFeesPaid":1101597,
-        "Club.CanViewRecruitmentBudgets":true},
-        "pending":["Club.FinanceTotalsTransferBudget","Club.FinanceTotalsTransferBudgetRemaining","Club.FinanceTotalsWageBudget"]}
+        "Club.CanViewRecruitmentBudgets":true,"Club.TransferBudget":0,"Club.WageBudget":49972}}
         """;
 
     static FinancesTests()
@@ -51,17 +52,17 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
     [Fact]
     public async Task The_verified_values_map_raw_with_the_games_text_only_where_it_has_one()
     {
-        var (client, handler) = Client(_ => WithPendingTotals);
+        var (client, handler) = Client(_ => Live);
 
         var finances = await client.GetFinancesAsync();
 
-        Assert.Equal(681, finances.WageBudget.Remaining!.Amount);
-        Assert.Equal("18m R$ p/m", finances.WageBudget.Remaining.Display);
+        Assert.Equal(-300, finances.WageBudget.Remaining!.Amount);
+        Assert.Equal("R$-8m p/m", finances.WageBudget.Remaining.Display);
         Assert.Equal(4335, finances.TransferBudget.Initial!.Amount);
         Assert.Null(finances.TransferBudget.Initial.Display);
-        Assert.Equal(294536, finances.Balance!.Amount);
-        Assert.Equal(49291, finances.WageBudget.CurrentSpending!.Amount);
-        Assert.Equal(47572, finances.WageBudget.CommittedSpending!.Amount);
+        Assert.Equal(304584, finances.Balance!.Amount);
+        Assert.Equal(50272, finances.WageBudget.CurrentSpending!.Amount);
+        Assert.Equal(48553, finances.WageBudget.CommittedSpending!.Amount);
         Assert.Equal(1101597, finances.LastYearTransferFeesPaid!.Amount);
         Assert.True(finances.CanViewBudgets);
 
@@ -77,41 +78,31 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task The_totals_the_game_leaves_pending_stay_null_and_are_listed()
+    public async Task The_remaining_transfer_budget_and_total_wage_budget_are_read_and_zero_is_an_answer()
     {
-        var (client, _) = Client(_ => WithPendingTotals);
+        var (client, handler) = Client(_ => Live);
 
         var finances = await client.GetFinancesAsync();
 
-        Assert.Null(finances.TransferBudget.Total);
-        Assert.Null(finances.TransferBudget.Remaining);
-        Assert.Null(finances.WageBudget.Total);
-        Assert.Equal(
-            ["Club.FinanceTotalsTransferBudget", "Club.FinanceTotalsTransferBudgetRemaining", "Club.FinanceTotalsWageBudget"],
-            finances.Unanswered.Order());
-    }
-
-    [Fact]
-    public async Task The_totals_are_read_when_the_game_answers_them()
-    {
-        var (client, _) = Client(_ => """
-            {"values":{"Club.FinanceTotalsTransferBudget":5000,"Club.FinanceTotalsTransferBudgetRemaining":3200.5,"Club.FinanceTotalsWageBudget":50000}}
-            """);
-
-        var finances = await client.GetFinancesAsync();
-
-        Assert.Equal(5000, finances.TransferBudget.Total!.Amount);
-        Assert.Equal(3200.5m, finances.TransferBudget.Remaining!.Amount);
-        Assert.Equal(50000, finances.WageBudget.Total!.Amount);
-        Assert.Null(finances.CanViewBudgets);
+        Assert.Equal(0, finances.TransferBudget.Remaining!.Amount);
+        Assert.Equal(49972, finances.WageBudget.Total!.Amount);
+        Assert.Equal(finances.WageBudget.Total.Amount, finances.WageBudget.CurrentSpending!.Amount + finances.WageBudget.Remaining!.Amount);
         Assert.Empty(finances.Unanswered);
+        var asked = handler.Paths.SelectMany(path => Uri.UnescapeDataString(path).Split("props=")[1].Split('&')[0].Split(',')).ToHashSet();
+        Assert.True(asked.SetEquals(
+            [
+                "Club.RemainingWageBudget", "Club.RemainingWageBudgetWithText", "Club.OriginalTransferBudget", "Club.OverallBalance",
+                "Club.CurrentWageSpending", "Club.CommittedWageSpending", "Club.HumanPurchasedTransferBudget",
+                "Club.HumanPurchasedWageBudget", "Club.LastYearTransferStatsFeesPaid", "Club.CanViewRecruitmentBudgets",
+                "Club.TransferBudget", "Club.WageBudget"
+            ]));
     }
 
     [Fact]
     public async Task A_value_the_game_rejects_or_leaves_out_is_null_and_listed()
     {
         var (client, _) = Client(_ => """
-            {"values":{"Club.OverallBalance":10},"pending":["Club.RemainingWageBudget"],"errors":{"Club.FinanceTotalsWageBudget":"no such property"}}
+            {"values":{"Club.OverallBalance":10},"pending":["Club.RemainingWageBudget"],"errors":{"Club.WageBudget":"no such property"}}
             """);
 
         var finances = await client.GetFinancesAsync();
@@ -120,7 +111,7 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Null(finances.TransferBudget.Initial);
         Assert.Equal(10, finances.Balance!.Amount);
         Assert.Contains("Club.RemainingWageBudget", finances.Unanswered);
-        Assert.Contains("Club.FinanceTotalsWageBudget", finances.Unanswered);
+        Assert.Contains("Club.WageBudget", finances.Unanswered);
     }
 
     [Fact]
@@ -176,7 +167,7 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
         var finances = (await new FinancesService(game).GetFinancesAsync()).Value;
 
         Assert.Equal(2, finances.TransferBudget.Initial!.Amount);
-        Assert.Empty(finances.Warnings);
+        Assert.Single(finances.Warnings, warning => warning.Contains("not yet confirmed", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -187,7 +178,7 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
         {
             CanViewBudgets = true,
             TransferBudget = new TransferBudget { Initial = new MoneyValue { Amount = 4335 } },
-            Unanswered = ["Club.FinanceTotalsTransferBudgetRemaining", "Club.FinanceTotalsWageBudget"]
+            Unanswered = ["Club.TransferBudget", "Club.WageBudget"]
         });
 
         var finances = (await new FinancesService(game).GetFinancesAsync()).Value;
@@ -195,7 +186,7 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(2, finances.Warnings.Count);
         Assert.Single(finances.Warnings, warning => warning.Contains("don't work it out", StringComparison.Ordinal));
         Assert.Single(finances.Warnings, warning => warning.Contains("total wage budget", StringComparison.Ordinal));
-        Assert.DoesNotContain(finances.Warnings, warning => warning.Contains("Club.FinanceTotalsTransferBudgetRemaining", StringComparison.Ordinal));
+        Assert.DoesNotContain(finances.Warnings, warning => warning.Contains("Club.TransferBudget", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -206,15 +197,15 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
         var finances = new ClubFinances
         {
             CanViewBudgets = true,
-            WageBudget = new WageBudget { Remaining = new MoneyValue { Amount = 681, Display = "18m R$ p/m" } },
+            WageBudget = new WageBudget { Remaining = new MoneyValue { Amount = -300, Display = "R$-8m p/m" } },
             Warnings = ["careful"]
         };
 
         var response = finances.Adapt<ClubFinancesResponse>(config);
 
         Assert.Contains("pounds sterling", response.RawUnit, StringComparison.Ordinal);
-        Assert.Equal(681, response.WageBudget.Remaining!.Amount);
-        Assert.Equal("18m R$ p/m", response.WageBudget.Remaining.Display);
+        Assert.Equal(-300, response.WageBudget.Remaining!.Amount);
+        Assert.Equal("R$-8m p/m", response.WageBudget.Remaining.Display);
         Assert.Null(response.TransferBudget.Remaining);
         Assert.Null(response.Balance);
         Assert.Equal(["careful"], response.Warnings);

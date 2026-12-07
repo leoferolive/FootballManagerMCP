@@ -422,7 +422,6 @@ public partial class MappingConfig
             {
                 Initial = Money.Of(src.OriginalTransferBudget, null),
                 Purchased = Money.Of(src.PurchasedTransferBudget, null),
-                Total = Money.Of(src.TotalTransferBudget, null),
                 Remaining = Money.Of(src.RemainingTransferBudget, null)
             })
             .Map(dest => dest.WageBudget, src => new WageBudget
