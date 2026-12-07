@@ -16,8 +16,7 @@ internal sealed class FinancesBridgeClient(GameBridge bridge) : IFinancesGameCli
         FinanceConstants.RemainingWageBudget, FinanceConstants.RemainingWageBudgetText, FinanceConstants.OriginalTransferBudget,
         FinanceConstants.OverallBalance, FinanceConstants.CurrentWageSpending, FinanceConstants.CommittedWageSpending,
         FinanceConstants.PurchasedTransferBudget, FinanceConstants.PurchasedWageBudget, FinanceConstants.LastYearFeesPaid,
-        FinanceConstants.CanViewBudgets, FinanceConstants.TotalTransferBudget, FinanceConstants.RemainingTransferBudget,
-        FinanceConstants.TotalWageBudget
+        FinanceConstants.CanViewBudgets, FinanceConstants.RemainingTransferBudget, FinanceConstants.TotalWageBudget
     ];
 
     public async Task<ClubFinances> GetFinancesAsync(CancellationToken cancellationToken = default)

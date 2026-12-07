@@ -61,13 +61,13 @@ public class FinancesService(IFinancesGameClient gameClient) : IFinancesService
         return Result.Ok(finances);
     }
 
-    private const string RemainingTransferPath = "Club.FinanceTotalsTransferBudgetRemaining";
+    private const string RemainingTransferPath = "Club.TransferBudget";
 
     // What the user knows each value as, with the game's own path where it helps to trace it.
     private static string Label(string path) => path switch
     {
-        "Club.FinanceTotalsTransferBudget" => $"the total transfer budget ({path})",
-        "Club.FinanceTotalsWageBudget" => $"the total wage budget ({path})",
+        "Club.WageBudget" => $"the total wage budget ({path})",
+        "Club.TransferBudget" => $"the remaining transfer budget ({path})",
         "Club.RemainingWageBudget" or "Club.RemainingWageBudgetWithText" => $"the remaining wage budget ({path})",
         "Club.OriginalTransferBudget" => $"the initial transfer budget ({path})",
         "Club.OverallBalance" => $"the balance ({path})",

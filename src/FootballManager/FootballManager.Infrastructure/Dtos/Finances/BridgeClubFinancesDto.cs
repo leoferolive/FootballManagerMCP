@@ -36,10 +36,7 @@ internal sealed class BridgeClubFinancesDto
     [JsonPropertyName(FinanceConstants.CanViewBudgets)]
     public bool? CanViewBudgets { get; set; }
 
-    // The finance screen's totals: pending without contexts in issue #19, not confirmed readable.
-    [JsonPropertyName(FinanceConstants.TotalTransferBudget)]
-    public decimal? TotalTransferBudget { get; set; }
-
+    // The current transfer budget (what is left) and the wage budget's total.
     [JsonPropertyName(FinanceConstants.RemainingTransferBudget)]
     public decimal? RemainingTransferBudget { get; set; }
 
