@@ -637,15 +637,28 @@ public class LiveMatchTests
 
                 players.Add(new JsonObject
                 {
-                    ["Person.Name"] = name, ["SquadNumber"] = number, ["IsSub"] = i >= 11, ["Condition"] = 90, ["MatchRating"] = 6.5,
-                    ["YellowCardedInMatch"] = false, ["RedCardedInMatch"] = false, ["Goals"] = 0, ["Assists"] = 0,
-                    ["CameOnMinute"] = 0, ["CameOffMinute"] = 0
+                    ["Person.Name"] = name,
+                    ["SquadNumber"] = number,
+                    ["IsSub"] = i >= 11,
+                    ["Condition"] = 90,
+                    ["MatchRating"] = 6.5,
+                    ["YellowCardedInMatch"] = false,
+                    ["RedCardedInMatch"] = false,
+                    ["Goals"] = 0,
+                    ["Assists"] = 0,
+                    ["CameOnMinute"] = 0,
+                    ["CameOffMinute"] = 0
                 });
 
                 stats.Add(new JsonObject
                 {
-                    ["Player.Name"] = name, ["SquadNumber"] = number, ["Position"] = 1, ["TotalShots"] = (side == "H" ? 100 : 200) + i,
-                    ["PlayerTeamSelectionIndex"] = i < 11 ? i : -1, ["YellowCardedInMatch"] = false, ["RedCardedInMatch"] = false
+                    ["Player.Name"] = name,
+                    ["SquadNumber"] = number,
+                    ["Position"] = 1,
+                    ["TotalShots"] = (side == "H" ? 100 : 200) + i,
+                    ["PlayerTeamSelectionIndex"] = i < 11 ? i : -1,
+                    ["YellowCardedInMatch"] = false,
+                    ["RedCardedInMatch"] = false
                 });
             }
         }
@@ -654,7 +667,10 @@ public class LiveMatchTests
         {
             ["match"] = new JsonObject
             {
-                ["MatchTime"] = "30:00", ["MatchStatePeriod"] = "FirstHalf", ["MatchHomeScore"] = 1, ["MatchAwayScore"] = 0
+                ["MatchTime"] = "30:00",
+                ["MatchStatePeriod"] = "FirstHalf",
+                ["MatchHomeScore"] = 1,
+                ["MatchAwayScore"] = 0
             },
             ["matchplayers"] = players,
             ["HomeStats"] = home,
