@@ -29,7 +29,10 @@ internal enum WriteFeature
     /// <summary>A player's menu: shortlist, scouting, trials.</summary>
     PlayerMenu,
 
-    Training
+    Training,
+
+    /// <summary>Answering an inbox message through its open card.</summary>
+    InboxReply
 }
 
 /// <summary>
@@ -51,6 +54,8 @@ internal static class GameIdSpecs
             Feature: WriteFeature.PlayerMenu)),
         new(ScoutingConstants.DoActionEvent, IdKind.EventId, ScoutingConstants.DoActionEventId, UsedByWrites: true,
             Feature: WriteFeature.PlayerMenu),
+
+        new(InboxConstants.ReplyEvent, IdKind.EventName, null, UsedByWrites: true, Feature: WriteFeature.InboxReply),
 
         new(TrainingConstants.CardDateName, IdKind.FieldId, TrainingConstants.CardDateId, UsedByWrites: true, Feature: WriteFeature.Training),
         new(TrainingConstants.FocusTypeName, IdKind.FieldId, TrainingConstants.FocusTypeId, UsedByWrites: true, Feature: WriteFeature.Training),

@@ -18,6 +18,12 @@ public class InboxMessageResponse
     public bool? HasReplied { get; set; }
     public bool? IsForwarded { get; set; }
 
+    /// <summary>Only sent when true: this is the message open in the game, so its answers are known.</summary>
+    public bool? IsOpen { get; set; }
+
+    /// <summary>With includeReplies, for the open message only: the answers its card offers.</summary>
+    public List<ReplyOptionResponse>? ReplyOptions { get; set; }
+
     /// <summary>The game's card type for the message (NewsItemAction), and the answer already given.</summary>
     public int? ActionType { get; set; }
     public string? LatestResponse { get; set; }

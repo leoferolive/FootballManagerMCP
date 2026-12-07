@@ -1,0 +1,163 @@
+using System.Text.Json;
+using FootballManager.Domain.Messages;
+
+namespace FootballManager.Infrastructure.Clients;
+
+// Reads the plugin's /message-card answer: the message open on the Messages screen and the actions its card offers.
+// The card's "Actions" value lists the answers twice over (as a dropdown's rows and as a buttons list); each is a row
+// with the game's own field names: ActionTitle, IsDisabled, Recommended, IsPopupButton, and what the answer carries
+// (the response's id and value, the action's id, its data and props). A row this can't read with certainty is shown
+// but marked unsupported, never guessed at.
+internal static class MessageCardReader
+{
+    public const string RowData = "RowData";
+
+    private static readonly string[] Lists = ["ActionsForDropdown", "ActionsForButtonsList"];
+
+    public static OpenMessageCard? Read(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object || !(Property(root, "open") is { ValueKind: JsonValueKind.True }))
+        {
+            return null;
+        }
+
+        if (Property(root, "newsItemId") is not { ValueKind: JsonValueKind.Number } id || !id.TryGetInt32(out var messageId))
+        {
+            return null;
+        }
+
+        var card = new OpenMessageCard { MessageId = messageId };
+        var truncated = Property(root, "actionsTruncated") is { ValueKind: JsonValueKind.True };
+
+        if (Property(root, "actions") is { ValueKind: JsonValueKind.Object } actions)
+        {
+            foreach (var row in Rows(actions))
+            {
+                var option = ReadOption(row, card.Options.Count);
+
+                if (card.Options.Any(existing => Same(existing, option)))
+                {
+                    continue;
+                }
+
+                if (truncated)
+                {
+                    option.IsSupported = false;
+                    option.NotSupported = "the card's answers were too long for the plugin to read whole";
+                }
+
+                card.Options.Add(option);
+            }
+        }
+
+        return card;
+    }
+
+    // The same answer listed in both lists: by what it shows and what it sends.
+    private static bool Same(MessageReplyOption a, MessageReplyOption b)
+    {
+        return a.Label == b.Label && a.ResponseId == b.ResponseId && a.ResponseValue == b.ResponseValue && a.ActionId == b.ActionId;
+    }
+
+    private static IEnumerable<JsonElement> Rows(JsonElement actions)
+    {
+        foreach (var name in Lists)
+        {
+            if (Property(actions, name) is not { ValueKind: JsonValueKind.Array } list)
+            {
+                continue;
+            }
+
+            foreach (var item in list.EnumerateArray())
+            {
+                // A dropdown's rows hold the action under RowData; a buttons list's may be the action itself.
+                yield return Property(item, RowData) is { ValueKind: JsonValueKind.Object } wrapped ? wrapped : item;
+            }
+        }
+    }
+
+    private static MessageReplyOption ReadOption(JsonElement row, int index)
+    {
+        var option = new MessageReplyOption
+        {
+            Index = index,
+            Label = (Text(row, "ActionTitle") ?? string.Empty).Trim(),
+            IsDisabled = Flag(row, "IsDisabled"),
+            IsRecommended = Flag(row, "Recommended")
+        };
+
+        var responseId = Whole(row, "ActionResponseId", "ResponseId");
+        var responseValue = Whole(row, "ActionResponseValue", "ResponseValue");
+        var actionId = Whole(row, "ActionID", "ActionId");
+
+        option.ResponseId = responseId ?? 0;
+        option.ResponseValue = responseValue ?? 0;
+        option.ActionId = (uint)Math.Max(actionId ?? 0, 0);
+
+        option.NotSupported =
+            option.Label.Length == 0 ? "the game's answer has no title"
+            : Flag(row, "IsPopupButton") ? "it opens a dialog in the game"
+            : Flag(row, "IsOpenPanelAction") ? "it opens a panel in the game"
+            : Flag(row, "IsHeader") ? "it is a heading, not an answer"
+            : Flag(row, "RequiresConfirmation") ? "it asks the user to confirm in the game"
+            : HasContent(row, "ActionData") || HasContent(row, "ActionProps") ? "it carries data the tool doesn't send yet"
+            : responseId is null || responseValue is null ? "the game's answer doesn't show the response it sends, so it can't be sent safely"
+            : null;
+        option.IsSupported = option.NotSupported is null;
+
+        return option;
+    }
+
+    // A property by name, ignoring case.
+    private static JsonElement? Property(JsonElement element, string name)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        foreach (var property in element.EnumerateObject())
+        {
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return property.Value;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? Text(JsonElement row, string name)
+    {
+        return Property(row, name) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
+    }
+
+    private static bool Flag(JsonElement row, string name)
+    {
+        return Property(row, name) is { ValueKind: JsonValueKind.True };
+    }
+
+    // The first of the names that holds a whole number.
+    private static int? Whole(JsonElement row, params string[] names)
+    {
+        foreach (var name in names)
+        {
+            if (Property(row, name) is { ValueKind: JsonValueKind.Number } value && value.TryGetInt32(out var number))
+            {
+                return number;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool HasContent(JsonElement row, string name)
+    {
+        return Property(row, name) switch
+        {
+            { ValueKind: JsonValueKind.Object } value => value.EnumerateObject().Any(),
+            { ValueKind: JsonValueKind.Array } value => value.GetArrayLength() > 0,
+            _ => false
+        };
+    }
+}

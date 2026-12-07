@@ -1,4 +1,7 @@
+using System.Text.Json;
+using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
+using FootballManager.Application.Services;
 using FootballManager.Domain.Messages;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos.Messages;
@@ -7,7 +10,7 @@ using Mapster;
 namespace FootballManager.Infrastructure.Clients;
 
 // Reads the user's inbox through the plugin, a page at a time, as the portal lists it.
-internal sealed class InboxBridgeClient(GameBridge bridge) : IInboxGameClient
+internal sealed class InboxBridgeClient(GameBridge bridge, GameIds gameIds) : IInboxGameClient
 {
     public async Task<Inbox> GetInboxAsync(
         bool unreadOnly, int skip, int take, bool includeArticles, CancellationToken cancellationToken = default)
@@ -45,5 +48,48 @@ internal sealed class InboxBridgeClient(GameBridge bridge) : IInboxGameClient
             Messages = identity.Kept.Select(message => message.Values).ToList().Adapt<List<InboxMessage>>(),
             Warnings = warnings.Count > 0 ? warnings : null
         };
+    }
+
+    public async Task<OpenMessageCard?> GetOpenMessageCardAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var card = await bridge.GetJsonAsync<JsonElement>(
+                $"{InboxConstants.CardEndpoint}?timeoutMs={StatusConstants.WriteCheckTimeoutMs}", cancellationToken, InboxConstants.PluginPredatesMessageCard);
+
+            return MessageCardReader.Read(card);
+        }
+        catch (GameRejectedException exception) when (exception.Message == InboxConstants.PluginPredatesMessageCard)
+        {
+            throw new GameIncompatibleException(exception.Message);
+        }
+    }
+
+    public async Task<InboxMessage?> GetMessageAsync(int messageId, CancellationToken cancellationToken = default)
+    {
+        var inbox = await GetInboxAsync(false, 0, 40, false, cancellationToken);
+        return inbox.Messages.FirstOrDefault(message => message.Id == messageId);
+    }
+
+    public async Task ReplyAsync(int messageId, MessageReplyOption option, CancellationToken cancellationToken = default)
+    {
+        await gameIds.GetForWriteAsync(WriteFeature.InboxReply, cancellationToken);
+
+        try
+        {
+            await bridge.WriteAsync<JsonElement>(
+                BridgeQuery.Write(InboxConstants.ReplyEndpoint,
+                [
+                    ("newsItemId", messageId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                    ("responseId", option.ResponseId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                    ("responseValue", option.ResponseValue.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                    ("actionId", option.ActionId.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                ]),
+                cancellationToken, InboxConstants.PluginPredatesMessageCard);
+        }
+        catch (GameRejectedException exception) when (exception.Message == InboxConstants.PluginPredatesMessageCard)
+        {
+            throw new GameIncompatibleException(exception.Message);
+        }
     }
 }

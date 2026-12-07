@@ -182,19 +182,20 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
     }
 
     /// <summary>A plugin endpoint whose JSON isn't a record, e.g. /enums or /instructions.</summary>
-    public Task<T> GetJsonAsync<T>(string path, CancellationToken cancellationToken)
+    public Task<T> GetJsonAsync<T>(string path, CancellationToken cancellationToken, string? notFoundMessage = null)
     {
-        return GetAsync<T>(path, cancellationToken);
+        return GetAsync<T>(path, cancellationToken, notFoundMessage: notFoundMessage);
     }
 
     /// <summary>
     /// A write (see BridgeQuery.ToWrite). The game refusing it, e.g. a player already in the position, throws
     /// <see cref="GameRejectedException"/> with its reason.
     /// </summary>
-    public async Task<T> WriteAsync<T>(string path, CancellationToken cancellationToken)
+    public async Task<T> WriteAsync<T>(string path, CancellationToken cancellationToken, string? notFoundMessage = null)
     {
         await OwnTeam.EnsureAsync(this, cancellationToken);
-        return await GetAsync<T>(await StampedAsync(path, cancellationToken), cancellationToken, rejectionThrows: true, write: true);
+        return await GetAsync<T>(
+            await StampedAsync(path, cancellationToken), cancellationToken, rejectionThrows: true, write: true, notFoundMessage: notFoundMessage);
     }
 
     // The game's date when this request's first write began (the bridge lives per request, so that's the operation).

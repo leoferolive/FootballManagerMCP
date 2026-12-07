@@ -503,7 +503,11 @@ public class ListIdentityClientsTests
     private static string Sourced(int index, string values) =>
         "{\"source\":{\"$ref\":\"Person\",\"index\":" + index + "},\"values\":" + values + "}";
 
-    private static InboxBridgeClient Inbox(Game game) => new(game.Bridge());
+    private static InboxBridgeClient Inbox(Game game)
+    {
+        var bridge = game.Bridge();
+        return new InboxBridgeClient(bridge, new GameIds(bridge, new ResolvedIdsCache(), NullLogger<GameIds>.Instance, TimeProvider.System));
+    }
 
     private static TeamsBridgeClient Teams(Game game, ILogger<GameBridge>? logger = null)
     {

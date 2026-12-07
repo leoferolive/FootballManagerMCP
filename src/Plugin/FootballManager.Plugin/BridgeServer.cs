@@ -21,8 +21,8 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
 
     // Endpoints that change the game, or what it runs; and those of them whose dryRun=true only describes the change
     // (/set has no dry run: it always writes).
-    private static readonly HashSet<string> WritePaths = ["/set", "/event", "/native", "/move", "/pick", "/load", "/quit", "/continue"];
-    private static readonly HashSet<string> DryRunPaths = ["/event", "/native", "/move", "/pick", "/load", "/quit", "/continue"];
+    private static readonly HashSet<string> WritePaths = ["/set", "/event", "/native", "/move", "/pick", "/reply-message", "/load", "/quit", "/continue"];
+    private static readonly HashSet<string> DryRunPaths = ["/event", "/native", "/move", "/pick", "/reply-message", "/load", "/quit", "/continue"];
     private const string WriteHeader = "X-MCPFM-Write";
 
     private readonly HttpListener _listener = new();
@@ -97,6 +97,9 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
                     + "&dryRun=true&hold=<ms> (keeps base bound across the event; props= under it are read before and after), "
                     + "/move?index=<0-10>&to=<position mask>|with=<0-10>&inPossession=true|false, "
                     + "/pick?index=<0-10>&player=<database index> (dryRun=true to only build either). "
+                    + "Messages: /message-card reads the message open on the Messages screen (its news item id, SpeakTo, sender and the actions it offers, whole, "
+                    + "bounded to 60 KB); /reply-message?newsItemId=&responseId=&responseValue=[&actionId=0] sends the answer an action holds, only if that "
+                    + "message is the one open (dryRun=true to only build it). "
                     + "Investigation save: /session; /load and /quit (confirm=true, or dryRun=true) open it from the start screen and "
                     + "quit the game with it or the start screen loaded, never any other save. /load also needs supervised=true, "
                     + "someone watching the game: on FM 27.0.1 it has opened the most recent save instead (/session then warns). "
@@ -202,6 +205,8 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         "/set" => Json(() => SetAsync(query)),
         "/event" => Json(() => SendEventAsync(query)),
         "/native" => Json(() => SendNativeEventAsync(query)),
+        "/message-card" => Json(() => MainThreadDispatcher.RunAsync(MessageCard.Describe)),
+        "/reply-message" => Json(() => ReplyMessageAsync(query)),
         "/move" => Json(() => MoveAsync(query)),
         "/pick" => Json(() => PickAsync(query)),
         "/events" => Text(() => Events(query), "application/json; charset=utf-8"),
@@ -282,6 +287,19 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
 
         return await NativeEventSender.SendAsync(
             GetQuery(query), name, fields, NullIfEmpty(query["data"]), query["template"] != "none", send, hold, timeout, latch);
+    }
+
+    private static async Task<string> ReplyMessageAsync(NameValueCollection query)
+    {
+        var newsItemId = ParseOptionalInt(query["newsItemId"]) ?? throw new ArgumentException("Name the message that must be open: newsItemId=1936827.");
+        var responseId = ParseOptionalInt(query["responseId"]) ?? throw new ArgumentException("Give the action's response id: responseId=3.");
+        var responseValue = ParseOptionalInt(query["responseValue"]) ?? throw new ArgumentException("Give the action's response value: responseValue=1.");
+        var actionId = ParseOptionalInt(query["actionId"]) ?? 0;
+        var send = query["dryRun"] != "true";
+        var timeout = AnswerTimeout(query);
+
+        await using var latch = await AcquireIfSendingAsync(query, send, timeout);
+        return await MessageCard.ReplyAsync(newsItemId, responseId, responseValue, (uint)Math.Max(actionId, 0), send, latch);
     }
 
     private static async Task<string> MoveAsync(NameValueCollection query)
