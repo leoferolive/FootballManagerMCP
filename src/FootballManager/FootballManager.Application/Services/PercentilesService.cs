@@ -206,7 +206,20 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
                 continue;
             }
 
-            if (await leagues.GetLeagueOfPlayerAsync(id, cancellationToken) is not { } league)
+            CompetitionTeams? league;
+
+            try
+            {
+                league = await leagues.GetLeagueOfPlayerAsync(id, cancellationToken);
+            }
+            catch (GameUnavailableException exception)
+            {
+                // One league the game can't read doesn't spoil the leagues already ranked: the player is just not found.
+                warnings.Add($"{exception.Message} Player {id} isn't ranked.");
+                continue;
+            }
+
+            if (league is null)
             {
                 unplaced.Add(id);
                 continue;
@@ -491,6 +504,8 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
             }
         }
 
+        var rankedRuns = new List<PoolRun>();
+
         foreach (var id in query.Players)
         {
             var run = runs.FirstOrDefault(r => r.Pool.Players.Any(p => p.Id == id));
@@ -505,14 +520,16 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
             var ranked = Rank(player, run.Pool, forced, minMinutes, named, query.Composites);
             ranked.Competition = run.Pool.Competition;
             report.Players.Add(ranked);
+            rankedRuns.Add(run);
         }
 
-        var used = report.Players.Select(p => p.Competition).Distinct().ToList();
+        // By pool, not by name: two leagues can share a display name.
+        var usedRuns = rankedRuns.Distinct().ToList();
 
-        if (used.Count > 1)
+        if (usedRuns.Count > 1)
         {
             report.Warnings.Add(
-                $"The players are ranked against different leagues ({string.Join(", ", used)}), each against the peers of his own: " +
+                $"The players are ranked against different leagues ({string.Join(", ", usedRuns.Select(r => r.Pool.Competition))}), each against the peers of his own: " +
                 "percentiles of different leagues aren't comparable (the league's level and style set what a good number is).");
         }
 

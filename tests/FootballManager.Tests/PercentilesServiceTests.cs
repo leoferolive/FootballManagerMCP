@@ -756,6 +756,22 @@ public class PercentilesServiceTests
 
         Assert.Equal(2, result.Value.Pools.Count);
         Assert.Empty(result.Value.NotFound);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("different leagues"));
+    }
+
+    [Fact]
+    public async Task A_league_lookup_that_fails_leaves_the_player_not_found_and_keeps_the_other_leagues()
+    {
+        _squads[50] = [.. Enumerable.Range(1, 6).Select(i => Peer(300 + i, PitchPosition.DC, 1500, true, ("TacklesCompletedPer90", i)))];
+        _leagues.GetLeagueOfPlayerAsync(301, Arg.Any<CancellationToken>()).Returns(Foreign(1, "Premier", 50));
+        _leagues.GetLeagueOfPlayerAsync(999, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ => throw new GameUnavailableException("busy"));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([301, 999], Metrics: [Tackles]));
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(result.Value.Players);
+        Assert.Equal([999], result.Value.NotFound);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("busy"));
     }
 
     [Fact]
