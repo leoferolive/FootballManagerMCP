@@ -104,6 +104,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | | `get_competition_stats` | Os jogadores de uma liga ordenados por qualquer estatística da tela de estatísticas (xG, desarmes certos, passes certos, cabeceios ganhos, defesas...), filtrados por posição, idade e minutos, cada um cruzado com a sua observação e com o contrato dele |
 | Testes | `offer_trials` | Oferece períodos de teste de 1 a 4 semanas a até 50 jogadores de uma vez (por exemplo, jogadores livres encontrados com a busca de jogadores) |
 | | `end_trials` | Encerra períodos de teste, ou retira ofertas ainda não respondidas, de até 50 jogadores de uma vez |
+| Transferências (escrita) | `set_transfer_status` | Coloca ou tira jogadores do seu elenco da lista de transferências e/ou de empréstimo (`transferStatus`: `Listed`/`NotSet`; `loanStatus`: `Listed`/`NotSet`/`Unavailable`), até 50 por vez, pelo menu do jogador no jogo. Simulação por padrão; só aplica com o `planToken`. Não mexe no preço pedido (o jogo define) nem nas "Opções de Ofertas de Transferências" (algumas aceitam propostas sozinhas, vendendo o jogador): essas entradas nunca são enviadas. Quem já tem o estado pedido é pulado; o estado é relido depois (`after`) |
 | Treino | `get_training` | As sessões desta semana e da próxima, e a posição de treino, função, foco adicional, intensidade e avaliação de cada jogador |
 | | `set_training` | Altera a posição e a função com bola de treino (`position` com o código FM, ex. `DR`, e `role` com a chave; `match` volta ao que o jogador faz nas partidas), o foco adicional, a função sem bola de treino (ids de `outOfPossessionRoleOptions` do `get_training`, 50 = nenhuma) e a intensidade dos jogadores (ou os coloca em descanso), e as sessões do cronograma |
 | Banco de dados | `search_database` | A caixa de busca do jogo: qualquer jogador, membro da comissão técnica, clube, competição ou país do mundo |
@@ -513,6 +514,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
   | `set_tactic`, `set_training` | não | sim | sim | Sobrescrevem o slot, o XI e as sessões; repetir leva ao mesmo estado |
   | `run_player_search` | não | sim | sim | Substitui os filtros da sua busca |
   | `remove_recruitment_focus`, `end_trials` | não | sim | sim | Removem um foco; dispensam jogadores em teste |
+| `set_transfer_status` | não | sim | sim | Muda a situação de transferência/empréstimo (repetir leva ao mesmo estado; listar convida propostas, e o jogo pode gerar notícias e efeitos de moral). Para desfazer, use `NotSet` |
   | `shortlist_player` | não | sim | sim | Também retira jogadores da lista (`remove`) |
   | `scout_player`, `scout_team` | não | sim | não | Gastam orçamento de observação, sem volta; repetir gasta de novo |
   | `create_recruitment_focus`, `create_shortlist`, `offer_trials` | não | não | não | Acrescentam ao save (o `offer_trials` pode colocar o jogador no elenco na hora). Repetir falha por nome repetido ou pula quem já recebeu oferta. Ficam como não idempotentes por cautela |

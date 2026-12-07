@@ -19,7 +19,7 @@ public class GameIdsTests
     private const string ActionEnum =
         "\"FM.GamePlugin.ActionID\":{\"PersonAssignScoutToPlayersClub\":1363818831,\"PersonAddPlayersToShortlist\":1097488485," +
         "\"PersonRemovePlayersFromShortlist\":1500280650,\"PersonOfferTrialToPlayer\":1749513580," +
-        "\"PersonWithdrawPlayerTransferOffer\":1951493231,\"PersonTerminateTrial\":1299399024}";
+        "\"PersonWithdrawPlayerTransferOffer\":1951493231,\"PersonTerminateTrial\":1299399024,\"PersonSetPlayersTransferStatus\":1766943801}";
 
     // Every event the code sends by name, as the game has them today, with EventFmxDoAction as the one with a number.
     private static readonly string EventEnum =

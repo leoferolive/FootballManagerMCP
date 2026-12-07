@@ -194,6 +194,11 @@ internal static class ScoutingConstants
     // "End trial" (PersonTerminateTrial), a single entry, on a player on trial at the club.
     public const uint EndTrialAction = 1299399024;
 
+    // "Set transfer status" (PersonSetPlayersTransferStatus), on a player of the club's squad. Its menu, read live on
+    // 27.1.1: [0] the game's own panel (no entry to run), [1] transfer status > Listed, Not set; [2] loan status >
+    // Available, Not set, Unavailable; [3] offer options (13 entries, some accept offers by themselves: never sent).
+    public const uint SetTransferStatusAction = 1766943801;
+
     /// <summary>The game's name for the action (a FM.GamePlugin.ActionID).</summary>
     public static string ActionNameOf(PlayerMenuAction action)
     {
@@ -204,6 +209,7 @@ internal static class ScoutingConstants
             PlayerMenuAction.OfferTrial => "PersonOfferTrialToPlayer",
             PlayerMenuAction.WithdrawOffer => "PersonWithdrawPlayerTransferOffer",
             PlayerMenuAction.EndTrial => "PersonTerminateTrial",
+            PlayerMenuAction.SetTransferStatus => "PersonSetPlayersTransferStatus",
             _ => "PersonAssignScoutToPlayersClub"
         };
     }
@@ -218,6 +224,7 @@ internal static class ScoutingConstants
             PlayerMenuAction.OfferTrial => OfferTrialAction,
             PlayerMenuAction.WithdrawOffer => WithdrawOfferAction,
             PlayerMenuAction.EndTrial => EndTrialAction,
+            PlayerMenuAction.SetTransferStatus => SetTransferStatusAction,
             _ => AssignScoutAction
         };
     }

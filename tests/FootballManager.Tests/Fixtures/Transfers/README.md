@@ -31,3 +31,12 @@ against a running game (read only), using the same parameters the client sends.
   "Contrato"), `TotalTransferCost` as a number, `BuyingClub` and `SellingClub`.
 - `LoanStatusDetails` is `TransferStatusDetails` for loans: category 0 with "Listado" (listed), 2 with "Indefinido" (not set; the
   hint can still say the club intends to list him).
+
+## Set transfer status menu (issue #21)
+
+`set-status-menu.json`: the menu of the action `PersonSetPlayersTransferStatus` (1766943801) on a squad player, from
+`/get?root=Game&base=Action&ctx=ID:u:1766943801&refList=Records:Human/Club.MainTeam.Players[UniqueId=<id>]&contexts=true&props=Items`
+(2026-12-07, pt-PT, same save). Trimmed to `Text`/`ID`/`Event`/`Disabled` and the `ChildList` (`RowData` kept to those three
+fields): the payloads (`ActionData`) and record ids are left out. Top entry 0 is the game's own panel (event 0); 1 is the
+transfer status (Listed, Not set), 2 the loan status (Available, Not set, Unavailable), 3 the 13 offer options. After a change
+`TransferStatusDetails`/`LoanStatusDetails` read `TransferStatusCategory` 0 (listed), 2 (not set), and 1 for a loan marked unavailable.

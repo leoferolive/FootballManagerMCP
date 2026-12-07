@@ -29,6 +29,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITransferStatusService, TransferStatusService>();
         services.AddScoped<IDatabaseSearchService, DatabaseSearchService>();
         services.AddScoped<ITrialsService, TrialsService>();
+        services.AddScoped<ITransferStatusEditingService, TransferStatusEditingService>();
         services.AddScoped<ITrainingService, TrainingService>();
         services.AddScoped<ICompetitionsService, CompetitionsService>();
         services.AddScoped<IStatusService, StatusService>();

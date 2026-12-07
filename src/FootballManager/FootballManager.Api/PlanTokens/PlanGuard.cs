@@ -23,6 +23,7 @@ public static class PlanTools
     public const string RunPlayerSearch = "run_player_search";
     public const string OfferTrials = "offer_trials";
     public const string EndTrials = "end_trials";
+    public const string SetTransferStatus = "set_transfer_status";
 }
 
 /// <summary>A request that may state the dry run's count of players (expectedPlayers); with a token it must agree with it.</summary>

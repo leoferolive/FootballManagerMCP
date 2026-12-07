@@ -107,5 +107,9 @@ public class ToolAnnotationTests
         Assert.False(offerTrials.ReadOnlyHint);
         Assert.False(offerTrials.DestructiveHint);
         Assert.False(offerTrials.IdempotentHint);
+        var setStatus = tools["set_transfer_status"].ProtocolTool.Annotations!;
+        Assert.False(setStatus.ReadOnlyHint);
+        Assert.True(setStatus.DestructiveHint);
+        Assert.True(setStatus.IdempotentHint);
     }
 }
