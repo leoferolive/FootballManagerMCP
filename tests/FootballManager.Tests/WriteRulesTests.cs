@@ -63,7 +63,6 @@ public class WriteRulesTests
     }
 
     [Theory]
-    [InlineData("CanContinue")]
     [InlineData("Messages")]
     [InlineData("Fixtures")]
     [InlineData("Results")]
@@ -73,6 +72,66 @@ public class WriteRulesTests
 
         Assert.True(WriteRules.Evaluate(true, state, live.Live, live.DuringUnanswered).Allowed);
         Assert.Null(WriteRules.Revalidate(state, live.Live, "d", "d", live.DuringUnanswered));
+    }
+
+    // The opening whistle seen live (2026-12-07 17:55:00): State=CanContinue with IsDuringMatch=true, read in 978 ms.
+    [Fact]
+    public void CanContinue_with_IsDuringMatch_true_is_a_live_match_and_refuses_writes()
+    {
+        var signal = WriteRules.Resolve(null, true);
+
+        Assert.Equal(true, signal.Live);
+        Assert.False(WriteRules.Evaluate(true, "CanContinue", signal.Live, signal.DuringUnanswered).Allowed);
+        Assert.Contains("match is being played", WriteRules.Evaluate(true, "CanContinue", signal.Live, signal.DuringUnanswered).Reason);
+        Assert.NotNull(WriteRules.Revalidate("CanContinue", signal.Live, "d", "d", signal.DuringUnanswered));
+    }
+
+    // The same whistle if IsDuringMatch times out: a fixture is ahead, so CanContinue can't be taken as idle.
+    [Fact]
+    public void CanContinue_at_the_whistle_with_IsDuringMatch_timed_out_is_refused_with_its_own_reason()
+    {
+        var signal = WriteRules.Resolve(false, null);
+
+        var verdict = WriteRules.Evaluate(true, "CanContinue", signal.Live, signal.DuringUnanswered, signal.NoFixture);
+
+        Assert.False(verdict.Allowed);
+        Assert.Contains("opening whistle", verdict.Reason);
+        Assert.NotNull(WriteRules.Revalidate("CanContinue", signal.Live, "d", "d", signal.DuringUnanswered, signal.NoFixture));
+    }
+
+    [Fact]
+    public void CanContinue_with_IsDuringMatch_timed_out_goes_through_only_with_no_fixture_ahead()
+    {
+        var signal = WriteRules.Resolve(false, null, noFixture: true);
+
+        Assert.True(WriteRules.Evaluate(true, "CanContinue", signal.Live, signal.DuringUnanswered, signal.NoFixture).Allowed);
+        Assert.Null(WriteRules.Revalidate("CanContinue", signal.Live, "d", "d", signal.DuringUnanswered, signal.NoFixture));
+    }
+
+    // States and values read live, every 2 s through a match day.
+    [Theory]
+    [InlineData("CanContinue", false, true)]
+    [InlineData("Messages", false, true)]
+    [InlineData("Fixtures", false, true)]
+    [InlineData("Results", false, true)]
+    [InlineData("NeedAction", false, true)]
+    [InlineData("SubmitTeam", false, true)]
+    [InlineData("LeaveMatch", false, true)]
+    [InlineData("Match", true, false)]
+    [InlineData("TeamTalk", true, false)]
+    [InlineData("StepOntoThePitch", true, false)]
+    [InlineData("MatchLoading", true, false)]
+    [InlineData("SecondHalf", true, false)]
+    [InlineData("FullTimeTeamTalk", true, false)]
+    [InlineData("LeaveMatch", true, false)]
+    [InlineData("CanContinue", true, false)]
+    public void The_states_and_IsDuringMatch_values_seen_live_decide_as_expected(string state, bool isDuringMatch, bool allowedWhenIdleStateOnList)
+    {
+        var signal = WriteRules.Resolve(false, isDuringMatch);
+        var verdict = WriteRules.Evaluate(true, state, signal.Live, signal.DuringUnanswered);
+
+        Assert.Equal(isDuringMatch, signal.Live);
+        Assert.Equal(allowedWhenIdleStateOnList && WriteRules.AllowedStates.Contains(state), verdict.Allowed);
     }
 
     [Fact]

@@ -18,9 +18,11 @@ namespace FootballManager.Plugin.Writes;
 //
 // A live match is read from two bindings, any true meaning live (WriteRules.Resolve): the game's IsDuringMatch (root
 // Game; the next fixture's flag stays false while a match shows as MatchLoading, seen live in FM 27.1.1) and the next
-// fixture's IsLiveMatch. IsDuringMatch hasn't been captured answering while idle, so it is waited for only a few
-// hundred ms: unanswered with the fixture flag false, only the idle states (WriteRules.DegradedIdleStates) go through
-// and the rest are refused (a warning is logged); unanswered with the fixture flag unknown refuses.
+// fixture's IsLiveMatch. Live it answered false while idle and true all through a match, but slowly: usually 110-170 ms,
+// with peaks of 665-978 ms at transitions (978 ms at the opening whistle, in CanContinue, where it read true). So it is
+// waited for up to DuringMatchDeadlineMs; unanswered with the fixture flag false, only the idle states
+// (WriteRules.DegradedIdleStates) go through, CanContinue only when no fixture is ahead, and the rest are refused (a
+// warning is logged); unanswered with the fixture flag unknown refuses.
 //
 // The game answers the next fixture's IsLiveMatch with true during its match and null otherwise (not false). Without
 // a next fixture the path runs through an empty record, which the game never answers: the fixture itself, answered
@@ -35,9 +37,10 @@ internal static class WriteGuard
     private const string ContinueStatePath = "State";
     private const string DatePath = "CurrentGameDate";
     private const string DuringMatchPath = "IsDuringMatch";
-    // IsDuringMatch is waited for only this long: it isn't known to answer while idle, and the other reads must not be
-    // held up for the whole timeout by it.
-    private const int DuringMatchDeadlineMs = 400;
+    // How long IsDuringMatch is waited for, so the other reads aren't held for the whole timeout by it. Measured live
+    // over a whole match day: 110-170 ms usually, peaks of 665-978 ms in transitions (978 ms at the opening whistle).
+    // 2000 ms leaves a margin of twice the worst peak, and is under the 3000 ms /write-check timeout (and the status's 5000 ms read).
+    private const int DuringMatchDeadlineMs = 2000;
     private const string NullReferenceType = "SI.Bindable.NullReference";
 
     public static void EnsureConfirmed(bool confirmed)
@@ -194,7 +197,7 @@ internal static class WriteGuard
 
         return (
             new Check(
-                WriteRules.Evaluate(true, read.State, read.Live.Live, read.Live.DuringUnanswered), true, read.State, read.Live.Live, read.Date,
+                WriteRules.Evaluate(true, read.State, read.Live.Live, read.Live.DuringUnanswered, read.Live.NoFixture), true, read.State, read.Live.Live, read.Date,
                 !read.Live.DuringUnanswered),
             keep ? read.Reads : null);
     }
@@ -208,7 +211,8 @@ internal static class WriteGuard
 
         return WriteRules.Resolve(
             live.Received ? live.Value is true : NoFixture(reads.Human.PathBindings[0]) ? false : null,
-            during.Received ? during.Value is true : null);
+            during.Received ? during.Value is true : null,
+            NoFixture(reads.Human.PathBindings[0]));
     }
 
     private static GuardReads StartReads()
@@ -289,7 +293,8 @@ internal sealed class WriteLatch : IAsyncDisposable
             live.Live,
             _expectedDate,
             date.Received ? date.Value as string : null,
-            live.DuringUnanswered);
+            live.DuringUnanswered,
+            live.NoFixture);
 
         if (reason is not null)
         {
