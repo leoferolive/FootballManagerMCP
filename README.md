@@ -90,6 +90,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | | `get_match` | Uma partida em detalhe: os números dos dois times, gols, cartões vermelhos, disputas de pênaltis, substituições, a posição, função e estatísticas de cada jogador, e a análise pós-jogo do jogo |
 | Adversários | `get_team` | Um relatório de observação de qualquer time: campanha, estilo em casa e fora, formações e titulares habituais, elenco |
 | Comparação | `get_player_percentiles` | Percentis de jogadores (1 a 10) contra os pares da mesma posição nos clubes de uma competição, com mediana, `n` e métricas compostas |
+| | `get_player_history` | Só leitura: as temporadas passadas de 1 a 10 jogadores (padrão 3, máx. 10; por temporada e clube, mais novas primeiro): ano, clube, divisão, texto da transferência e a linha da liga (jogos, gols, assistências, nota média, % de passes, desarmes e dribles por 90, craque do jogo, cartões, jogos sem sofrer gol), com os totais de carreira na liga, a nota média ponderada por jogos e a tendência. `leagueOnly=false` traz também uma linha por tipo de competição. Veja a seção abaixo |
 | | `get_squad_cost_benefit` | Só leitura: o desempenho (média dos percentis) de cada jogador do **seu elenco** ao lado de salário, fim de contrato e idade, com razões de custo relativas ao elenco. Veja a seção abaixo |
 | Observação | `get_scouting` | A sua estrutura de recrutamento: olheiros, focos, orçamento |
 | | `get_scouted_players` | Jogadores de uma lista de observação (recomendações, lista de observação/shortlist, um foco, a busca de jogadores) |
@@ -174,6 +175,21 @@ issue #114.
   o `warnings` da resposta cita os jogadores afetados: ausente quer dizer desconhecido, não zero. Pergunte de novo.
 - **Ainda não.** Os detalhes das propostas recebidas (clube, data, valor, tipo) e as propostas feitas pelo usuário ainda não
   são lidos; o `activeTransferOffersCount` só diz quantas existem.
+
+**Histórico de temporadas (`get_player_history`).** `players` (1 a 10 ids de jogador do FM), `seasons` (padrão 3, máximo 10;
+um ano conta uma vez, mesmo com dois clubes nele) e `leagueOnly` (padrão `true`). Para cada jogador, as temporadas mais novas
+primeiro, uma entrada por temporada e clube: `year` (`"2028"`, ou `"26-27"` quando a temporada atravessa dois anos), `club`,
+`division`, `transfer` (o texto do jogo: empréstimo, valor, "Descon."; vazio quando não houve) e `league` com `appearances`,
+`goals`, `assists`, `averageRating`, `passCompletionPercentage`, `tacklesWonPer90`, `dribblesMadePer90`,
+`playerOfTheMatchAwards`, `yellowCards`, `redCards`, `cleanSheets` e `conceded`. Temporada sem jogos: `appearances: 0` e o resto
+omitido (o jogo manda `"-"`). Junto vêm os totais de carreira na liga (`career`), `weightedAverageRating` (a nota média da
+liga das temporadas dadas, ponderada pelos jogos) e `ratingTrend` (`up`, `down` ou `steady`, com 0,1 de folga: a temporada mais
+nova contra as mais velhas dadas; ausente com menos de duas temporadas com nota). `leagueOnly=false` acrescenta a cada entrada
+`competitions`, uma linha por tipo de competição do jogo (liga, copa, continental..., e `Global (Clube)` com tudo junto),
+com uma leitura a mais por temporada. O jogo **não guarda xG, pressões nem passes progressivos de temporadas passadas**, só
+esses números básicos. O jogador precisa estar ao alcance das outras ferramentas (elenco, listas de observação, busca de jogadores,
+estatísticas de competição lidas; senão vem em `notFound`; `search_database` acha qualquer um). Se o jogo esconde a carreira
+do jogador do usuário, vem `hidden: true` sem temporadas (não observado ao vivo: ver a lista de testes do PR).
 
 **Percentis contra os pares (`get_player_percentiles`).** `players` (1 a 10 ids de jogador do FM) dá, para cada estatística,
 o valor, o percentil, a mediana e o `n` (os valores por trás do percentil: os dos pares que têm a estatística e o do próprio
@@ -412,7 +428,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
 
   | Ferramentas | Somente leitura | Destrutiva | Idempotente | Motivo |
   |---|---|---|---|---|
-  | `get_*` (16, com `get_team`, `get_player_percentiles` e `get_squad_cost_benefit`) e `search_database` | sim | | | Não alteram o save. `get_team` e `search_database` mexem só em estado de tela, como descrito acima |
+  | `get_*` (17, com `get_team`, `get_player_percentiles`, `get_player_history` e `get_squad_cost_benefit`) e `search_database` | sim | | | Não alteram o save. `get_team` e `search_database` mexem só em estado de tela, como descrito acima |
   | `set_tactic`, `set_training` | não | sim | sim | Sobrescrevem o slot, o XI e as sessões; repetir leva ao mesmo estado |
   | `run_player_search` | não | sim | sim | Substitui os filtros da sua busca |
   | `remove_recruitment_focus`, `end_trials` | não | sim | sim | Removem um foco; dispensam jogadores em teste |

@@ -169,6 +169,23 @@
     "hasOutputSchema": true
   },
   {
+    "name": "get_player_history",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Player history"
+    },
+    "properties": {
+      "leagueOnly": "boolean",
+      "players": "array",
+      "seasons": "integer|null"
+    },
+    "required": [
+      "players"
+    ],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_player_percentiles",
     "annotations": {
       "openWorldHint": false,

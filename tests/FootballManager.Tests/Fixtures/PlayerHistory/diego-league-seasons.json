@@ -1,0 +1,131 @@
+{
+  "count": 6,
+  "items": [
+    {
+      "values": {
+        "SeasonYear": "2028",
+        "Team.Name": "Ituano",
+        "Division.Name": "Brasileirão Série B",
+        "SeasonTransferInfo": "Empréstimo",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 13,
+        "SeasonStatLeagueOnly.Goals": 6,
+        "SeasonStatLeagueOnly.Assists": 2,
+        "SeasonStatLeagueOnly.AverageRating": 7.240000247955322,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 90.5,
+        "SeasonStatLeagueOnly.TacklesWonPer90": 0.32608696818351746,
+        "SeasonStatLeagueOnly.DribblesMadePer90": 0.8695651888847351,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 1,
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2027",
+        "Team.Name": "Ituano",
+        "Division.Name": "Brasileirão Série C",
+        "SeasonTransferInfo": "Empréstimo",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 18,
+        "SeasonStatLeagueOnly.Goals": 5,
+        "SeasonStatLeagueOnly.Assists": 2,
+        "SeasonStatLeagueOnly.AverageRating": 6.949999809265137,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 89.55696105957031,
+        "SeasonStatLeagueOnly.TacklesWonPer90": 0.3801478445529938,
+        "SeasonStatLeagueOnly.DribblesMadePer90": 0.4751847982406616,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 0,
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2027",
+        "Team.Name": "Maringá",
+        "Division.Name": "Brasileirão Série C",
+        "SeasonTransferInfo": "Empréstimo - 8,5m R$",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 0,
+        "SeasonStatLeagueOnly.Goals": "-",
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": "-",
+        "SeasonStatLeagueOnly.RedCards": "-",
+        "SeasonStatLeagueOnly.CleanSheets": "-",
+        "SeasonStatLeagueOnly.Conceded": "-"
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2027",
+        "Team.Name": "Vasco da Gama",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 4,
+        "SeasonStatLeagueOnly.Goals": 1,
+        "SeasonStatLeagueOnly.Assists": 0,
+        "SeasonStatLeagueOnly.AverageRating": 7,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 92.30769348144531,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 0,
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2026",
+        "Team.Name": "Vasco da Gama",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 4,
+        "SeasonStatLeagueOnly.Goals": 1,
+        "SeasonStatLeagueOnly.Assists": 0,
+        "SeasonStatLeagueOnly.AverageRating": 7.199999809265137,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 86.66666412353516,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 0,
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2025",
+        "Team.Name": "Vasco da Gama",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "",
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 0,
+        "SeasonStatLeagueOnly.Goals": "-",
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": "-",
+        "SeasonStatLeagueOnly.RedCards": "-",
+        "SeasonStatLeagueOnly.CleanSheets": "-",
+        "SeasonStatLeagueOnly.Conceded": "-"
+      }
+    }
+  ]
+}
