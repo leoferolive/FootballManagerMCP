@@ -14,12 +14,21 @@ internal sealed class PlayerHistoryBridgeClient(GameBridge bridge, IPlayerPlaces
     public async Task<PlayerHistoryReport> GetHistoryAsync(
         IReadOnlyCollection<int> playerIds, int seasons, bool leagueOnly, CancellationToken cancellationToken = default)
     {
-        var places = await players.PlacesOfAsync(playerIds, cancellationToken);
-        var report = new PlayerHistoryReport { NotFound = playerIds.Where(id => !places.ContainsKey(id)).ToList() };
+        var report = new PlayerHistoryReport();
 
-        foreach (var id in playerIds.Where(places.ContainsKey))
+        // One player at a time, read right after he is found: the path to a player found through the game's search box is
+        // positional in the search results, and finding the next one can retype the search and replace those results.
+        foreach (var id in playerIds)
         {
-            report.Players.Add(await ReadPlayerAsync(id, places[id], seasons, leagueOnly, report.Warnings, cancellationToken));
+            var places = await players.PlacesOfAsync([id], cancellationToken);
+
+            if (!places.TryGetValue(id, out var place))
+            {
+                report.NotFound.Add(id);
+                continue;
+            }
+
+            report.Players.Add(await ReadPlayerAsync(id, place, seasons, leagueOnly, report.Warnings, cancellationToken));
         }
 
         return report;

@@ -128,6 +128,19 @@ public class PlayerHistoryServiceTests(ApiFactory api) : IClassFixture<ApiFactor
     }
 
     [Fact]
+    public async Task A_newest_season_with_few_games_or_none_gives_no_trend_and_does_not_pass_it_to_the_season_before()
+    {
+        var few = Service(Entry("2028", 4, 8.0), Entry("2027", 30, 7.0));
+        Assert.Null((await few.GetHistoryAsync([1])).Value.Players[0].RatingTrend);
+
+        var none = Service(Entry("2028", 0, null), Entry("2027", 30, 7.5), Entry("2026", 30, 7.0));
+        Assert.Null((await none.GetHistoryAsync([1])).Value.Players[0].RatingTrend);
+
+        var enough = Service(Entry("2028", 5, 8.0), Entry("2027", 30, 7.0));
+        Assert.Equal("up", (await enough.GetHistoryAsync([1])).Value.Players[0].RatingTrend);
+    }
+
+    [Fact]
     public async Task A_game_that_is_down_is_unavailable_and_one_that_refuses_is_a_validation_error()
     {
         var service = Service();

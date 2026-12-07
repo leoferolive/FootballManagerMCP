@@ -185,6 +185,8 @@ public class PlayerHistoryBridgeClientTests
 
         Assert.Equal([7], report.NotFound);
         Assert.Equal([Diego], report.Players.Select(p => p.PlayerId));
+        // Found one at a time, each read before the next is found (a search-backed path dies when the next search retypes).
+        Assert.All(_places.AskedTogether, count => Assert.Equal(1, count));
     }
 
     [Fact]
@@ -206,8 +208,11 @@ public class PlayerHistoryBridgeClientTests
     {
         public Dictionary<int, PlayerPlace> Known { get; set; } = [];
 
+        public List<int> AskedTogether { get; } = [];
+
         public Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)
         {
+            AskedTogether.Add(playerIds.Count);
             return Task.FromResult(playerIds.Where(Known.ContainsKey).ToDictionary(id => id, id => Known[id]));
         }
     }

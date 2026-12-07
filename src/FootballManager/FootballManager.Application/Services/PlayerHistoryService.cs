@@ -72,26 +72,25 @@ public class PlayerHistoryService(IPlayerHistoryGameClient gameClient) : IPlayer
         return games == 0 ? null : Math.Round(rated.Sum(line => line.AverageRating!.Value * line.Appearances!.Value) / games, 2);
     }
 
-    // The newest year with a rating against the older years together; entries come newest first.
+    // The newest year against the older years together; entries come newest first. The newest year is the first entry's,
+    // rated or not: a current season without games gives no trend, and doesn't hand the job to the one before it.
     internal static string? Trend(IReadOnlyList<PlayerSeasonEntry> entries)
     {
-        var years = entries
-            .Where(entry => entry.League is { AverageRating: > 0, Appearances: > 0 })
-            .GroupBy(entry => entry.Year)
-            .ToList();
-
-        if (years.Count < 2)
+        if (entries.Count == 0)
         {
             return null;
         }
+
+        var newestYear = entries[0].Year;
+        var newestEntries = entries.Where(entry => entry.Year == newestYear).ToList();
+        var olderEntries = entries.Where(entry => entry.Year != newestYear).ToList();
 
         // A newest season with a handful of games (it may be in progress) says nothing about a trend.
-        if (years[0].Sum(entry => entry.League!.Appearances!.Value) < TrendMinAppearances)
-        {
-            return null;
-        }
+        var games = newestEntries.Sum(entry => entry.League is { AverageRating: > 0, Appearances: > 0 } line ? line.Appearances!.Value : 0);
 
-        if (WeightedRating(years[0]) is not { } newest || WeightedRating(years.Skip(1).SelectMany(year => year)) is not { } older)
+        if (games < TrendMinAppearances
+            || WeightedRating(newestEntries) is not { } newest
+            || WeightedRating(olderEntries) is not { } older)
         {
             return null;
         }
