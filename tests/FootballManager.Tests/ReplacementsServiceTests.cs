@@ -393,6 +393,35 @@ public class ReplacementsServiceTests
     }
 
     [Fact]
+    public async Task A_scouted_teammate_of_the_user_is_not_a_candidate()
+    {
+        var (service, fakes) = Service(IncumbentWithStats(), null, Incumbent(id: 10));
+        fakes.Scouting.GetPlayersAsync(default, default, default, default, default, default, default, default, default, default, default, default, default)
+            .ReturnsForAnyArgs(Result.Ok(new ScoutedPlayerList
+            {
+                Players = [Scouted(10, 4, 2, 10, Contract(300)), Scouted(11, 4, 2, 10, Contract(300))],
+                Total = 2
+            }));
+
+        var audit = (await service.FindReplacementsAsync(new ReplacementsQuery(1, ReplacementSource.Shortlist))).Value;
+
+        Assert.Equal(["Scouted 11"], audit.Candidates.Select(c => c.Name));
+        Assert.Equal(1, audit.CandidatesRead);
+    }
+
+    [Fact]
+    public async Task A_team_relative_metric_is_refused_for_scouting_sources_but_not_for_the_league()
+    {
+        var (service, _) = Service(IncumbentWithStats());
+
+        var refused = await service.FindReplacementsAsync(new ReplacementsQuery(1, ReplacementSource.Shortlist, Metrics: ["relativeDefensiveActions"]));
+        var league = await service.FindReplacementsAsync(new ReplacementsQuery(1, Metrics: ["relativeDefensiveActions"]));
+
+        Assert.True(refused.HasError<ValidationError>());
+        Assert.False(league.HasError<ValidationError>());
+    }
+
+    [Fact]
     public async Task A_reference_from_another_league_and_mixed_wage_bases_are_warned_about()
     {
         var pool = Pool(Peer(10, 4, 2, 10, 400));

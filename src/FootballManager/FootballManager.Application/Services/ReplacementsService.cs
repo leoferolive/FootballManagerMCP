@@ -150,7 +150,7 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
         }
         else
         {
-            var read = await ScoutedCandidatesAsync(source, positionGroup, minMinutes, query.CandidatesRead ?? DefaultCandidatesRead, specs, incumbent, warnings, cancellationToken);
+            var read = await ScoutedCandidatesAsync(source, positionGroup, minMinutes, query.CandidatesRead ?? DefaultCandidatesRead, specs, incumbent, squadIds, warnings, cancellationToken);
 
             if (read.IsFailed)
             {
@@ -395,6 +395,13 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
                     [$"Unknown metric(s) or season totals: {string.Join(", ", unknown)}. Use a per-90 stat key such as 'pressuresCompletedPer90', or a composite: " +
                      $"{string.Join(", ", PercentileMetrics.CompositeNames)}."]));
             }
+            else if ((query.Source ?? ReplacementSource.League) != ReplacementSource.League
+                     && keys.Any(key => PercentileMetrics.Resolve(key)?.Key == PercentileMetrics.RelativeDefensiveActions))
+            {
+                errors.Add(new ValidationError(
+                    "metrics",
+                    [$"{PercentileMetrics.RelativeDefensiveActions} needs the player's whole team as context, which only source league reads: use defensiveActionsPer90 or another source."]));
+            }
             else
             {
                 specs = keys.Select(key => PercentileMetrics.Resolve(key)!).DistinctBy(m => m.Key).ToList();
@@ -408,7 +415,7 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
     }
 
     private async Task<Result<(List<Candidate> Candidates, List<(string Key, bool LowerIsBetter, double? Value, bool AllEqual)> Metrics)>> ScoutedCandidatesAsync(
-        ReplacementSource source, PositionGroup group, int minMinutes, int read, List<MetricSpec>? named, Player incumbent, List<string> warnings,
+        ReplacementSource source, PositionGroup group, int minMinutes, int read, List<MetricSpec>? named, Player incumbent, HashSet<int> squadIds, List<string> warnings,
         CancellationToken cancellationToken)
     {
         var scouting = source switch
@@ -439,7 +446,7 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
         var elsewhere = 0;
         var untracked = 0;
 
-        foreach (var player in list.Value.Players.Where(p => p.Id != incumbent.Id))
+        foreach (var player in list.Value.Players.Where(p => p.Id != incumbent.Id && !squadIds.Contains(p.Id)))
         {
             if (player.BestPosition is not { } best || PositionGroups.Of(best.Position) != group)
             {
