@@ -17,6 +17,12 @@ internal sealed class BridgePlayerTrainingDto
     public ulong? Position { get; set; }
 
     /// <summary>The position and role picked for training: 0 for what he plays in matches.</summary>
+    [JsonPropertyName(TrainingConstants.PositionCanEdit)]
+    public bool? PositionCanEdit { get; set; }
+
+    [JsonPropertyName(TrainingConstants.PositionHumanControlled)]
+    public bool? PositionHumanControlled { get; set; }
+
     [JsonPropertyName(TrainingConstants.PositionChoice)]
     public long? PositionChoice { get; set; }
 
@@ -29,6 +35,16 @@ internal sealed class BridgePlayerTrainingDto
 
     [JsonPropertyName(TrainingConstants.OutOfPossessionRole)]
     public BridgeOptionDto? OutOfPossessionRole { get; set; }
+
+    [JsonPropertyName(TrainingConstants.OutOfPossessionCanEdit)]
+    public bool? OutOfPossessionCanEdit { get; set; }
+
+    [JsonPropertyName(TrainingConstants.OutOfPossessionHumanControlled)]
+    public bool? OutOfPossessionHumanControlled { get; set; }
+
+    /// <summary>His out-of-possession roles: the unset row, then groups of roles.</summary>
+    [JsonPropertyName(TrainingConstants.OutOfPossessionList)]
+    public List<BridgeOptionDto>? OutOfPossessionChoices { get; set; }
 
     [JsonPropertyName(TrainingConstants.Focus)]
     public BridgeOptionDto? Focus { get; set; }

@@ -15,30 +15,38 @@ public static class TrainingTools
                  "day). sessionTypes: the sessions each category offers (tactical, match preparation, football " +
                  "development, physical and recovery, other), with the ids set_training takes. focusOptions and " +
                  "intensityOptions: the additional focuses and intensities (including rest periods, labelled with the " +
-                 "\"no work\" choice they come under) players can take. players: each player of the training squad " +
+                 "\"no work\" choice they come under) players can take. outOfPossessionRoleOptions: the roles without " +
+                 "the ball players can train for (50 is none). players: each player of the training squad " +
                  "with the position he trains in (FM code) and the in-possession role he trains for (key and label; " +
                  "followsMatchRole when they're those he plays in matches, the default), his out-of-possession role " +
-                 "when set, his additional focus, his intensity (intensityIsAutomatic when the game picks it), his " +
+                 "when set (outOfPossessionRoleId, outOfPossessionRoleLocked when the staff set it), his additional focus, his intensity (intensityIsAutomatic when the game picks it), his " +
                  "training rating (0-10) and workload; focusLocked when the staff set his focus, intensityLocked when " +
                  "the medical staff set his intensity (he's injured; his focus can still take rehabilitation). Labels " +
                  "are in the game's language. This only reads.")]
-    public static async Task<string> GetTraining(IHttpClientFactory httpFactory, CancellationToken cancellationToken = default)
+    public static async Task<string> GetTraining(
+        IHttpClientFactory httpFactory,
+        [Description("True also lists positionOptions (outfield players) and goalkeeperPositionOptions: the positions " +
+                     "(FM code and label) a player can train in, each with the in-possession roles (key and label) " +
+                     "set_training takes. Left out by default: it's a larger read.")]
+        bool includePositionOptions = false,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
-        var response = await http.GetAsync("/api/v1/training", cancellationToken);
+        var response = await http.GetAsync($"/api/v1/training?includePositionOptions={(includePositionOptions ? "true" : "false")}", cancellationToken);
         return await response.ReadContentOrError(cancellationToken);
     }
 
     [McpServerTool(Name = "set_training", Title = "Set training", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Change the user's team's training in the running game, as its training screens do: players' " +
-                 "additional focus and intensity (or rest), and sessions of this week's or next week's schedule. Ids " +
+                 "training position and in-possession role, additional focus, out-of-possession role and intensity (or rest), and sessions of this week's or next week's schedule. Ids " +
                  "come from get_training. Each change is checked against what the game offers that player or session " +
                  "(a goalkeeper's focuses aren't an outfield player's; a past day, or a day the team can't train, " +
                  "can't be changed); a change to what's already set is left out with a note. By default a dry run " +
                  "listing each change from what it is to what it would be, in the game's language. Show the user the " +
                  "plan, and only call again with apply=true once they have agreed. Applying sends the changes one by " +
                  "one and reads each back (done: true when the game shows it); the first one the game doesn't take " +
-                 "stops the rest, with a note. Training positions and roles, out-of-possession roles, match " +
+                 "stops the rest, with a note. A position and role are set together " +
+                 "(position \"match\" returns to the ones he plays in matches); match " +
                  "preparation and sending players on holiday can't be set yet. Refused while a match is being played. " +
                  WriteReports.ResultNote + PlanTokenQuery.ApplyNote)]
     public static async Task<string> SetTraining(

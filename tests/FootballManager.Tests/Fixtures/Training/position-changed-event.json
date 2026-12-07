@@ -1,0 +1,113 @@
+{
+ "event": "EventFmxPlayerTrainingPositionChanged",
+ "Target": {
+  "$ref": "PlayerTraining",
+  "ids": {
+   "UIRecordID": 77,
+   "#1198877028": 2579744,
+   "human": 17123629,
+   "#1348825715": 16806171,
+   "#1416196963": 1
+  }
+ },
+ "Data": {
+  "CanEdit": true,
+  "DefaultTrainingPosition": 16,
+  "EventData": {
+   "#1313885274": {
+    "DatabaseReferenceField": 16923107
+   },
+   "#1416914273": {
+    "DatabaseReferenceField": 402655721
+   }
+  },
+  "HumanControlled": true,
+  "NewPosition": 0,
+  "NewPositionAndRole": {
+   "Position": 16,
+   "DisplayValue": "D (C) - Posição",
+   "PropertyValue": 0
+  },
+  "NewPositionAndRoleRow": {
+   "DisplayValue": "Defesa Central",
+   "PropertyValue": {
+    "Position": 16,
+    "DisplayValue": "Defesa Central",
+    "PropertyValue": 2
+   }
+  },
+  "NewPositionString": "-",
+  "NewPositionSuitability": 0,
+  "NewPositionSuitabilityString": "-",
+  "NewRole": 0,
+  "Position": 16,
+  "PossibleTrainingPositions": [
+   {
+    "List": [],
+    "Position": 4
+   },
+   {
+    "List": [],
+    "Position": 8
+   },
+   {
+    "List": [],
+    "Position": 16
+   },
+   {
+    "List": [],
+    "Position": 32
+   },
+   {
+    "List": [],
+    "Position": 64
+   },
+   {
+    "List": [],
+    "Position": 128
+   },
+   {
+    "List": [],
+    "Position": 256
+   },
+   {
+    "List": [],
+    "Position": 512
+   },
+   {
+    "List": [],
+    "Position": 1024
+   },
+   {
+    "List": [],
+    "Position": 2048
+   },
+   {
+    "List": [],
+    "Position": 4096
+   },
+   {
+    "List": [],
+    "Position": 8192
+   },
+   {
+    "List": [],
+    "Position": 16384
+   }
+  ],
+  "SortValue": 58100,
+  "TargetRole": {
+   "CurrentAbilityStars": {
+    "IsScoutsOpinion": false,
+    "MaxValue": -1,
+    "MinValue": -1
+   },
+   "IsInPossession": true,
+   "ShortName": "CP",
+   "StarRatingString": "",
+   "TacticsRoleID": 536870912,
+   "TacticsRoleName": "Central Pragmático",
+   "TacticsRoleNameWithIpOop": "Central Pragmático (com posse de bola)"
+  }
+ }
+}

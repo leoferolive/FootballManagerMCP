@@ -28,7 +28,10 @@ public class GameIdsTests
 
     private const string FieldValues =
         "\"Date\":1131498817,\"IndividualTrainingType\":1916366156,\"IndividualTrainingTypeRow\":1916366157," +
-        "\"PossibleIndividualTrainingTypes\":1147235651,\"SessionIndex\":1382758229";
+        "\"PossibleIndividualTrainingTypes\":1147235651,\"SessionIndex\":1382758229," +
+        // The position and out-of-possession names: the first and third as the game numbered them, the others stand-ins.
+        "\"NewPositionAndRoleRow\":1484020313,\"IndividualTrainingPositionList\":1000000001," +
+        "\"IndividualOOPTrainingRoleRow\":1177831020,\"PossibleIndividualOOPTrainingRoles\":1000000002";
 
     private const string Fields = "{\"ids\":{" + FieldValues + "},\"ambiguous\":[]}";
 
@@ -219,6 +222,7 @@ public class GameIdsTests
         Assert.Contains("LineupMover.DragDropExtraData3", unverifiable);
         Assert.Contains("TrainingConstants.Holidays", unverifiable);
         Assert.Contains("TrainingConstants.MatchEvent", unverifiable);
+        Assert.Contains("TrainingService.NoOutOfPossessionRole", unverifiable);
         Assert.Equal("ok", report.Summary);
     }
 
@@ -411,6 +415,27 @@ public class GameIdsTests
         await Ids(path => path.StartsWith("/enums", StringComparison.Ordinal) ? Ok("{" + renumbered + "," + EventEnum + "}") : Today(path))
             .GetForWriteAsync(WriteFeature.PlayerMenu, default);
         await Ids(NoIdsEndpoint).GetForWriteAsync(WriteFeature.Training, default);
+    }
+
+    [Fact]
+    public async Task The_position_and_out_of_possession_writes_need_the_game_to_know_their_events_and_fields()
+    {
+        var specs = GameIdSpecs.All.Where(spec => spec.Feature == WriteFeature.Training).Select(spec => spec.Name).ToList();
+
+        Assert.Contains("EventFmxPlayerTrainingPositionChanged", specs);
+        Assert.Contains("EventFmxPlayerOOPTrainingRoleChanged", specs);
+        Assert.Contains("NewPositionAndRoleRow", specs);
+        Assert.Contains("IndividualTrainingPositionList", specs);
+        Assert.Contains("IndividualOOPTrainingRoleRow", specs);
+        Assert.Contains("PossibleIndividualOOPTrainingRoles", specs);
+
+        var gone = Ids(path => path.StartsWith("/ids", StringComparison.Ordinal)
+            ? Ok(Fields.Replace("\"NewPositionAndRoleRow\":1484020313,", "").Replace("\"NewPositionAndRoleRow\":1484020313", ""))
+            : Today(path));
+
+        var error = await Assert.ThrowsAsync<GameIncompatibleException>(() => gone.GetForWriteAsync(WriteFeature.Training, default));
+
+        Assert.Contains("NewPositionAndRoleRow", error.Message);
     }
 
     [Fact]

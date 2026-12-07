@@ -1,0 +1,116 @@
+{
+ "IndividualTrainingPositionList": [
+  {
+   "RowData": {
+    "Position": 16,
+    "DisplayValue": "D (C) - Posição",
+    "PropertyValue": 0
+   }
+  },
+  {
+   "RowData": {
+    "PropertyValue": 4,
+    "DisplayValue": "Defesa (Direito)"
+   },
+   "ChildList": [
+    {
+     "DisplayValue": "Defesa Lateral",
+     "PropertyValue": {
+      "Position": 4,
+      "DisplayValue": "Defesa Lateral",
+      "PropertyValue": 4
+     }
+    },
+    {
+     "DisplayValue": "Ala",
+     "PropertyValue": {
+      "Position": 4,
+      "DisplayValue": "Ala",
+      "PropertyValue": 8
+     }
+    },
+    {
+     "DisplayValue": "Ala Invertido",
+     "PropertyValue": {
+      "Position": 4,
+      "DisplayValue": "Ala Invertido",
+      "PropertyValue": 17592186044416
+     }
+    },
+    {
+     "DisplayValue": "Lateral Invertido",
+     "PropertyValue": {
+      "Position": 4,
+      "DisplayValue": "Lateral Invertido",
+      "PropertyValue": 4503599627370496
+     }
+    },
+    {
+     "DisplayValue": "Ala de Construção",
+     "PropertyValue": {
+      "Position": 4,
+      "DisplayValue": "Ala de Construção",
+      "PropertyValue": 36028797018963968
+     }
+    }
+   ],
+   "AddSpacerBefore": true
+  },
+  {
+   "RowData": {
+    "PropertyValue": 16,
+    "DisplayValue": "Defesa (Centro)"
+   },
+   "ChildList": [
+    {
+     "DisplayValue": "Defesa Central",
+     "PropertyValue": {
+      "Position": 16,
+      "DisplayValue": "Defesa Central",
+      "PropertyValue": 2
+     }
+    },
+    {
+     "DisplayValue": "Central Projectado",
+     "PropertyValue": {
+      "Position": 16,
+      "DisplayValue": "Central Projectado",
+      "PropertyValue": 16384
+     }
+    },
+    {
+     "DisplayValue": "Central de Construção",
+     "PropertyValue": {
+      "Position": 16,
+      "DisplayValue": "Central de Construção",
+      "PropertyValue": 16777216
+     }
+    },
+    {
+     "DisplayValue": "Central Pragmático",
+     "PropertyValue": {
+      "Position": 16,
+      "DisplayValue": "Central Pragmático",
+      "PropertyValue": 536870912
+     }
+    },
+    {
+     "DisplayValue": "Central Aberto",
+     "PropertyValue": {
+      "Position": 16,
+      "DisplayValue": "Central Aberto",
+      "PropertyValue": 2251799813685248
+     }
+    },
+    {
+     "DisplayValue": "Central de Projecção Ofensiva",
+     "PropertyValue": {
+      "Position": 16,
+      "DisplayValue": "Central de Projecção Ofensiva",
+      "PropertyValue": 18014398509481984
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -21,5 +21,20 @@ public class TrainingOverview
     /// <summary>The intensities a player's training can take, and the rest periods he can be given.</summary>
     public List<TrainingOption> IntensityOptions { get; set; } = [];
 
+    /// <summary>
+    /// Every out-of-possession role the squad's players can train for, and 50 for none. Goalkeepers and outfield players
+    /// have their own; each player's are checked when one is set.
+    /// </summary>
+    public List<TrainingOption> OutOfPossessionRoleOptions { get; set; } = [];
+
+    /// <summary>
+    /// The positions and in-possession roles players can train, one list for outfield players and one for goalkeepers
+    /// (a position lists the same roles for every player of a kind). Only read when asked for.
+    /// </summary>
+    public List<PositionChoice>? PositionOptions { get; set; }
+
+    /// <summary>The same for goalkeepers, who have their own.</summary>
+    public List<PositionChoice>? GoalkeeperPositionOptions { get; set; }
+
     public List<PlayerTraining> Players { get; set; } = [];
 }

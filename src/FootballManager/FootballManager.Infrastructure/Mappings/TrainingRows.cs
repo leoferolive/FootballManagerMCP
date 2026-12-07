@@ -34,4 +34,28 @@ internal static class TrainingRows
             }
         }
     }
+
+    /// <summary>
+    /// The roles of a grouped dropdown (defenders, midfielders, forwards) by their own labels, after the unset row: the
+    /// ids are unique across the groups, so the group needn't label them.
+    /// </summary>
+    public static IEnumerable<BridgeOptionDto> Roles(IEnumerable<BridgeOptionDto>? rows)
+    {
+        foreach (var entry in rows ?? [])
+        {
+            var row = entry.RowData ?? entry;
+
+            if (entry.ChildList is { Count: > 0 } children)
+            {
+                foreach (var child in children.Select(child => child.RowData ?? child).Where(child => child.PropertyValue is not null))
+                {
+                    yield return child;
+                }
+            }
+            else if (row.PropertyValue is not null)
+            {
+                yield return row;
+            }
+        }
+    }
 }

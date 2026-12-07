@@ -154,6 +154,7 @@ public sealed class PlanGuard(
                 player.Position,
                 player.RoleKey,
                 player.OutOfPossessionRole,
+                player.OutOfPossessionRoleId,
                 player.FollowsMatchRole,
                 Focus = player.Focus?.Id,
                 // The game picks an automatic intensity itself and may recompute it: it isn't the user's set-up.

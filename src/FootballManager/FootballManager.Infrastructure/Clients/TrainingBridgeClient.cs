@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
+using FootballManager.Application.Services;
 using FootballManager.Domain.Training;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos.Training;
@@ -52,6 +53,7 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
             SessionTypes = categories,
             Schedule = (await calendar).Schedule,
             FocusOptions = Union(squad.Select(player => TrainingRows.Of(player.FocusChoices))),
+            OutOfPossessionRoleOptions = Union(squad.Select(player => TrainingRows.Roles(player.OutOfPossessionChoices))),
             IntensityOptions = Union(squad.Select(player => TrainingRows.Of(player.IntensityChoices, TrainingConstants.Holidays))),
             Players = squad.BuildAdapter()
                 .AddParameters(MappingConfig.RoleKeysParameter, (await keys).Roles(inPossession: true))
@@ -81,6 +83,94 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
         await bridge.WriteAsync<JsonElement>(
             OnPlayerTraining(playerId).ToWrite("/native",
                 ("event", TrainingConstants.FocusEvent),
+                ("data", JsonSerializer.Serialize(data)),
+                ("template", "none")),
+            cancellationToken);
+    }
+
+    public async Task<List<PositionChoice>> GetPositionChoicesAsync(int playerId, CancellationToken cancellationToken = default)
+    {
+        var rows = await PositionRowsAsync(playerId, cancellationToken);
+        var keys = (await vocabulary.KeysAsync(cancellationToken)).Roles(inPossession: true);
+
+        return rows.Where(row => row.ChildList is { Count: > 0 }).Select(row => new PositionChoice
+        {
+            Position = PositionCodeOf(row.RowData!.PropertyValue)!,
+            Label = row.RowData.DisplayValue ?? string.Empty,
+            Roles = row.ChildList!.Where(role => role.PropertyValue?.PropertyValue is not null).Select(role => new RoleChoice
+            {
+                Key = keys.GetValueOrDefault(role.PropertyValue!.PropertyValue!.Value) ?? role.PropertyValue.PropertyValue.Value.ToString(),
+                Label = role.DisplayValue ?? string.Empty
+            }).ToList()
+        }).Where(choice => choice.Position is not null).ToList();
+    }
+
+    public async Task SetPositionAsync(int playerId, string position, string? role, CancellationToken cancellationToken = default)
+    {
+        await gameIds.GetForWriteAsync(WriteFeature.Training, cancellationToken);
+        var rows = await PositionRowsAsync(playerId, cancellationToken);
+        string entry;
+
+        if (position == TrainingService.Match)
+        {
+            entry = $"@{TrainingConstants.PositionRows}[{Selector}=0]";
+        }
+        else
+        {
+            var keys = (await vocabulary.KeysAsync(cancellationToken)).Roles(inPossession: true);
+            var row = rows.FirstOrDefault(r => r.ChildList is { Count: > 0 } && PositionCodeOf(r.RowData?.PropertyValue) == position)
+                      ?? throw new GameRejectedException($"The game doesn't offer {position} for this player.");
+            var index = row.ChildList!.FindIndex(r => r.PropertyValue?.PropertyValue is { } mask
+                                                      && (keys.GetValueOrDefault(mask) ?? mask.ToString()) == role);
+
+            if (index < 0)
+            {
+                throw new GameRejectedException($"The game doesn't offer the role {role} in {position} for this player.");
+            }
+
+            entry = $"@{TrainingConstants.PositionRows}[{Selector}={row.RowData!.PropertyValue}].ChildList.{index}";
+        }
+
+        // The record as it is, with the new row.
+        var data = TrainingConstants.PositionFields.ToDictionary(
+            field => field, field => $"@{TrainingConstants.PositionRecord}.{field}");
+        data[TrainingConstants.PositionRowField] = entry;
+
+        await bridge.WriteAsync<JsonElement>(
+            OnPlayerTraining(playerId).ToWrite("/native",
+                ("event", TrainingConstants.PositionEvent),
+                ("data", JsonSerializer.Serialize(data)),
+                ("template", "none")),
+            cancellationToken);
+    }
+
+    private async Task<List<BridgePositionRowDto>> PositionRowsAsync(int playerId, CancellationToken cancellationToken)
+    {
+        var list = await ValuesAsync<BridgePositionListDto>(OnPlayerTraining(playerId).Props([TrainingConstants.PositionRows]), cancellationToken);
+        return list.Rows ?? [];
+    }
+
+    private static string? PositionCodeOf(ulong? mask)
+    {
+        return mask is { } value ? PositionMasks.ToPosition(value)?.Code : null;
+    }
+
+    public async Task SetOutOfPossessionRoleAsync(int playerId, long role, CancellationToken cancellationToken = default)
+    {
+        await gameIds.GetForWriteAsync(WriteFeature.Training, cancellationToken);
+        // The player's out-of-possession record with the new row, as the game's own dropdown sends it.
+        var data = new Dictionary<string, string>();
+
+        foreach (var field in TrainingConstants.OutOfPossessionFlags)
+        {
+            data[field] = $"@{TrainingConstants.OutOfPossessionRecord}.{field}";
+        }
+
+        data[TrainingConstants.OutOfPossessionRowField] = $"@{TrainingConstants.OutOfPossessionRows}[{Selector}={role}]";
+
+        await bridge.WriteAsync<JsonElement>(
+            OnPlayerTraining(playerId).ToWrite("/native",
+                ("event", TrainingConstants.OutOfPossessionEvent),
                 ("data", JsonSerializer.Serialize(data)),
                 ("template", "none")),
             cancellationToken);

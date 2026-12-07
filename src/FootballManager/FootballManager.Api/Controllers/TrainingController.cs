@@ -18,19 +18,21 @@ public class TrainingController(ITrainingService trainingService, PlanGuard plan
 {
     /// <summary>
     /// The team's training, read live from the running game: this week's and next week's sessions, the session types,
-    /// and each player's own training (position and role, additional focus, intensity, rating, workload).
+    /// and each player's own training (position and role, additional focus, intensity, rating, workload). With
+    /// includePositionOptions=true also the positions and in-possession roles players can train (a larger read).
     /// </summary>
     [HttpGet]
-    public async Task<Results<Ok<TrainingResponse>, ProblemHttpResult>> GetAsync(CancellationToken cancellationToken = default)
+    public async Task<Results<Ok<TrainingResponse>, ProblemHttpResult>> GetAsync(
+        [FromQuery] bool includePositionOptions = false, CancellationToken cancellationToken = default)
     {
-        var result = await trainingService.GetTrainingAsync(cancellationToken);
+        var result = await trainingService.GetTrainingAsync(includePositionOptions, cancellationToken);
         return result.ToGetResult<TrainingOverview, TrainingResponse>(training => training.Adapt<TrainingResponse>());
     }
 
     /// <summary>
-    /// Changes players' additional focus and intensity, and sessions of this week's or next week's schedule, as the
-    /// game's training screens do; a dry run unless apply=true (then with the planToken the dry run returned), each
-    /// change read back once sent.
+    /// Changes players' training position and role, additional focus, out-of-possession role and intensity, and
+    /// sessions of this week's or next week's schedule, as the game's training screens do; a dry run unless
+    /// apply=true (then with the planToken the dry run returned), each change read back once sent.
     /// </summary>
     [HttpPost]
     public async Task<Results<Ok<TrainingChangesResponse>, ProblemHttpResult>> SetAsync(

@@ -11,7 +11,8 @@ namespace FootballManager.Application.Services;
 public interface ITrainingService
 {
     /// <summary>This week's and next week's schedule, the session types, and each player's own training.</summary>
-    Task<Result<TrainingOverview>> GetTrainingAsync(CancellationToken cancellationToken = default);
+    /// <param name="includePositionOptions">Also reads the positions and in-possession roles players can train (about 24 KB each, so only on request).</param>
+    Task<Result<TrainingOverview>> GetTrainingAsync(bool includePositionOptions = false, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Plans the changes against what the game offers each player and each session, and sends them only when
@@ -36,17 +37,34 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
     // (2); the ids above are rest periods, which the game then shows as the days left rather than the period picked.
     public const long NoFocus = -1;
     public const long AutomaticIntensity = -1;
+
+    // The game's id for no out-of-possession role (the "---" row of the dropdown).
+    public const long NoOutOfPossessionRole = 50;
+
+    public const string Match = "match";
+    private const string GoalkeeperCode = "GK";
     public const long HighestIntensity = 2;
 
     // The game shows a change a frame or more after it's sent.
     private const int ReadBacks = 3;
     private static readonly TimeSpan ReadBackPause = TimeSpan.FromMilliseconds(300);
 
-    public async Task<Result<TrainingOverview>> GetTrainingAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<TrainingOverview>> GetTrainingAsync(bool includePositionOptions = false, CancellationToken cancellationToken = default)
     {
         try
         {
-            return Result.Ok(await gameClient.GetTrainingAsync(cancellationToken));
+            var training = await gameClient.GetTrainingAsync(cancellationToken);
+
+            if (includePositionOptions)
+            {
+                // One list for the outfield players and one for the keepers: a position offers the same roles to all of a kind.
+                var outfield = training.Players.FirstOrDefault(player => player.Position != GoalkeeperCode);
+                var keeper = training.Players.FirstOrDefault(player => player.Position == GoalkeeperCode);
+                training.PositionOptions = outfield is null ? null : await gameClient.GetPositionChoicesAsync(outfield.PlayerId, cancellationToken);
+                training.GoalkeeperPositionOptions = keeper is null ? null : await gameClient.GetPositionChoicesAsync(keeper.PlayerId, cancellationToken);
+            }
+
+            return Result.Ok(training);
         }
         catch (GameUnavailableException exception)
         {
@@ -70,7 +88,17 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
 
             var training = await gameClient.GetTrainingAsync(cancellationToken);
             var changes = new TrainingChanges { Applied = apply };
-            errors = Plan(edits, training, changes);
+            var choices = new Dictionary<int, List<PositionChoice>>();
+
+            foreach (var edit in edits.Players.Where(edit => edit.Position is not null && !IsMatch(edit.Position) || edit.Role is not null))
+            {
+                if (training.Players.Any(player => player.PlayerId == edit.PlayerId))
+                {
+                    choices[edit.PlayerId] = await gameClient.GetPositionChoicesAsync(edit.PlayerId, cancellationToken);
+                }
+            }
+
+            errors = Plan(edits, training, changes, choices);
 
             if (errors.Count > 0)
             {
@@ -139,9 +167,15 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
             errors.Add(new ValidationError("players", [$"Each player once: {string.Join(", ", players)} come more than once."]));
         }
 
-        foreach (var player in edits.Players.Where(player => player.Focus is null && player.Intensity is null))
+        foreach (var player in edits.Players.Where(player => player.Focus is null && player.Intensity is null && player.OutOfPossessionRole is null
+                                                             && player.Position is null && player.Role is null))
         {
-            errors.Add(new ValidationError("players", [$"Player {player.PlayerId}: give a focus, an intensity or both."]));
+            errors.Add(new ValidationError("players", [$"Player {player.PlayerId}: give a focus, an intensity, a position, a role, an out-of-possession role or more of them."]));
+        }
+
+        foreach (var player in edits.Players.Where(player => IsMatch(player.Position) && player.Role is not null))
+        {
+            errors.Add(new ValidationError("players", [$"Player {player.PlayerId}: \"match\" is the position and role he plays in matches; give no role with it."]));
         }
 
         foreach (var session in edits.Sessions.Where(session => session.Slot is < 0 or >= SessionsPerDay))
@@ -161,11 +195,13 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
     }
 
     // Each change against what the game offers now; a change to what's already set is left out with a note.
-    internal static List<IError> Plan(TrainingEdits edits, TrainingOverview training, TrainingChanges changes)
+    internal static List<IError> Plan(TrainingEdits edits, TrainingOverview training, TrainingChanges changes,
+        IReadOnlyDictionary<int, List<PositionChoice>>? positionChoices = null)
     {
         var errors = new List<IError>();
         var focuses = training.FocusOptions.ToDictionary(option => option.Id);
         var intensities = training.IntensityOptions.ToDictionary(option => option.Id);
+        var roles = training.OutOfPossessionRoleOptions.ToDictionary(option => option.Id);
 
         foreach (var edit in edits.Players)
         {
@@ -219,7 +255,39 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
                 }
             }
 
-            if (change.Focus is not null || change.Intensity is not null)
+            if (edit.Position is not null || edit.Role is not null)
+            {
+                PlanPosition(edit, player, positionChoices?.GetValueOrDefault(player.PlayerId) ?? [], change, changes, errors);
+            }
+
+            if (edit.OutOfPossessionRole is { } role)
+            {
+                var now = player.OutOfPossessionRoleId ?? NoOutOfPossessionRole;
+
+                if (!player.CanEditOutOfPossessionRole)
+                {
+                    errors.Add(new ValidationError("players", [$"{player.Name}'s out-of-possession role is set by the staff; the user can take his training back in the game."]));
+                }
+                else if (!player.OutOfPossessionRoleChoices.Contains(role) || !roles.TryGetValue(role, out var option))
+                {
+                    errors.Add(new ValidationError("players", [$"{player.Name} can't train out-of-possession role {role}; his choices are {string.Join(", ", player.OutOfPossessionRoleChoices)}."]));
+                }
+                else if (now == role)
+                {
+                    changes.Notes.Add($"{player.Name} already trains that out-of-possession role ({option.Name}).");
+                }
+                else
+                {
+                    change.OutOfPossessionRole = new OptionChange
+                    {
+                        From = roles.TryGetValue(now, out var from) ? from : new TrainingOption { Id = now, Name = player.OutOfPossessionRole ?? "---" },
+                        To = option
+                    };
+                }
+            }
+
+            if (change.Focus is not null || change.Intensity is not null || change.OutOfPossessionRole is not null
+                || change.PositionRole is not null)
             {
                 changes.Players.Add(change);
             }
@@ -267,6 +335,71 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
         return errors;
     }
 
+    private static bool IsMatch(string? position)
+    {
+        return string.Equals(position?.Trim(), Match, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // A position and role are one choice of the game's dropdown: "match", or a role of a position it offers this player.
+    private static void PlanPosition(PlayerTrainingEdit edit, PlayerTraining player, List<PositionChoice> choices,
+        PlayerTrainingChange change, TrainingChanges changes, List<IError> errors)
+    {
+        if (!player.CanEditPosition)
+        {
+            errors.Add(new ValidationError("players", [$"{player.Name}'s training position is set by the staff; the user can take his training back in the game."]));
+            return;
+        }
+
+        if (IsMatch(edit.Position))
+        {
+            if (player.FollowsMatchRole)
+            {
+                changes.Notes.Add($"{player.Name} already trains the position and role he plays in matches.");
+            }
+            else
+            {
+                change.PositionRole = new OptionChange
+                {
+                    From = new TrainingOption { Name = $"{player.Position}: {player.RoleName}" },
+                    To = new TrainingOption { Name = Match }
+                };
+                change.TargetPosition = Match;
+            }
+
+            return;
+        }
+
+        var position = edit.Position?.Trim() ?? player.Position;
+        var choice = choices.FirstOrDefault(c => string.Equals(c.Position, position, StringComparison.OrdinalIgnoreCase));
+
+        if (edit.Role is null)
+        {
+            errors.Add(new ValidationError("players", [$"{player.Name}: give the role to train in {position} (or position \"match\")."]));
+        }
+        else if (choice is null)
+        {
+            errors.Add(new ValidationError("players", [$"{player.Name} can't train in {position}; his positions are {string.Join(", ", choices.Select(c => c.Position))}."]));
+        }
+        else if (choice.Roles.FirstOrDefault(role => string.Equals(role.Key, edit.Role?.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } target)
+        {
+            errors.Add(new ValidationError("players", [$"{player.Name} can't train as {edit.Role} in {position}; its roles are {string.Join(", ", choice.Roles.Select(role => role.Key))}."]));
+        }
+        else if (!player.FollowsMatchRole && player.Position == choice.Position && player.RoleKey == target.Key)
+        {
+            changes.Notes.Add($"{player.Name} already trains that position and role ({choice.Position}: {target.Label}).");
+        }
+        else
+        {
+            change.PositionRole = new OptionChange
+            {
+                From = new TrainingOption { Name = player.FollowsMatchRole ? Match : $"{player.Position}: {player.RoleName}" },
+                To = new TrainingOption { Name = $"{choice.Position}: {target.Label}" }
+            };
+            change.TargetPosition = choice.Position;
+            change.TargetRole = target.Key;
+        }
+    }
+
     // One change at a time; the first the game refuses or doesn't answer stops the rest, which the read back then shows.
     // A cancelled request stops between changes too: the one being sent finishes (the game bounds it with its own
     // timeout, 60 s by default; the API's one-request lock can stay held ~65 s after a cancel), so no property is left half written. Cancelled before the first, it just cancels.
@@ -279,6 +412,18 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
             if (player.Focus?.To is { } focus)
             {
                 sends.Add(($"{player.Name}'s focus", player.Focus, () => gameClient.SetFocusAsync(player.PlayerId, focus.Id, CancellationToken.None)));
+            }
+
+            if (player.PositionRole is { } positionRole)
+            {
+                sends.Add(($"{player.Name}'s training position", positionRole,
+                    () => gameClient.SetPositionAsync(player.PlayerId, player.TargetPosition!, player.TargetRole, CancellationToken.None)));
+            }
+
+            if (player.OutOfPossessionRole?.To is { } role)
+            {
+                sends.Add(($"{player.Name}'s out-of-possession role", player.OutOfPossessionRole,
+                    () => gameClient.SetOutOfPossessionRoleAsync(player.PlayerId, role.Id, CancellationToken.None)));
             }
 
             if (player.Intensity?.To is { } intensity)
@@ -373,6 +518,18 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
                 focus.Done = (player?.Focus?.Id ?? NoFocus) == focus.To?.Id;
             }
 
+            if (change.PositionRole is { } positionRole)
+            {
+                positionRole.Done = change.TargetPosition == Match
+                    ? player?.FollowsMatchRole == true
+                    : player is { FollowsMatchRole: false } && player.Position == change.TargetPosition && player.RoleKey == change.TargetRole;
+            }
+
+            if (change.OutOfPossessionRole is { } role)
+            {
+                role.Done = (player?.OutOfPossessionRoleId ?? NoOutOfPossessionRole) == role.To?.Id;
+            }
+
             if (change.Intensity is { } intensity)
             {
                 var now = player?.Intensity?.Id;
@@ -392,7 +549,7 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
             change.Change.Done = session?.Type == change.Change.To?.Id;
         }
 
-        return changes.Players.All(p => p.Focus?.Done != false && p.Intensity?.Done != false)
+        return changes.Players.All(p => p.Focus?.Done != false && p.Intensity?.Done != false && p.OutOfPossessionRole?.Done != false && p.PositionRole?.Done != false)
                && changes.Sessions.All(s => s.Change.Done == true);
     }
 }

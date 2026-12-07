@@ -41,10 +41,15 @@ internal static class TrainingConstants
     public const string PlayerTraining = "PlayerTraining";
 
     public const string Position = "PlayerTraining.TrainingPosition.Position";
+    public const string PositionCanEdit = "PlayerTraining.TrainingPosition.CanEdit";
+    public const string PositionHumanControlled = "PlayerTraining.TrainingPosition.HumanControlled";
     public const string PositionChoice = "PlayerTraining.TrainingPosition.NewPositionAndRoleRow.PropertyValue";
     public const string RoleId = "PlayerTraining.TrainingPosition.TargetRole.TacticsRoleID";
     public const string RoleName = "PlayerTraining.TrainingPosition.TargetRole.TacticsRoleName";
     public const string OutOfPossessionRole = "PlayerTraining.OOPTraining.IndividualOOPTrainingRoleRow";
+    public const string OutOfPossessionCanEdit = "PlayerTraining.OOPTraining.CanEdit";
+    public const string OutOfPossessionHumanControlled = "PlayerTraining.OOPTraining.HumanControlled";
+    public const string OutOfPossessionList = "PlayerTraining.OOPTraining.PossibleIndividualOOPTrainingRoles";
     public const string Focus = "PlayerTraining.AdditionalFocus.IndividualTrainingTypeRow";
     public const string FocusCanEdit = "PlayerTraining.AdditionalFocus.CanEdit";
     public const string FocusHumanControlled = "PlayerTraining.AdditionalFocus.HumanControlled";
@@ -59,9 +64,35 @@ internal static class TrainingConstants
 
     public static readonly string[] PlayerProperties =
     [
-        GameConstants.UniqueId, GameConstants.Name, Position, PositionChoice, RoleId, RoleName, OutOfPossessionRole, Focus,
-        FocusCanEdit, FocusHumanControlled, Intensity, IntensityAutomatic, IntensityCanEdit, RestDays, Rating, Workload,
+        GameConstants.UniqueId, GameConstants.Name, Position, PositionCanEdit, PositionHumanControlled, PositionChoice, RoleId, RoleName, OutOfPossessionRole, OutOfPossessionCanEdit,
+        OutOfPossessionHumanControlled, OutOfPossessionList, Focus, FocusCanEdit, FocusHumanControlled, Intensity, IntensityAutomatic, IntensityCanEdit, RestDays, Rating, Workload,
         FocusList, IntensityList
+    ];
+
+    // An out-of-possession role goes as the OOP record with the new row in it (the dropdown's row alone does nothing, as
+    // with the focus): the record's flags as they are and the row picked from the player's own roles by its id. The
+    // roles are in groups (defenders, midfielders, forwards) after the unset row (TrainingService.NoOutOfPossessionRole). The
+    // record's other fields (the role itself, its list) are left out: the game takes the row.
+    public const string OutOfPossessionEvent = "EventFmxPlayerOOPTrainingRoleChanged";
+    public const string OutOfPossessionRecord = "OOPTraining";
+    public const string OutOfPossessionRowField = "IndividualOOPTrainingRoleRow";
+    public const string OutOfPossessionRows = "OOPTraining.PossibleIndividualOOPTrainingRoles";
+
+    public static readonly string[] OutOfPossessionFlags = ["CanEdit", "Available", "HumanControlled", "EventData", "UnavailableReason"];
+
+    // A position and role go as the player's TrainingPosition record, as it is, with the new row in
+    // NewPositionAndRoleRow: the dropdown's entry whole (its label and the role's record), found by position and
+    // index in the player's own list. "As in matches" is the list's first row. Recorded from the game's own dropdown.
+    public const string PositionEvent = "EventFmxPlayerTrainingPositionChanged";
+    public const string PositionRecord = "TrainingPosition";
+    public const string PositionRowField = "NewPositionAndRoleRow";
+    public const string PositionRows = "IndividualTrainingPositionList";
+
+    public static readonly string[] PositionFields =
+    [
+        "CanEdit", "DefaultTrainingPosition", "EventData", "HumanControlled", "NewPosition", "NewPositionAndRole",
+        "NewPositionString", "NewPositionSuitability", "NewPositionSuitabilityString", "NewRole", "Position", "SortValue",
+        "TargetRole"
     ];
 
     // A training position "as in matches", the default; and the label of an unset choice (no focus, no role).

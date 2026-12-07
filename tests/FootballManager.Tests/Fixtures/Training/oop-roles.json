@@ -1,0 +1,250 @@
+{
+ "count": 2,
+ "items": [
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 28555,
+    "ids": {
+     "UIRecordID": 28,
+     "#1198877028": 2579744,
+     "DatabaseReferenceField": 16805771
+    }
+   },
+   "values": {
+    "UniqueId": 19244810,
+    "Name": "Saulo",
+    "PlayerTraining.OOPTraining.IndividualOOPTrainingRoleRow": {
+     "PropertyValue": -31,
+     "DisplayValue": "Guarda-Redes"
+    },
+    "PlayerTraining.OOPTraining.CanEdit": true,
+    "PlayerTraining.OOPTraining.HumanControlled": true,
+    "PlayerTraining.OOPTraining.PossibleIndividualOOPTrainingRoles": [
+     {
+      "PropertyValue": 50,
+      "DisplayValue": "---"
+     },
+     {
+      "RowData": {
+       "DisplayValue": "Guarda-Redes",
+       "PropertyValue": null
+      },
+      "ChildList": [
+       {
+        "PropertyValue": -31,
+        "DisplayValue": "Guarda-Redes"
+       },
+       {
+        "PropertyValue": -30,
+        "DisplayValue": "Guarda-Redes Líbero"
+       },
+       {
+        "PropertyValue": -29,
+        "DisplayValue": "Guarda-redes de Cobertura"
+       }
+      ],
+      "AddSpacerBefore": true
+     }
+    ]
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 28955,
+    "ids": {
+     "UIRecordID": 28,
+     "#1198877028": 2579744,
+     "DatabaseReferenceField": 16806171
+    }
+   },
+   "values": {
+    "UniqueId": 19259599,
+    "Name": "Lucas Dias",
+    "PlayerTraining.OOPTraining.IndividualOOPTrainingRoleRow": {
+     "PropertyValue": -28,
+     "DisplayValue": "Defesa Central"
+    },
+    "PlayerTraining.OOPTraining.CanEdit": true,
+    "PlayerTraining.OOPTraining.HumanControlled": true,
+    "PlayerTraining.OOPTraining.PossibleIndividualOOPTrainingRoles": [
+     {
+      "PropertyValue": 50,
+      "DisplayValue": "---"
+     },
+     {
+      "RowData": {
+       "DisplayValue": "Defesas",
+       "PropertyValue": null
+      },
+      "ChildList": [
+       {
+        "PropertyValue": -28,
+        "DisplayValue": "Defesa Central"
+       },
+       {
+        "PropertyValue": -27,
+        "DisplayValue": "Central de Antecipação"
+       },
+       {
+        "PropertyValue": -26,
+        "DisplayValue": "Central de Cobertura"
+       },
+       {
+        "PropertyValue": -25,
+        "DisplayValue": "Central Aberto"
+       },
+       {
+        "PropertyValue": -24,
+        "DisplayValue": "Central Aberto de Antecipação"
+       },
+       {
+        "PropertyValue": -23,
+        "DisplayValue": "Central Aberto de Cobertura"
+       },
+       {
+        "PropertyValue": -22,
+        "DisplayValue": "Defesa Lateral"
+       },
+       {
+        "PropertyValue": -21,
+        "DisplayValue": "Lateral Trabalhador"
+       },
+       {
+        "PropertyValue": -20,
+        "DisplayValue": "Lateral de Conteção"
+       },
+       {
+        "PropertyValue": -19,
+        "DisplayValue": "Ala"
+       },
+       {
+        "PropertyValue": -18,
+        "DisplayValue": "Ala Trabalhador"
+       },
+       {
+        "PropertyValue": -17,
+        "DisplayValue": "Ala de Contenção"
+       }
+      ],
+      "AddSpacerBefore": true
+     },
+     {
+      "RowData": {
+       "DisplayValue": "Médios",
+       "PropertyValue": null
+      },
+      "ChildList": [
+       {
+        "PropertyValue": -16,
+        "DisplayValue": "Médio Defensivo"
+       },
+       {
+        "PropertyValue": -15,
+        "DisplayValue": "Médio Defensivo Recuado"
+       },
+       {
+        "PropertyValue": -14,
+        "DisplayValue": "Médio Defensivo Trabalhador"
+       },
+       {
+        "PropertyValue": -13,
+        "DisplayValue": "Médio Defensivo de Protecção"
+       },
+       {
+        "PropertyValue": -12,
+        "DisplayValue": "Médio Defensivo de Cobertura Lateral"
+       },
+       {
+        "PropertyValue": -11,
+        "DisplayValue": "Médio Centro"
+       },
+       {
+        "PropertyValue": -10,
+        "DisplayValue": "Médio Trabalhador"
+       },
+       {
+        "PropertyValue": -9,
+        "DisplayValue": "Médio de Protecção"
+       },
+       {
+        "PropertyValue": -8,
+        "DisplayValue": "Médio de Cobertura Lateral"
+       }
+      ]
+     },
+     {
+      "RowData": {
+       "DisplayValue": "Avançados",
+       "PropertyValue": null
+      },
+      "ChildList": [
+       {
+        "PropertyValue": -7,
+        "DisplayValue": "Médio Ofensivo"
+       },
+       {
+        "PropertyValue": -6,
+        "DisplayValue": "Médio Ofensivo Esforçado"
+       },
+       {
+        "PropertyValue": -5,
+        "DisplayValue": "Médio Ofensivo de Transições Interiores"
+       },
+       {
+        "PropertyValue": -4,
+        "DisplayValue": "Médio Ofensivo de Ligação"
+       },
+       {
+        "PropertyValue": -3,
+        "DisplayValue": "Médio Ala"
+       },
+       {
+        "PropertyValue": -2,
+        "DisplayValue": "Médio Ala Esforçado"
+       },
+       {
+        "PropertyValue": -1,
+        "DisplayValue": "Médio Ala de Transição"
+       },
+       {
+        "PropertyValue": 0,
+        "DisplayValue": "Extremo"
+       },
+       {
+        "PropertyValue": 1,
+        "DisplayValue": "Extremo Esforçado"
+       },
+       {
+        "PropertyValue": 2,
+        "DisplayValue": "Extremo Invertido de Transição"
+       },
+       {
+        "PropertyValue": 3,
+        "DisplayValue": "Extremo de Transição"
+       },
+       {
+        "PropertyValue": 4,
+        "DisplayValue": "Avançado"
+       },
+       {
+        "PropertyValue": 5,
+        "DisplayValue": "Avançado Esforçado"
+       },
+       {
+        "PropertyValue": 6,
+        "DisplayValue": "Avançado de Ligação"
+       },
+       {
+        "PropertyValue": 7,
+        "DisplayValue": "Avançado de Desmarcação"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "total": 38
+}
