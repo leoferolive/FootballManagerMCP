@@ -31,8 +31,6 @@ public class TransferBudgetResponse
     /// <summary>Extra transfer budget the user bought from the wage budget.</summary>
     public MoneyResponse? Purchased { get; set; }
 
-    public MoneyResponse? Total { get; set; }
-
     /// <summary>What is left to spend on transfers. Null when the game didn't answer: never work it out from Initial.</summary>
     public MoneyResponse? Remaining { get; set; }
 }

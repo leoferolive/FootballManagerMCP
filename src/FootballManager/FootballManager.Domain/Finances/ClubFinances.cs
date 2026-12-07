@@ -38,19 +38,16 @@ public class TransferBudget
     /// <summary>Extra transfer budget the user bought from the wage budget (or null when the game didn't say).</summary>
     public MoneyValue? Purchased { get; set; }
 
-    /// <summary>The finance screen's total transfer budget. Not confirmed readable: null when the game leaves it pending.</summary>
-    public MoneyValue? Total { get; set; }
-
     /// <summary>
-    /// What is left to spend on transfers. Not confirmed readable: null when the game leaves it pending, and then it must
-    /// not be worked out from <see cref="Initial"/>, which ignores what was already spent and sold.
+    /// What is left to spend on transfers (the club's current transfer budget): matches the game's remaining-budget history, checked live once (0). Null when the game doesn't answer, and then
+    /// it must not be worked out from <see cref="Initial"/>, which ignores what was already spent and sold.
     /// </summary>
     public MoneyValue? Remaining { get; set; }
 }
 
 public class WageBudget
 {
-    /// <summary>The finance screen's total wage budget. Not confirmed readable: null when the game leaves it pending.</summary>
+    /// <summary>The club's total wage budget (Remaining plus CurrentSpending).</summary>
     public MoneyValue? Total { get; set; }
 
     /// <summary>The wage budget left; display is the game's text for it.</summary>
