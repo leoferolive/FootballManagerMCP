@@ -21,7 +21,7 @@ public class TrainingChanges
     /// <summary>Each focus, intensity and session change, in the order they're sent.</summary>
     public IEnumerable<OptionChange> Changes()
     {
-        return Players.SelectMany(player => new[] { player.Focus, player.Intensity, player.OutOfPossessionRole }).OfType<OptionChange>()
+        return Players.SelectMany(player => new[] { player.Focus, player.Intensity, player.OutOfPossessionRole, player.PositionRole }).OfType<OptionChange>()
             .Concat(Sessions.Select(session => session.Change));
     }
 

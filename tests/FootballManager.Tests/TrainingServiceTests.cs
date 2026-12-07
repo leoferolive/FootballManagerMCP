@@ -357,6 +357,106 @@ public class TrainingServiceTests
         Assert.Equal("1 Unknown", changes.Summary);
     }
 
+    [Fact]
+    public async Task A_position_and_role_are_planned_against_the_players_own_choices_and_read_back()
+    {
+        _game.GetPositionChoicesAsync(Winger, Arg.Any<CancellationToken>()).Returns(PositionChoices());
+        var before = Training();
+        before.Players[1].FollowsMatchRole = true;
+        var after = Training();
+        after.Players[1].FollowsMatchRole = false;
+        after.Players[1].Position = "DR";
+        after.Players[1].RoleKey = "InvertedFullBack";
+        _game.GetTrainingAsync(Arg.Any<CancellationToken>()).Returns(before, before, after);
+
+        var plan = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, Position = "DR", Role = "InvertedFullBack" }]), apply: false)).Value;
+
+        Assert.Equal("match", plan.Players.Single().PositionRole!.From!.Name);
+        Assert.Equal("DR: Lateral Invertido", plan.Players.Single().PositionRole!.To!.Name);
+        await _game.DidNotReceiveWithAnyArgs().SetPositionAsync(default, default!, default);
+
+        var applied = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, Position = "DR", Role = "InvertedFullBack" }]), apply: true)).Value;
+
+        await _game.Received(1).SetPositionAsync(Winger, "DR", "InvertedFullBack", Arg.Any<CancellationToken>());
+        Assert.True(applied.Players.Single().PositionRole!.Done);
+        Assert.Equal("1 Done", applied.Summary);
+    }
+
+    [Fact]
+    public async Task A_role_alone_means_his_current_training_position_and_match_takes_no_role()
+    {
+        _game.GetPositionChoicesAsync(Winger, Arg.Any<CancellationToken>()).Returns(PositionChoices());
+        var training = Training();
+        training.Players[1].FollowsMatchRole = false;
+        training.Players[1].Position = "DC";
+        training.Players[1].RoleKey = "CentreBack";
+        training.Players[1].RoleName = "Defesa Central";
+        _game.GetTrainingAsync(Arg.Any<CancellationToken>()).Returns(training);
+
+        var role = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, Role = "BallPlayingDefender" }]), apply: false)).Value;
+        var match = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, Position = "match" }]), apply: false)).Value;
+        var withRole = await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, Position = "match", Role = "CentreBack" }]), apply: false);
+
+        Assert.Equal("DC: Defesa Central", role.Players.Single().PositionRole!.From!.Name);
+        Assert.Equal("DC: Central de Construção", role.Players.Single().PositionRole!.To!.Name);
+        Assert.Equal("match", match.Players.Single().PositionRole!.To!.Name);
+        Assert.True(withRole.IsFailed);
+    }
+
+    [Fact]
+    public async Task A_position_or_role_the_player_is_not_offered_is_refused_and_one_already_set_is_left_out()
+    {
+        _game.GetPositionChoicesAsync(Winger, Arg.Any<CancellationToken>()).Returns(PositionChoices());
+        var training = Training();
+        training.Players[1].FollowsMatchRole = false;
+        training.Players[1].Position = "DC";
+        training.Players[1].RoleKey = "CentreBack";
+        _game.GetTrainingAsync(Arg.Any<CancellationToken>()).Returns(training);
+
+        var position = await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, Position = "ST", Role = "Poacher" }]), apply: false);
+        var role = await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, Position = "DR", Role = "Poacher" }]), apply: false);
+        var noRole = await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, Position = "DR" }]), apply: false);
+        var same = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, Position = "DC", Role = "CentreBack" }]), apply: false)).Value;
+
+        Assert.Contains("can't train in ST", Assert.IsType<ValidationError>(position.Errors.Single()).ErrorMessages.Single());
+        Assert.Contains("can't train as Poacher in DR", Assert.IsType<ValidationError>(role.Errors.Single()).ErrorMessages.Single());
+        Assert.True(noRole.IsFailed);
+        Assert.Empty(same.Players);
+        Assert.Contains("already trains that position and role", Assert.Single(same.Notes));
+    }
+
+    [Fact]
+    public async Task Position_options_are_only_read_when_asked_for_one_list_per_kind_of_player()
+    {
+        _game.GetPositionChoicesAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(PositionChoices());
+        var training = Training();
+        training.Players[0].Position = "GK";
+        training.Players[1].Position = "MR";
+        _game.GetTrainingAsync(Arg.Any<CancellationToken>()).Returns(training);
+
+        Assert.Null((await _training.GetTrainingAsync()).Value.PositionOptions);
+        await _game.DidNotReceiveWithAnyArgs().GetPositionChoicesAsync(default, default);
+        var full = (await _training.GetTrainingAsync(includePositionOptions: true)).Value;
+
+        Assert.NotNull(full.PositionOptions);
+        Assert.NotNull(full.GoalkeeperPositionOptions);
+        await _game.Received(1).GetPositionChoicesAsync(Winger, Arg.Any<CancellationToken>());
+        await _game.Received(1).GetPositionChoicesAsync(Keeper, Arg.Any<CancellationToken>());
+    }
+
+    private static List<PositionChoice> PositionChoices()
+    {
+        return
+        [
+            new PositionChoice { Position = "DR", Label = "Defesa (Direito)", Roles = [new RoleChoice { Key = "InvertedFullBack", Label = "Lateral Invertido" }] },
+            new PositionChoice
+            {
+                Position = "DC", Label = "Defesa (Centro)",
+                Roles = [new RoleChoice { Key = "CentreBack", Label = "Defesa Central" }, new RoleChoice { Key = "BallPlayingDefender", Label = "Central de Construção" }]
+            }
+        ];
+    }
+
     private static TrainingEdits Edits(List<PlayerTrainingEdit>? players = null, List<SessionEdit>? sessions = null)
     {
         return new TrainingEdits { Players = players ?? [], Sessions = sessions ?? [] };

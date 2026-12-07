@@ -105,7 +105,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Testes | `offer_trials` | Oferece períodos de teste de 1 a 4 semanas a até 50 jogadores de uma vez (por exemplo, jogadores livres encontrados com a busca de jogadores) |
 | | `end_trials` | Encerra períodos de teste, ou retira ofertas ainda não respondidas, de até 50 jogadores de uma vez |
 | Treino | `get_training` | As sessões desta semana e da próxima, e a posição de treino, função, foco adicional, intensidade e avaliação de cada jogador |
-| | `set_training` | Altera o foco adicional, a função sem bola de treino (ids de `outOfPossessionRoleOptions` do `get_training`, 50 = nenhuma) e a intensidade dos jogadores (ou os coloca em descanso), e as sessões do cronograma |
+| | `set_training` | Altera a posição e a função com bola de treino (`position` com o código FM, ex. `DR`, e `role` com a chave; `match` volta ao que o jogador faz nas partidas), o foco adicional, a função sem bola de treino (ids de `outOfPossessionRoleOptions` do `get_training`, 50 = nenhuma) e a intensidade dos jogadores (ou os coloca em descanso), e as sessões do cronograma |
 | Banco de dados | `search_database` | A caixa de busca do jogo: qualquer jogador, membro da comissão técnica, clube, competição ou país do mundo |
 | Caixa de entrada | `get_inbox` | As suas mensagens, das mais novas para as mais antigas, com as matérias de imprensa encaminhadas se pedir |
 | Finanças | `get_finances` | Só leitura: orçamentos de transferências (inicial, comprado e **restante**, este lido do orçamento atual do clube e conferido ao vivo só uma vez, valor 0: confirme na tela Clube > Finanças antes de dizer que uma contratação é inviável) e salarial (total, restante, comprado), gasto e comprometido em salários e saldo do clube. Cada valor traz `amount` (número cru do jogo) e, quando o jogo tem, `display` (o texto dele, na sua moeda e período). **A unidade do `amount` não está confirmada** (hipótese: libras, salários por semana): veja `rawUnit`. O que o jogo não responde é omitido, com aviso; com `canViewBudgets` falso os orçamentos vêm `{}` |
@@ -366,6 +366,7 @@ jogadores, 44 partidas):
 | | `includeUpcoming` | `false` tira os próximos jogos |
 | `get_tactics` | `slot` | 1 a 3: só esse slot é avaliado e listado (cerca de 3 KB em vez de 9 KB, e o jogo não calcula a eficácia dos outros dois). A tática ativa vem completa só se o slot pedido for o ativo; senão `active` é omitido. Slot fora de 1-3 ou que o jogo não tem dá 400 |
 | | `includeRoleOptions` | `false` esvazia `roleOptions` (a nota em cada outra função da posição, cerca de 14 KB dos 23 KB). A função e a nota da posição ficam; para comparar funções use `get_role_fit` |
+| `get_training` | `includePositionOptions` | `true` lista também `positionOptions` (jogadores de linha) e `goalkeeperPositionOptions`: as posições de treino (código FM e rótulo) com as funções com bola (chave e rótulo) que o `set_training` aceita em `position`/`role`. Fica de fora por padrão: a lista que o jogo monta é grande (cerca de 24 KB) |
 | `get_squad` | `playerIds` | só esses jogadores (ids do próprio `get_squad`); ids que não estão no elenco saem em `warnings`, sem erro |
 | | `positions` | só quem joga em alguma dessas posições (códigos FM, como `DL`, `WBL`, `ST`), pelo `positionCodes`; código desconhecido dá 400. Com `playerIds`, as duas condições valem |
 
@@ -1106,7 +1107,7 @@ Mude a porta do plugin no `mcpfm.bridge.cfg` e o `InfrastructureSettings__GameBr
   estatística apenas da temporada atual, e só para as ligas que o jogo simula por completo.
 - **Só times principais, pelo que foi testado.** Depois de ler outro time, o `get_team` volta para o time principal do
   seu clube. Se você treina um time B, um time de base ou uma seleção, confira o seu time depois de usá-lo.
-- **Ainda não coberto:** posição e função com bola do treino individual (o evento do jogo que as grava ainda não foi descoberto: falta uma gravação feita à mão na tela de treino individual), responder mensagens, fazer propostas de transferência ou de
+- **Ainda não coberto:** responder mensagens, fazer propostas de transferência ou de
   contrato, avançar o jogo e os dias de jogo.
 - **Os testes param no plugin.** Tudo o que conversa com o próprio jogo é verificado à mão, dentro do jogo.
 

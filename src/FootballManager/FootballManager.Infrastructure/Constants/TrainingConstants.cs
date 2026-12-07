@@ -79,6 +79,22 @@ internal static class TrainingConstants
 
     public static readonly string[] OutOfPossessionFlags = ["CanEdit", "Available", "HumanControlled", "EventData", "UnavailableReason"];
 
+    // A position and role go as the player's TrainingPosition record, as it is, with the new row in
+    // NewPositionAndRoleRow: the dropdown's entry whole (its label and the role's record), found by position and
+    // index in the player's own list. "As in matches" is the list's first row. Recorded from the game's own dropdown.
+    public const string PositionEvent = "EventFmxPlayerTrainingPositionChanged";
+    public const string PositionRecord = "TrainingPosition";
+    public const string PositionRowField = "NewPositionAndRoleRow";
+    public const string PositionRows = "IndividualTrainingPositionList";
+    public const string MatchKeyword = "match";
+
+    public static readonly string[] PositionFields =
+    [
+        "CanEdit", "DefaultTrainingPosition", "EventData", "HumanControlled", "NewPosition", "NewPositionAndRole",
+        "NewPositionString", "NewPositionSuitability", "NewPositionSuitabilityString", "NewRole", "Position", "SortValue",
+        "TargetRole"
+    ];
+
     // A training position "as in matches", the default; and the label of an unset choice (no focus, no role).
     public const long MatchPosition = 0;
     public const string Unset = "---";

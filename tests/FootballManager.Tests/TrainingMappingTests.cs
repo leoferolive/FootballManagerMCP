@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using FootballManager.Domain.Training;
+using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Training;
 using FootballManager.Infrastructure.Mappings;
@@ -88,6 +89,38 @@ public class TrainingMappingTests
         Assert.Contains(-27, defender.OutOfPossessionRoleChoices);
         Assert.DoesNotContain(-27, keeper.OutOfPossessionRoleChoices);
         Assert.Equal(defender.OutOfPossessionRoleChoices.Distinct().Count(), defender.OutOfPossessionRoleChoices.Count);
+    }
+
+    // The game's own position dropdown sends the player's TrainingPosition record as it is, with the picked entry in
+    // NewPositionAndRoleRow (Fixtures/Training/position-changed-event.json, recorded from the game's screen).
+    [Fact]
+    public void The_position_write_sends_the_record_the_game_recorded()
+    {
+        var recorded = JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(SourcePath())!, "Fixtures", "Training", "position-changed-event.json"), Encoding.UTF8))
+            .RootElement.GetProperty("Data");
+        var fields = recorded.EnumerateObject().Select(field => field.Name).Where(name => name != "PossibleTrainingPositions").Order().ToList();
+
+        Assert.Equal(fields, TrainingConstants.PositionFields.Append(TrainingConstants.PositionRowField).Order().ToList());
+        var entry = recorded.GetProperty(TrainingConstants.PositionRowField);
+        Assert.Equal("Defesa Central", entry.GetProperty("DisplayValue").GetString());
+        Assert.Equal(2, entry.GetProperty("PropertyValue").GetProperty("PropertyValue").GetInt64());
+    }
+
+    [Fact]
+    public void The_position_dropdown_reads_as_the_game_answered_it()
+    {
+        var list = JsonSerializer.Deserialize<BridgePositionListDto>(
+            File.ReadAllText(Path.Combine(Path.GetDirectoryName(SourcePath())!, "Fixtures", "Training", "position-list.json"), Encoding.UTF8),
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+        var rows = list.Rows!;
+        Assert.Equal(0UL, rows[0].RowData!.PropertyValue);
+        Assert.Null(rows[0].ChildList);
+        Assert.Equal(4UL, rows[1].RowData!.PropertyValue);
+        Assert.Equal(5, rows[1].ChildList!.Count);
+        Assert.Equal(4503599627370496UL, rows[1].ChildList![3].PropertyValue!.PropertyValue);
+        Assert.Equal(16UL, rows[2].RowData!.PropertyValue);
+        Assert.Equal(2UL, rows[2].ChildList![0].PropertyValue!.PropertyValue);
     }
 
     [Fact]
