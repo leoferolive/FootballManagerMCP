@@ -48,6 +48,8 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
     {
         var clubs = new Dictionary<int, TransferClub>();
         var unnamed = new HashSet<int>();
+        var contractUnknown = new List<string>();
+        var listingUnknown = new List<string>();
 
         foreach (var item in kept)
         {
@@ -60,6 +62,16 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
             var unanswered = (item.Pending ?? []).Concat((IEnumerable<string>?)item.Errors?.Keys ?? []).ToList();
 
             var offersUnanswered = unanswered.Contains(TransferConstants.OffersList);
+
+            if (unanswered.Any(path => path is ContractConstants.EndDate or ContractConstants.HasEndDate))
+            {
+                contractUnknown.Add(player.Name ?? player.Id?.ToString(CultureInfo.InvariantCulture) ?? "?");
+            }
+
+            if (unanswered.Any(path => path is ContractConstants.TransferStatus or TransferConstants.LoanStatus))
+            {
+                listingUnknown.Add(player.Name ?? player.Id?.ToString(CultureInfo.InvariantCulture) ?? "?");
+            }
 
             if (offersUnanswered || unanswered.Contains(TransferConstants.InterestsList))
             {
@@ -99,6 +111,16 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
                 interest.Club = club;
                 situation.Interests.Add(interest);
             }
+        }
+
+        if (contractUnknown.Count > 0)
+        {
+            situation.Warnings.Add($"The game didn't answer the contract end of {string.Join(", ", contractUnknown)}: expiringContracts may be incomplete. Ask again in a moment.");
+        }
+
+        if (listingUnknown.Count > 0)
+        {
+            situation.Warnings.Add($"The game didn't answer the transfer or loan status of {string.Join(", ", listingUnknown)}: listed may be incomplete. Ask again in a moment.");
         }
 
         if (unnamed.Count > 0)

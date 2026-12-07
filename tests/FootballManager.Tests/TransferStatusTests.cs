@@ -144,6 +144,24 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Unanswered_contract_end_or_status_fields_warn_that_the_expiring_and_listed_sections_may_be_incomplete()
+    {
+        var game = new FakeGame
+        {
+            EditSquad = squad =>
+            {
+                var saulo = squad["items"]!.AsArray().Select(i => i!.AsObject()).Single(i => i["values"]!["Name"]!.GetValue<string>() == "Saulo");
+                saulo["pending"] = new JsonArray("FullContract.EndDate", "TransferStatusDetails");
+            }
+        };
+
+        var situation = await Client(game).GetSituationAsync();
+
+        Assert.Contains(situation.Warnings, w => w.Contains("contract end of Saulo", StringComparison.Ordinal) && w.Contains("expiringContracts", StringComparison.Ordinal));
+        Assert.Contains(situation.Warnings, w => w.Contains("status of Saulo", StringComparison.Ordinal) && w.Contains("listed may be incomplete", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task The_users_own_offer_comes_from_the_transfer_activity_screen_with_the_games_numbers()
     {
         var situation = await Client(new FakeGame()).GetSituationAsync();
