@@ -33,7 +33,10 @@ internal static class TransferStatusMenu
                && IsGroup(menu[TransferGroup], TransferEntries)
                && IsGroup(menu[LoanGroup], LoanEntries)
                && menu[OfferOptionsGroup].Children.Count == OfferOptionEntries
-               && !menu[0].CanRun;
+               && !menu[0].CanRun
+               // "Not set" is the second entry of both groups and reads the same in any language: a cheap check that the
+               // positions are the ones read (the leaves' payloads don't show the status they set).
+               && menu[TransferGroup].Children[1].Label == menu[LoanGroup].Children[1].Label;
     }
 
     private static bool IsGroup(MenuEntry group, int entries)

@@ -37,12 +37,14 @@ public class TransferStatusEditingTests
     private static PlayerTransferStatuses Statuses(int transfer, int loan) =>
         new(new TransferStatusInfo { Category = transfer }, new TransferStatusInfo { Category = loan });
 
+    private readonly HashSet<int> _known = [];
+
     private void Squad(int id, PlayerTransferStatuses now, params PlayerTransferStatuses[] afterwards)
     {
+        _known.Add(id);
         _editor.FindPlayersAsync(Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
-            .Returns(call => call.Arg<IReadOnlyCollection<int>>().Where(i => i == id)
+            .Returns(call => call.Arg<IReadOnlyCollection<int>>().Where(_known.Contains)
                 .ToDictionary(i => i, i => new ScoutedPlayer { Id = i, Name = $"Player {i}" }));
-        _editor.GetOfferedActionsAsync(id, Arg.Any<CancellationToken>()).Returns([PlayerMenuAction.SetTransferStatus]);
         _editor.GetMenuAsync(id, PlayerMenuAction.SetTransferStatus, Arg.Any<CancellationToken>()).Returns(LiveMenu());
         _editor.GetTransferStatusesAsync(id, Arg.Any<CancellationToken>()).Returns(now, afterwards);
     }
@@ -168,7 +170,7 @@ public class TransferStatusEditingTests
     public async Task A_player_the_game_doesnt_offer_the_menu_for_is_skipped_and_unknown_ids_are_not_found()
     {
         Squad(1, Statuses(2, 0));
-        _editor.GetOfferedActionsAsync(1, Arg.Any<CancellationToken>()).Returns([]);
+        _editor.GetMenuAsync(1, PlayerMenuAction.SetTransferStatus, Arg.Any<CancellationToken>()).Returns((List<MenuEntry>?)null);
 
         var changes = (await _service.SetAsync([1, 9], TransferListing.Listed, null, null, apply: false)).Value;
 
@@ -188,5 +190,120 @@ public class TransferStatusEditingTests
         Assert.Equal(1, changes.Failed);
         Assert.Empty(changes.Players);
         Assert.Single(changes.Notes);
+    }
+
+    [Fact]
+    public async Task The_run_stops_at_the_first_player_whose_read_back_doesnt_match()
+    {
+        // Positional entries: a mismatch may mean a wrong entry went through, so the second player isn't touched.
+        Squad(1, Statuses(2, 0));
+        Squad(2, Statuses(2, 0), Statuses(0, 0));
+
+        var changes = (await _service.SetAsync([1, 2], TransferListing.Listed, null, 2, apply: true)).Value;
+
+        var only = Assert.Single(changes.Players);
+        Assert.True(only.Unconfirmed);
+        Assert.Equal(1, changes.NotSent);
+        await _editor.DidNotReceive().RunMenuEntryAsync(2, Arg.Any<PlayerMenuAction>(), Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_second_step_the_game_refuses_keeps_the_first_and_reads_the_player_back()
+    {
+        Squad(1, Statuses(2, 0), Statuses(0, 0));
+        _editor.RunMenuEntryAsync(1, PlayerMenuAction.SetTransferStatus,
+                Arg.Is<IReadOnlyList<int>>(entry => entry.SequenceEqual(new[] { 2, 2 })), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new GameRejectedException("no"));
+
+        var changes = (await _service.SetAsync([1], TransferListing.Listed, LoanListing.Unavailable, 1, apply: true)).Value;
+
+        var player = Assert.Single(changes.Players);
+        Assert.True(player.Applied);
+        Assert.True(player.Unconfirmed);
+        Assert.Equal(0, player.After!.Transfer!.Category);
+        Assert.Equal(1, changes.Counts.Unknown);
+    }
+
+    [Fact]
+    public async Task A_refusal_leaves_the_rest_not_sent()
+    {
+        Squad(1, Statuses(2, 0));
+        Squad(2, Statuses(2, 0), Statuses(0, 0));
+        _editor.RunMenuEntryAsync(1, PlayerMenuAction.SetTransferStatus, Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new GameRejectedException("no"));
+
+        var changes = (await _service.SetAsync([1, 2], TransferListing.Listed, null, 2, apply: true)).Value;
+
+        Assert.Empty(changes.Players);
+        Assert.Equal(1, changes.Failed);
+        Assert.Equal(1, changes.NotSent);
+    }
+
+    [Fact]
+    public async Task A_menu_of_another_shape_skips_the_player()
+    {
+        Squad(1, Statuses(2, 0));
+        var menu = LiveMenu();
+        menu[3].Children.RemoveAt(0);
+        _editor.GetMenuAsync(1, PlayerMenuAction.SetTransferStatus, Arg.Any<CancellationToken>()).Returns(menu);
+
+        var changes = (await _service.SetAsync([1], TransferListing.Listed, null, null, apply: false)).Value;
+
+        Assert.Contains("isn't the one", Assert.Single(changes.Skipped).Reason);
+        Assert.Empty(changes.Players);
+    }
+
+    [Fact]
+    public void Not_set_must_read_the_same_in_both_groups()
+    {
+        var menu = LiveMenu();
+        menu[2].Children[1].Label = "Other";
+
+        Assert.False(TransferStatusMenu.IsExpected(menu));
+    }
+
+    [Fact]
+    public async Task A_confirmation_the_game_words_as_a_warning_skips_the_player()
+    {
+        Squad(1, Statuses(2, 0));
+        var menu = LiveMenu();
+        menu[1].Children[0].Confirmation = "Not allowed";
+        menu[1].Children[0].ConfirmationIsWarning = true;
+        _editor.GetMenuAsync(1, PlayerMenuAction.SetTransferStatus, Arg.Any<CancellationToken>()).Returns(menu);
+
+        var changes = (await _service.SetAsync([1], TransferListing.Listed, null, null, apply: false)).Value;
+
+        Assert.Contains("warns", Assert.Single(changes.Skipped).Reason);
+    }
+
+    [Fact]
+    public async Task A_player_whose_statuses_cant_be_read_is_skipped()
+    {
+        Squad(1, Statuses(2, 0));
+        _editor.GetTransferStatusesAsync(1, Arg.Any<CancellationToken>()).ThrowsAsync(new GameUnavailableException("busy"));
+
+        var changes = (await _service.SetAsync([1], TransferListing.Listed, null, null, apply: false)).Value;
+
+        Assert.Contains("isn't known", Assert.Single(changes.Skipped).Reason);
+    }
+
+    [Fact]
+    public async Task Cancelling_midway_stops_between_players()
+    {
+        using var cts = new CancellationTokenSource();
+        Squad(1, Statuses(2, 0), Statuses(0, 0));
+        Squad(2, Statuses(2, 0), Statuses(0, 0));
+        _editor.RunMenuEntryAsync(1, PlayerMenuAction.SetTransferStatus, Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                cts.Cancel();
+                return Task.FromResult<ScoutedPlayer?>(null);
+            });
+
+        var changes = (await _service.SetAsync([1, 2], TransferListing.Listed, null, 2, apply: true, cancellationToken: cts.Token)).Value;
+
+        Assert.Equal(1, Assert.Single(changes.Players).PlayerId);
+        Assert.Equal(1, changes.NotSent);
+        await _editor.DidNotReceive().RunMenuEntryAsync(2, Arg.Any<PlayerMenuAction>(), Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>());
     }
 }

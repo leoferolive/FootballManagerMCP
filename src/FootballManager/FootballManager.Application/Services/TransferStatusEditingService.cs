@@ -157,10 +157,8 @@ public class TransferStatusEditingService(IScoutingEditorGameClient editor, ILog
     private async Task<(ScoutedPlayer Player, PlayerPlan? Plan, string? Skip)> PlanAsync(
         ScoutedPlayer player, TransferListing? transfer, LoanListing? loan, CancellationToken cancellationToken)
     {
-        var offered = await editor.GetOfferedActionsAsync(player.Id, cancellationToken);
-
-        if (!offered.Contains(PlayerMenuAction.SetTransferStatus)
-            || await editor.GetMenuAsync(player.Id, PlayerMenuAction.SetTransferStatus, cancellationToken) is not { } menu)
+        // The menu is null when the game doesn't offer the action for him.
+        if (await editor.GetMenuAsync(player.Id, PlayerMenuAction.SetTransferStatus, cancellationToken) is not { } menu)
         {
             return (player, null, "the game doesn't offer to set his transfer status (he isn't one of the club's own players)");
         }
@@ -170,7 +168,22 @@ public class TransferStatusEditingService(IScoutingEditorGameClient editor, ILog
             return (player, null, "the game's transfer status menu isn't the one this tool was written for; nothing is picked from it");
         }
 
-        var now = await editor.GetTransferStatusesAsync(player.Id, cancellationToken);
+        PlayerTransferStatuses now;
+
+        try
+        {
+            now = await editor.GetTransferStatusesAsync(player.Id, cancellationToken);
+        }
+        catch (GameUnavailableException)
+        {
+            return (player, null, "the game didn't show his current transfer and loan status, so what to change isn't known");
+        }
+
+        if (now.Transfer is null || now.Loan is null)
+        {
+            return (player, null, "the game didn't show his current transfer and loan status, so what to change isn't known");
+        }
+
         var steps = new List<Step>();
 
         if (transfer is { } listing && now.Transfer?.Category != TransferStatusMenu.CategoryOf(listing))
@@ -218,6 +231,9 @@ public class TransferStatusEditingService(IScoutingEditorGameClient editor, ILog
                 break;
             }
 
+            var sent = 0;
+            Exception? stopped = null;
+
             try
             {
                 foreach (var step in plan.Steps)
@@ -229,20 +245,40 @@ public class TransferStatusEditingService(IScoutingEditorGameClient editor, ILog
                     }
 
                     await editor.RunMenuEntryAsync(plan.Player.Id, PlayerMenuAction.SetTransferStatus, step.Entry, CancellationToken.None);
+                    sent++;
                 }
 
                 change.Applied = true;
             }
             catch (Exception exception) when (exception is GameRejectedException or GameUnavailableException)
             {
-                var why = exception is GameRejectedException ? "refused it" : "stopped answering";
-                changes.Notes.Add($"The game {why} for {plan.Player.Name}: {exception.Message} The run stopped there; " +
-                                  $"{changes.Players.Count - i} players weren't changed" +
-                                  (exception is GameUnavailableException ? $", and whether {plan.Player.Name} was isn't known." : "."));
-                changes.Failed = exception is GameRejectedException ? 1 : 0;
-                changes.Unknown = exception is GameUnavailableException ? 1 : 0;
-                changes.NotSent = changes.Players.Count - i - 1;
-                changes.Players.RemoveRange(i, changes.Players.Count - i);
+                stopped = exception;
+            }
+
+            if (stopped is not null)
+            {
+                var refused = stopped is GameRejectedException;
+                var later = changes.Players.Count - i - 1;
+                var why = refused ? "refused it" : "stopped answering";
+                changes.NotSent = later;
+
+                if (sent == 0)
+                {
+                    changes.Notes.Add($"The game {why} for {plan.Player.Name}: {stopped.Message} The run stopped there; the {later} " +
+                                      $"players after him weren't tried{(refused ? "" : $", and whether {plan.Player.Name} was changed isn't known")}.");
+                    changes.Failed = refused ? 1 : 0;
+                    changes.Unknown = refused ? 0 : 1;
+                    changes.Players.RemoveRange(i, changes.Players.Count - i);
+                    break;
+                }
+
+                // Some of his steps went through: he stays in the report, read back as the game shows him.
+                change.Applied = true;
+                change.Unconfirmed = true;
+                changes.Notes.Add($"The game {why} for {plan.Player.Name} after {sent} of {plan.Steps.Count} of his changes: {stopped.Message} " +
+                                  $"The run stopped there; the {later} players after him weren't tried. Check what he shows now.");
+                changes.Players.RemoveRange(i + 1, later);
+                await TryReadBackAsync(plan, change, changes);
                 break;
             }
 
@@ -252,17 +288,25 @@ public class TransferStatusEditingService(IScoutingEditorGameClient editor, ILog
 
                 if (!Reached(plan, change.After))
                 {
+                    // The entries are picked by position: a status that isn't the one asked for may mean a wrong entry went
+                    // through, so the run doesn't go on to the next player.
+                    var later = changes.Players.Count - i - 1;
                     change.Unconfirmed = true;
-                    changes.Notes.Add($"The game still shows {plan.Player.Name} with other statuses after the change was sent: check them.");
+                    changes.NotSent = later;
+                    changes.Notes.Add($"The game still shows {plan.Player.Name} with other statuses than asked after the change was sent: " +
+                                      $"check them. The run stopped there; the {later} players after him weren't tried.");
+                    changes.Players.RemoveRange(i + 1, later);
+                    break;
                 }
             }
             catch (GameUnavailableException exception)
             {
+                var later = changes.Players.Count - i - 1;
                 change.Unconfirmed = true;
                 changes.Notes.Add($"The change was sent for {plan.Player.Name}, but the game stopped answering when reading back his " +
-                                  $"statuses ({exception.Message}). The run stopped there; {changes.Players.Count - i - 1} players weren't changed.");
-                changes.NotSent = changes.Players.Count - i - 1;
-                changes.Players.RemoveRange(i + 1, changes.Players.Count - i - 1);
+                                  $"statuses ({exception.Message}). The run stopped there; the {later} players after him weren't tried.");
+                changes.NotSent = later;
+                changes.Players.RemoveRange(i + 1, later);
                 break;
             }
         }
@@ -272,6 +316,18 @@ public class TransferStatusEditingService(IScoutingEditorGameClient editor, ILog
             CancelledWrites.Log(logger, "set_transfer_status", changes.Summary,
                 changes.Players.Where(p => p.Applied).Select(p => $"{p.PlayerName}: {string.Join("; ", p.Choices)}{(p.Unconfirmed ? " (unconfirmed)" : "")}"),
                 changes.Notes);
+        }
+    }
+
+    private async Task TryReadBackAsync(PlayerPlan plan, TransferStatusChange change, TransferStatusChanges changes)
+    {
+        try
+        {
+            change.After = await editor.GetTransferStatusesAsync(plan.Player.Id, CancellationToken.None);
+        }
+        catch (GameUnavailableException)
+        {
+            changes.Notes.Add($"{plan.Player.Name}'s statuses couldn't be read back.");
         }
     }
 

@@ -12,10 +12,10 @@ public class TransferStatusChange
     public int PlayerId { get; set; }
     public required string PlayerName { get; set; }
 
-    /// <summary>The menu entries picked, as the game labels them ("Transfer status > Listed"): one for the transfer status, one for the loan status.</summary>
+    /// <summary>The menu entries picked, as the game labels them, in its language ("Situação de Transferência > Na lista de transferências"): one for the transfer status, one for the loan status.</summary>
     public List<string> Choices { get; set; } = [];
 
-    /// <summary>What the game asks the user to confirm, when it asks (it asked nothing live).</summary>
+    /// <summary>The game's confirmation text for the entry, shown on the dry run. Sending the entry as the menu does not open the dialog.</summary>
     public string? Confirmation { get; set; }
 
     /// <summary>His statuses as the game held them before the change.</summary>
