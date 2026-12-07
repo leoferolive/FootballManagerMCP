@@ -104,12 +104,26 @@ internal sealed class MatchesBridgeClient(GameBridge bridge, GameVocabulary voca
     }
 
     // Each fixture with the user's lineup in possession, which gives the shape they played; future ones have none.
-    private Task<BridgeListDto<BridgeFixtureDto>> FixturesAsync(CancellationToken cancellationToken)
+    // A match is reached by its place in the list, which stays whole; a blank row (no date, competition or teams, the game
+    // answering while it processes) is left out later with the undated ones, after the read has failed if the game is
+    // busy or most rows are blank. The list has no warnings channel, so what was left out is logged.
+    private async Task<BridgeListDto<BridgeFixtureDto>> FixturesAsync(CancellationToken cancellationToken)
     {
-        return bridge.GetListAsync<BridgeFixtureDto>(
+        var fixtures = await bridge.GetListAsync<BridgeFixtureDto>(
             Fixtures().Context(TacticConstants.InPossession, true).Props(MatchConstants.Summary),
             cancellationToken,
             gapsExpected: true);
+
+        var identity = await ListIdentity.RequireRowsAsync(
+            bridge, fixtures.Items, "fixtures", tolerateSome: true, ListIdentity.FixtureBlank, _ => null, cancellationToken,
+            missing: "a date, a competition or teams");
+
+        foreach (var warning in ListIdentity.Warnings(identity, "fixture"))
+        {
+            bridge.Warn(warning);
+        }
+
+        return fixtures;
     }
 
     // Each dated fixture (one still to be arranged has no date to show) with its place in the fixture list.
@@ -133,6 +147,9 @@ internal sealed class MatchesBridgeClient(GameBridge bridge, GameVocabulary voca
     private async Task<Dictionary<int, SquadMember>> SquadAsync(CancellationToken cancellationToken)
     {
         var squad = await bridge.GetSquadAsync<BridgePlayerDto>([GameConstants.UniqueId, GameConstants.Name], cancellationToken);
+
+        // Players are reached by their place in the list, which stays whole; one with an id but no name is named by it.
+        await ListIdentity.RequireAsync(bridge, squad.Items, "players of the squad", tolerateSome: true, cancellationToken);
 
         return squad.Items
             .Select((player, listIndex) => (player.Source?.Index, Member: new SquadMember(listIndex, player.Values.Id, player.Values.Name)))

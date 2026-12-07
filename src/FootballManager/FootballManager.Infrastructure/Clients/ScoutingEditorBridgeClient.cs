@@ -434,9 +434,20 @@ internal sealed class ScoutingEditorBridgeClient(
         var players = await bridge.GetListAsync<BridgeScoutedPlayerDto>(
             root.List(squad).WithHumanAndTeam().Props(PlayerFlags), cancellationToken, gapsExpected: true);
 
+        // A peer pool: one row the game left empty (busy processing) spoils the read. It has no warnings channel, so the
+        // rows left out are logged.
+        var identity = await ListIdentity.RequireNamedAsync(
+            bridge, players.Items, $"players of {team.Name}", tolerateSome: false, GameConstants.Name,
+            player => player.Name, (player, name) => player.Name = name, player => player.Id, "player", cancellationToken);
+
+        foreach (var warning in ListIdentity.Warnings(identity, "player"))
+        {
+            bridge.Warn(warning);
+        }
+
         var found = new List<ScoutedPlayer>();
 
-        foreach (var player in players.Items)
+        foreach (var player in identity.Kept)
         {
             if (player.Values.Id is { } id)
             {

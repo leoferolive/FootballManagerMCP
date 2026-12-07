@@ -26,6 +26,9 @@ public class ScoutedPlayerList
     /// </summary>
     public int? Scanned { get; set; }
 
+    /// <summary>Things the caller should know about the answer, e.g. players the game sent without a name; null when none.</summary>
+    public List<string>? Warnings { get; set; }
+
     /// <summary>The minutes cut-off the players were held to: the one asked for, or the default floor a sort by a rate gets; null without one.</summary>
     public int? MinMinutes { get; set; }
 

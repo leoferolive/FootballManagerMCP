@@ -65,6 +65,12 @@ internal sealed class CompetitionsBridgeClient(GameBridge bridge, GameVocabulary
 
         await Task.WhenAll(userLeague, nations);
 
+        // Leagues are reached by the nation's place, so the list stays whole: only the read fails (the game busy, or most
+        // nations empty).
+        await ListIdentity.RequireNamedAsync(
+            bridge, (await nations).Items, "nations", tolerateSome: true, GameConstants.Name,
+            nation => nation.Name, (nation, name) => nation.Name = name, _ => null, "nation", cancellationToken);
+
         var nationNames = (await nations).Items.Select(nation => nation.Values.Name).ToList();
         var leaguePaths = nationNames.Select((_, index) => $"{TeamConstants.Item(CompetitionConstants.Nations, index)}.{CompetitionConstants.Leagues}").ToList();
         var leagues = await Task.WhenAll(leaguePaths.Select(path => CompetitionListAsync(path, cancellationToken)));
@@ -127,6 +133,12 @@ internal sealed class CompetitionsBridgeClient(GameBridge bridge, GameVocabulary
             {
                 rows = await TableRowsAsync(path, stat, cancellationToken);
             }
+
+            // Rows still without a player are left out (their rank still counts): unless the game is busy, or most rows are
+            // empty, which fails the read instead of listing a table with holes.
+            await ListIdentity.RequireRowsAsync(
+                bridge, rows, "rows of the table", tolerateSome: true, row => row.PlayerId is null, _ => null, cancellationToken,
+                missing: "a player");
 
             var header = await bridge.GetRecordAsync<BridgeStatHeaderDto>(
                 OnTable(stat).Base($"{path}.{CompetitionConstants.Table}").Props([CompetitionConstants.Label]),
@@ -243,12 +255,26 @@ internal sealed class CompetitionsBridgeClient(GameBridge bridge, GameVocabulary
             : throw new ArgumentException($"Competition {competitionId} isn't one whose stats the game keeps.", nameof(competitionId));
     }
 
-    private Task<BridgeListDto<BridgeCompetitionDto>> CompetitionListAsync(string path, CancellationToken cancellationToken)
+    // A competition is reached by its place in its list, so the list is kept whole: one the game sent without a name but
+    // with an id is named "competition {id}" in place. The list has no warnings channel, so what was missing is logged.
+    private async Task<BridgeListDto<BridgeCompetitionDto>> CompetitionListAsync(string path, CancellationToken cancellationToken)
     {
-        return bridge.GetListAsync<BridgeCompetitionDto>(
+        var competitions = await bridge.GetListAsync<BridgeCompetitionDto>(
             ForMen(BridgeQuery.FromHuman()).List(path).Props(CompetitionConstants.CompetitionProperties),
             cancellationToken,
             gapsExpected: true);
+
+        var identity = await ListIdentity.RequireNamedAsync(
+            bridge, competitions.Items, "competitions", tolerateSome: true, GameConstants.Name,
+            competition => competition.Name, (competition, name) => competition.Name = name, competition => competition.Id, "competition",
+            cancellationToken);
+
+        foreach (var warning in ListIdentity.Warnings(identity, "competition"))
+        {
+            bridge.Warn(warning);
+        }
+
+        return competitions;
     }
 
     private static CompetitionInfo Competition(BridgeCompetitionDto league, string? nation)

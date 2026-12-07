@@ -251,8 +251,22 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
         await Task.WhenAll(keys, fixtures, homeStats, awayStats, withoutBall, squad);
 
+        // One empty row (the game busy processing) spoils a peer pool: the club is read as failed, not as short.
+        var squadIdentity = await ListIdentity.RequireAsync(bridge, (await squad).Items, $"players of {name}", tolerateSome: false, cancellationToken);
+
+        // The fixtures are paired with the stats lists by place, so blank ones stay in the list (undated rows are left out
+        // below); the read fails when the game is busy, and what was left out is logged.
+        var fixtureIdentity = await ListIdentity.RequireRowsAsync(
+            bridge, (await fixtures).Items, $"fixtures of {name}", tolerateSome: true, ListIdentity.FixtureBlank, _ => null,
+            cancellationToken, missing: "a date, a competition or teams");
+
+        foreach (var warning in ListIdentity.Warnings(fixtureIdentity, "fixture"))
+        {
+            bridge.Warn(warning);
+        }
+
         // A match names its players by their place in the game's database, which the squad's rows give.
-        var players = (await squad).Items
+        var players = squadIdentity.Kept
             .Where(player => player.Source?.Index is not null)
             .GroupBy(player => player.Source!.Index!.Value)
             .ToDictionary(
@@ -294,12 +308,26 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             .Ref(TeamConstants.TeamContext, team.Path);
     }
 
-    private Task<BridgeListDto<BridgeTeamDto>> TeamListAsync(string path, CancellationToken cancellationToken)
+    // A team is reached by its place in its list, so the list is kept whole: a team the game sent without a name but with
+    // an id is named "team {id}" in place; one with neither stays unnamed and is skipped when the list is walked. The
+    // list has no warnings channel, so what was missing is logged.
+    private async Task<BridgeListDto<BridgeTeamDto>> TeamListAsync(string path, CancellationToken cancellationToken)
     {
-        return bridge.GetListAsync<BridgeTeamDto>(
+        var teams = await bridge.GetListAsync<BridgeTeamDto>(
             BridgeQuery.FromHuman().FixtureWindow().List(path).Props([GameConstants.UniqueId, GameConstants.Name]),
             cancellationToken,
             gapsExpected: true);
+
+        var identity = await ListIdentity.RequireNamedAsync(
+            bridge, teams.Items, "teams of a competition", tolerateSome: true, GameConstants.Name,
+            team => team.Name, (team, name) => team.Name = name, team => team.Id, "team", cancellationToken);
+
+        foreach (var warning in ListIdentity.Warnings(identity, "team"))
+        {
+            bridge.Warn(warning);
+        }
+
+        return teams;
     }
 
     // A team keeps the first list it's found in; it's reached by its place in that list.

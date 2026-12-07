@@ -69,6 +69,11 @@ internal sealed class DatabaseSearchBridgeClient(GameBridge bridge, SearchedReco
             cancellationToken,
             gapsExpected: true);
 
+        // A result the game sent without a name is the game answering while it processes. A record is reached by its place
+        // in the results, so places are taken from the list as read and only then are the rows left out.
+        var identity = await ListIdentity.RequireNamedAsync(
+            bridge, page.Items, "search results", tolerateSome: true, GameConstants.Name,
+            item => item.Name, (item, name) => item.Name = name, item => item.Id, "record", cancellationToken);
         var records = page.Items.Select(item => item.Values.Adapt<DatabaseRecord>()).ToList();
 
         for (var position = 0; position < records.Count; position++)
@@ -84,7 +89,14 @@ internal sealed class DatabaseSearchBridgeClient(GameBridge bridge, SearchedReco
             }
         }
 
-        return (records, page.Total ?? page.Count);
+        foreach (var warning in ListIdentity.Warnings(identity, "result"))
+        {
+            bridge.Warn(warning);
+        }
+
+        var kept = identity.Kept.ToHashSet();
+
+        return ([.. records.Where((_, position) => kept.Contains(page.Items[position]))], page.Total ?? page.Count);
     }
 
     private async Task<bool> LeadsToAsync(SearchedPlace place, int id, CancellationToken cancellationToken)

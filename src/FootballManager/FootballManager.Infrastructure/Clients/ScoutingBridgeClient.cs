@@ -71,7 +71,29 @@ internal sealed class ScoutingBridgeClient(
 
         var selected = lists.Values.Selected?.Index;
 
-        return (lists.Values.Shortlists ?? []).Select(list =>
+        // A list always has a name (the default one has the game's label): a blank one is the game answering while it
+        // processes. One with a place is named by it; the lists have no warnings channel, so what was missing is logged.
+        var identity = await ListIdentity.RequireRowsAsync(
+            bridge, lists.Values.Shortlists ?? [], "shortlists", tolerateSome: true,
+            list => string.IsNullOrWhiteSpace(list.DisplayString),
+            list =>
+            {
+                if (list.Index is not { } index)
+                {
+                    return null;
+                }
+
+                list.DisplayString = $"shortlist {index}";
+                return index.ToString(CultureInfo.InvariantCulture);
+            },
+            cancellationToken);
+
+        foreach (var warning in ListIdentity.Warnings(identity, "shortlist"))
+        {
+            bridge.Warn(warning);
+        }
+
+        return identity.Kept.Select(list =>
         {
             var shortlist = list.Adapt<Shortlist>();
             shortlist.IsSelected = list.Index == selected;
@@ -96,7 +118,16 @@ internal sealed class ScoutingBridgeClient(
             BridgeQuery.FromHuman().List(ScoutingConstants.Focuses).WithHumanAndTeam().Props(ScoutingConstants.FocusProperties),
             cancellationToken);
 
-        var mapped = focuses.Items.Select(focus => focus.Values.Adapt<RecruitmentFocus>()).ToList();
+        var identity = await ListIdentity.RequireNamedAsync(
+            bridge, focuses.Items, "recruitment focuses", tolerateSome: true, GameConstants.Name,
+            focus => focus.Name, (focus, name) => focus.Name = name, focus => focus.Id, "focus", cancellationToken);
+
+        foreach (var warning in ListIdentity.Warnings(identity, "focus"))
+        {
+            bridge.Warn(warning);
+        }
+
+        var mapped = identity.Kept.Select(focus => focus.Values.Adapt<RecruitmentFocus>()).ToList();
         removed.Flag(mapped);
         return mapped;
     }
@@ -134,6 +165,13 @@ internal sealed class ScoutingBridgeClient(
 
         var (list, moved) = await players;
 
+        // A row the game left without a name is the game answering while it processes. The list itself stays as read (the
+        // search's places are by position); the page holds the rows to go on with.
+        var identity = await ListIdentity.RequireNamedAsync(
+            bridge, list.Items, "scouted players", tolerateSome: true, GameConstants.Name,
+            player => player.Name, (player, name) => player.Name = name, player => player.Id, "player", cancellationToken);
+        var warnings = ListIdentity.Warnings(identity, "player");
+
         if (source == ScoutingSource.Search && places is null)
         {
             // In the game's order: a player's place in the results, for acting on him next.
@@ -143,7 +181,8 @@ internal sealed class ScoutingBridgeClient(
         return new ScoutedPlayerPage
         {
             Moved = moved,
-            Players = list.Items
+            Warnings = warnings.Count > 0 ? warnings : null,
+            Players = identity.Kept
                 .Select(player => player.Values)
                 .ToList()
                 .BuildAdapter()
@@ -179,6 +218,13 @@ internal sealed class ScoutingBridgeClient(
                 gapsExpected: true);
 
             scan.Total = page.Total ?? page.Count;
+
+            // The scan reads stats, not names: a row without an id is one the game left empty. Rows are reached by place,
+            // so none is dropped here; the read fails when the game is busy or most of the page is empty.
+            await ListIdentity.RequireRowsAsync(
+                bridge, page.Items, "ranked players", tolerateSome: true,
+                player => player.Values.Id is null || player.Pending?.Contains(GameConstants.UniqueId) == true,
+                _ => null, cancellationToken, missing: "an id");
 
             if (page.Items.Count == 0)
             {
@@ -237,6 +283,12 @@ internal sealed class ScoutingBridgeClient(
                 gapsExpected: true);
 
             read.Total = part.Total ?? part.Count;
+
+            // Rows are matched by id: one the game sent empty would count as moved, so the game is asked first. The run is
+            // kept whole (its rows are reached by place).
+            await ListIdentity.RequireNamedAsync(
+                bridge, part.Items, "scouted players", tolerateSome: true, GameConstants.Name,
+                player => player.Name, (player, name) => player.Name = name, player => player.Id, "player", cancellationToken);
 
             for (var i = 0; i < part.Items.Count; i++)
             {
