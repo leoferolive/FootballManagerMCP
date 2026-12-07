@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos.Competitions;
 using FootballManager.Infrastructure.Dtos.Scouting;
+using FootballManager.Infrastructure.Dtos.Transfers;
 using FootballManager.Infrastructure.Serialization;
 
 namespace FootballManager.Infrastructure.Dtos.Players;
@@ -98,6 +99,16 @@ internal sealed class BridgePlayerDto
 
     [JsonPropertyName(ContractConstants.TransferStatus)]
     public BridgeTransferStatusDto? ContractTransferStatus { get; set; }
+
+    // The transfer report's reads: the loan status and the offer and interest lists (see TransferConstants).
+    [JsonPropertyName(TransferConstants.LoanStatus)]
+    public BridgeTransferStatusDto? LoanStatus { get; set; }
+
+    [JsonPropertyName(TransferConstants.OffersList)]
+    public List<BridgeOfferEntryDto>? TransferOffers { get; set; }
+
+    [JsonPropertyName(TransferConstants.InterestsList)]
+    public List<BridgeOfferEntryDto>? TransferOffersAndInterests { get; set; }
 
     [JsonPropertyName(ContractConstants.CanBeOffered)]
     public bool? CanBeOfferedContract { get; set; }

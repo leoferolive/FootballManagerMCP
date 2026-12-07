@@ -107,6 +107,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Banco de dados | `search_database` | A caixa de busca do jogo: qualquer jogador, membro da comissão técnica, clube, competição ou país do mundo |
 | Caixa de entrada | `get_inbox` | As suas mensagens, das mais novas para as mais antigas, com as matérias de imprensa encaminhadas se pedir |
 | Finanças | `get_finances` | Só leitura: orçamentos de transferências e salarial, gasto e comprometido em salários e saldo do clube. Cada valor traz `amount` (número cru do jogo) e, quando o jogo tem, `display` (o texto dele, na sua moeda e período). **A unidade do `amount` não está confirmada** (hipótese: libras, salários por semana): veja `rawUnit`. O que o jogo não responde é omitido, com aviso; com `canViewBudgets` falso os orçamentos vêm `{}` |
+| Transferências | `get_transfer_status` | Só leitura: o acompanhamento das negociações. `incomingOffers` (propostas formais de outros clubes por jogadores do elenco, com clube `{id, name}`, tipo, valor e data), `interests` (clubes só interessados, sem proposta), `listed` (jogadores na lista de transferências e/ou de empréstimos), `expiringContracts` (contratos que acabam em até `expiringWithinMonths` meses, 6 por padrão, com `canBeOfferedContract`) e `outgoingOffers` (as propostas que **você** fez, com estágio da negociação). Valores em `{amount, display}`: quote `display`; o `amount` (quando o jogo manda número) segue a unidade presumida em libras, **sem conferência** nos valores de transferência. Textos no idioma do jogo |
 
 Nomes e rótulos vêm no idioma de exibição do jogo (confirmado com o jogo em Português de Portugal). Configurações e
 funções também vêm com as chaves em inglês do jogo (`CentreForward`, `MuchHigherTempo`), que é o que o `set_tactic`
@@ -161,8 +162,8 @@ período; `amount` é o número cru; para emprestado de fora é só a parte do c
 "N/D"), `fullWage` (`{amount, display}`: o salário do contrato inteiro, mesma unidade; é maior que `wage` em emprestados e
 quando o clube divide), `value` (estimativa de valor, em texto), `askingPrice` (`{amount}`: preço pedido, só o número cru; some quando o clube
 não definiu), `transferStatus`, `canBeOfferedContract` (dá para oferecer renovação) e `activeTransferOffersCount` (quantas
-propostas outros clubes têm pelo jogador). Custa uns 0,3 KB por jogador. Ainda não há `get_transfer_status`: ver a
-issue #114.
+propostas outros clubes têm pelo jogador). Custa uns 0,3 KB por jogador. Para propostas, interesses, lista de transferências e contratos
+perto do fim, use `get_transfer_status` (abaixo).
 
 - **Dinheiro.** `amount` segue a convenção de `get_finances` (`amount` cru, `display` na moeda do usuário). São libras
   esterlinas por semana no salário, conferido ao vivo contra o `display` do jogo (38 pares cru/texto): num save em R$ o
@@ -172,8 +173,37 @@ issue #114.
   `get_competition_stats` (antes eram texto e número soltos); lá o `fullWage` ainda precisa de conferência ao vivo.
 - **Valores pendentes.** O jogo só envia alguns valores depois que uma tela os pede. O que não chegou fica de fora do JSON e
   o `warnings` da resposta cita os jogadores afetados: ausente quer dizer desconhecido, não zero. Pergunte de novo.
-- **Ainda não.** Os detalhes das propostas recebidas (clube, data, valor, tipo) e as propostas feitas pelo usuário ainda não
-  são lidos; o `activeTransferOffersCount` só diz quantas existem.
+- **Propostas.** O `activeTransferOffersCount` só diz quantas existem; os detalhes (clube, data, valor, tipo) e as propostas
+  feitas por você estão em `get_transfer_status`.
+
+**Negociações (`get_transfer_status`).** Só leitura (`GET /api/v1/transfers/status?expiringWithinMonths=6`), para acompanhar as
+negociações que respondem dias depois. Lido no jogo (FM27 27.1.1, save real), sem escrever nada; leva uns 2,6 s no save de
+teste (uma leitura do elenco, a data, uma por clube citado e quatro na tela de atividade de transferências).
+
+- `incomingOffers`: lê `ActiveTransferOffersList` do elenco. Cada proposta traz `club` (`{id, name}`), `date`
+  (`yyyy-MM-dd`), `type` e `fee`. O jogo só manda **texto** aí (`"0 R$"`, `"Fim De Contrato"`): `fee` vem só com `display`,
+  sem `amount`, e `typeId` não existe. A proposta vista é uma abordagem por fim de contrato (a data é a do fim do contrato).
+  Propostas à parte, na tela de atividade de transferências, em que o seu clube vende, também entram (`source`
+  `transferActivity`), sem duplicar as da lista do jogador.
+- `interests`: de `ActiveTransferOffersAndAllInterestsList`. Clube que só mostra interesse (`kind`: no jogo em português,
+  "Interesse activo" ou "Falada"), sem proposta. Uma proposta formal fica em `incomingOffers`, não aqui.
+- `listed`: jogadores com `TransferStatusDetails` ou `LoanStatusDetails` na categoria 0 (texto "Listado", visto ao vivo para
+  empréstimo; para transferência presume-se o mesmo, pois só a categoria 2, "Indefinido", apareceu). A categoria 2 pode trazer
+  uma dica (o clube pretende listar), que **não** conta como listado. Qualquer outra categoria gera aviso.
+- `expiringContracts`: meses inteiros da data do jogo até o fim do contrato (`monthsLeft`, 0 quando acaba no mês),
+  do mais próximo ao mais distante, com `canBeOfferedContract` (dá para oferecer renovação) e `activeTransferOffersCount`.
+- `outgoingOffers`: **as propostas que você fez**, da tela de atividade de transferências (`Team.Club.TransferActivity`):
+  `type`/`typeId` (1 = "Transferência"), `status`/`statusId` (estágio da negociação; 8 = "Contrato", conversa com o
+  jogador), `fee` com `amount` numérico (0 numa transferência livre) e `display`, `wage` só em texto, `requiresResponse` e
+  `canRejectCancelWithdraw`. Quem compra é o seu clube, e a outra ponta vai em `club`. Some se a tela não puder ser lida
+  (há aviso); lista vazia quer dizer que não há propostas.
+- **Dinheiro.** Mesma convenção de `get_finances`: cite `display`. O `amount` é o número cru do jogo, libras presumidas
+  para valores de transferência, **sem conferência** (só os salários foram conferidos). `typeId`, `statusId` e as categorias
+  são números do jogo: só os citados acima foram vistos; confie no texto. Os textos vêm no idioma do jogo.
+- **Limites.** O jogo não entrega os termos da proposta recebida (`ContextTransferOfferDetails` fica pendente: a tela só o
+  passa como contexto) nem a data de uma proposta da tela de atividade; o enum de `TransferOfferType` e de
+  `TransferOfferStatus` não aparece nos assemblies (a propriedade é `sbyte`), então não há tabela id para nome. Com o jogo
+  processando, a leitura falha pedindo para repetir quando estiver parado.
 
 **Percentis contra os pares (`get_player_percentiles`).** `players` (1 a 10 ids de jogador do FM) dá, para cada estatística,
 o valor, o percentil, a mediana e o `n` (os valores por trás do percentil: os dos pares que têm a estatística e o do próprio
@@ -412,7 +442,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
 
   | Ferramentas | Somente leitura | Destrutiva | Idempotente | Motivo |
   |---|---|---|---|---|
-  | `get_*` (16, com `get_team`, `get_player_percentiles` e `get_squad_cost_benefit`) e `search_database` | sim | | | Não alteram o save. `get_team` e `search_database` mexem só em estado de tela, como descrito acima |
+  | `get_*` (17, com `get_team`, `get_player_percentiles` e `get_squad_cost_benefit`) e `search_database` | sim | | | Não alteram o save. `get_team` e `search_database` mexem só em estado de tela, como descrito acima |
   | `set_tactic`, `set_training` | não | sim | sim | Sobrescrevem o slot, o XI e as sessões; repetir leva ao mesmo estado |
   | `run_player_search` | não | sim | sim | Substitui os filtros da sua busca |
   | `remove_recruitment_focus`, `end_trials` | não | sim | sim | Removem um foco; dispensam jogadores em teste |

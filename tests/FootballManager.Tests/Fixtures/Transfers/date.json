@@ -1,0 +1,8 @@
+{
+ "source": {
+  "$ref": "Game"
+ },
+ "values": {
+  "CurrentGameDate": "2028-07-17"
+ }
+}

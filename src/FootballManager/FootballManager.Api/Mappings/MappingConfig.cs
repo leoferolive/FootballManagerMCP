@@ -17,6 +17,7 @@ using FootballManager.Api.Responses.Teams;
 using FootballManager.Api.Responses.Trials;
 using FootballManager.Api.Responses.Tactics.Effectiveness;
 using FootballManager.Api.Responses.Training;
+using FootballManager.Api.Responses.Transfers;
 using FootballManager.Domain.Common;
 using FootballManager.Domain.Competitions;
 using FootballManager.Domain.CostBenefit;
@@ -33,6 +34,7 @@ using FootballManager.Domain.Tactics.Editing;
 using FootballManager.Domain.Tactics.Effectiveness;
 using FootballManager.Domain.Teams;
 using FootballManager.Domain.Training;
+using FootballManager.Domain.Transfers;
 using Mapster;
 
 namespace FootballManager.Api.Mappings;
@@ -105,6 +107,7 @@ public class MappingConfig
         RegisterCompetitions(config);
         RegisterStatus(config);
         RegisterFinances(config);
+        RegisterTransfers(config);
 
         config.NewConfig<DatabaseSearch, DatabaseSearchResponse>()
             .Map(dest => dest.Count, src => src.Results.Count);
@@ -163,6 +166,14 @@ public class MappingConfig
     {
         config.NewConfig<ClubFinances, ClubFinancesResponse>()
             .Map(dest => dest.RawUnit, src => ClubFinances.RawUnit);
+    }
+
+    // The raw numbers' unit isn't confirmed: the response says so next to them. Warnings are left out when empty.
+    private static void RegisterTransfers(TypeAdapterConfig config)
+    {
+        config.NewConfig<TransferStatusReport, TransferStatusResponse>()
+            .Map(dest => dest.RawUnit, src => TransferStatusReport.RawUnit)
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
     }
 
     // A message's flags are left out when false, except whether it's been read.

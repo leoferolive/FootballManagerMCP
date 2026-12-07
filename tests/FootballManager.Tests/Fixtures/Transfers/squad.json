@@ -1,0 +1,1261 @@
+{
+ "count": 39,
+ "items": [
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 114114
+   },
+   "values": {
+    "UniqueId": 2000218896,
+    "Name": "Pablo",
+    "FullContract.EndDate": "2030-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 95114
+   },
+   "values": {
+    "UniqueId": 2000096614,
+    "Name": "Erick",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 145961
+   },
+   "values": {
+    "UniqueId": 2000379663,
+    "Name": "Vitão",
+    "FullContract.EndDate": "2030-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": false,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": "Este jogador foi acrescentado à lista de jogadores para empréstimo, uma vez que o clube acha que está a precisar de jogar regularmente."
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 32147
+   },
+   "values": {
+    "UniqueId": 19375644,
+    "Name": "Luizão",
+    "FullContract.EndDate": "2029-06-30",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": false,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": "Este jogador foi colocado na lista de transferências a 1/1/1900, uma vez que foi considerado excedentário."
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 32648
+   },
+   "values": {
+    "UniqueId": 19384379,
+    "Name": "Patryck Lanza",
+    "FullContract.EndDate": "2031-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 83366
+   },
+   "values": {
+    "UniqueId": 2000015116,
+    "Name": "Rômulo",
+    "FullContract.EndDate": "2030-06-30",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": false,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": "Este jogador foi colocado na lista de empréstimos, uma vez que o clube espera fazer lucro com ele."
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 29680
+   },
+   "values": {
+    "UniqueId": 19290854,
+    "Name": "Luizão",
+    "FullContract.EndDate": "2030-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 33118
+   },
+   "values": {
+    "UniqueId": 19399110,
+    "Name": "Andrey",
+    "FullContract.EndDate": "2029-06-30",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": false,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 74990
+   },
+   "values": {
+    "UniqueId": 84109364,
+    "Name": "Luquinhas",
+    "FullContract.EndDate": "2030-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 29535
+   },
+   "values": {
+    "UniqueId": 19284049,
+    "Name": "Matheusinho",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 163774
+   },
+   "values": {
+    "UniqueId": 2000481549,
+    "Name": "Diego Minete",
+    "FullContract.EndDate": "2030-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": false,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": "Este jogador foi colocado na lista de empréstimos uma vez que o clube prefere que ele jogue mais regularmente noutro lado, para ajudar na sua evolução."
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 292883
+   },
+   "values": {
+    "UniqueId": 2002157882,
+    "Name": "Jorge Antônio",
+    "FullContract.EndDate": null,
+    "FullContract.HasEndDate": false,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 28955
+   },
+   "values": {
+    "UniqueId": 19259599,
+    "Name": "Lucas Dias",
+    "FullContract.EndDate": "2028-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 104302
+   },
+   "values": {
+    "UniqueId": 2000158496,
+    "Name": "Jonathan Jesus",
+    "FullContract.EndDate": "2029-06-30",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": false,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": "Este jogador foi colocado na lista de empréstimos uma vez que o clube não lhe consegue garantir, de momento, o tempo de jogo que ele quer."
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 158306
+   },
+   "values": {
+    "UniqueId": 2000446957,
+    "Name": "Juan Carlos Villalobo",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 31579
+   },
+   "values": {
+    "UniqueId": 19358102,
+    "Name": "Raimar",
+    "FullContract.EndDate": "2030-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 32483
+   },
+   "values": {
+    "UniqueId": 19381791,
+    "Name": "Flávio",
+    "FullContract.EndDate": "2028-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 33416
+   },
+   "values": {
+    "UniqueId": 19408996,
+    "Name": "Ian Luccas",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 29482
+   },
+   "values": {
+    "UniqueId": 19275421,
+    "Name": "André Anderson",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 99366
+   },
+   "values": {
+    "UniqueId": 2000128307,
+    "Name": "Luciano Inverso",
+    "FullContract.EndDate": "2030-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 98899
+   },
+   "values": {
+    "UniqueId": 2000125284,
+    "Name": "Luan Farias",
+    "FullContract.EndDate": "2030-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 138030
+   },
+   "values": {
+    "UniqueId": 2000337347,
+    "Name": "Pedro Leão",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": false,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": "Este jogador está na lista para empréstimo, pois o clube não tem de momento um papel para ele."
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 30951
+   },
+   "values": {
+    "UniqueId": 19340030,
+    "Name": "Bruno Costa",
+    "FullContract.EndDate": "2030-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 28555
+   },
+   "values": {
+    "UniqueId": 19244810,
+    "Name": "Saulo",
+    "FullContract.EndDate": "2028-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": false,
+    "ActiveTransferOffersCount": 1,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [
+     {
+      "Club": {
+       "$ref": "Club",
+       "index": 2172
+      },
+      "Date": "2029-01-01",
+      "TotalTransferCost": "0 R$",
+      "TransferInterestTypeString": null,
+      "TransferOfferType": "Fim De Contrato"
+     }
+    ],
+    "ActiveTransferOffersAndAllInterestsList": [
+     {
+      "Club": {
+       "$ref": "Club",
+       "index": 2172
+      },
+      "Date": "01/01/2029",
+      "TotalTransferCost": "0 R$",
+      "TransferInterestTypeString": "Proposta feita",
+      "TransferOfferType": "Fim De Contrato"
+     }
+    ]
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 29674
+   },
+   "values": {
+    "UniqueId": 19290603,
+    "Name": "Marcelinho",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": [
+     {
+      "Club": {
+       "$ref": "Club",
+       "index": 32799
+      },
+      "Date": "-",
+      "TotalTransferCost": "-",
+      "TransferInterestTypeString": "Falada",
+      "TransferOfferType": "-"
+     }
+    ]
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 118517
+   },
+   "values": {
+    "UniqueId": 2000243132,
+    "Name": "Rhuan Gabriel",
+    "FullContract.EndDate": "2030-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": false,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": "Este jogador foi colocado na lista de empréstimos, uma vez que o clube não lhe consegue garantir, de momento, o tempo de jogo que ele quer."
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 31077
+   },
+   "values": {
+    "UniqueId": 19342684,
+    "Name": "Neto",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 0,
+     "TransferStatusDescription": {
+      "Text": "Listado",
+      "Hint": "Este jogador está na lista para empréstimo."
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 124822
+   },
+   "values": {
+    "UniqueId": 2000273975,
+    "Name": "Evertow",
+    "FullContract.EndDate": "2031-06-30",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": false,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": "Este jogador está na lista para empréstimo, pois o clube não tem de momento um papel para ele."
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 92055
+   },
+   "values": {
+    "UniqueId": 2000073256,
+    "Name": "Luis Felipe",
+    "FullContract.EndDate": "2028-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 94800
+   },
+   "values": {
+    "UniqueId": 2000094280,
+    "Name": "Leandro",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 112975
+   },
+   "values": {
+    "UniqueId": 2000212742,
+    "Name": "Mika",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": [
+     {
+      "Club": {
+       "$ref": "Club",
+       "index": 2350
+      },
+      "Date": "-",
+      "TotalTransferCost": "-",
+      "TransferInterestTypeString": "Falada",
+      "TransferOfferType": "-"
+     }
+    ]
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 146858
+   },
+   "values": {
+    "UniqueId": 2000383191,
+    "Name": "Bruninho",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 84118
+   },
+   "values": {
+    "UniqueId": 2000020945,
+    "Name": "Tiago Cóser",
+    "FullContract.EndDate": "2030-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 109101
+   },
+   "values": {
+    "UniqueId": 2000190963,
+    "Name": "Mauricio Benítez",
+    "FullContract.EndDate": "2028-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": "Este jogador foi para a lista de transferências no dia 1/1/1900, pois o clube acredita que ele não tem futuro com eles."
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": "Este jogador foi acrescentado à lista de jogadores para empréstimo, uma vez que o clube acha que está a precisar de jogar regularmente."
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 268795
+   },
+   "values": {
+    "UniqueId": 2002133794,
+    "Name": "Rodrigão",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": [
+     {
+      "Club": {
+       "$ref": "Club",
+       "index": 32851
+      },
+      "Date": "-",
+      "TotalTransferCost": "-",
+      "TransferInterestTypeString": "Interesse activo",
+      "TransferOfferType": "-"
+     },
+     {
+      "Club": {
+       "$ref": "Club",
+       "index": 36025
+      },
+      "Date": "-",
+      "TotalTransferCost": "-",
+      "TransferInterestTypeString": "Interesse activo",
+      "TransferOfferType": "-"
+     },
+     {
+      "Club": {
+       "$ref": "Club",
+       "index": 3551
+      },
+      "Date": "-",
+      "TotalTransferCost": "-",
+      "TransferInterestTypeString": "Falada",
+      "TransferOfferType": "-"
+     }
+    ]
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 268803
+   },
+   "values": {
+    "UniqueId": 2002133802,
+    "Name": "Paulo Emílio",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": [
+     {
+      "Club": {
+       "$ref": "Club",
+       "index": 3837
+      },
+      "Date": "-",
+      "TotalTransferCost": "-",
+      "TransferInterestTypeString": "Interesse activo",
+      "TransferOfferType": "-"
+     }
+    ]
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 268800
+   },
+   "values": {
+    "UniqueId": 2002133799,
+    "Name": "Robson",
+    "FullContract.EndDate": "2032-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 268792
+   },
+   "values": {
+    "UniqueId": 2002133791,
+    "Name": "André Luiz",
+    "FullContract.EndDate": "2029-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 92066
+   },
+   "values": {
+    "UniqueId": 2000073485,
+    "Name": "Werton",
+    "FullContract.EndDate": "2031-12-31",
+    "FullContract.HasEndDate": true,
+    "CanBeOfferedContract": true,
+    "ActiveTransferOffersCount": 0,
+    "TransferStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "LoanStatusDetails": {
+     "TransferStatusCategory": 2,
+     "TransferStatusDescription": {
+      "Text": "Indefinido",
+      "Hint": ""
+     }
+    },
+    "ActiveTransferOffersList": [],
+    "ActiveTransferOffersAndAllInterestsList": []
+   }
+  }
+ ]
+}

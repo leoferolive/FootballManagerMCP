@@ -329,6 +329,19 @@
     "hasOutputSchema": false
   },
   {
+    "name": "get_transfer_status",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Transfer status"
+    },
+    "properties": {
+      "expiringWithinMonths": "integer"
+    },
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "offer_trials",
     "annotations": {
       "destructiveHint": false,
