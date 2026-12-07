@@ -39,7 +39,7 @@ public class TransferBudget
     public MoneyValue? Purchased { get; set; }
 
     /// <summary>
-    /// What is left to spend on transfers (the club's current transfer budget). Null when the game doesn't answer, and then
+    /// What is left to spend on transfers (the club's current transfer budget): matches the game's remaining-budget history, checked live once (0). Null when the game doesn't answer, and then
     /// it must not be worked out from <see cref="Initial"/>, which ignores what was already spent and sold.
     /// </summary>
     public MoneyValue? Remaining { get; set; }

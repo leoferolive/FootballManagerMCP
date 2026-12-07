@@ -58,6 +58,12 @@ public class FinancesService(IFinancesGameClient gameClient) : IFinancesService
                                   + "from the initial budget, which ignores what was already spent and sold.");
         }
 
+        else
+        {
+            finances.Warnings.Add("The remaining transfer budget (the club's current transfer budget) is not yet confirmed against the "
+                                  + "finance screen with a non-zero value: check it there before relying on it.");
+        }
+
         return Result.Ok(finances);
     }
 

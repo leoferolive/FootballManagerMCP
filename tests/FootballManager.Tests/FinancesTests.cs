@@ -21,12 +21,12 @@ using NSubstitute.ExceptionExtensions;
 
 namespace FootballManager.Tests;
 
-// The club's finances: the plugin's answer (the values read live in issue #19, FM27 27.1.1, Ituano) through the
+// The club's finances: the plugin's answer (the values read live in issue #19, FM27 27.1.1, Ituano; dates are the save's in-game ones) through the
 // client, the service and the response. The unit of the raw numbers is unconfirmed, so what's checked is that they
 // aren't relabelled and that what the game didn't answer stays null.
 public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
-    // Read live (2028-07-17, Ituano): TransferBudget 0 (the history of the remaining budget ends at 0), WageBudget 49972 =
+    // Read live (in-game date 2028-07-17, Ituano): TransferBudget 0 (the history of the remaining budget ends at 0), WageBudget 49972 =
     // current spending 50272 + remaining -300 ("R$-8m p/m"). The FinanceTotals* paths stay pending.
     private const string Live = """
         {"values":{"Club.RemainingWageBudget":-300,"Club.RemainingWageBudgetWithText":"R$-8m p/m","Club.OriginalTransferBudget":4335,
@@ -88,11 +88,14 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(49972, finances.WageBudget.Total!.Amount);
         Assert.Equal(finances.WageBudget.Total.Amount, finances.WageBudget.CurrentSpending!.Amount + finances.WageBudget.Remaining!.Amount);
         Assert.Empty(finances.Unanswered);
-        Assert.All(handler.Paths, path =>
-        {
-            Assert.Contains("Club.TransferBudget", path, StringComparison.Ordinal);
-            Assert.DoesNotContain("FinanceTotals", path, StringComparison.Ordinal);
-        });
+        var asked = handler.Paths.SelectMany(path => Uri.UnescapeDataString(path).Split("props=")[1].Split('&')[0].Split(',')).ToHashSet();
+        Assert.True(asked.SetEquals(
+            [
+                "Club.RemainingWageBudget", "Club.RemainingWageBudgetWithText", "Club.OriginalTransferBudget", "Club.OverallBalance",
+                "Club.CurrentWageSpending", "Club.CommittedWageSpending", "Club.HumanPurchasedTransferBudget",
+                "Club.HumanPurchasedWageBudget", "Club.LastYearTransferStatsFeesPaid", "Club.CanViewRecruitmentBudgets",
+                "Club.TransferBudget", "Club.WageBudget"
+            ]));
     }
 
     [Fact]
@@ -164,7 +167,7 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
         var finances = (await new FinancesService(game).GetFinancesAsync()).Value;
 
         Assert.Equal(2, finances.TransferBudget.Initial!.Amount);
-        Assert.Empty(finances.Warnings);
+        Assert.Single(finances.Warnings, warning => warning.Contains("not yet confirmed", StringComparison.Ordinal));
     }
 
     [Fact]

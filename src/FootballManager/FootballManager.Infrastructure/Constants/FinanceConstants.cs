@@ -17,8 +17,8 @@ internal static class FinanceConstants
     public const string LastYearFeesPaid = "Club.LastYearTransferStatsFeesPaid";
     public const string CanViewBudgets = "Club.CanViewRecruitmentBudgets";
 
-    // The club's current transfer budget: what is left to spend (0 here with the season's 4335 spent; the game's own history of
-    // the remaining budget agrees) and the wage budget's total (WageBudget 49972 - current spending 50272 = RemainingWageBudget
+    // RemainingTransferBudget and TotalWageBudget map to Club.TransferBudget and Club.WageBudget (not to the FinanceTotals* paths).
+    // The current transfer budget: what is left to spend (matches the game's remaining-budget history; checked live once, value 0) and the wage budget's total (WageBudget 49972 - current spending 50272 = RemainingWageBudget
     // -300, the display "R$-8m p/m"). The finance screen's FinanceTotals* paths stay pending even with contexts (issue #19).
     public const string RemainingTransferBudget = "Club.TransferBudget";
     public const string TotalWageBudget = "Club.WageBudget";
