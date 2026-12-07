@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using FootballManager.Domain.Competitions;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Finances;
+using FootballManager.Domain.History;
 using FootballManager.Domain.Matches;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
@@ -17,6 +19,7 @@ using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Competitions;
 using FootballManager.Infrastructure.Dtos.Database;
 using FootballManager.Infrastructure.Dtos.Finances;
+using FootballManager.Infrastructure.Dtos.History;
 using FootballManager.Infrastructure.Dtos.Matches;
 using FootballManager.Infrastructure.Dtos.Messages;
 using FootballManager.Infrastructure.Dtos.Players;
@@ -31,7 +34,7 @@ using Mapster;
 
 namespace FootballManager.Infrastructure.Mappings;
 
-public class MappingConfig
+public partial class MappingConfig
 {
     /// <summary>The Mapster parameter giving a phase's role names by mask, for a role's key (TacticKeys.Roles).</summary>
     public const string RoleKeysParameter = "roleKeys";
@@ -106,6 +109,7 @@ public class MappingConfig
         RegisterMessages(config);
         RegisterStatus(config);
         RegisterFinances(config);
+        RegisterHistory(config);
         RegisterDatabase(config);
         RegisterTraining(config);
         RegisterCompetitions(config);
@@ -343,6 +347,68 @@ public class MappingConfig
     {
         config.NewConfig<BridgeSessionDto, SaveStatus>()
             .Map(dest => dest.Name, src => src.LoadedSave);
+    }
+
+    // A player's past seasons. The game sends "-" for a figure of a season without matches and a count as text in some
+    // totals: the DTOs read both as a number or none (LenientNumberJsonConverter), so a season without matches has
+    // appearances 0 and the rest left out.
+    private static void RegisterHistory(TypeAdapterConfig config)
+    {
+        config.NewConfig<BridgeSeasonLineDto, PlayerSeasonLine>()
+            .Map(dest => dest.Type, src => Text(src.Type))
+            .Map(dest => dest.Appearances, src => Count(src.Appearances))
+            .Map(dest => dest.Goals, src => Count(src.Goals))
+            .Map(dest => dest.Assists, src => Count(src.Assists))
+            .Map(dest => dest.PlayerOfTheMatchAwards, src => Count(src.PlayerOfTheMatchAwards))
+            .Map(dest => dest.YellowCards, src => Count(src.YellowCards))
+            .Map(dest => dest.RedCards, src => Count(src.RedCards))
+            .Map(dest => dest.CleanSheets, src => Count(src.CleanSheets))
+            .Map(dest => dest.Conceded, src => Count(src.Conceded))
+            .Map(dest => dest.AverageRating, src => Rating(src.AverageRating));
+
+        config.NewConfig<BridgeSeasonEntryDto, PlayerSeasonEntry>()
+            .Map(dest => dest.Year, src => Text(src.Year))
+            .Map(dest => dest.Club, src => Text(src.Club))
+            .Map(dest => dest.Division, src => Text(src.Division))
+            .Map(dest => dest.Transfer, src => Text(src.Transfer))
+            .Map(dest => dest.League, src => new PlayerSeasonLine
+            {
+                Type = Text(src.LeagueType),
+                Appearances = Count(src.LeagueAppearances),
+                Goals = Count(src.LeagueGoals),
+                Assists = Count(src.LeagueAssists),
+                AverageRating = Rating(src.LeagueAverageRating),
+                PassCompletionPercentage = src.LeaguePassCompletionPercentage,
+                TacklesWonPer90 = src.LeagueTacklesWonPer90,
+                DribblesMadePer90 = src.LeagueDribblesMadePer90,
+                PlayerOfTheMatchAwards = Count(src.LeaguePlayerOfTheMatchAwards),
+                YellowCards = Count(src.LeagueYellowCards),
+                RedCards = Count(src.LeagueRedCards),
+                CleanSheets = Count(src.LeagueCleanSheets),
+                Conceded = Count(src.LeagueConceded)
+            })
+            .Ignore(dest => dest.Competitions!);
+
+        config.NewConfig<BridgeCareerTotalsDto, PlayerCareerTotals>()
+            .Map(dest => dest.LeagueAppearances, src => Count(src.LeagueAppearances))
+            .Map(dest => dest.LeagueGoals, src => Count(src.LeagueGoals))
+            .Map(dest => dest.LeagueAssists, src => Count(src.LeagueAssists))
+            .Map(dest => dest.LeagueAverageRating, src => Rating(src.LeagueAverageRating))
+            .Map(dest => dest.LeagueCleanSheets, src => Count(src.LeagueCleanSheets))
+            .Map(dest => dest.LeaguePlayerOfTheMatchAwards, src => Count(src.LeaguePlayerOfTheMatchAwards))
+            .Map(dest => dest.Appearances, src => Count(src.Appearances))
+            .Map(dest => dest.Goals, src => Count(src.Goals));
+    }
+
+    private static int? Count(double? value)
+    {
+        return value is { } number ? (int)Math.Round(number) : null;
+    }
+
+    // The game gives 0, not nothing, for a rating it hasn't any match for.
+    private static double? Rating(double? value)
+    {
+        return value > 0 ? value : null;
     }
 
     // The game's numbers stay raw (pounds sterling); only the remaining wage budget has the game's own text. A value
@@ -900,10 +966,16 @@ public class MappingConfig
         return hasEndDate == true && !IsBlankDate(endDate) ? endDate : null;
     }
 
+    // A value text whose first number is negative ("R$-6") is likely the game's sentinel for an unknown estimate (not
+    // observed live): absent, not a fake amount. Its own words ("Nao esta a venda") and ranges ("6-8M", "20m - 180m") are kept.
     private static string? ContractValue(BridgeTransferValueDto? value)
     {
-        return value == null ? null : Text(value.TransferValueRangeString);
+        var text = value == null ? null : Text(value.TransferValueRangeString);
+        return text != null && NegativeAmount().IsMatch(text) ? null : text;
     }
+
+    [GeneratedRegex(@"^\P{Nd}*[-−]\p{Nd}")]
+    private static partial Regex NegativeAmount();
 
     // The game dates what never happened 1 January 1900, written in the display language's format.
     private static bool IsBlankDate(string? date)

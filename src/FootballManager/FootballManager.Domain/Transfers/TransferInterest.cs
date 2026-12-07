@@ -7,6 +7,6 @@ public class TransferInterest
     public string? PlayerName { get; set; }
     public TransferClub? Club { get; set; }
 
-    /// <summary>The game's word for it, e.g. "Active interest" or "Rumoured" (in its display language).</summary>
+    /// <summary>The game's word for it, in the game's language (Portuguese: "Interesse activo", "Falada").</summary>
     public string? Kind { get; set; }
 }

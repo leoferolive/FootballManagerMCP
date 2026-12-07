@@ -42,6 +42,7 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
     {
         public JsonObject Reads { get; } = JsonNode.Parse(Fixture("reads"))!.AsObject();
         public HashSet<string> FailingBases { get; } = [];
+        public bool Busy { get; set; }
         public RouteHandler Handler { get; }
 
         public FakeGame()
@@ -74,7 +75,7 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
             }
 
             // The Continue button (asked only after a failed read): idle.
-            return key is null ? """{"values":{"State":"CanContinue"}}""" : $"no such base {key}";
+            return key is null ? "{\"values\":{\"State\":\"" + (Busy ? "Processing" : "CanContinue") + "\"}}" : $"no such base {key}";
         }
     }
 
@@ -217,6 +218,60 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Null(situation.OutgoingOffers);
         Assert.Contains(situation.Warnings, w => w.Contains("offers the user made are unknown", StringComparison.Ordinal));
         Assert.Single(situation.IncomingOffers);
+    }
+
+    private const string OfferBase = "Team.Club.TransferActivity.TransferActivityPlayerListAll[0].TransferOffers[0]";
+
+    [Fact]
+    public async Task An_activity_record_without_its_person_or_clubs_is_left_out_and_counted_when_the_game_is_idle()
+    {
+        var game = new FakeGame();
+        var values = game.Reads[OfferBase]!["values"]!.AsObject();
+        values.Remove("Person.UniqueId");
+        values.Remove("BuyingClub.UniqueId");
+        values.Remove("SellingClub.UniqueId");
+
+        var situation = await Client(game).GetSituationAsync();
+
+        Assert.Empty(situation.OutgoingOffers!);
+        Assert.Contains(situation.Warnings, w => w.Contains("1 proposal(s)", StringComparison.Ordinal) && w.Contains("couldn't be read", StringComparison.Ordinal));
+        Assert.DoesNotContain(situation.Warnings, w => w.Contains("neither", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_activity_record_without_its_person_while_the_game_is_busy_leaves_the_section_unknown()
+    {
+        var game = new FakeGame { Busy = true };
+        game.Reads[OfferBase]!["values"]!.AsObject().Remove("Person.UniqueId");
+
+        var situation = await Client(game).GetSituationAsync();
+
+        Assert.Null(situation.OutgoingOffers);
+        Assert.Contains(situation.Warnings, w => w.Contains("offers the user made are unknown", StringComparison.Ordinal) && w.Contains("busy", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_person_whose_offers_the_game_didnt_send_is_a_warning_not_zero_offers()
+    {
+        var game = new FakeGame();
+        game.Reads["Team.Club.TransferActivity.TransferActivityPlayerListAll[0]"]!["values"]!.AsObject().Remove("TransferOffers");
+
+        var situation = await Client(game).GetSituationAsync();
+
+        Assert.Empty(situation.OutgoingOffers!);
+        Assert.Contains(situation.Warnings, w => w.Contains("1 proposal(s)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_failure_midway_warns_that_received_offers_may_be_incomplete()
+    {
+        var game = new FakeGame();
+        game.FailingBases.Add("Team.Club.TransferActivity.TransferActivityPlayerListAll[0].TransferOffers");
+
+        var situation = await Client(game).GetSituationAsync();
+
+        Assert.Null(situation.OutgoingOffers);
+        Assert.Contains(situation.Warnings, w => w.Contains("may be incomplete", StringComparison.Ordinal));
     }
 
     [Fact]

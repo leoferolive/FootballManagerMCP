@@ -24,7 +24,7 @@ public class TransferOffer
     /// <summary>yyyy-MM-dd. Only the squad's list dates an offer (for a contract-end approach, when the contract ends); null otherwise.</summary>
     public string? Date { get; set; }
 
-    /// <summary>The offer's type as the game writes it, e.g. "Transfer", "End of contract".</summary>
+    /// <summary>The offer's type as the game writes it, in the game's language (e.g. "Transferência" in Portuguese).</summary>
     public string? Type { get; set; }
 
     /// <summary>The game's number for the type (1 seen live for a transfer); only the activity screen sends it.</summary>
@@ -39,7 +39,7 @@ public class TransferOffer
     /// <summary>The wage offered, as the game's text only (e.g. "2.7m R$ p/m").</summary>
     public MoneyValue? Wage { get; set; }
 
-    /// <summary>The negotiation stage as the game writes it, e.g. "Contract" (talks with the player). Only from the activity screen.</summary>
+    /// <summary>The negotiation stage as the game writes it, in the game's language (Portuguese "Contrato": talks with the player). Only from the activity screen.</summary>
     public string? Status { get; set; }
 
     /// <summary>The game's number for the stage (8 seen live for "Contract").</summary>

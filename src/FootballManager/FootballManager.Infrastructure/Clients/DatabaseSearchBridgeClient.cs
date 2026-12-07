@@ -24,14 +24,15 @@ internal sealed class DatabaseSearchBridgeClient(GameBridge bridge, SearchedReco
         await TypeAsync(text, cancellationToken);
 
         // Kept to some kinds, the results are looked through further down for enough of them.
-        var (records, total) = await ReadAsync(text, kinds.Count == 0 ? take : DatabaseSearchConstants.MaxRead, cancellationToken);
+        var (records, total, warnings) = await ReadAsync(text, kinds.Count == 0 ? take : DatabaseSearchConstants.MaxRead, cancellationToken);
 
         return new DatabaseSearch
         {
             Query = text,
             Total = total,
             Read = records.Count,
-            Results = records.Where(record => kinds.Count == 0 || kinds.Contains(record.Kind)).Take(take).ToList()
+            Results = records.Where(record => kinds.Count == 0 || kinds.Contains(record.Kind)).Take(take).ToList(),
+            Warnings = warnings.Count > 0 ? warnings : null
         };
     }
 
@@ -62,13 +63,18 @@ internal sealed class DatabaseSearchBridgeClient(GameBridge bridge, SearchedReco
     }
 
     // The results from the top, remembering where each player and club stands.
-    private async Task<(List<DatabaseRecord> Records, int Total)> ReadAsync(string text, int take, CancellationToken cancellationToken)
+    private async Task<(List<DatabaseRecord> Records, int Total, List<string> Warnings)> ReadAsync(string text, int take, CancellationToken cancellationToken)
     {
         var page = await bridge.GetListAsync<BridgeDatabaseRecordDto>(
             OnGame().List(DatabaseSearchConstants.Results).Take(take).Props(DatabaseSearchConstants.ResultProperties),
             cancellationToken,
             gapsExpected: true);
 
+        // A result the game sent without a name is the game answering while it processes. A record is reached by its place
+        // in the results, so places are taken from the list as read and only then are the rows left out.
+        var identity = await ListIdentity.RequireNamedAsync(
+            bridge, page.Items, "search results", tolerateSome: true, GameConstants.Name,
+            item => item.Name, (item, name) => item.Name = name, item => item.Id, "record", cancellationToken);
         var records = page.Items.Select(item => item.Values.Adapt<DatabaseRecord>()).ToList();
 
         for (var position = 0; position < records.Count; position++)
@@ -84,7 +90,13 @@ internal sealed class DatabaseSearchBridgeClient(GameBridge bridge, SearchedReco
             }
         }
 
-        return (records, page.Total ?? page.Count);
+
+        var kept = identity.Kept.ToHashSet();
+
+        return (
+            [.. records.Where((_, position) => kept.Contains(page.Items[position]))],
+            page.Total ?? page.Count,
+            ListIdentity.Warnings(identity, "result"));
     }
 
     private async Task<bool> LeadsToAsync(SearchedPlace place, int id, CancellationToken cancellationToken)

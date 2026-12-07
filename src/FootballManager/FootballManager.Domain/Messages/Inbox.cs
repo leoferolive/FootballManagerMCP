@@ -9,4 +9,7 @@ public class Inbox
     public int? Unread { get; set; }
 
     public List<InboxMessage> Messages { get; set; } = [];
+
+    /// <summary>Things the caller should know about the answer, e.g. messages the game sent without a title; null when none.</summary>
+    public List<string>? Warnings { get; set; }
 }

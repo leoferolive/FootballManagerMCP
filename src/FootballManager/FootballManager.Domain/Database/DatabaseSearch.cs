@@ -12,4 +12,7 @@ public class DatabaseSearch
     public int Read { get; set; }
 
     public List<DatabaseRecord> Results { get; set; } = [];
+
+    /// <summary>Things the caller should know about the answer, e.g. results the game sent without a name; null when none.</summary>
+    public List<string>? Warnings { get; set; }
 }

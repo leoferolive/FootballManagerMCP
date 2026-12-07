@@ -31,11 +31,19 @@ internal sealed class InboxBridgeClient(GameBridge bridge) : IInboxGameClient
 
         var page = await messages;
 
+        // A message always has a title: rows without one are the game answering while it processes.
+        var identity = await ListIdentity.RequireNamedAsync(
+            bridge, page.Items, "messages", tolerateSome: true, InboxConstants.Title,
+            message => message.Title, (message, title) => message.Title = title, message => message.Id, "message", cancellationToken,
+            missing: "a title");
+        var warnings = ListIdentity.Warnings(identity, "message");
+
         return new Inbox
         {
             Total = page.Total ?? page.Count,
             Unread = (await unread).Values.Unread,
-            Messages = page.Items.Select(message => message.Values).ToList().Adapt<List<InboxMessage>>()
+            Messages = identity.Kept.Select(message => message.Values).ToList().Adapt<List<InboxMessage>>(),
+            Warnings = warnings.Count > 0 ? warnings : null
         };
     }
 }

@@ -57,7 +57,7 @@ public class TransferOfferResponse
     /// <summary>yyyy-MM-dd. Only the squad's offer list dates an offer (for a contract-end approach, when the contract ends).</summary>
     public string? Date { get; set; }
 
-    /// <summary>The offer's type in the game's words, e.g. "Transfer", "End of contract".</summary>
+    /// <summary>The offer's type in the game's language (Portuguese: "Transferência", "Fim De Contrato").</summary>
     public string? Type { get; set; }
 
     /// <summary>The game's number for the type (1 seen live for a transfer); only the activity screen sends it.</summary>
@@ -69,7 +69,7 @@ public class TransferOfferResponse
     /// <summary>The wage offered: the game's text only.</summary>
     public MoneyResponse? Wage { get; set; }
 
-    /// <summary>The negotiation stage in the game's words, e.g. "Contract". Only from the activity screen.</summary>
+    /// <summary>The negotiation stage in the game's language (Portuguese "Contrato"). Only from the activity screen.</summary>
     public string? Status { get; set; }
 
     /// <summary>The game's number for the stage (8 seen live for "Contract").</summary>
@@ -91,7 +91,7 @@ public class TransferInterestResponse
     public string? PlayerName { get; set; }
     public TransferClubResponse? Club { get; set; }
 
-    /// <summary>The game's word for it, e.g. "Active interest", "Rumoured".</summary>
+    /// <summary>The game's word for it, in the game's language (Portuguese: "Interesse activo", "Falada").</summary>
     public string? Kind { get; set; }
 }
 

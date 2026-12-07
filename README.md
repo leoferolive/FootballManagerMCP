@@ -90,6 +90,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | | `get_match` | Uma partida em detalhe: os números dos dois times, gols, cartões vermelhos, disputas de pênaltis, substituições, a posição, função e estatísticas de cada jogador, e a análise pós-jogo do jogo |
 | Adversários | `get_team` | Um relatório de observação de qualquer time: campanha, estilo em casa e fora, formações e titulares habituais, elenco |
 | Comparação | `get_player_percentiles` | Percentis de jogadores (1 a 10) contra os pares da mesma posição nos clubes de uma competição, com mediana, `n` e métricas compostas |
+| | `get_player_history` | Só leitura: as temporadas passadas de 1 a 10 jogadores (padrão 3, máx. 10; por temporada e clube, mais novas primeiro): ano, clube, divisão, texto da transferência e a linha da liga (jogos, gols, assistências, nota média, % de passes, desarmes e dribles por 90, craque do jogo, cartões, jogos sem sofrer gol), com os totais de carreira na liga, a nota média ponderada por jogos e a tendência. `leagueOnly=false` traz também uma linha por tipo de competição. Veja a seção abaixo |
 | | `get_squad_cost_benefit` | Só leitura: o desempenho (média dos percentis) de cada jogador do **seu elenco** ao lado de salário, fim de contrato e idade, com razões de custo relativas ao elenco. Veja a seção abaixo |
 | Observação | `get_scouting` | A sua estrutura de recrutamento: olheiros, focos, orçamento |
 | | `get_scouted_players` | Jogadores de uma lista de observação (recomendações, lista de observação/shortlist, um foco, a busca de jogadores) |
@@ -177,7 +178,7 @@ perto do fim, use `get_transfer_status` (abaixo).
   feitas por você estão em `get_transfer_status`.
 
 **Negociações (`get_transfer_status`).** Só leitura (`GET /api/v1/transfers/status?expiringWithinMonths=6`), para acompanhar as
-negociações que respondem dias depois. Lido no jogo (FM27 27.1.1, save real), sem escrever nada; leva uns 2,6 s no save de
+negociações que respondem dias depois. Lido no jogo (FM27 27.1.1, save real) só com leituras GET, sem nenhuma escrita. Ler a tela de atividade de transferências (`Team.Club.TransferActivity`) não foi conferido quanto a estado de tela que ela possa criar (como o `get_team`), então isso não é garantido; leva uns 2,6 s no save de
 teste (uma leitura do elenco, a data, uma por clube citado e quatro na tela de atividade de transferências).
 
 - `incomingOffers`: lê `ActiveTransferOffersList` do elenco. Cada proposta traz `club` (`{id, name}`), `date`
@@ -204,6 +205,21 @@ teste (uma leitura do elenco, a data, uma por clube citado e quatro na tela de a
   passa como contexto) nem a data de uma proposta da tela de atividade; o enum de `TransferOfferType` e de
   `TransferOfferStatus` não aparece nos assemblies (a propriedade é `sbyte`), então não há tabela id para nome. Com o jogo
   processando, a leitura falha pedindo para repetir quando estiver parado.
+
+**Histórico de temporadas (`get_player_history`).** `players` (1 a 10 ids de jogador do FM), `seasons` (padrão 3, máximo 10;
+um ano conta uma vez, mesmo com dois clubes nele) e `leagueOnly` (padrão `true`). Para cada jogador, as temporadas mais novas
+primeiro, uma entrada por temporada e clube: `year` (`"2028"`, ou `"26-27"` quando a temporada atravessa dois anos), `club`,
+`division`, `transfer` (o texto do jogo, no idioma do jogo: empréstimo, valor, "Descon."; vazio quando não houve) e `league` com `appearances`,
+`goals`, `assists`, `averageRating`, `passCompletionPercentage`, `tacklesWonPer90`, `dribblesMadePer90`,
+`playerOfTheMatchAwards`, `yellowCards`, `redCards`, `cleanSheets` e `conceded`. Temporada sem jogos: `appearances: 0` e o resto
+omitido (o jogo manda `"-"`). Junto vêm os totais de carreira na liga (`career`), `weightedAverageRating` (a nota média da
+liga das temporadas dadas, ponderada pelos jogos) e `ratingTrend` (`up`, `down` ou `steady`, com 0,1 de folga: a temporada mais
+nova contra as mais velhas dadas; ausente com menos de duas temporadas com nota ou com menos de 5 jogos na mais nova, que pode estar em andamento). `leagueOnly=false` acrescenta a cada entrada
+`competitions`, uma linha por tipo de competição do jogo (liga, copa, continental..., e `Global (Clube)` com tudo junto, no idioma do jogo),
+com uma leitura a mais por temporada e clube (mais uma leitura de lista por jogador; 10 jogadores por 10 temporadas assim podem levar dezenas de segundos). O jogo **não guarda xG, pressões nem passes progressivos de temporadas passadas**, só
+esses números básicos. O jogador precisa estar ao alcance das outras ferramentas (elenco, listas de observação, busca de jogadores,
+estatísticas de competição lidas; senão vem em `notFound`; `search_database` acha qualquer um). Achar o jogador pela caixa de busca do jogo pode digitar de novo uma consulta anterior do `search_database` ali (só estado de tela); com um plugin mais antigo o guard pode recusar essa digitação e a chamada falha. Se o jogo esconde a carreira
+do jogador do usuário, vem `hidden: true` sem temporadas (não observado ao vivo).
 
 **Percentis contra os pares (`get_player_percentiles`).** `players` (1 a 10 ids de jogador do FM) dá, para cada estatística,
 o valor, o percentil, a mediana e o `n` (os valores por trás do percentil: os dos pares que têm a estatística e o do próprio
@@ -396,7 +412,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
   não nomeia (ids das estatísticas de competição, `DragDropExtraData3`, `Holidays`, o evento `1001` do calendário de
   treino e as contagens de instruções) aparecem como `Unverifiable`. O endpoint `/ids` precisa do plugin atualizado.
 - **Leituras não alteram o seu jogo.** Duas pequenas exceções: o `search_database` digita o texto na caixa de busca do
-  jogo, e o `get_team` torna por um instante o time que ele lê o time atual do jogo, e depois volta para o seu. A API
+  jogo (o `get_player_history` pode redigitar essa consulta ao procurar um jogador), e o `get_team` torna por um instante o time que ele lê o time atual do jogo, e depois volta para o seu. A API
   atende uma requisição por vez, então nada mais lê ou escreve enquanto outro time é o atual. Se a volta falhar, a
   próxima requisição que usa o seu time tenta de novo antes de ler ou alterar e, se não conseguir, recusa sem tocar no
   jogo.
@@ -442,7 +458,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
 
   | Ferramentas | Somente leitura | Destrutiva | Idempotente | Motivo |
   |---|---|---|---|---|
-  | `get_*` (17, com `get_team`, `get_player_percentiles` e `get_squad_cost_benefit`) e `search_database` | sim | | | Não alteram o save. `get_team` e `search_database` mexem só em estado de tela, como descrito acima |
+  | `get_*` (18, com `get_team`, `get_player_percentiles`, `get_player_history`, `get_transfer_status` e `get_squad_cost_benefit`) e `search_database` | sim | | | Não alteram o save. `get_team`, `get_player_history` e `search_database` mexem só em estado de tela, como descrito acima |
   | `set_tactic`, `set_training` | não | sim | sim | Sobrescrevem o slot, o XI e as sessões; repetir leva ao mesmo estado |
   | `run_player_search` | não | sim | sim | Substitui os filtros da sua busca |
   | `remove_recruitment_focus`, `end_trials` | não | sim | sim | Removem um foco; dispensam jogadores em teste |

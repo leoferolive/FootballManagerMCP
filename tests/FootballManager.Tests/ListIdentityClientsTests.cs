@@ -1,0 +1,480 @@
+using FootballManager.Application.Exceptions;
+using FootballManager.Domain.Competitions;
+using FootballManager.Domain.Players;
+using FootballManager.Domain.Scouting;
+using FootballManager.Infrastructure.Clients;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+
+namespace FootballManager.Tests;
+
+// The anomaly rule of the squad read (see ReadsWhileProcessingTests) for the other list reads: a row without the field
+// that says which row it is means the game may be busy processing. Only then is the Continue state read: busy fails the
+// read, a few such rows are labelled by their id (or left out without one) with a warning, most of them fail it, and a
+// healthy read asks nothing more.
+public class ListIdentityClientsTests
+{
+    static ListIdentityClientsTests()
+    {
+        FootballManager.Infrastructure.Mappings.MapsterSetup.Ensure();
+    }
+
+    private const string Empty = "{}";
+
+    // ---- inbox: the message's title, labelled by its id
+
+    private const string InboxList = "HumanPortalFilteredMessages";
+
+    private static string Message(int id, string? title = "Hello") =>
+        "{\"UniqueId\":" + id + (title is null ? "" : ",\"NewsTitleString\":\"" + title + "\"") + "}";
+
+    [Fact]
+    public async Task Inbox_messages_without_a_title_while_the_game_processes_fail_as_busy()
+    {
+        var game = new Game("Processing").Lists((InboxList, [Message(1), Message(2, null)]));
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Inbox(game).GetInboxAsync(false, 0, 10, false));
+
+        Assert.Contains("Processing", exception.Message);
+        Assert.Contains("messages without a title", exception.Message);
+        Assert.Equal(1, game.ContinueReads);
+    }
+
+    [Fact]
+    public async Task A_few_inbox_messages_without_a_title_are_labelled_or_left_out_with_a_warning()
+    {
+        var game = new Game("CanContinue").Lists((InboxList, [Message(1), Message(2, "Two"), Message(3, "Three"), Message(9, null), Empty]));
+
+        var inbox = await Inbox(game).GetInboxAsync(false, 0, 10, false);
+
+        Assert.Equal(["Hello", "Two", "Three", "message 9"], inbox.Messages.Select(m => m.Title));
+        Assert.Equal(2, inbox.Warnings!.Count);
+        Assert.Contains("message 9", inbox.Warnings[0]);
+        Assert.Contains("1 message(s) without a name or id", inbox.Warnings[1]);
+    }
+
+    [Fact]
+    public async Task A_healthy_inbox_read_never_asks_the_continue_state()
+    {
+        var game = new Game("Processing").Lists((InboxList, [Message(1), Message(2, "Two")]));
+
+        var inbox = await Inbox(game).GetInboxAsync(false, 0, 10, false);
+
+        Assert.Equal(2, inbox.Messages.Count);
+        Assert.Null(inbox.Warnings);
+        Assert.Equal(0, game.ContinueReads);
+    }
+
+    // ---- teams: a team list's names (kept whole, by place), a team's fixtures
+
+    private const string LeagueTeams = "Division.TeamList";
+
+    [Fact]
+    public async Task A_team_list_while_the_game_processes_fails_as_busy()
+    {
+        var game = new Game("Processing").Lists((LeagueTeams, ["""{"UniqueId":1,"Name":"A"}""", """{"UniqueId":2}"""]));
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Teams(game).GetTeamsAsync());
+
+        Assert.Contains("teams of a competition without a name", exception.Message);
+        Assert.Contains("Processing", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_few_teams_without_a_name_are_labelled_by_their_id_and_logged()
+    {
+        var logger = new RecordingLogger<GameBridge>();
+        var game = new Game("CanContinue").Lists((LeagueTeams, [
+            """{"UniqueId":1,"Name":"A"}""", """{"UniqueId":2,"Name":"B"}""", """{"UniqueId":3,"Name":"C"}""", """{"UniqueId":9}""", Empty]));
+
+        var teams = await Teams(game, logger).GetTeamsAsync();
+
+        Assert.Equal(["A", "B", "C", "team 9"], teams.Select(t => t.Name));
+        Assert.Equal(2, logger.Entries.Count(entry => entry.Level == LogLevel.Warning));
+    }
+
+    [Fact]
+    public async Task Blank_fixtures_of_a_team_season_while_the_game_processes_fail_as_busy()
+    {
+        var game = new Game("Processing")
+            .Lists((LeagueTeams, ["""{"UniqueId":1,"Name":"A"}"""]), ("[0].FixtureList", [Empty, Empty, Empty]));
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Teams(game).GetSeasonAsync(1, []));
+
+        Assert.Contains("3 of 3 fixtures of A without a date, a competition or teams", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_peer_squad_with_one_nameless_player_fails_even_when_the_game_is_idle()
+    {
+        var game = new Game("CanContinue")
+            .Lists((LeagueTeams, ["""{"UniqueId":1,"Name":"A"}"""]), ("[0].Players", ["""{"UniqueId":5,"Name":"X"}""", """{"UniqueId":6,"Name":"Y"}""", """{"UniqueId":7}"""]));
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Teams(game).GetSquadAsync(1));
+
+        Assert.Contains("1 of 3 players of A without a name", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_team_season_names_a_nameless_player_by_his_id_when_the_game_is_idle()
+    {
+        var game = new Game("CanContinue")
+            .Lists((LeagueTeams, ["""{"UniqueId":1,"Name":"A"}"""]), ("[0].FixtureList", []), ("[0].Players", [Sourced(1, """{"UniqueId":5,"Name":"X"}"""), Sourced(2, """{"UniqueId":6,"Name":"Y"}"""), Sourced(3, """{"UniqueId":7}""")]));
+
+        var season = await Teams(game).GetSeasonAsync(1, []);
+
+        Assert.Equal(["X", "Y", "player 7"], season.Squad.Select(p => p.Name));
+    }
+
+    [Fact]
+    public async Task A_healthy_team_season_never_asks_the_continue_state()
+    {
+        var game = new Game("Processing")
+            .Lists((LeagueTeams, ["""{"UniqueId":1,"Name":"A"}"""]), ("[0].FixtureList", ["""{"FixtureDate":"2028-07-11","Competition.Name":"Liga"}"""]));
+
+        var season = await Teams(game).GetSeasonAsync(1, []);
+
+        Assert.Equal("A", season.TeamName);
+        Assert.Equal(0, game.ContinueReads);
+    }
+
+    // ---- scouting: focuses (name), scouted players (name), shortlists (name, by place)
+
+    private const string Focuses = "RecruitmentFocusesList";
+
+    [Fact]
+    public async Task Focuses_without_a_name_while_the_game_processes_fail_as_busy()
+    {
+        var game = new Game("Processing").Lists((Focuses, ["""{"UniqueId":1,"Name":"Wingers"}""", """{"UniqueId":2}"""]));
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Scouting(game).GetFocusesAsync());
+
+        Assert.Contains("recruitment focuses without a name", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_focus_with_an_id_but_no_name_is_labelled_and_one_with_neither_is_left_out()
+    {
+        var game = new Game("CanContinue").Lists((Focuses, [
+            """{"UniqueId":1,"Name":"A"}""", """{"UniqueId":2,"Name":"B"}""", """{"UniqueId":3,"Name":"C"}""", """{"UniqueId":9}""", Empty]));
+
+        var focuses = await Scouting(game).GetFocusesAsync();
+
+        Assert.Equal(["A", "B", "C", "focus 9"], focuses.Select(f => f.Name));
+    }
+
+    [Fact]
+    public async Task Shortlists_without_a_name_are_labelled_by_their_place_or_fail_when_busy()
+    {
+        var shortlists = (string[] rows) => "{\"values\":{\"HumanShortlists\":[" + string.Join(',', rows) + "]}}";
+        string[] rows = ["""{"DisplayString":"A","Index":0}""", """{"DisplayString":"B","Index":1}""", """{"DisplayString":"C","Index":2}""", """{"Index":3}"""];
+
+        var idle = new Game("CanContinue").Record("HumanShortlists", shortlists(rows));
+        var lists = await Scouting(idle).GetShortlistsAsync();
+        Assert.Equal(["A", "B", "C", "shortlist 3"], lists.Select(l => l.Name));
+
+        var busy = new Game("Processing").Record("HumanShortlists", shortlists(rows));
+        await Assert.ThrowsAsync<GameUnavailableException>(() => Scouting(busy).GetShortlistsAsync());
+    }
+
+    [Fact]
+    public async Task Scouted_players_without_a_name_while_the_game_processes_fail_as_busy()
+    {
+        var game = new Game("Processing").Lists(("ScoutingCentreActions.Players", ["""{"UniqueId":1,"Name":"A"}""", """{"UniqueId":2}"""]));
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(
+            () => Scouting(game).GetPlayersAsync(ScoutingSource.Recommendations, null, FocusPool.Recommended, [], false, false));
+
+        Assert.Contains("scouted players without a name", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_few_scouted_players_without_a_name_are_labelled_or_left_out_with_a_warning()
+    {
+        var game = new Game("CanContinue").Lists(("ScoutingCentreActions.Players", [
+            """{"UniqueId":1,"Name":"A"}""", """{"UniqueId":2,"Name":"B"}""", """{"UniqueId":3,"Name":"C"}""", """{"UniqueId":9}""", Empty]));
+
+        var page = await Scouting(game).GetPlayersAsync(ScoutingSource.Recommendations, null, FocusPool.Recommended, [], false, false);
+
+        Assert.Equal(["A", "B", "C", "player 9"], page.Players.Select(p => p.Name));
+        Assert.Equal(2, page.Warnings!.Count);
+    }
+
+    [Fact]
+    public async Task A_player_read_by_place_without_a_name_keeps_the_warning_for_the_caller()
+    {
+        var game = new Game("CanContinue").Lists(("ScoutingCentreActions.Players", [
+            """{"UniqueId":1,"Name":"A"}""", """{"UniqueId":2,"Name":"B"}""", """{"UniqueId":3,"Name":"C"}""", """{"UniqueId":9}"""]));
+        ScoutedPlace[] places = [new(0, 1), new(1, 2), new(2, 3), new(3, 9)];
+
+        var page = await Scouting(game).GetPlayersAsync(
+            ScoutingSource.Recommendations, null, FocusPool.Recommended, [], false, false, places: places);
+
+        Assert.Equal(["A", "B", "C", "player 9"], page.Players.Select(p => p.Name));
+        Assert.Single(page.Warnings!);
+    }
+
+    [Fact]
+    public async Task A_healthy_scouted_players_read_never_asks_the_continue_state()
+    {
+        var game = new Game("Processing").Lists(("ScoutingCentreActions.Players", ["""{"UniqueId":1,"Name":"A"}"""]));
+
+        var page = await Scouting(game).GetPlayersAsync(ScoutingSource.Recommendations, null, FocusPool.Recommended, [], false, false);
+
+        Assert.Null(page.Warnings);
+        Assert.Equal(0, game.ContinueReads);
+    }
+
+    // ---- scouting editor: a team's players (name; a peer pool, so any nameless one fails)
+
+    [Fact]
+    public async Task A_team_scouting_read_with_a_nameless_player_fails_and_names_the_team()
+    {
+        var game = new Game("CanContinue")
+            .Lists((LeagueTeams, ["""{"UniqueId":1,"Name":"A"}"""]), ("[0].Players", ["""{"UniqueId":5,"Name":"X"}""", """{"UniqueId":6}"""]));
+        var bridge = game.Bridge();
+        var teams = new TeamsBridgeClient(bridge, new GameVocabulary(bridge), new DatabaseSearchBridgeClient(bridge, new SearchedRecords()));
+        var editor = new ScoutingEditorBridgeClient(
+            bridge, Substitute.For<FootballManager.Application.Interfaces.IScoutingGameClient>(), new RemovedFocusLog(), new SearchPositions(),
+            new DatabaseSearchBridgeClient(bridge, new SearchedRecords()), teams, new CompetitionPlaces(),
+            new GameIds(bridge, new ResolvedIdsCache(), NullLogger<GameIds>.Instance, TimeProvider.System));
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => editor.GetTeamPlayersAsync(1));
+
+        Assert.Contains("1 of 2 players of A without a name", exception.Message);
+    }
+
+    // ---- database search: a result's name (kept by place)
+
+    private static Game SearchGame(string state, params string[] rows) => new Game(state)
+        .Record("SearchIsFinished", """{"values":{"Name":"john","SearchIsFinished":true}}""")
+        .Lists(("Search.Results", rows));
+
+    [Fact]
+    public async Task Database_search_results_without_a_name_while_the_game_processes_fail_as_busy()
+    {
+        var game = SearchGame("Processing", """{"Name":"John","DatabaseRecordType":1}""", """{"DatabaseRecordType":1}""");
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Search(game).SearchAsync("john", [], 10));
+
+        Assert.Contains("search results without a name", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_database_search_result_without_a_name_or_id_is_left_out_when_the_game_is_idle()
+    {
+        var game = SearchGame(
+            "CanContinue", """{"Name":"A","DatabaseRecordType":1}""", """{"Name":"B","DatabaseRecordType":1}""", """{"Name":"C","DatabaseRecordType":1}""",
+            Empty, """{"Name":"D","DatabaseRecordType":1}""");
+
+        var result = await Search(game).SearchAsync("john", [], 10);
+
+        Assert.Equal(["A", "B", "C", "D"], result.Results.Select(r => r.Name));
+    }
+
+    [Fact]
+    public async Task Database_search_remembers_the_place_of_a_result_after_a_row_before_it_is_dropped()
+    {
+        var game = SearchGame(
+            "CanContinue", """{"Name":"A","DatabaseRecordType":1,"RowData.IsPlayer":true,"RowData.UniqueId":1}""", """{"Name":"B","DatabaseRecordType":1,"RowData.IsPlayer":true,"RowData.UniqueId":2}""",
+            """{"Name":"C","DatabaseRecordType":1,"RowData.IsPlayer":true,"RowData.UniqueId":3}""", Empty,
+            """{"Name":"D","DatabaseRecordType":1,"RowData.IsPlayer":true,"RowData.UniqueId":4}""");
+        var searched = new SearchedRecords();
+
+        var result = await new DatabaseSearchBridgeClient(game.Bridge(), searched).SearchAsync("john", [], 10);
+
+        Assert.Equal(["A", "B", "C", "D"], result.Results.Select(r => r.Name));
+        var kind = result.Results[^1].Kind;
+        Assert.Equal(4, searched.Of(kind, 4)!.Position);
+    }
+
+    // ---- competitions: a competition's name (kept whole, by place)
+
+    private const string Nations = "PlayableNations";
+
+    [Fact]
+    public async Task Competitions_without_a_name_while_the_game_processes_fail_as_busy()
+    {
+        var game = new Game("Processing").Lists(
+            (Nations, ["""{"Name":"Brasil"}"""]), ("PlayableLeagues", ["""{"UniqueId":1,"Name":"Serie A"}""", """{"UniqueId":2}"""]));
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Competitions(game).GetCompetitionsAsync());
+
+        Assert.Contains("competitions without a name", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_competition_with_an_id_but_no_name_is_labelled_by_it()
+    {
+        var game = new Game("CanContinue").Lists(
+            (Nations, ["""{"Name":"Brasil"}"""]),
+            ("PlayableLeagues", ["""{"UniqueId":1,"Name":"A"}""", """{"UniqueId":2,"Name":"B"}""", """{"UniqueId":3,"Name":"C"}""", """{"UniqueId":9}"""]));
+
+        var competitions = await Competitions(game).GetCompetitionsAsync();
+
+        Assert.Contains(competitions, c => c.Name == "competition 9");
+        Assert.Equal(1, game.ContinueReads);
+    }
+
+    [Fact]
+    public async Task A_short_competition_list_with_one_row_named_by_its_id_does_not_fail_and_nations_share_one_probe()
+    {
+        var game = new Game("CanContinue").Lists(
+            (Nations, ["""{"Name":"Brasil"}""", """{"Name":"Chile"}""", """{"Name":"Peru"}"""]), ("PlayableLeagues", ["""{"UniqueId":9}"""]));
+
+        var competitions = await Competitions(game).GetCompetitionsAsync();
+
+        Assert.Contains(competitions, c => c.Name == "competition 9");
+        Assert.Equal(1, game.ContinueReads);
+    }
+
+    [Fact]
+    public async Task A_stat_table_with_rows_without_a_player_while_the_game_processes_fails_as_busy()
+    {
+        var game = new Game("Processing")
+            .Lists(("PlayableNations", ["""{"Name":"Brasil"}"""]), ("PlayableLeagues", ["""{"UniqueId":1,"Name":"A"}"""]), (".Rows", [Empty, Empty]));
+        var client = Competitions(game);
+        await client.GetCompetitionsAsync();
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => client.GetStatTableAsync(1, CompetitionStat.Goals));
+
+        Assert.Contains("rows of the table without a player", exception.Message);
+    }
+
+    // ---- matches: the fixtures' identity (a date, a competition or teams)
+
+    private const string Fixtures = "Team.FixtureList";
+
+    [Fact]
+    public async Task Blank_fixtures_while_the_game_processes_fail_as_busy()
+    {
+        var game = new Game("Processing").Lists((Fixtures, ["""{"FixtureDate":"2028-07-11","Competition.Name":"Liga"}""", Empty]));
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Matches(game).GetFixturesAsync());
+
+        Assert.Contains("fixtures without a date, a competition or teams", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_few_blank_fixtures_are_left_out_and_one_still_to_be_arranged_is_not_an_anomaly()
+    {
+        var game = new Game("CanContinue").Lists((Fixtures, [
+            """{"FixtureDate":"2028-07-11","Competition.Name":"Liga"}""", """{"Competition.Name":"Cup","HomeTeam.Name":"A","AwayTeam.Name":"B"}""",
+            """{"FixtureDate":"2028-07-18","Competition.Name":"Liga"}""", Empty]));
+
+        var fixtures = await Matches(game).GetFixturesAsync();
+
+        Assert.Equal(2, fixtures.Fixtures.Count);
+        Assert.Equal(1, game.ContinueReads);
+    }
+
+    [Fact]
+    public async Task Healthy_fixtures_never_ask_the_continue_state()
+    {
+        var game = new Game("Processing").Lists((Fixtures, ["""{"FixtureDate":"2028-07-11","Competition.Name":"Liga"}""", """{"Competition.Name":"Cup","HomeTeam.Name":"A"}"""]));
+
+        var fixtures = await Matches(game).GetFixturesAsync();
+
+        Assert.Single(fixtures.Fixtures);
+        Assert.Equal(0, game.ContinueReads);
+    }
+
+    // A row with its place in the game's database, which a team's season names its players by.
+    private static string Sourced(int index, string values) =>
+        "{\"source\":{\"$ref\":\"Person\",\"index\":" + index + "},\"values\":" + values + "}";
+
+    private static InboxBridgeClient Inbox(Game game) => new(game.Bridge());
+
+    private static TeamsBridgeClient Teams(Game game, ILogger<GameBridge>? logger = null)
+    {
+        var bridge = game.Bridge(logger);
+        return new TeamsBridgeClient(bridge, new GameVocabulary(bridge), new DatabaseSearchBridgeClient(bridge, new SearchedRecords()));
+    }
+
+    private static ScoutingBridgeClient Scouting(Game game)
+    {
+        var bridge = game.Bridge();
+        return new ScoutingBridgeClient(
+            bridge, new GameVocabulary(bridge), new RemovedFocusLog(), new SearchPositions(), NullLogger<ScoutingBridgeClient>.Instance);
+    }
+
+    private static DatabaseSearchBridgeClient Search(Game game) => new(game.Bridge(), new SearchedRecords());
+
+    private static CompetitionsBridgeClient Competitions(Game game)
+    {
+        var bridge = game.Bridge();
+        return new CompetitionsBridgeClient(bridge, new GameVocabulary(bridge), new CompetitionPlaces());
+    }
+
+    private static MatchesBridgeClient Matches(Game game)
+    {
+        var bridge = game.Bridge();
+        return new MatchesBridgeClient(bridge, new GameVocabulary(bridge));
+    }
+
+    // The plugin: lists by a part of their path, records by a part of theirs, and the Continue button's state; anything
+    // else answers as an empty list with a team name.
+    private sealed class Game(string continueState)
+    {
+        private readonly List<(string Key, string Body)> _routes = [];
+        private RouteHandler? _handler;
+
+        public int ContinueReads => _handler?.Paths.Count(path => path.StartsWith("/get?root=continue")) ?? 0;
+
+        public Game Lists(params (string Key, string[] Rows)[] lists)
+        {
+            foreach (var (key, rows) in lists)
+            {
+                var items = rows.Select(row => row.Contains("\"values\":") ? row : "{\"values\":" + row + "}");
+                _routes.Insert(0, (key, "{\"count\":" + rows.Length + ",\"items\":[" + string.Join(',', items) + "]}"));
+            }
+
+            return this;
+        }
+
+        public Game Record(string key, string body)
+        {
+            _routes.Insert(0, (key, body));
+            return this;
+        }
+
+        public GameBridge Bridge(ILogger<GameBridge>? logger = null)
+        {
+            _handler = new RouteHandler(path =>
+            {
+                var plain = Uri.UnescapeDataString(path);
+
+                if (plain.StartsWith("/get?root=continue"))
+                {
+                    return "{\"values\":{\"State\":\"" + continueState + "\"}}";
+                }
+
+                if (plain.StartsWith("/write-check"))
+                {
+                    return """{"allowed":true,"date":"2028-07-11"}""";
+                }
+
+                if (plain.StartsWith("/set"))
+                {
+                    return """{"after":"john"}""";
+                }
+
+                if (plain.StartsWith("/enums"))
+                {
+                    // Every enum the vocabulary reads, with no values.
+                    return "{" + string.Join(',', FootballManager.Infrastructure.Constants.TacticConstants.Enums
+                        .Append(FootballManager.Infrastructure.Constants.GameConstants.StatusFlagsEnum).Select(name => "\"" + name + "\":{}")) + "}";
+                }
+
+                return _routes.FirstOrDefault(route => plain.Contains(route.Key)).Body
+                    ?? """{"values":{"TeamName":"Ituano"},"count":0,"items":[]}""";
+            });
+
+            var factory = Substitute.For<IHttpClientFactory>();
+            factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(_handler) { BaseAddress = new Uri("http://localhost:5121") });
+
+            return new GameBridge(factory, logger ?? NullLogger<GameBridge>.Instance, new OwnTeamState());
+        }
+    }
+}

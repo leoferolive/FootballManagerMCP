@@ -1,0 +1,107 @@
+{
+  "count": 6,
+  "items": [
+    {
+      "values": {
+        "Type": "Não Oficiais",
+        "Appearances": 0,
+        "Goals": "-",
+        "Assists": "-",
+        "AverageRating": null,
+        "PassCompletionPercentage": null,
+        "TacklesWonPer90": null,
+        "DribblesMadePer90": null,
+        "PlayerOfTheMatchAwards": "-",
+        "YellowCards": "-",
+        "RedCards": "-",
+        "CleanSheets": "-",
+        "Conceded": "-"
+      }
+    },
+    {
+      "values": {
+        "Type": "Liga",
+        "Appearances": 13,
+        "Goals": 6,
+        "Assists": 2,
+        "AverageRating": 7.240000247955322,
+        "PassCompletionPercentage": 90.5,
+        "TacklesWonPer90": 0.32608696818351746,
+        "DribblesMadePer90": 0.8695651888847351,
+        "PlayerOfTheMatchAwards": 1,
+        "YellowCards": 0,
+        "RedCards": 0,
+        "CleanSheets": 0,
+        "Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "Type": "Taça",
+        "Appearances": 14,
+        "Goals": 12,
+        "Assists": 0,
+        "AverageRating": 7.361538410186768,
+        "PassCompletionPercentage": 88,
+        "TacklesWonPer90": 0.3243243098258972,
+        "DribblesMadePer90": 0.6486486196517944,
+        "PlayerOfTheMatchAwards": 2,
+        "YellowCards": 0,
+        "RedCards": 0,
+        "CleanSheets": 0,
+        "Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "Type": "Continental",
+        "Appearances": 0,
+        "Goals": "-",
+        "Assists": "-",
+        "AverageRating": null,
+        "PassCompletionPercentage": null,
+        "TacklesWonPer90": null,
+        "DribblesMadePer90": null,
+        "PlayerOfTheMatchAwards": "-",
+        "YellowCards": "-",
+        "RedCards": "-",
+        "CleanSheets": "-",
+        "Conceded": "-"
+      }
+    },
+    {
+      "values": {
+        "Type": "Internacional",
+        "Appearances": 0,
+        "Goals": "-",
+        "Assists": "-",
+        "AverageRating": null,
+        "PassCompletionPercentage": null,
+        "TacklesWonPer90": null,
+        "DribblesMadePer90": null,
+        "PlayerOfTheMatchAwards": "-",
+        "YellowCards": "-",
+        "RedCards": "-",
+        "CleanSheets": "-",
+        "Conceded": "-"
+      }
+    },
+    {
+      "values": {
+        "Type": "Global (Clube)",
+        "Appearances": 27,
+        "Goals": 18,
+        "Assists": 2,
+        "AverageRating": 7.3086957931518555,
+        "PassCompletionPercentage": 88.90908813476562,
+        "TacklesWonPer90": 0.3250773847103119,
+        "DribblesMadePer90": 0.7430340647697449,
+        "PlayerOfTheMatchAwards": 3,
+        "YellowCards": 0,
+        "RedCards": 0,
+        "CleanSheets": 0,
+        "Conceded": 0
+      }
+    }
+  ]
+}

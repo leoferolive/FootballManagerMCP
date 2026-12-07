@@ -23,16 +23,7 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
         var identity = await ListIdentity.RequireAsync(bridge, squad.Items, "players of the squad", tolerateSome: true, cancellationToken);
         var situation = new TransferSituation();
 
-        if (identity.Labelled.Count > 0)
-        {
-            situation.Warnings.Add(
-                $"The game didn't send the name of player {string.Join(", ", identity.Labelled)} (it may be busy), so only the id is given. Ask again in a moment.");
-        }
-
-        if (identity.Dropped > 0)
-        {
-            situation.Warnings.Add($"The game sent {identity.Dropped} player(s) without a name or id, so they're left out. Ask again in a moment.");
-        }
+        situation.Warnings.AddRange(ListIdentity.Warnings([.. identity.Labelled.Cast<object>()], identity.Dropped, "player"));
 
         situation.GameDate = await ReadDateAsync(cancellationToken);
         await ReadSquadAsync(squad.Items, identity.Kept, situation, cancellationToken);
@@ -89,11 +80,11 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
             }
 
             // Every offer is also in the list with the interests; what's only there is interest. The offer's club says which.
-            var offered = offers.Select(o => o.Club?.Index).ToHashSet();
+            var offered = offers.Select(o => o.Club?.Index).OfType<int>().ToHashSet();
 
             for (var index = 0; index < entries.Count; index++)
             {
-                if (offered.Contains(entries[index].Club?.Index))
+                if (entries[index].Club?.Index is { } clubIndex && offered.Contains(clubIndex))
                 {
                     continue;
                 }
@@ -158,9 +149,13 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
     }
 
     // The transfer activity screen: a person per proposal, either way. A proposal to buy is the user's own offer; one to buy from
-    // the user's club is an offer on his player. Anything else (neither club is the user's) is left out with a warning.
+    // the user's club is an offer on his player. Anything else (neither club is the user's) is left out with a warning. A record
+    // the game sent without its person or without either club is an anomaly (seen while it processes): the game is then asked what
+    // it is doing; busy leaves the section unknown, idle leaves the record out, counted in a warning.
     private async Task ReadActivityAsync(TransferSituation situation, CancellationToken cancellationToken)
     {
+        const string incomplete = " Offers received that come from this screen may be incomplete.";
+
         try
         {
             var own = await bridge.GetRecordAsync<BridgeClubDto>(
@@ -183,15 +178,26 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
             }
 
             var outgoing = new List<TransferOffer>();
+            var seen = new HashSet<int>();
             var skipped = 0;
+            var unreadable = 0;
+            string? busy = null;
 
-            for (var person = 0; person < people.Values.People.Count; person++)
+            for (var person = 0; person < people.Values.People.Count && busy is null; person++)
             {
                 var personPath = $"{TransferConstants.Activity}.{TransferConstants.ActivityPlayers}[{person}]";
                 var row = await bridge.GetRecordAsync<BridgeActivityPersonDto>(
                     BridgeQuery.FromHuman().WithHumanAndTeam().Base(personPath).Props([TransferConstants.ActivityOffers]), cancellationToken);
 
-                for (var index = 0; index < (row.Values.Offers?.Count ?? 0); index++)
+                if (row.Values.Offers is null)
+                {
+                    // Not zero offers: the game didn't say.
+                    busy = await bridge.BusyMessageAsync(cancellationToken);
+                    unreadable += busy is null ? 1 : 0;
+                    continue;
+                }
+
+                for (var index = 0; index < row.Values.Offers.Count && busy is null; index++)
                 {
                     var record = await bridge.GetRecordAsync<BridgeActivityOfferDto>(
                         BridgeQuery.FromHuman().WithHumanAndTeam()
@@ -200,6 +206,21 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
                         cancellationToken);
 
                     var dto = record.Values;
+                    var unanswered = (record.Pending ?? []).Concat((IEnumerable<string>?)record.Errors?.Keys ?? []).ToList();
+
+                    if (dto.PlayerId is null || unanswered.Contains(TransferConstants.OfferPlayerId)
+                        || (dto.BuyingClubId is null && dto.SellingClubId is null))
+                    {
+                        busy = await bridge.BusyMessageAsync(cancellationToken);
+                        unreadable += busy is null ? 1 : 0;
+                        continue;
+                    }
+
+                    if (dto.Id is { } id && !seen.Add(id))
+                    {
+                        continue;
+                    }
+
                     var offer = dto.Adapt<TransferOffer>();
                     offer.Source = TransferOffer.TransferActivitySource;
 
@@ -225,7 +246,19 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
                 }
             }
 
+            if (busy is not null)
+            {
+                situation.Warnings.Add($"The transfer activity screen couldn't be read, so the offers the user made are unknown: {busy}{incomplete}");
+                return;
+            }
+
             situation.OutgoingOffers = outgoing;
+
+            if (unreadable > 0)
+            {
+                situation.Warnings.Add(
+                    $"{unreadable} proposal(s) of the transfer activity screen couldn't be read (the game sent them without the player or the clubs) and are left out: the offers the user made may be incomplete. Ask again in a moment.");
+            }
 
             if (skipped > 0)
             {
@@ -234,11 +267,11 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
         }
         catch (GameUnavailableException exception)
         {
-            situation.Warnings.Add($"The transfer activity screen couldn't be read, so the offers the user made are unknown: {exception.Message}");
+            situation.Warnings.Add($"The transfer activity screen couldn't be read, so the offers the user made are unknown: {exception.Message}{incomplete}");
         }
         catch (JsonException exception)
         {
-            situation.Warnings.Add($"The transfer activity screen's answer wasn't understood, so the offers the user made are unknown: {exception.Message}");
+            situation.Warnings.Add($"The transfer activity screen's answer wasn't understood, so the offers the user made are unknown: {exception.Message}{incomplete}");
         }
     }
 }
