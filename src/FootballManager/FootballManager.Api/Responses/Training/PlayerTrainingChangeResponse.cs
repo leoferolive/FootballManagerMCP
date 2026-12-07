@@ -8,6 +8,6 @@ public class PlayerTrainingChangeResponse
     public OptionChangeResponse? Intensity { get; set; }
 
     /// <summary>The training position and in-possession role, as "DR: Lateral Invertido" (or "match"), from and to.</summary>
-    public OptionChangeResponse? PositionRole { get; set; }
+    public TextChangeResponse? PositionRole { get; set; }
     public OptionChangeResponse? OutOfPossessionRole { get; set; }
 }

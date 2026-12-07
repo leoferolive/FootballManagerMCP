@@ -235,6 +235,7 @@ public partial class MappingConfig
             .Map(dest => dest.RoleKey, src => RoleKey(src.RoleId))
             .Map(dest => dest.RoleName, src => Text(src.RoleName))
             .Map(dest => dest.FollowsMatchRole, src => src.PositionChoice == TrainingConstants.MatchPosition)
+            .Map(dest => dest.CanEditPosition, src => src.PositionCanEdit == true && src.PositionHumanControlled == true)
             .Map(dest => dest.OutOfPossessionRole, src => Chosen(src.OutOfPossessionRole))
             .Map(dest => dest.OutOfPossessionRoleId, src => src.OutOfPossessionRole == null ? null : src.OutOfPossessionRole.PropertyValue)
             .Map(dest => dest.CanEditOutOfPossessionRole, src => src.OutOfPossessionCanEdit == true && src.OutOfPossessionHumanControlled == true)

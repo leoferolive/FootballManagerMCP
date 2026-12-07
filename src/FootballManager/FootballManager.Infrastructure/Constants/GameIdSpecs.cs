@@ -1,3 +1,5 @@
+using FootballManager.Application.Services;
+
 namespace FootballManager.Infrastructure.Constants;
 
 internal enum IdKind
@@ -55,11 +57,16 @@ internal static class GameIdSpecs
         new(TrainingConstants.FocusRowField, IdKind.PropertyName, null, UsedByWrites: true, Feature: WriteFeature.Training),
         new(TrainingConstants.FocusChoicesField, IdKind.PropertyName, null, UsedByWrites: true, Feature: WriteFeature.Training),
         new("SessionIndex", IdKind.PropertyName, null, UsedByWrites: true, Feature: WriteFeature.Training),
+        new(TrainingConstants.PositionRowField, IdKind.PropertyName, null, UsedByWrites: true, Feature: WriteFeature.Training),
+        new(TrainingConstants.PositionRows, IdKind.PropertyName, null, UsedByWrites: true, Feature: WriteFeature.Training),
+        new(TrainingConstants.OutOfPossessionRowField, IdKind.PropertyName, null, UsedByWrites: true, Feature: WriteFeature.Training),
+        new("PossibleIndividualOOPTrainingRoles", IdKind.PropertyName, null, UsedByWrites: true, Feature: WriteFeature.Training),
 
         ..new[]
         {
             TrainingConstants.BeginSessionEdit, TrainingConstants.SelectSession, TrainingConstants.ConfirmSession,
-            TrainingConstants.CommitSessionEdit, TrainingConstants.FocusEvent, TrainingConstants.IntensityEvent
+            TrainingConstants.CommitSessionEdit, TrainingConstants.FocusEvent, TrainingConstants.IntensityEvent,
+            TrainingConstants.PositionEvent, TrainingConstants.OutOfPossessionEvent
         }.Select(name => new IdSpec(name, IdKind.EventName, null, UsedByWrites: true, Feature: WriteFeature.Training)),
 
         ..new[]
@@ -75,6 +82,7 @@ internal static class GameIdSpecs
         new("LineupMover.DragDropExtraData3", IdKind.Constant, 1, UsedByWrites: true,
             "Its meaning is unknown (it may be the tactic slot index); in the plugin. " + NoName),
         new("TrainingConstants.Holidays", IdKind.Constant, TrainingConstants.Holidays, UsedByWrites: false, NoName),
+        new("TrainingService.NoOutOfPossessionRole", IdKind.Constant, TrainingService.NoOutOfPossessionRole, UsedByWrites: true, NoName),
         new("TrainingConstants.MatchEvent", IdKind.Constant, TrainingConstants.MatchEvent, UsedByWrites: false, NoName),
         new("TacticConstants.TeamInstructionIdCount", IdKind.Constant, TacticConstants.TeamInstructionIdCount, UsedByWrites: false, NoName),
         new("TacticConstants.PlayerInstructionGroupCount", IdKind.Constant, TacticConstants.PlayerInstructionGroupCount, UsedByWrites: false, NoName)

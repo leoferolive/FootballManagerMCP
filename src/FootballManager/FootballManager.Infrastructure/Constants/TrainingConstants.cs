@@ -41,6 +41,8 @@ internal static class TrainingConstants
     public const string PlayerTraining = "PlayerTraining";
 
     public const string Position = "PlayerTraining.TrainingPosition.Position";
+    public const string PositionCanEdit = "PlayerTraining.TrainingPosition.CanEdit";
+    public const string PositionHumanControlled = "PlayerTraining.TrainingPosition.HumanControlled";
     public const string PositionChoice = "PlayerTraining.TrainingPosition.NewPositionAndRoleRow.PropertyValue";
     public const string RoleId = "PlayerTraining.TrainingPosition.TargetRole.TacticsRoleID";
     public const string RoleName = "PlayerTraining.TrainingPosition.TargetRole.TacticsRoleName";
@@ -62,20 +64,19 @@ internal static class TrainingConstants
 
     public static readonly string[] PlayerProperties =
     [
-        GameConstants.UniqueId, GameConstants.Name, Position, PositionChoice, RoleId, RoleName, OutOfPossessionRole, OutOfPossessionCanEdit,
+        GameConstants.UniqueId, GameConstants.Name, Position, PositionCanEdit, PositionHumanControlled, PositionChoice, RoleId, RoleName, OutOfPossessionRole, OutOfPossessionCanEdit,
         OutOfPossessionHumanControlled, OutOfPossessionList, Focus, FocusCanEdit, FocusHumanControlled, Intensity, IntensityAutomatic, IntensityCanEdit, RestDays, Rating, Workload,
         FocusList, IntensityList
     ];
 
     // An out-of-possession role goes as the OOP record with the new row in it (the dropdown's row alone does nothing, as
     // with the focus): the record's flags as they are and the row picked from the player's own roles by its id. The
-    // roles are in groups (defenders, midfielders, forwards) after the unset row, which carries the id below. The
+    // roles are in groups (defenders, midfielders, forwards) after the unset row (TrainingService.NoOutOfPossessionRole). The
     // record's other fields (the role itself, its list) are left out: the game takes the row.
     public const string OutOfPossessionEvent = "EventFmxPlayerOOPTrainingRoleChanged";
     public const string OutOfPossessionRecord = "OOPTraining";
     public const string OutOfPossessionRowField = "IndividualOOPTrainingRoleRow";
     public const string OutOfPossessionRows = "OOPTraining.PossibleIndividualOOPTrainingRoles";
-    public const long NoOutOfPossessionRole = 50;
 
     public static readonly string[] OutOfPossessionFlags = ["CanEdit", "Available", "HumanControlled", "EventData", "UnavailableReason"];
 
@@ -86,7 +87,6 @@ internal static class TrainingConstants
     public const string PositionRecord = "TrainingPosition";
     public const string PositionRowField = "NewPositionAndRoleRow";
     public const string PositionRows = "IndividualTrainingPositionList";
-    public const string MatchKeyword = "match";
 
     public static readonly string[] PositionFields =
     [

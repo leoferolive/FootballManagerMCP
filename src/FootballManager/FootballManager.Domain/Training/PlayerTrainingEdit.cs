@@ -10,11 +10,12 @@ public class PlayerTrainingEdit
 
     /// <summary>
     /// The position he trains in: an FM code from get_training's positionOptions ("DR"), or "match" for the position
-    /// and role he plays in matches (the default). With no role, the role of the position he already trains in.
+    /// and role he plays in matches (the default), which takes no role. Any other position needs a role. Codes and "match"
+    /// are read without regard to case.
     /// </summary>
     public string? Position { get; set; }
 
-    /// <summary>The in-possession role he trains for: a key from positionOptions' roles, in <see cref="Position"/> or his own.</summary>
+    /// <summary>The in-possession role he trains for: a key from positionOptions' roles, in <see cref="Position"/>, or in the position he already trains in when none is given.</summary>
     public string? Role { get; set; }
 
     /// <summary>An out-of-possession role's id (TrainingOverview.OutOfPossessionRoleOptions), 50 for none.</summary>

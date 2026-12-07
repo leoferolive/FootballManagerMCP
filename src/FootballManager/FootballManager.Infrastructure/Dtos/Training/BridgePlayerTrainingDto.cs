@@ -17,6 +17,12 @@ internal sealed class BridgePlayerTrainingDto
     public ulong? Position { get; set; }
 
     /// <summary>The position and role picked for training: 0 for what he plays in matches.</summary>
+    [JsonPropertyName(TrainingConstants.PositionCanEdit)]
+    public bool? PositionCanEdit { get; set; }
+
+    [JsonPropertyName(TrainingConstants.PositionHumanControlled)]
+    public bool? PositionHumanControlled { get; set; }
+
     [JsonPropertyName(TrainingConstants.PositionChoice)]
     public long? PositionChoice { get; set; }
 

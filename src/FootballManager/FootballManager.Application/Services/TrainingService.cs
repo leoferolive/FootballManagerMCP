@@ -90,7 +90,7 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
             var changes = new TrainingChanges { Applied = apply };
             var choices = new Dictionary<int, List<PositionChoice>>();
 
-            foreach (var edit in edits.Players.Where(edit => edit.Position is not null && edit.Position != Match || edit.Role is not null))
+            foreach (var edit in edits.Players.Where(edit => edit.Position is not null && !IsMatch(edit.Position) || edit.Role is not null))
             {
                 if (training.Players.Any(player => player.PlayerId == edit.PlayerId))
                 {
@@ -173,7 +173,7 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
             errors.Add(new ValidationError("players", [$"Player {player.PlayerId}: give a focus, an intensity, a position, a role, an out-of-possession role or more of them."]));
         }
 
-        foreach (var player in edits.Players.Where(player => player.Position == Match && player.Role is not null))
+        foreach (var player in edits.Players.Where(player => IsMatch(player.Position) && player.Role is not null))
         {
             errors.Add(new ValidationError("players", [$"Player {player.PlayerId}: \"match\" is the position and role he plays in matches; give no role with it."]));
         }
@@ -335,11 +335,22 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
         return errors;
     }
 
+    private static bool IsMatch(string? position)
+    {
+        return string.Equals(position?.Trim(), Match, StringComparison.OrdinalIgnoreCase);
+    }
+
     // A position and role are one choice of the game's dropdown: "match", or a role of a position it offers this player.
     private static void PlanPosition(PlayerTrainingEdit edit, PlayerTraining player, List<PositionChoice> choices,
         PlayerTrainingChange change, TrainingChanges changes, List<IError> errors)
     {
-        if (edit.Position == Match)
+        if (!player.CanEditPosition)
+        {
+            errors.Add(new ValidationError("players", [$"{player.Name}'s training position is set by the staff; the user can take his training back in the game."]));
+            return;
+        }
+
+        if (IsMatch(edit.Position))
         {
             if (player.FollowsMatchRole)
             {
@@ -358,8 +369,8 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
             return;
         }
 
-        var position = edit.Position ?? player.Position;
-        var choice = choices.FirstOrDefault(c => c.Position == position);
+        var position = edit.Position?.Trim() ?? player.Position;
+        var choice = choices.FirstOrDefault(c => string.Equals(c.Position, position, StringComparison.OrdinalIgnoreCase));
 
         if (edit.Role is null)
         {
@@ -369,23 +380,23 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
         {
             errors.Add(new ValidationError("players", [$"{player.Name} can't train in {position}; his positions are {string.Join(", ", choices.Select(c => c.Position))}."]));
         }
-        else if (choice.Roles.FirstOrDefault(role => role.Key == edit.Role) is not { } target)
+        else if (choice.Roles.FirstOrDefault(role => string.Equals(role.Key, edit.Role?.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } target)
         {
             errors.Add(new ValidationError("players", [$"{player.Name} can't train as {edit.Role} in {position}; its roles are {string.Join(", ", choice.Roles.Select(role => role.Key))}."]));
         }
-        else if (!player.FollowsMatchRole && player.Position == position && player.RoleKey == edit.Role)
+        else if (!player.FollowsMatchRole && player.Position == choice.Position && player.RoleKey == target.Key)
         {
-            changes.Notes.Add($"{player.Name} already trains that position and role ({position}: {target.Label}).");
+            changes.Notes.Add($"{player.Name} already trains that position and role ({choice.Position}: {target.Label}).");
         }
         else
         {
             change.PositionRole = new OptionChange
             {
                 From = new TrainingOption { Name = player.FollowsMatchRole ? Match : $"{player.Position}: {player.RoleName}" },
-                To = new TrainingOption { Name = $"{position}: {target.Label}" }
+                To = new TrainingOption { Name = $"{choice.Position}: {target.Label}" }
             };
-            change.TargetPosition = position;
-            change.TargetRole = edit.Role;
+            change.TargetPosition = choice.Position;
+            change.TargetRole = target.Key;
         }
     }
 

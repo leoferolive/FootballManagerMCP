@@ -444,6 +444,35 @@ public class TrainingServiceTests
         await _game.Received(1).GetPositionChoicesAsync(Keeper, Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task Position_and_match_are_read_without_regard_to_case_and_the_keys_sent_are_the_games()
+    {
+        _game.GetPositionChoicesAsync(Winger, Arg.Any<CancellationToken>()).Returns(PositionChoices());
+        var before = Training();
+        before.Players[1].FollowsMatchRole = true;
+        _game.GetTrainingAsync(Arg.Any<CancellationToken>()).Returns(before);
+
+        var changes = (await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, Position = " dr ", Role = "invertedfullback" }]), apply: true)).Value;
+        var match = await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, Position = "MATCH" }]), apply: false);
+
+        await _game.Received(1).SetPositionAsync(Winger, "DR", "InvertedFullBack", Arg.Any<CancellationToken>());
+        Assert.Equal("DR: Lateral Invertido", changes.Players.Single().PositionRole!.To!.Name);
+        Assert.False(match.IsFailed);
+    }
+
+    [Fact]
+    public async Task A_position_the_staff_set_is_refused()
+    {
+        _game.GetPositionChoicesAsync(Winger, Arg.Any<CancellationToken>()).Returns(PositionChoices());
+        var training = Training();
+        training.Players[1].CanEditPosition = false;
+        _game.GetTrainingAsync(Arg.Any<CancellationToken>()).Returns(training);
+
+        var result = await _training.SetTrainingAsync(Edits([new() { PlayerId = Winger, Position = "DR", Role = "InvertedFullBack" }]), apply: false);
+
+        Assert.Contains("set by the staff", Assert.IsType<ValidationError>(result.Errors.Single()).ErrorMessages.Single());
+    }
+
     private static List<PositionChoice> PositionChoices()
     {
         return
@@ -502,13 +531,13 @@ public class TrainingServiceTests
             [
                 new PlayerTraining
                 {
-                    PlayerId = Keeper, Name = "Joe Massaro", CanEditFocus = true, CanEditIntensity = true, Focus = Option(32, "Relances (GB)"),
+                    PlayerId = Keeper, Name = "Joe Massaro", CanEditPosition = true, CanEditFocus = true, CanEditIntensity = true, Focus = Option(32, "Relances (GB)"),
                     Intensity = Option(1, "Intensité normale"), FocusChoices = [-1, 9, 31, 32], IntensityChoices = [-1, 0, 1, 12],
                     CanEditOutOfPossessionRole = true, OutOfPossessionRoleChoices = [-31, 50]
                 },
                 new PlayerTraining
                 {
-                    PlayerId = Winger, Name = "Osian Dillon", CanEditFocus = true, CanEditIntensity = true, Intensity = Option(1, "Intensité normale"),
+                    PlayerId = Winger, Name = "Osian Dillon", CanEditPosition = true, CanEditFocus = true, CanEditIntensity = true, Intensity = Option(1, "Intensité normale"),
                     IntensityIsAutomatic = true, FocusChoices = [-1, 9, 23], IntensityChoices = [-1, 0, 1, 12],
                     CanEditOutOfPossessionRole = true, OutOfPossessionRoleId = -28, OutOfPossessionRole = "Defesa Central", OutOfPossessionRoleChoices = [-28, -27, 50]
                 },

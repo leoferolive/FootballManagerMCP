@@ -23,6 +23,9 @@ public class PlayerTraining
     /// <summary>The id of his out-of-possession role (TrainingOverview.OutOfPossessionRoleOptions); 50 when none is set.</summary>
     public long? OutOfPossessionRoleId { get; set; }
 
+    /// <summary>Whether the user sets his training position and in-possession role (false while the staff handle his training).</summary>
+    public bool CanEditPosition { get; set; }
+
     /// <summary>His additional focus, when he has one.</summary>
     public TrainingOption? Focus { get; set; }
 

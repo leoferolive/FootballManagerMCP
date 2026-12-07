@@ -29,6 +29,9 @@ public class PlayerTrainingResponse
     /// <summary>True when the medical staff set his intensity (he's injured); left out otherwise.</summary>
     public bool? IntensityLocked { get; set; }
 
+    /// <summary>True when the staff set his training position and role, so they can't be set here; left out otherwise.</summary>
+    public bool? PositionLocked { get; set; }
+
     /// <summary>True when the staff set his out-of-possession role, so it can't be set here; left out otherwise.</summary>
     public bool? OutOfPossessionRoleLocked { get; set; }
 }

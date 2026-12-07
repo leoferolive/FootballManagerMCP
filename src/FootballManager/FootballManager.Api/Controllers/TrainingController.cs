@@ -30,9 +30,9 @@ public class TrainingController(ITrainingService trainingService, PlanGuard plan
     }
 
     /// <summary>
-    /// Changes players' training position and role, additional focus, out-of-possession role and intensity, and sessions of this week's or next week's schedule, as the
-    /// game's training screens do; a dry run unless apply=true (then with the planToken the dry run returned), each
-    /// change read back once sent.
+    /// Changes players' training position and role, additional focus, out-of-possession role and intensity, and
+    /// sessions of this week's or next week's schedule, as the game's training screens do; a dry run unless
+    /// apply=true (then with the planToken the dry run returned), each change read back once sent.
     /// </summary>
     [HttpPost]
     public async Task<Results<Ok<TrainingChangesResponse>, ProblemHttpResult>> SetAsync(

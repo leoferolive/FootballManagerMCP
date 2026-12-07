@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
+using FootballManager.Application.Services;
 using FootballManager.Domain.Training;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos.Training;
@@ -110,7 +111,7 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
         var rows = await PositionRowsAsync(playerId, cancellationToken);
         string entry;
 
-        if (position == TrainingConstants.MatchKeyword)
+        if (position == TrainingService.Match)
         {
             entry = $"@{TrainingConstants.PositionRows}[{Selector}=0]";
         }
