@@ -497,15 +497,13 @@ public class LiveMatchTests
     [Fact]
     public async Task A_total_deadline_ends_the_reads_one_by_one_and_what_was_not_read_is_empty_not_waited_for()
     {
-        var game = new LiveGame("", listsAnswer: ListsAnswer.EmptyRows, data: Synthetic(20, 20), itemDelay: TimeSpan.FromMilliseconds(100));
-        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var game = new LiveGame("", listsAnswer: ListsAnswer.EmptyRows, data: Synthetic(20, 20), itemDelay: Timeout.InfiniteTimeSpan);
 
-        // Most rows are then empty: the answer can't be trusted, which is said, not hung on.
+        // Every item read blocks until cancelled, so only the deadline can end them (no real-time race). Most rows are then empty: the answer can't be trusted, which is said, not hung on.
         var exception = await Assert.ThrowsAsync<GameUnavailableException>(
-            () => Client(game, TimeSpan.FromMilliseconds(300)).GetLiveMatchAsync());
+            () => Client(game, TimeSpan.FromMilliseconds(300)).GetLiveMatchAsync().WaitAsync(TimeSpan.FromSeconds(30))); // a broken deadline fails (TimeoutException) instead of hanging
 
         Assert.Contains("can't be trusted", exception.Message);
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
         Assert.True(game.Paths.Count(path => path.Contains("base=Match")) < 60);
     }
 
