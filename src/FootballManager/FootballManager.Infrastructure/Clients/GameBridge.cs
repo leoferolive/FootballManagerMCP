@@ -200,8 +200,8 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
 
     /// <summary>
     /// A write that is one of many in a request on purpose, and moves the game's date itself (the Continue button): it
-    /// isn't stamped with the date the request began on, which the next click would find changed. The plugin's own
-    /// guard still checks the game before each one.
+    /// isn't stamped with the date the request began on, which the next click would find changed; the caller puts in
+    /// the path the date each click was decided on (expectDate). The plugin's own guard still checks the game before each one.
     /// </summary>
     public async Task<T> WriteMovingDateAsync<T>(string path, CancellationToken cancellationToken, string? notFoundMessage = null)
     {

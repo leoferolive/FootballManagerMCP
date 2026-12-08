@@ -31,11 +31,22 @@ public interface IContinueGameService
 }
 
 /// <summary>How long continue_game waits at each point; the defaults are for the game, tests give short ones.</summary>
-public sealed record ContinueTimings(TimeSpan Poll, TimeSpan NoEffectGrace, TimeSpan ProcessingTimeout, TimeSpan Budget)
+/// <param name="Poll">Between two reads while settling.</param>
+/// <param name="NoEffectGrace">How long a click may show nothing before the run stops (and doesn't press again).</param>
+/// <param name="ProcessingTimeout">How long the game may keep working after a click (also capped by what is left of the budget).</param>
+/// <param name="Budget">The whole run.</param>
+/// <param name="StableGap">Two equal idle reads at least this far apart make the game "settled" (one idle read may be a passing screen).</param>
+/// <param name="ReadTimeout">Each read of the game's flow gives up after this.</param>
+public sealed record ContinueTimings(
+    TimeSpan Poll, TimeSpan NoEffectGrace, TimeSpan ProcessingTimeout, TimeSpan Budget, TimeSpan? StableGap = null, TimeSpan? ReadTimeout = null)
 {
     // Seen live: Processing reads took up to 3.4 s each, a day's processing a few seconds, an autosave longer.
     public static readonly ContinueTimings Default = new(
-        TimeSpan.FromMilliseconds(400), TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(90), TimeSpan.FromMinutes(5));
+        TimeSpan.FromMilliseconds(400), TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(90), TimeSpan.FromMinutes(5),
+        TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10));
+
+    public TimeSpan Gap => StableGap ?? TimeSpan.FromSeconds(1);
+    public TimeSpan Read => ReadTimeout ?? TimeSpan.FromSeconds(10);
 }
 
 // The loop (press, wait for the game to settle, read, decide) lives here, away from the HTTP, so each stop condition
@@ -52,6 +63,7 @@ public class ContinueGameService(
     public const int MaxPressesLimit = 100;
     public const int MaxDays = 60;
     private const int NewMessagesRead = 20;
+    private const int NewestPage = 10;
 
     private readonly ContinueTimings _timings = timings ?? ContinueTimings.Default;
 
@@ -95,15 +107,11 @@ public class ContinueGameService(
             cap = 1;
         }
 
-        FlowSnapshot before;
+        var before = await TryReadAsync(cancellationToken);
 
-        try
+        if (before is null)
         {
-            before = await flow.ReadAsync(cancellationToken);
-        }
-        catch (GameUnavailableException exception)
-        {
-            return Result.Fail<ContinueRun>(new GameUnavailableError(exception.Message));
+            return Result.Fail<ContinueRun>(new GameUnavailableError("Football Manager didn't answer: is the game running with the MCPFM plugin, and not busy processing?"));
         }
 
         if (target is { } day && before.Date is { } today && day.DayNumber - today.DayNumber > MaxDays)
@@ -130,12 +138,38 @@ public class ContinueGameService(
             run.StoppedBecause = first.Action == ContinueAction.Press ? ContinueStop.None : first.Reason;
             run.StopDetail = first.Action == ContinueAction.Press ? WouldStopAt(mode, target, cap) : first.Detail;
 
+            if (first.Action == ContinueAction.Press && mode == ContinueUntil.NextStep
+                && before is { NoFixture: false, NextMatchDate: { } fixtureDay, Date: { } today2 } && fixtureDay.DayNumber - today2.DayNumber == 1)
+            {
+                run.Notes.Add($"The next match is tomorrow ({fixtureDay:yyyy-MM-dd}): this click leads to match day. The tool will stop there without pressing again; the match is played in the game.");
+            }
+
             if (first.Action == ContinueAction.Wait)
             {
                 run.Notes.Add("The game is busy now: ask again when it is idle (state CanContinue).");
             }
 
             return Result.Ok(run);
+        }
+
+        // The newest message first, then the game again: the first read is old by now (the plan check, the inbox read), and
+        // a click must be decided on what the game says right before it.
+        run.NewestMessageBefore = await NewestMessageIdAsync(run);
+        var fresh = await TryReadAsync(cancellationToken);
+
+        if (fresh is null)
+        {
+            return Result.Fail<ContinueRun>(new GameUnavailableError("The game didn't answer when about to press Continue. Nothing was pressed."));
+        }
+
+        run.Before = fresh;
+        run.After = fresh;
+        run.StepKey = ContinueRules.KeyOf(fresh, mode, target, cap);
+
+        if (ContinueRules.Decide(fresh, mode, target, cap, 0, fresh.Unread ?? 0).Action == ContinueAction.Wait)
+        {
+            return Result.Fail<ContinueRun>(new PlanChangedError(
+                $"The game is busy (state {fresh.State}). Nothing was pressed: ask again when it is idle, with a new dry run."));
         }
 
         if (planMatches is not null && !planMatches(run.StepKey))
@@ -161,8 +195,7 @@ public class ContinueGameService(
     {
         var clock = Stopwatch.StartNew();
         var baseline = run.Before.Unread ?? 0;
-        run.NewestMessageBefore = await NewestMessageIdAsync(run);
-
+        var newMessageSeen = false;
         var snapshot = run.Before;
 
         while (true)
@@ -173,7 +206,10 @@ public class ContinueGameService(
                 return;
             }
 
-            var verdict = ContinueRules.Decide(snapshot, mode, target, cap, run.Presses, baseline);
+            // Only fewer unread than before moves the base down (messages read in the game): news is what comes above the lowest.
+            baseline = Math.Min(baseline, snapshot.Unread ?? baseline);
+
+            var verdict = ContinueRules.Decide(snapshot, mode, target, cap, run.Presses, baseline, newMessageSeen);
 
             if (verdict.Action == ContinueAction.Stop)
             {
@@ -189,19 +225,9 @@ public class ContinueGameService(
 
             if (verdict.Action == ContinueAction.Wait)
             {
-                // Only reached before the first click (or after a settle that ended early): wait it out, never press.
-                var settled = await SettleAsync(snapshot, awaitChange: false, cancellationToken);
-
-                if (settled.Outcome != SettleOutcome.Settled)
-                {
-                    Stop(run, ContinueStop.ProcessingTimeout, $"The game kept working (state {settled.Snapshot.State}) past {_timings.ProcessingTimeout.TotalSeconds:0} s: nothing more was pressed.");
-                    run.After = settled.Snapshot;
-                    return;
-                }
-
-                snapshot = settled.Snapshot;
-                run.After = snapshot;
-                continue;
+                // A settled snapshot is never busy and the first one was refused when busy: defensive, never press.
+                Stop(run, ContinueStop.Busy, verdict.Detail);
+                return;
             }
 
             // The click. Not cancellable once decided: half a click doesn't exist, and the loop checks the token above.
@@ -209,7 +235,7 @@ public class ContinueGameService(
 
             try
             {
-                await flow.PressAsync(CancellationToken.None);
+                await flow.PressAsync(snapshot.RawDate ?? snapshot.Date?.ToString("yyyy-MM-dd"), CancellationToken.None);
             }
             catch (Exception exception) when (exception is GameRejectedException or GameIncompatibleException)
             {
@@ -226,7 +252,8 @@ public class ContinueGameService(
                 return;
             }
 
-            var after = await SettleAsync(snapshot, awaitChange: true, cancellationToken);
+            var left = _timings.Budget - clock.Elapsed;
+            var after = await SettleAsync(snapshot, left < _timings.ProcessingTimeout ? left : _timings.ProcessingTimeout);
             run.After = after.Snapshot;
 
             switch (after.Outcome)
@@ -236,15 +263,26 @@ public class ContinueGameService(
                     run.Notes.Add($"Click {run.Presses} showed no effect (state, date and messages unchanged) in {_timings.NoEffectGrace.TotalSeconds:0} s: it may take effect later. Check the game before pressing again.");
                     Stop(run, ContinueStop.NoEffect, "A click showed no effect: nothing more was pressed.");
                     return;
+                case SettleOutcome.Unanswered:
+                    run.NotConfirmed++;
+                    run.Notes.Add($"Click {run.Presses} was sent, but the game didn't answer a single read for {_timings.NoEffectGrace.TotalSeconds:0} s, so nothing shows whether it took effect. Check the game before pressing again.");
+                    Stop(run, ContinueStop.Unreadable, "The game didn't answer after a click: nothing more was pressed.");
+                    return;
                 case SettleOutcome.Timeout:
                     run.NotConfirmed++;
-                    run.Notes.Add($"Click {run.Presses} took effect, but the game was still working (state {after.Snapshot.State}) after {_timings.ProcessingTimeout.TotalSeconds:0} s.");
+                    run.Notes.Add($"Click {run.Presses} took effect, but the game was still working (state {after.Snapshot.State}) at the deadline.");
                     Stop(run, ContinueStop.ProcessingTimeout, "The game kept processing: nothing more was pressed. Ask again when it is idle.");
                     return;
                 default:
                     run.Settled++;
                     snapshot = after.Snapshot;
                     break;
+            }
+
+            // A message can arrive while the unread count stays (one read, one came): the newest id says.
+            if (run.NewestMessageBefore is { } newestBefore && await NewestMessageIdAsync(run, quiet: true) is { } newestNow && newestNow > newestBefore)
+            {
+                newMessageSeen = true;
             }
         }
     }
@@ -259,38 +297,50 @@ public class ContinueGameService(
     {
         Settled,
         NoEffect,
+        Unanswered,
         Timeout
     }
 
     private readonly record struct Settled(SettleOutcome Outcome, FlowSnapshot Snapshot);
 
-    // Waits for the game after a click: first for the click to show (a change in the state, the date or the messages),
-    // then for the game to stop working and answer everything. A game that doesn't answer is taken as working: that is
-    // what a processing game does. With awaitChange false (waiting out a game found busy) only the second part runs.
-    private async Task<Settled> SettleAsync(FlowSnapshot pre, bool awaitChange, CancellationToken cancellationToken)
+    // One read of the game's flow with its own short deadline; null when it didn't answer (failed or too slow).
+    private async Task<FlowSnapshot?> TryReadAsync(CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(_timings.Read);
+
+        try
+        {
+            return await flow.ReadAsync(timeout.Token);
+        }
+        catch (Exception exception) when (exception is GameUnavailableException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    // Waits for the game after a click, for at most <deadline>: first for the click to show (a difference between two
+    // values the game answered, or a busy read), then for the game to be idle and complete in two reads in a row, a gap
+    // apart (one idle read can be a screen the flow passes through, as CanContinue -> Processing -> Messages -> Processing).
+    // A read that fails is no evidence of anything: with only failures until the grace ends, the run stops as unanswered.
+    private async Task<Settled> SettleAsync(FlowSnapshot pre, TimeSpan deadline)
     {
         var clock = Stopwatch.StartNew();
-        var seenChange = !awaitChange;
+        var seenChange = false;
+        var answered = false;
         var last = pre;
+        FlowSnapshot? candidate = null;
+        var candidateAt = TimeSpan.Zero;
 
         while (true)
         {
             await Task.Delay(_timings.Poll, CancellationToken.None);
 
-            FlowSnapshot? now = null;
-
-            try
-            {
-                now = await flow.ReadAsync(CancellationToken.None);
-            }
-            catch (GameUnavailableException)
-            {
-                // A processing game answers late or not at all.
-                seenChange = true;
-            }
+            var now = await TryReadAsync(CancellationToken.None);
 
             if (now is not null)
             {
+                answered = true;
                 last = now;
 
                 if (ContinueRules.Changed(pre, now))
@@ -300,18 +350,37 @@ public class ContinueGameService(
 
                 if (seenChange && !ContinueRules.IsBusy(now) && (now.IsComplete || ContinueRules.StopsWithoutDetail(now)))
                 {
-                    return new Settled(SettleOutcome.Settled, now);
+                    if (candidate is not null && ContinueRules.Same(candidate, now))
+                    {
+                        if (clock.Elapsed - candidateAt >= _timings.Gap)
+                        {
+                            return new Settled(SettleOutcome.Settled, now);
+                        }
+                    }
+                    else
+                    {
+                        candidate = now;
+                        candidateAt = clock.Elapsed;
+                    }
                 }
+                else
+                {
+                    candidate = null;
+                }
+            }
+            else
+            {
+                candidate = null;
             }
 
             if (!seenChange && clock.Elapsed >= _timings.NoEffectGrace)
             {
-                return new Settled(SettleOutcome.NoEffect, last);
+                return new Settled(answered ? SettleOutcome.NoEffect : SettleOutcome.Unanswered, last);
             }
 
-            if (clock.Elapsed >= _timings.ProcessingTimeout)
+            if (clock.Elapsed >= deadline)
             {
-                return new Settled(SettleOutcome.Timeout, last);
+                return new Settled(seenChange ? SettleOutcome.Timeout : answered ? SettleOutcome.NoEffect : SettleOutcome.Unanswered, last);
             }
         }
     }
@@ -321,9 +390,9 @@ public class ContinueGameService(
         return mode switch
         {
             ContinueUntil.NextStep => "It would press once and report.",
-            ContinueUntil.Date => $"It would press up to {cap} time(s) until {target:yyyy-MM-dd}, stopping earlier at a new message, a message needing an answer, an unknown state or the user's match day.",
-            ContinueUntil.NextMatch => $"It would press up to {cap} time(s) until the eve of the user's next match, stopping earlier at a new message, a message needing an answer or an unknown state.",
-            _ => $"It would press up to {cap} time(s), stopping at the first new message, message needing an answer, unknown state, or the eve or day of the user's next match."
+            ContinueUntil.Date => $"It would press up to {cap} time(s) until {target:yyyy-MM-dd}, stopping earlier at a new message, a message needing an answer, an unknown state or the user's match day (it never presses on it).",
+            ContinueUntil.NextMatch => $"It would press up to {cap} time(s) until the user's match day, stopping earlier only at a message needing an answer or an unknown state (new messages don't stop it); on match day it stops without pressing.",
+            _ => $"It would press up to {cap} time(s), stopping at the first new message, message needing an answer or unknown state, or on the user's match day (it never presses on it)."
         };
     }
 
@@ -347,16 +416,38 @@ public class ContinueGameService(
 
     // ---- what happened: messages and results of the days gone by (best effort: the game may still be busy)
 
-    private async Task<int?> NewestMessageIdAsync(ContinueRun run)
+    // The newest message id, from a page of the newest few (not only the first row: the order is the game's). Null when the
+    // inbox says it has messages but listed none, or couldn't be read.
+    private async Task<int?> NewestMessageIdAsync(ContinueRun run, bool quiet = false)
     {
         try
         {
-            var newest = await inbox.GetInboxAsync(false, 0, 1, false, CancellationToken.None);
-            return newest.Messages.Count > 0 ? newest.Messages[0].Id : 0;
+            var page = await inbox.GetInboxAsync(false, 0, NewestPage, false, CancellationToken.None);
+
+            if (page.Messages.Count > 0)
+            {
+                return page.Messages.Max(message => message.Id);
+            }
+
+            if (page.Total > 0)
+            {
+                if (!quiet)
+                {
+                    run.Notes.Add("The inbox has messages but listed none (the game may be busy), so new messages can't be listed; compare unread counts.");
+                }
+
+                return null;
+            }
+
+            return 0;
         }
         catch (Exception exception) when (exception is GameUnavailableException or GameIncompatibleException)
         {
-            run.Notes.Add($"The newest message before the run couldn't be read ({exception.Message}), so new messages can't be listed; compare unread counts.");
+            if (!quiet)
+            {
+                run.Notes.Add($"The newest message before the run couldn't be read ({exception.Message}), so new messages can't be listed; compare unread counts.");
+            }
+
             return null;
         }
     }

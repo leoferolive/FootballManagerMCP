@@ -26,12 +26,13 @@ public class ContinueGameEndpointTests
     private const string Idle =
         """{"allowed":true,"saveLoaded":true,"continueState":"CanContinue","liveMatch":false,"duringMatchAnswered":true,"date":"2028-07-11"}""";
 
-    private static (GameFlowBridgeClient Client, RouteHandler Handler) Plugin(Func<string, string> answer, Func<string, HttpStatusCode>? status = null)
+    private static (GameFlowBridgeClient Client, RouteHandler Handler) Plugin(
+        Func<string, string> answer, Func<string, HttpStatusCode>? status = null, OwnTeamState? ownTeam = null)
     {
         var handler = new RouteHandler(answer, status);
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5121") });
-        var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
+        var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, ownTeam ?? new OwnTeamState());
 
         return (new GameFlowBridgeClient(bridge), handler);
     }
@@ -63,6 +64,7 @@ public class ContinueGameEndpointTests
         Assert.Equal(new DateOnly(2028, 7, 14), snapshot.NextMatchDate);
         Assert.False(snapshot.NoFixture);
         Assert.False(snapshot.LiveMatch);
+        Assert.Equal("2028-07-11", snapshot.RawDate);
         Assert.True(snapshot.IsComplete);
         Assert.Contains(handler.Paths, path => path.Contains("ManagerResponseRequiredCount") && path.Contains("NumberUnreadMessages"));
         Assert.DoesNotContain(handler.Paths, path => path.StartsWith("/continue"));
@@ -114,23 +116,38 @@ public class ContinueGameEndpointTests
     }
 
     [Fact]
-    public async Task A_click_is_a_guarded_write_with_no_expected_date_so_the_next_click_is_not_refused_for_the_date_it_moved()
+    public async Task Each_click_is_a_guarded_write_carrying_the_date_it_was_decided_on()
     {
         var (client, handler) = Plugin(_ => """{"pressed":true}""");
 
-        await client.PressAsync();
-        await client.PressAsync();
+        await client.PressAsync("2028-07-11");
+        await client.PressAsync("2028-07-12");
 
         var presses = handler.Paths.Where(path => path.StartsWith("/continue")).ToList();
         Assert.Equal(2, presses.Count);
+        Assert.Contains("expectDate=2028-07-11", presses[0]);
+        Assert.Contains("expectDate=2028-07-12", presses[1]);
         Assert.All(presses, path =>
         {
             Assert.Contains("confirm=true", path);
-            Assert.DoesNotContain("expectDate", path);
             Assert.DoesNotContain("dryRun", path);
         });
         Assert.Equal(2, handler.Requests.Count(r => r.Method == HttpMethod.Post && r.Headers.ContainsKey("X-MCPFM-Write")));
+        // The date is each click's own: the request's first date is never stamped on the next click.
         Assert.DoesNotContain(handler.Paths, path => path.StartsWith("/write-check"));
+    }
+
+    [Fact]
+    public async Task A_click_not_sent_because_the_users_team_could_not_be_put_back_says_so()
+    {
+        var lost = new OwnTeamState { IsLost = true };
+        var (client, handler) = Plugin(_ => "boom", _ => HttpStatusCode.InternalServerError, lost);
+
+        var failure = await Assert.ThrowsAsync<GameRejectedException>(() => client.PressAsync("2028-07-11"));
+
+        Assert.Contains("Nothing was pressed", failure.Message);
+        Assert.DoesNotContain("may have been sent", failure.Message);
+        Assert.DoesNotContain(handler.Paths, path => path.StartsWith("/continue"));
     }
 
     [Fact]
@@ -138,7 +155,7 @@ public class ContinueGameEndpointTests
     {
         var (client, _) = Plugin(_ => "A match is being played; writes are refused until it's over.", _ => HttpStatusCode.BadRequest);
 
-        var failure = await Assert.ThrowsAsync<GameRejectedException>(() => client.PressAsync());
+        var failure = await Assert.ThrowsAsync<GameRejectedException>(() => client.PressAsync("2028-07-11"));
         Assert.Contains("A match is being played", failure.Message);
     }
 
@@ -147,7 +164,7 @@ public class ContinueGameEndpointTests
     {
         var (client, _) = Plugin(_ => "Unknown endpoint.", _ => HttpStatusCode.NotFound);
 
-        await Assert.ThrowsAsync<GameIncompatibleException>(() => client.PressAsync());
+        await Assert.ThrowsAsync<GameIncompatibleException>(() => client.PressAsync("2028-07-11"));
     }
 
     // ---- the endpoint
@@ -156,7 +173,7 @@ public class ContinueGameEndpointTests
     {
         private readonly WebApplicationFactory<Program> _factory;
 
-        public Rig()
+        public Rig(bool required = true)
         {
             var status = Substitute.For<IStatusGameClient>();
             status.ReadAsync(default).ReturnsForAnyArgs(Task.FromResult(new GameReadings
@@ -195,7 +212,7 @@ public class ContinueGameEndpointTests
 
             _factory = new ApiFactory().WithWebHostBuilder(builder =>
             {
-                builder.UseSetting("PlanTokens:Required", "true");
+                builder.UseSetting("PlanTokens:Required", required ? "true" : "false");
                 builder.ConfigureTestServices(services =>
                 {
                     services.AddScoped(_ => status);
@@ -298,5 +315,17 @@ public class ContinueGameEndpointTests
         var (status, _) = await rig.PostAsync($"/api/v1/game/continue?apply=true&planToken={Uri.EscapeDataString(token)}", body);
 
         Assert.Equal(HttpStatusCode.Conflict, status);
+    }
+
+    [Fact]
+    public async Task Applying_needs_the_token_even_when_the_fork_does_not_require_tokens()
+    {
+        await using var rig = new Rig(required: false);
+
+        var (status, problem) = await rig.PostAsync("/api/v1/game/continue?apply=true", new { until = "next_event" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Contains("planToken", problem.GetRawText());
+        await rig.Service.DidNotReceive().ContinueAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<int?>(), true, Arg.Any<CancellationToken>(), Arg.Any<Func<string, bool>?>());
     }
 }

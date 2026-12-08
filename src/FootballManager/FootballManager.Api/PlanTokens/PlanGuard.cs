@@ -71,8 +71,9 @@ public sealed class PlanGuard(
         var request = PlanRequest.Hash(body, route);
         var hasToken = !string.IsNullOrWhiteSpace(planToken);
 
-        // Without a token, an apply is the old way (the tools' own checks) when the fork allows it.
-        if (apply && !hasToken && !options.Value.Required)
+        // Without a token, an apply is the old way (the tools' own checks) when the fork allows it. continue_game is never
+        // allowed: advancing the game can't be undone, so it is always applied from a dry run's plan.
+        if (apply && !hasToken && !options.Value.Required && tool != PlanTools.ContinueGame)
         {
             return new PlanOpening(tokens, tool, request, null, null);
         }

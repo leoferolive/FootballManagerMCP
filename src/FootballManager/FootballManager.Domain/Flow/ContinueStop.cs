@@ -15,10 +15,7 @@ public enum ContinueStop
     /// <summary>until=date: the game reached the date.</summary>
     TargetDate,
 
-    /// <summary>The user's next match is tomorrow (until=next_event or next_match).</summary>
-    MatchEve,
-
-    /// <summary>It is the user's match day (or a pre-match screen of it is open): the tool never enters a match.</summary>
+    /// <summary>It is the user's match day (the date of the next fixture) or a pre-match screen is open: the tool never enters a match.</summary>
     MatchDay,
 
     /// <summary>A message the user hasn't read arrived.</summary>

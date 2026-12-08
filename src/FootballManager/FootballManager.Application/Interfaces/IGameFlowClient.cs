@@ -12,8 +12,9 @@ public interface IGameFlowClient
     Task<FlowSnapshot> ReadAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Presses Continue once, as the user's click would. Throws <see cref="Exceptions.GameRejectedException"/> when the
+    /// Presses Continue once, as the user's click would, telling the plugin the date the click was decided on
+    /// (<paramref name="expectDate"/>: the plugin refuses the click if the game's date is another by then). Throws <see cref="Exceptions.GameRejectedException"/> when the
     /// plugin's own write guard or the game refuses (a match, a state off its allow-list, no save).
     /// </summary>
-    Task PressAsync(CancellationToken cancellationToken = default);
+    Task PressAsync(string? expectDate, CancellationToken cancellationToken = default);
 }

@@ -25,7 +25,8 @@ public enum ContinueAction
 /// ASSUMED (from the Continue states seen live in the 2026-12-07 captures, to be confirmed with a click): a click in
 /// <see cref="PressStates"/> moves the game's flow on (the next message, the next screen of the continue flow, or the
 /// next days) and never enters a match by itself; a match is entered only from the pre-match screens
-/// (<see cref="PreMatchStates"/>), which this tool never presses in. Anything not named here is not pressed in.
+/// (<see cref="PreMatchStates"/>), which this tool never presses in, and the tool stops on match day (the date of the
+/// next fixture) without pressing. Anything not named here is not pressed in.
 /// </summary>
 public static class ContinueRules
 {
@@ -65,9 +66,10 @@ public static class ContinueRules
     /// <param name="target">The date for <see cref="ContinueUntil.Date"/>.</param>
     /// <param name="maxPresses">The cap on clicks.</param>
     /// <param name="presses">Clicks already made in this run.</param>
-    /// <param name="baselineUnread">The unread count when the run began: only more than that is a new message.</param>
+    /// <param name="baselineUnread">The lowest unread count seen since the run began: only more than that is a new message.</param>
+    /// <param name="newMessageSeen">The inbox's newest message id is above the newest one when the run began.</param>
     public static ContinueVerdict Decide(
-        FlowSnapshot snapshot, ContinueUntil until, DateOnly? target, int maxPresses, int presses, int baselineUnread)
+        FlowSnapshot snapshot, ContinueUntil until, DateOnly? target, int maxPresses, int presses, int baselineUnread, bool newMessageSeen = false)
     {
         if (!snapshot.SaveLoaded)
         {
@@ -126,10 +128,13 @@ public static class ContinueRules
                 $"{snapshot.MustRespond} message(s) need an answer (ManagerResponseRequiredCount): the game blocks Continue on them. Answer them in the game or with reply_to_message.");
         }
 
-        if (snapshot.Unread > baselineUnread)
+        // until=next_match only stops for what blocks the way (an answer needed, a match, an unknown state), not for news.
+        if (until != ContinueUntil.NextMatch && (snapshot.Unread > baselineUnread || newMessageSeen))
         {
             return ContinueVerdict.Stop(ContinueStop.NewMessage,
-                $"{snapshot.Unread - baselineUnread} new unread message(s) arrived (unread {snapshot.Unread}, was {baselineUnread}).");
+                snapshot.Unread > baselineUnread
+                    ? $"{snapshot.Unread - baselineUnread} new unread message(s) arrived (unread {snapshot.Unread}, lowest seen {baselineUnread})."
+                    : "A message newer than the newest one when the run began arrived.");
         }
 
         if (!snapshot.NoFixture)
@@ -140,12 +145,6 @@ public static class ContinueRules
             {
                 return ContinueVerdict.Stop(ContinueStop.MatchDay,
                     $"It is match day (the next fixture is {snapshot.NextMatchDate:yyyy-MM-dd}): continue_game never enters a match.");
-            }
-
-            if (days == 1 && until is ContinueUntil.NextEvent or ContinueUntil.NextMatch)
-            {
-                return ContinueVerdict.Stop(ContinueStop.MatchEve,
-                    $"The next match is tomorrow ({snapshot.NextMatchDate:yyyy-MM-dd}): time to prepare. Use until=next_step to go on to match day.");
             }
         }
 
@@ -173,14 +172,24 @@ public static class ContinueRules
         return snapshot.LiveMatch is true || snapshot.State is { } state && (MatchFlowStates.Contains(state) || PreMatchStates.Contains(state));
     }
 
-    /// <summary>Whether the click changed what the tool can see of the game (state, date, messages): proof it took effect.</summary>
+    /// <summary>
+    /// Whether the click changed what the tool can see of the game: a busy read, or a difference between two values the game
+    /// answered (a value it didn't answer is not a change: a stuck or silent game must not pass for a click that worked).
+    /// </summary>
     public static bool Changed(FlowSnapshot before, FlowSnapshot now)
     {
         return IsBusy(now)
-               || now.State != before.State
-               || now.Date != before.Date
-               || now.Unread != before.Unread
-               || now.MustRespond != before.MustRespond;
+               || now.State is not null && before.State is not null && now.State != before.State
+               || now.Date is not null && before.Date is not null && now.Date != before.Date
+               || now.Unread is not null && before.Unread is not null && now.Unread != before.Unread
+               || now.MustRespond is not null && before.MustRespond is not null && now.MustRespond != before.MustRespond;
+    }
+
+    /// <summary>Two reads that say the same of everything the rules look at.</summary>
+    public static bool Same(FlowSnapshot a, FlowSnapshot b)
+    {
+        return a.State == b.State && a.Date == b.Date && a.Unread == b.Unread && a.MustRespond == b.MustRespond
+               && a.NextMatchDate == b.NextMatchDate && a.NoFixture == b.NoFixture && a.LiveMatch == b.LiveMatch && a.Processing == b.Processing;
     }
 
     /// <summary>The key a plan token binds to: the request and what the dry run saw of the game.</summary>

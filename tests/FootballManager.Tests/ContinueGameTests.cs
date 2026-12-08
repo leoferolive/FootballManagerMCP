@@ -15,13 +15,15 @@ namespace FootballManager.Tests;
 public class ContinueGameTests
 {
     private static readonly ContinueTimings Fast = new(
-        TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(60), TimeSpan.FromMilliseconds(250), TimeSpan.FromSeconds(10));
+        TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(1200), TimeSpan.FromSeconds(10),
+        TimeSpan.FromMilliseconds(15), TimeSpan.FromSeconds(2));
 
     private static FlowSnapshot S(string date, string state = "CanContinue", int unread = 0, int must = 0, string? next = "2028-07-20", bool live = false)
     {
         return new FlowSnapshot
         {
             Date = DateOnly.Parse(date),
+            RawDate = date,
             State = state,
             Processing = false,
             Unread = unread,
@@ -45,12 +47,30 @@ public class ContinueGameTests
         public Exception? PressThrows { get; set; }
         public Action? OnPress { get; set; }
         public Exception? ReadThrows { get; set; }
+        public List<string?> ExpectDates { get; } = [];
+
+        // Reads answered before the timeline's own: a snapshot, or an exception thrown. Press N queues what ReadsAfterPress says.
+        private readonly Queue<object> _queue = new();
+        public Dictionary<int, object[]> ReadsAfterPress { get; } = [];
+
+        public void Enqueue(params object[] reads)
+        {
+            foreach (var read in reads)
+            {
+                _queue.Enqueue(read);
+            }
+        }
 
         public Task<FlowSnapshot> ReadAsync(CancellationToken cancellationToken = default)
         {
             if (ReadThrows is { } failure)
             {
                 throw failure;
+            }
+
+            if (_queue.Count > 0)
+            {
+                return _queue.Dequeue() is FlowSnapshot scripted ? Task.FromResult(Copy(scripted)) : throw new GameUnavailableException("scripted failure");
             }
 
             if (ProcessesForever && Presses > 0 || _processing > 0)
@@ -64,9 +84,10 @@ public class ContinueGameTests
             return Task.FromResult(Copy(timeline[_index]));
         }
 
-        public Task PressAsync(CancellationToken cancellationToken = default)
+        public Task PressAsync(string? expectDate, CancellationToken cancellationToken = default)
         {
             Presses++;
+            ExpectDates.Add(expectDate);
             OnPress?.Invoke();
 
             if (PressThrows is { } failure)
@@ -80,6 +101,12 @@ public class ContinueGameTests
             }
 
             _processing = ProcessingReads;
+
+            if (ReadsAfterPress.TryGetValue(Presses, out var reads))
+            {
+                Enqueue(reads);
+            }
+
             return Task.CompletedTask;
         }
 
@@ -234,6 +261,7 @@ public class ContinueGameTests
         var inbox = Substitute.For<IInboxGameClient>();
         inbox.GetInboxAsync(default, default, default, default, default).ReturnsForAnyArgs(
             Task.FromResult(new Inbox { Messages = [Message(100, "Antiga")], Total = 1 }),
+            Task.FromResult(new Inbox { Messages = [Message(100, "Antiga")], Total = 1 }),
             Task.FromResult(new Inbox { Messages = [Message(103, "Nova"), Message(102, "Nova 2"), Message(100, "Antiga")], Total = 3 }));
 
         var run = await RunAsync(Service(flow, inbox));
@@ -280,26 +308,37 @@ public class ContinueGameTests
     }
 
     [Fact]
-    public async Task Until_next_event_stops_on_the_eve_of_a_match_and_never_presses_into_match_day()
+    public async Task Until_next_event_presses_from_the_eve_and_stops_on_match_day_without_pressing_there()
     {
-        var flow = new FakeFlow(S("2028-07-17", next: "2028-07-20"), S("2028-07-18", next: "2028-07-20"), S("2028-07-19", next: "2028-07-20"), S("2028-07-20", next: "2028-07-20"));
+        var flow = new FakeFlow(S("2028-07-17", next: "2028-07-20"), S("2028-07-18", next: "2028-07-20"), S("2028-07-19", next: "2028-07-20"), S("2028-07-20", next: "2028-07-20"), S("2028-07-21", next: "2028-07-27"));
 
         var run = await RunAsync(Service(flow));
 
-        Assert.Equal(ContinueStop.MatchEve, run.StoppedBecause);
-        Assert.Equal(2, flow.Presses);
-        Assert.Equal(new DateOnly(2028, 7, 19), run.After.Date);
+        Assert.Equal(ContinueStop.MatchDay, run.StoppedBecause);
+        Assert.Equal(3, flow.Presses);
+        Assert.Equal(new DateOnly(2028, 7, 20), run.After.Date);
     }
 
     [Fact]
-    public async Task Until_next_match_also_stops_on_the_eve()
+    public async Task Until_next_match_stops_on_match_day_too()
     {
-        var flow = new FakeFlow(S("2028-07-18"), S("2028-07-19"), S("2028-07-20"));
+        var flow = new FakeFlow(S("2028-07-18"), S("2028-07-19"), S("2028-07-20"), S("2028-07-21"));
 
         var run = await RunAsync(Service(flow), "next_match");
 
-        Assert.Equal(ContinueStop.MatchEve, run.StoppedBecause);
-        Assert.Equal(1, flow.Presses);
+        Assert.Equal(ContinueStop.MatchDay, run.StoppedBecause);
+        Assert.Equal(2, flow.Presses);
+    }
+
+    [Fact]
+    public async Task Until_next_match_goes_past_new_messages_but_not_past_one_that_needs_an_answer()
+    {
+        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12", unread: 2), S("2028-07-13", unread: 3), S("2028-07-14", unread: 3, must: 1), S("2028-07-15"));
+
+        var run = await RunAsync(Service(flow), "next_match");
+
+        Assert.Equal(ContinueStop.MustRespond, run.StoppedBecause);
+        Assert.Equal(3, flow.Presses);
     }
 
     [Fact]
@@ -307,6 +346,9 @@ public class ContinueGameTests
     {
         var flow = new FakeFlow(S("2028-07-19"), S("2028-07-20"), S("2028-07-21"));
         var service = Service(flow);
+
+        var dry = await RunAsync(service, "next_step", apply: false);
+        Assert.Contains(dry.Notes, note => note.Contains("leads to match day"));
 
         var first = await RunAsync(service, "next_step");
         Assert.Equal(ContinueStop.MatchDay, first.StoppedBecause);
@@ -431,15 +473,176 @@ public class ContinueGameTests
     }
 
     [Fact]
-    public async Task A_game_that_stops_answering_after_a_click_counts_as_processing()
+    public async Task A_game_that_only_fails_to_answer_after_a_click_is_not_proof_the_click_worked()
     {
         var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12"));
         flow.OnPress = () => flow.ReadThrows = new GameUnavailableException("busy");
 
         var run = await RunAsync(Service(flow));
 
-        Assert.Equal(ContinueStop.ProcessingTimeout, run.StoppedBecause);
+        Assert.Equal(ContinueStop.Unreadable, run.StoppedBecause);
         Assert.Equal(1, flow.Presses);
+        Assert.Equal("1 Unknown", run.Summary);
+    }
+
+    [Fact]
+    public void A_read_with_missing_values_is_not_a_change()
+    {
+        var blank = new FlowSnapshot { State = null, Date = null, Unread = null, MustRespond = null };
+
+        Assert.False(ContinueRules.Changed(S("2028-07-11"), blank));
+        Assert.True(ContinueRules.Changed(S("2028-07-11"), S("2028-07-11", "Messages")));
+        Assert.True(ContinueRules.Changed(S("2028-07-11"), S("2028-07-11", "Processing")));
+    }
+
+    [Fact]
+    public async Task Failures_before_the_game_answers_are_waited_through()
+    {
+        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12"));
+        flow.ReadsAfterPress[1] = [new GameUnavailableException("x"), new GameUnavailableException("x"), S("2028-07-12")];
+
+        var run = await RunAsync(Service(flow), max: 1);
+
+        Assert.Equal(1, flow.Presses);
+        Assert.Equal("1 Done", run.Summary);
+        Assert.Equal(new DateOnly(2028, 7, 12), run.After.Date);
+    }
+
+    // ---- settling: two equal idle reads, never one passing screen
+
+    [Fact]
+    public async Task A_screen_the_flow_passes_through_is_not_taken_as_settled()
+    {
+        // CanContinue -> Processing -> Messages -> Processing -> the day done: one idle read in the middle must not settle it.
+        var processing = S("2028-07-11", "Processing");
+        processing.Processing = true;
+        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12", next: null));
+        flow.ReadsAfterPress[1] = [processing, S("2028-07-11", "Messages"), processing, processing];
+
+        var run = await RunAsync(Service(flow), max: 1);
+
+        Assert.Equal("CanContinue", run.After.State);
+        Assert.Equal(new DateOnly(2028, 7, 12), run.After.Date);
+        Assert.Equal("1 Done", run.Summary);
+    }
+
+    [Fact]
+    public async Task A_late_read_equal_to_the_one_before_the_click_is_not_no_effect_while_the_grace_lasts()
+    {
+        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12"));
+        flow.ReadsAfterPress[1] = [S("2028-07-11"), S("2028-07-11"), S("2028-07-11"), S("2028-07-12")];
+
+        var run = await RunAsync(Service(flow), max: 1);
+
+        Assert.Equal(new DateOnly(2028, 7, 12), run.After.Date);
+        Assert.Equal("1 Done", run.Summary);
+        Assert.Equal(1, flow.Presses);
+    }
+
+    [Fact]
+    public async Task Processing_with_an_unknown_live_match_for_seconds_is_waited_through_not_settled()
+    {
+        var processing = S("2028-07-11", "Processing");
+        processing.Processing = true;
+        processing.LiveMatch = null;
+        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12"));
+        flow.ReadsAfterPress[1] = Enumerable.Repeat<object>(processing, 6).ToArray();
+
+        var run = await RunAsync(Service(flow), max: 1);
+
+        Assert.Equal(new DateOnly(2028, 7, 12), run.After.Date);
+        Assert.Equal(ContinueStop.MaxPresses, run.StoppedBecause);
+    }
+
+    [Fact]
+    public async Task The_click_carries_the_date_of_the_snapshot_it_was_decided_on()
+    {
+        var flow = new FakeFlow(S("2028-07-11", next: null), S("2028-07-12", next: null), S("2028-07-13", next: null));
+
+        await RunAsync(Service(flow), max: 2);
+
+        Assert.Equal(["2028-07-11", "2028-07-12"], flow.ExpectDates);
+    }
+
+    [Fact]
+    public async Task The_game_is_read_again_right_before_the_first_click()
+    {
+        // Idle when the plan was made, on a pre-match screen by the time of the click: nothing is pressed.
+        var flow = new FakeFlow(S("2028-07-14", "Tactics", next: "2028-07-14"));
+        flow.Enqueue(S("2028-07-13", "CanContinue", next: "2028-07-20"));
+
+        var result = await Service(flow).ContinueAsync(null, null, null, true);
+
+        Assert.Equal(ContinueStop.MatchDay, result.Value.StoppedBecause);
+        Assert.Equal(0, flow.Presses);
+        Assert.Equal("Tactics", result.Value.Before.State);
+    }
+
+    [Fact]
+    public async Task An_apply_refuses_a_game_that_is_busy_when_it_begins()
+    {
+        var flow = new FakeFlow(S("2028-07-11", "Processing"));
+
+        var result = await Service(flow).ContinueAsync(null, null, null, true);
+
+        Assert.True(result.HasError<PlanChangedError>());
+        Assert.Equal(0, flow.Presses);
+    }
+
+    // ---- unread messages: the base follows the lowest seen
+
+    [Fact]
+    public async Task Unread_that_falls_and_then_rises_is_news()
+    {
+        var flow = new FakeFlow(S("2028-07-11", unread: 5), S("2028-07-12", unread: 0), S("2028-07-13", unread: 3), S("2028-07-14", unread: 3));
+
+        var run = await RunAsync(Service(flow));
+
+        Assert.Equal(ContinueStop.NewMessage, run.StoppedBecause);
+        Assert.Equal(2, flow.Presses);
+    }
+
+    [Fact]
+    public async Task A_message_with_a_newer_id_is_news_even_when_the_unread_count_did_not_move()
+    {
+        var flow = new FakeFlow(S("2028-07-11", unread: 1), S("2028-07-12", unread: 1), S("2028-07-13", unread: 1));
+        var inbox = Substitute.For<IInboxGameClient>();
+        inbox.GetInboxAsync(default, default, default, default, default).ReturnsForAnyArgs(
+            Task.FromResult(new Inbox { Messages = [Message(100)], Total = 1 }),
+            Task.FromResult(new Inbox { Messages = [Message(105), Message(100)], Total = 2 }));
+
+        var run = await RunAsync(Service(flow, inbox));
+
+        Assert.Equal(ContinueStop.NewMessage, run.StoppedBecause);
+        Assert.Equal(1, flow.Presses);
+        Assert.Equal([105], run.NewMessages.Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task The_newest_message_is_the_highest_id_of_a_page_not_the_first_row()
+    {
+        var flow = new FakeFlow(S("2028-07-11", next: null), S("2028-07-12", next: null));
+        var inbox = Substitute.For<IInboxGameClient>();
+        inbox.GetInboxAsync(default, default, default, default, default).ReturnsForAnyArgs(
+            Task.FromResult(new Inbox { Messages = [Message(100), Message(105), Message(103)], Total = 3 }));
+
+        var run = await RunAsync(Service(flow, inbox), max: 1);
+
+        Assert.Equal(105, run.NewestMessageBefore);
+        Assert.Empty(run.NewMessages);
+    }
+
+    [Fact]
+    public async Task An_inbox_with_messages_but_no_rows_leaves_the_newest_unknown()
+    {
+        var flow = new FakeFlow(S("2028-07-11", next: null), S("2028-07-12", next: null));
+        var inbox = Substitute.For<IInboxGameClient>();
+        inbox.GetInboxAsync(default, default, default, default, default).ReturnsForAnyArgs(Task.FromResult(new Inbox { Messages = [], Total = 7 }));
+
+        var run = await RunAsync(Service(flow, inbox), max: 1);
+
+        Assert.Null(run.NewestMessageBefore);
+        Assert.Contains(run.Notes, note => note.Contains("listed none"));
     }
 
     [Fact]
@@ -484,7 +687,7 @@ public class ContinueGameTests
 
         var accepted = await service.ContinueAsync(null, null, null, true, planMatches: key => key == dry.StepKey);
         Assert.True(accepted.IsSuccess);
-        Assert.Equal(1, flow.Presses > 0 ? 1 : 0);
+        Assert.True(flow.Presses > 0);
     }
 
     [Fact]

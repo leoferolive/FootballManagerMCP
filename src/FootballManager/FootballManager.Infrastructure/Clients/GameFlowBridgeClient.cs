@@ -36,6 +36,7 @@ internal sealed class GameFlowBridgeClient(GameBridge bridge) : IGameFlowClient
         {
             SaveLoaded = true,
             State = check.ContinueState,
+            RawDate = check.Date,
             // The plugin's combined signal; one that never answered IsDuringMatch can't call it "no match".
             LiveMatch = check.LiveMatch is true ? true : check.LiveMatch is false && check.DuringMatchAnswered is not false ? false : null
         };
@@ -67,12 +68,26 @@ internal sealed class GameFlowBridgeClient(GameBridge bridge) : IGameFlowClient
         return snapshot;
     }
 
-    public async Task PressAsync(CancellationToken cancellationToken = default)
+    public async Task PressAsync(string? expectDate, CancellationToken cancellationToken = default)
     {
+        // Putting the user's team back comes first and can fail: then nothing was sent, which is said as a refusal (a
+        // failure after the click was sent is another thing: it may have gone through).
+        try
+        {
+            await OwnTeam.EnsureAsync(bridge, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new GameRejectedException($"The game wasn't ready to be pressed ({exception.Message}). Nothing was pressed.", exception);
+        }
+
+        // The date the click was decided on goes with it: the plugin refuses it when the game's date is another by then.
+        List<(string Name, string Value)> parameters = string.IsNullOrEmpty(expectDate) ? [] : [("expectDate", expectDate)];
+
         try
         {
             await bridge.WriteMovingDateAsync<System.Text.Json.JsonElement>(
-                BridgeQuery.Write(FlowConstants.ContinueEndpoint, []), cancellationToken, FlowConstants.PluginPredatesContinue);
+                BridgeQuery.Write(FlowConstants.ContinueEndpoint, parameters), cancellationToken, FlowConstants.PluginPredatesContinue);
         }
         catch (GameRejectedException exception) when (exception.Message == FlowConstants.PluginPredatesContinue)
         {

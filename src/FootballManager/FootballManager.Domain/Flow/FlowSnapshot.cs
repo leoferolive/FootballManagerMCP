@@ -10,6 +10,9 @@ public class FlowSnapshot
 
     public DateOnly? Date { get; set; }
 
+    /// <summary>The date as the plugin wrote it (its /write-check), sent back as expectDate with a click so the plugin refuses it if the date moved.</summary>
+    public string? RawDate { get; set; }
+
     /// <summary>The Continue button's State in the game's own words ("CanContinue", "Processing"...).</summary>
     public string? State { get; set; }
 
