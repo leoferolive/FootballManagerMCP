@@ -501,7 +501,7 @@ public class LiveMatchTests
 
         // Every item read blocks until cancelled, so only the deadline can end them (no real-time race). Most rows are then empty: the answer can't be trusted, which is said, not hung on.
         var exception = await Assert.ThrowsAsync<GameUnavailableException>(
-            () => Client(game, TimeSpan.FromMilliseconds(300)).GetLiveMatchAsync());
+            () => Client(game, TimeSpan.FromMilliseconds(300)).GetLiveMatchAsync().WaitAsync(TimeSpan.FromSeconds(30))); // a broken deadline fails (TimeoutException) instead of hanging
 
         Assert.Contains("can't be trusted", exception.Message);
         Assert.True(game.Paths.Count(path => path.Contains("base=Match")) < 60);
