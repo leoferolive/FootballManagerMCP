@@ -6,6 +6,7 @@ using FootballManager.Api.Requests.Tactics.Editing;
 using FootballManager.Api.Requests.Training;
 using FootballManager.Api.Responses.Database;
 using FootballManager.Api.Responses.Finances;
+using FootballManager.Api.Responses.Flow;
 using FootballManager.Api.Responses.History;
 using FootballManager.Api.Responses.Matches;
 using FootballManager.Api.Responses.Messages;
@@ -25,6 +26,7 @@ using FootballManager.Domain.Competitions;
 using FootballManager.Domain.CostBenefit;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Finances;
+using FootballManager.Domain.Flow;
 using FootballManager.Domain.History;
 using FootballManager.Domain.Matches;
 using FootballManager.Domain.Percentiles;
@@ -116,6 +118,7 @@ public class MappingConfig
         RegisterLiveMatch(config);
         RegisterScouting(config);
         RegisterMessages(config);
+        RegisterFlow(config);
         RegisterTraining(config);
         RegisterCompetitions(config);
         RegisterStatus(config);
@@ -234,6 +237,22 @@ public class MappingConfig
             .Map(dest => dest.HasReplied, src => src.Applied ? src.HasReplied : (bool?)null)
             .Map(dest => dest.LatestResponse, src => src.Applied && !string.IsNullOrEmpty(src.LatestResponse) ? src.LatestResponse : null)
             .Map(dest => dest.WirePlan, src => src.Applied ? null : src.WirePlan)
+            .Map(dest => dest.Notes, src => src.Notes.Count > 0 ? src.Notes : null);
+    }
+
+    // The flow: dates stay dates, a state the game didn't answer is left out, and empty lists and flags that only repeat
+    // the usual case are not sent.
+    private static void RegisterFlow(TypeAdapterConfig config)
+    {
+        config.NewConfig<FlowSnapshot, FlowSnapshotResponse>()
+            .Map(dest => dest.NextMatch, src => src.NextMatchDate)
+            .Map(dest => dest.NoMatchAhead, src => src.NoFixture ? true : (bool?)null);
+
+        config.NewConfig<ContinueRun, ContinueGameResponse>()
+            .Map(dest => dest.Until, src => src.Until.ToString())
+            .Map(dest => dest.StoppedBecause, src => src.StoppedBecause.ToString())
+            .Map(dest => dest.NewMessages, src => src.NewMessages.Count > 0 ? src.NewMessages : null)
+            .Map(dest => dest.Results, src => src.Results.Count > 0 ? src.Results : null)
             .Map(dest => dest.Notes, src => src.Notes.Count > 0 ? src.Notes : null);
     }
 

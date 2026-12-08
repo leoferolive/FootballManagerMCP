@@ -215,7 +215,7 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
         return fixtureAnswered && NoFixture(record.Values.NextFixture) ? false : null;
     }
 
-    private static bool NoFixture(JsonElement? fixture)
+    internal static bool NoFixture(JsonElement? fixture)
     {
         return fixture is null
                || fixture.Value.ValueKind == JsonValueKind.Null

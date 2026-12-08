@@ -22,6 +22,13 @@ internal sealed class BridgeWriteCheckDto
     [JsonPropertyName("duringMatchAnswered")]
     public bool? DuringMatchAnswered { get; set; }
 
+    // The Continue button's State and whether a save is open, as the guard read them (the flow tool needs both).
+    [JsonPropertyName("continueState")]
+    public string? ContinueState { get; set; }
+
+    [JsonPropertyName("saveLoaded")]
+    public bool? SaveLoaded { get; set; }
+
     [JsonPropertyName("date")]
     public string? Date { get; set; }
 }
