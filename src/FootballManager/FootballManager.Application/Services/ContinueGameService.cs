@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using FluentResults;
 using FootballManager.Application.Exceptions;
@@ -57,7 +56,8 @@ public class ContinueGameService(
     IInboxGameClient inbox,
     IMatchesGameClient matches,
     ILogger<ContinueGameService>? logger = null,
-    ContinueTimings? timings = null) : IContinueGameService
+    ContinueTimings? timings = null,
+    TimeProvider? time = null) : IContinueGameService
 {
     public const int DefaultMaxPresses = 30;
     public const int MaxPressesLimit = 100;
@@ -66,11 +66,33 @@ public class ContinueGameService(
     private const int NewestPage = 10;
 
     private readonly ContinueTimings _timings = timings ?? ContinueTimings.Default;
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
+    // The run's own clock, on the injected time (tests give a virtual one): what is left of the budget caps every wait.
+    private sealed class RunClock(TimeProvider time, TimeSpan budget)
+    {
+        private readonly long _start = time.GetTimestamp();
+
+        public TimeSpan Elapsed => time.GetElapsedTime(_start);
+        public TimeSpan Remaining => budget - Elapsed;
+    }
+
+    // A token that gives up after the shorter of the read deadline and what is left of the budget (never below a short
+    // floor, so the reads that report what happened still get a chance after the budget is spent).
+    private CancellationTokenSource Bounded(CancellationToken outer, RunClock clock)
+    {
+        var limit = TimeSpan.FromSeconds(2);
+        var left = clock.Remaining > limit ? clock.Remaining : limit;
+        var timeout = new CancellationTokenSource(_timings.Read < left ? _timings.Read : left, _time);
+
+        return CancellationTokenSource.CreateLinkedTokenSource(outer, timeout.Token);
+    }
 
     public async Task<Result<ContinueRun>> ContinueAsync(
         string? until, string? date, int? maxPresses, bool apply, CancellationToken cancellationToken = default,
         Func<string, bool>? planMatches = null)
     {
+        var clock = new RunClock(_time, _timings.Budget);
         var errors = new List<ValidationError>();
         var mode = ParseUntil(until, errors);
         var cap = maxPresses ?? DefaultMaxPresses;
@@ -107,7 +129,7 @@ public class ContinueGameService(
             cap = 1;
         }
 
-        var before = await TryReadAsync(cancellationToken);
+        var before = await TryReadAsync(cancellationToken, clock);
 
         if (before is null)
         {
@@ -154,8 +176,8 @@ public class ContinueGameService(
 
         // The newest message first, then the game again: the first read is old by now (the plan check, the inbox read), and
         // a click must be decided on what the game says right before it.
-        run.NewestMessageBefore = await NewestMessageIdAsync(run);
-        var fresh = await TryReadAsync(cancellationToken);
+        run.NewestMessageBefore = await NewestMessageIdAsync(run, clock);
+        var fresh = await TryReadAsync(cancellationToken, clock);
 
         if (fresh is null)
         {
@@ -179,8 +201,8 @@ public class ContinueGameService(
                 "Nothing was pressed: run the dry run again and show the user the new plan."));
         }
 
-        await RunAsync(run, mode, target, cap, cancellationToken);
-        await AddWhatHappenedAsync(run);
+        await RunAsync(run, mode, target, cap, clock, cancellationToken);
+        await AddWhatHappenedAsync(run, clock);
 
         if (cancellationToken.IsCancellationRequested && run.Presses > 0)
         {
@@ -191,9 +213,8 @@ public class ContinueGameService(
         return Result.Ok(run);
     }
 
-    private async Task RunAsync(ContinueRun run, ContinueUntil mode, DateOnly? target, int cap, CancellationToken cancellationToken)
+    private async Task RunAsync(ContinueRun run, ContinueUntil mode, DateOnly? target, int cap, RunClock clock, CancellationToken cancellationToken)
     {
-        var clock = Stopwatch.StartNew();
         var baseline = run.Before.Unread ?? 0;
         var newMessageSeen = false;
         var snapshot = run.Before;
@@ -217,9 +238,12 @@ public class ContinueGameService(
                 return;
             }
 
-            if (clock.Elapsed > _timings.Budget)
+            // A click needs time to show (the grace) and to settle (two reads a gap apart): without it the run would end
+            // with a click in doubt, so it stops before pressing.
+            if (clock.Remaining < _timings.NoEffectGrace + _timings.Gap)
             {
-                Stop(run, ContinueStop.TimeBudget, $"The run took longer than {_timings.Budget.TotalSeconds:0} s: stopped between clicks.");
+                Stop(run, ContinueStop.TimeBudget,
+                    $"Less than {(_timings.NoEffectGrace + _timings.Gap).TotalSeconds:0} s of the {_timings.Budget.TotalSeconds:0} s budget is left, too little to see a click through: nothing more was pressed.");
                 return;
             }
 
@@ -252,8 +276,8 @@ public class ContinueGameService(
                 return;
             }
 
-            var left = _timings.Budget - clock.Elapsed;
-            var after = await SettleAsync(snapshot, left < _timings.ProcessingTimeout ? left : _timings.ProcessingTimeout);
+            var left = clock.Remaining;
+            var after = await SettleAsync(snapshot, left < _timings.ProcessingTimeout ? left : _timings.ProcessingTimeout, clock);
             run.After = after.Snapshot;
 
             switch (after.Outcome)
@@ -280,7 +304,7 @@ public class ContinueGameService(
             }
 
             // A message can arrive while the unread count stays (one read, one came): the newest id says.
-            if (run.NewestMessageBefore is { } newestBefore && await NewestMessageIdAsync(run, quiet: true) is { } newestNow && newestNow > newestBefore)
+            if (run.NewestMessageBefore is { } newestBefore && await NewestMessageIdAsync(run, clock, quiet: true) is { } newestNow && newestNow > newestBefore)
             {
                 newMessageSeen = true;
             }
@@ -304,10 +328,9 @@ public class ContinueGameService(
     private readonly record struct Settled(SettleOutcome Outcome, FlowSnapshot Snapshot);
 
     // One read of the game's flow with its own short deadline; null when it didn't answer (failed or too slow).
-    private async Task<FlowSnapshot?> TryReadAsync(CancellationToken cancellationToken)
+    private async Task<FlowSnapshot?> TryReadAsync(CancellationToken cancellationToken, RunClock clock)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_timings.Read);
+        using var timeout = Bounded(cancellationToken, clock);
 
         try
         {
@@ -323,9 +346,9 @@ public class ContinueGameService(
     // values the game answered, or a busy read), then for the game to be idle and complete in two reads in a row, a gap
     // apart (one idle read can be a screen the flow passes through, as CanContinue -> Processing -> Messages -> Processing).
     // A read that fails is no evidence of anything: with only failures until the grace ends, the run stops as unanswered.
-    private async Task<Settled> SettleAsync(FlowSnapshot pre, TimeSpan deadline)
+    private async Task<Settled> SettleAsync(FlowSnapshot pre, TimeSpan deadline, RunClock runClock)
     {
-        var clock = Stopwatch.StartNew();
+        var begun = _time.GetTimestamp();
         var seenChange = false;
         var answered = false;
         var last = pre;
@@ -334,9 +357,10 @@ public class ContinueGameService(
 
         while (true)
         {
-            await Task.Delay(_timings.Poll, CancellationToken.None);
+            await Task.Delay(_timings.Poll, _time);
 
-            var now = await TryReadAsync(CancellationToken.None);
+            var now = await TryReadAsync(CancellationToken.None, runClock);
+            var elapsed = _time.GetElapsedTime(begun);
 
             if (now is not null)
             {
@@ -352,7 +376,7 @@ public class ContinueGameService(
                 {
                     if (candidate is not null && ContinueRules.Same(candidate, now))
                     {
-                        if (clock.Elapsed - candidateAt >= _timings.Gap)
+                        if (elapsed - candidateAt >= _timings.Gap)
                         {
                             return new Settled(SettleOutcome.Settled, now);
                         }
@@ -360,7 +384,7 @@ public class ContinueGameService(
                     else
                     {
                         candidate = now;
-                        candidateAt = clock.Elapsed;
+                        candidateAt = elapsed;
                     }
                 }
                 else
@@ -373,12 +397,12 @@ public class ContinueGameService(
                 candidate = null;
             }
 
-            if (!seenChange && clock.Elapsed >= _timings.NoEffectGrace)
+            if (!seenChange && elapsed >= _timings.NoEffectGrace)
             {
                 return new Settled(answered ? SettleOutcome.NoEffect : SettleOutcome.Unanswered, last);
             }
 
-            if (clock.Elapsed >= deadline)
+            if (elapsed >= deadline)
             {
                 return new Settled(seenChange ? SettleOutcome.Timeout : answered ? SettleOutcome.NoEffect : SettleOutcome.Unanswered, last);
             }
@@ -418,11 +442,12 @@ public class ContinueGameService(
 
     // The newest message id, from a page of the newest few (not only the first row: the order is the game's). Null when the
     // inbox says it has messages but listed none, or couldn't be read.
-    private async Task<int?> NewestMessageIdAsync(ContinueRun run, bool quiet = false)
+    private async Task<int?> NewestMessageIdAsync(ContinueRun run, RunClock clock, bool quiet = false)
     {
         try
         {
-            var page = await inbox.GetInboxAsync(false, 0, NewestPage, false, CancellationToken.None);
+            using var limit = Bounded(CancellationToken.None, clock);
+            var page = await inbox.GetInboxAsync(false, 0, NewestPage, false, limit.Token);
 
             if (page.Messages.Count > 0)
             {
@@ -441,7 +466,7 @@ public class ContinueGameService(
 
             return 0;
         }
-        catch (Exception exception) when (exception is GameUnavailableException or GameIncompatibleException)
+        catch (Exception exception) when (exception is GameUnavailableException or GameIncompatibleException or OperationCanceledException)
         {
             if (!quiet)
             {
@@ -452,7 +477,7 @@ public class ContinueGameService(
         }
     }
 
-    private async Task AddWhatHappenedAsync(ContinueRun run)
+    private async Task AddWhatHappenedAsync(ContinueRun run, RunClock clock)
     {
         if (run.Presses == 0)
         {
@@ -463,7 +488,8 @@ public class ContinueGameService(
         {
             try
             {
-                var page = await inbox.GetInboxAsync(false, 0, NewMessagesRead, false, CancellationToken.None);
+                using var limit = Bounded(CancellationToken.None, clock);
+                var page = await inbox.GetInboxAsync(false, 0, NewMessagesRead, false, limit.Token);
                 run.NewMessages = page.Messages.Where(message => message.Id > newest).OrderBy(message => message.Id).ToList();
 
                 if (run.NewMessages.Count == page.Messages.Count && page.Total > page.Messages.Count)
@@ -471,7 +497,7 @@ public class ContinueGameService(
                     run.Notes.Add($"More than {NewMessagesRead} messages arrived: only the newest {NewMessagesRead} are listed; read the rest with get_inbox.");
                 }
             }
-            catch (Exception exception) when (exception is GameUnavailableException or GameIncompatibleException)
+            catch (Exception exception) when (exception is GameUnavailableException or GameIncompatibleException or OperationCanceledException)
             {
                 run.Notes.Add($"The new messages couldn't be read after the run ({exception.Message}): use get_inbox.");
             }
@@ -481,10 +507,11 @@ public class ContinueGameService(
         {
             try
             {
-                var fixtures = await matches.GetFixturesAsync(CancellationToken.None);
+                using var limit = Bounded(CancellationToken.None, clock);
+                var fixtures = await matches.GetFixturesAsync(limit.Token);
                 run.Results = fixtures.Fixtures.Where(match => match.IsPlayed && match.Date > from && match.Date <= to).OrderBy(match => match.Date).ToList();
             }
-            catch (GameUnavailableException exception)
+            catch (Exception exception) when (exception is GameUnavailableException or OperationCanceledException)
             {
                 run.Notes.Add($"The results of the days advanced couldn't be read ({exception.Message}): use get_matches.");
             }

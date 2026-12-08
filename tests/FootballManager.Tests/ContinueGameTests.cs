@@ -14,9 +14,41 @@ namespace FootballManager.Tests;
 /// <summary>continue_game's rules and loop against a scripted game: each stop condition, and the clicks never doubled.</summary>
 public class ContinueGameTests
 {
-    private static readonly ContinueTimings Fast = new(
-        TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(1200), TimeSpan.FromSeconds(10),
-        TimeSpan.FromMilliseconds(15), TimeSpan.FromSeconds(2));
+    // The real timings, on a virtual clock: nothing here waits for real, and nothing depends on how fast the machine is.
+    private static readonly ContinueTimings Real = ContinueTimings.Default;
+
+    private readonly VirtualClock _clock = new();
+
+    /// <summary>
+    /// A clock that only moves when the code under test moves it. Short timers (the service's poll delays) are "slept
+    /// through": the clock jumps by their length and they fire at once. Longer ones (read deadlines) are the fake
+    /// clock's own, so they fire only if the game's reads really take that long.
+    /// </summary>
+    private sealed class VirtualClock : Microsoft.Extensions.Time.Testing.FakeTimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            if (dueTime < TimeSpan.Zero || dueTime > TimeSpan.FromSeconds(1) || period != Timeout.InfiniteTimeSpan)
+            {
+                return base.CreateTimer(callback, state, dueTime, period);
+            }
+
+            Advance(dueTime);
+            _ = Task.Run(() => callback(state));
+            return new SleptThrough();
+        }
+
+        private sealed class SleptThrough : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => false;
+
+            public void Dispose()
+            {
+            }
+
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
 
     private static FlowSnapshot S(string date, string state = "CanContinue", int unread = 0, int must = 0, string? next = "2028-07-20", bool live = false)
     {
@@ -35,7 +67,7 @@ public class ContinueGameTests
     }
 
     // The game as a script: each click moves it to the next snapshot of the timeline, after some reads of Processing.
-    private sealed class FakeFlow(params FlowSnapshot[] timeline) : IGameFlowClient
+    private sealed class FakeFlow(VirtualClock clock, params FlowSnapshot[] timeline) : IGameFlowClient
     {
         private int _index;
         private int _processing;
@@ -63,6 +95,9 @@ public class ContinueGameTests
 
         public Task<FlowSnapshot> ReadAsync(CancellationToken cancellationToken = default)
         {
+            // A read costs what it costs the game: the poll that preceded it and a little more.
+            clock.Advance(Real.Poll + TimeSpan.FromMilliseconds(150));
+
             if (ReadThrows is { } failure)
             {
                 throw failure;
@@ -114,6 +149,7 @@ public class ContinueGameTests
         {
             SaveLoaded = s.SaveLoaded,
             Date = s.Date,
+            RawDate = s.RawDate,
             State = s.State,
             Processing = s.Processing,
             Unread = s.Unread,
@@ -126,8 +162,9 @@ public class ContinueGameTests
 
     private static InboxMessage Message(int id, string title = "Mensagem") => new() { Id = id, Title = title };
 
-    private static ContinueGameService Service(
-        FakeFlow flow, IInboxGameClient? inbox = null, IMatchesGameClient? matches = null, Microsoft.Extensions.Logging.ILogger<ContinueGameService>? logger = null)
+    private ContinueGameService Service(
+        FakeFlow flow, IInboxGameClient? inbox = null, IMatchesGameClient? matches = null, Microsoft.Extensions.Logging.ILogger<ContinueGameService>? logger = null,
+        ContinueTimings? timings = null)
     {
         if (inbox is null)
         {
@@ -141,7 +178,7 @@ public class ContinueGameTests
             matches.GetFixturesAsync(default).ReturnsForAnyArgs(Task.FromResult(new TeamFixtures { TeamName = "Ituano" }));
         }
 
-        return new ContinueGameService(flow, inbox, matches, logger, Fast);
+        return new ContinueGameService(flow, inbox, matches, logger, timings ?? Real, _clock);
     }
 
     private static async Task<ContinueRun> RunAsync(ContinueGameService service, string? until = null, string? date = null, int? max = null, bool apply = true)
@@ -156,7 +193,7 @@ public class ContinueGameTests
     [Fact]
     public async Task A_dry_run_presses_nothing_and_says_it_would_press()
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12"));
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12"));
 
         var run = await RunAsync(Service(flow), apply: false);
 
@@ -180,7 +217,7 @@ public class ContinueGameTests
     [InlineData("SomethingNewFromAPatch", ContinueStop.UnknownState)]
     public async Task A_dry_run_in_a_state_it_would_not_press_in_says_why(string state, ContinueStop expected)
     {
-        var flow = new FakeFlow(S("2028-07-11", state));
+        var flow = new FakeFlow(_clock, S("2028-07-11", state));
 
         var run = await RunAsync(Service(flow), apply: false);
 
@@ -192,7 +229,7 @@ public class ContinueGameTests
     [Fact]
     public async Task A_live_match_is_refused_even_in_CanContinue_at_the_opening_whistle()
     {
-        var flow = new FakeFlow(S("2028-07-14", live: true));
+        var flow = new FakeFlow(_clock, S("2028-07-14", live: true));
 
         var run = await RunAsync(Service(flow));
 
@@ -205,7 +242,7 @@ public class ContinueGameTests
     {
         var snapshot = S("2028-07-11");
         snapshot.SaveLoaded = false;
-        var flow = new FakeFlow(snapshot);
+        var flow = new FakeFlow(_clock, snapshot);
 
         var run = await RunAsync(Service(flow));
 
@@ -233,7 +270,7 @@ public class ContinueGameTests
             default: snapshot.NextMatchDate = null; snapshot.NoFixture = false; break;
         }
 
-        var flow = new FakeFlow(snapshot);
+        var flow = new FakeFlow(_clock, snapshot);
 
         var run = await RunAsync(Service(flow));
 
@@ -244,7 +281,7 @@ public class ContinueGameTests
     [Fact]
     public async Task A_game_that_cannot_be_reached_before_the_first_click_is_an_error()
     {
-        var flow = new FakeFlow(S("2028-07-11")) { ReadThrows = new GameUnavailableException("closed") };
+        var flow = new FakeFlow(_clock, S("2028-07-11")) { ReadThrows = new GameUnavailableException("closed") };
 
         var result = await Service(flow).ContinueAsync(null, null, null, true);
 
@@ -257,7 +294,7 @@ public class ContinueGameTests
     [Fact]
     public async Task It_stops_at_a_new_message_and_lists_it()
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12"), S("2028-07-13", "Messages", unread: 2));
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12"), S("2028-07-13", "Messages", unread: 2));
         var inbox = Substitute.For<IInboxGameClient>();
         inbox.GetInboxAsync(default, default, default, default, default).ReturnsForAnyArgs(
             Task.FromResult(new Inbox { Messages = [Message(100, "Antiga")], Total = 1 }),
@@ -276,7 +313,7 @@ public class ContinueGameTests
     [Fact]
     public async Task Messages_already_unread_when_it_began_do_not_stop_it()
     {
-        var flow = new FakeFlow(S("2028-07-11", unread: 3), S("2028-07-12", unread: 3), S("2028-07-13", unread: 3));
+        var flow = new FakeFlow(_clock, S("2028-07-11", unread: 3), S("2028-07-12", unread: 3), S("2028-07-13", unread: 3));
 
         var run = await RunAsync(Service(flow), max: 2);
 
@@ -287,7 +324,7 @@ public class ContinueGameTests
     [Fact]
     public async Task It_stops_without_pressing_when_a_message_needs_an_answer()
     {
-        var flow = new FakeFlow(S("2028-07-11", must: 1), S("2028-07-12"));
+        var flow = new FakeFlow(_clock, S("2028-07-11", must: 1), S("2028-07-12"));
 
         var run = await RunAsync(Service(flow));
 
@@ -299,7 +336,7 @@ public class ContinueGameTests
     [Fact]
     public async Task It_stops_when_a_click_brings_a_message_that_needs_an_answer()
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12", "NextUnreadMessage", unread: 1, must: 1));
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12", "NextUnreadMessage", unread: 1, must: 1));
 
         var run = await RunAsync(Service(flow));
 
@@ -310,7 +347,7 @@ public class ContinueGameTests
     [Fact]
     public async Task Until_next_event_presses_from_the_eve_and_stops_on_match_day_without_pressing_there()
     {
-        var flow = new FakeFlow(S("2028-07-17", next: "2028-07-20"), S("2028-07-18", next: "2028-07-20"), S("2028-07-19", next: "2028-07-20"), S("2028-07-20", next: "2028-07-20"), S("2028-07-21", next: "2028-07-27"));
+        var flow = new FakeFlow(_clock, S("2028-07-17", next: "2028-07-20"), S("2028-07-18", next: "2028-07-20"), S("2028-07-19", next: "2028-07-20"), S("2028-07-20", next: "2028-07-20"), S("2028-07-21", next: "2028-07-27"));
 
         var run = await RunAsync(Service(flow));
 
@@ -322,7 +359,7 @@ public class ContinueGameTests
     [Fact]
     public async Task Until_next_match_stops_on_match_day_too()
     {
-        var flow = new FakeFlow(S("2028-07-18"), S("2028-07-19"), S("2028-07-20"), S("2028-07-21"));
+        var flow = new FakeFlow(_clock, S("2028-07-18"), S("2028-07-19"), S("2028-07-20"), S("2028-07-21"));
 
         var run = await RunAsync(Service(flow), "next_match");
 
@@ -333,7 +370,7 @@ public class ContinueGameTests
     [Fact]
     public async Task Until_next_match_goes_past_new_messages_but_not_past_one_that_needs_an_answer()
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12", unread: 2), S("2028-07-13", unread: 3), S("2028-07-14", unread: 3, must: 1), S("2028-07-15"));
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12", unread: 2), S("2028-07-13", unread: 3), S("2028-07-14", unread: 3, must: 1), S("2028-07-15"));
 
         var run = await RunAsync(Service(flow), "next_match");
 
@@ -344,7 +381,7 @@ public class ContinueGameTests
     [Fact]
     public async Task Next_step_presses_once_even_from_the_eve_and_then_match_day_is_refused()
     {
-        var flow = new FakeFlow(S("2028-07-19"), S("2028-07-20"), S("2028-07-21"));
+        var flow = new FakeFlow(_clock, S("2028-07-19"), S("2028-07-20"), S("2028-07-21"));
         var service = Service(flow);
 
         var dry = await RunAsync(service, "next_step", apply: false);
@@ -365,7 +402,7 @@ public class ContinueGameTests
     {
         foreach (var until in new[] { "next_step", "next_event", "next_match", "date" })
         {
-            var flow = new FakeFlow(S("2028-07-20"), S("2028-07-21"));
+            var flow = new FakeFlow(_clock, S("2028-07-20"), S("2028-07-21"));
 
             var run = await RunAsync(Service(flow), until, until == "date" ? "2028-07-25" : null);
 
@@ -377,7 +414,7 @@ public class ContinueGameTests
     [Fact]
     public async Task Until_date_stops_at_the_date_and_may_pass_the_eve()
     {
-        var flow = new FakeFlow(S("2028-07-18"), S("2028-07-19"), S("2028-07-20"));
+        var flow = new FakeFlow(_clock, S("2028-07-18"), S("2028-07-19"), S("2028-07-20"));
 
         var run = await RunAsync(Service(flow), "date", "2028-07-20");
 
@@ -390,7 +427,7 @@ public class ContinueGameTests
     [Fact]
     public async Task Until_date_stops_at_the_target_when_no_match_is_near()
     {
-        var flow = new FakeFlow(S("2028-07-11", next: null), S("2028-07-12", next: null), S("2028-07-13", next: null), S("2028-07-14", next: null));
+        var flow = new FakeFlow(_clock, S("2028-07-11", next: null), S("2028-07-12", next: null), S("2028-07-13", next: null), S("2028-07-14", next: null));
 
         var run = await RunAsync(Service(flow), "date", "2028-07-13");
 
@@ -401,7 +438,7 @@ public class ContinueGameTests
     [Fact]
     public async Task It_stops_at_the_cap_on_clicks()
     {
-        var flow = new FakeFlow(S("2028-07-01", next: null), S("2028-07-02", next: null), S("2028-07-03", next: null), S("2028-07-04", next: null));
+        var flow = new FakeFlow(_clock, S("2028-07-01", next: null), S("2028-07-02", next: null), S("2028-07-03", next: null), S("2028-07-04", next: null));
 
         var run = await RunAsync(Service(flow), max: 3);
 
@@ -413,7 +450,7 @@ public class ContinueGameTests
     [Fact]
     public async Task It_stops_when_the_flow_lands_in_a_state_it_does_not_know()
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12", "Training"));
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12", "Training"));
 
         var run = await RunAsync(Service(flow));
 
@@ -424,7 +461,7 @@ public class ContinueGameTests
     [Fact]
     public async Task It_walks_the_continue_flow_screens_it_knows()
     {
-        var flow = new FakeFlow(
+        var flow = new FakeFlow(_clock,
             S("2028-07-11"), S("2028-07-12", "Messages"), S("2028-07-12", "Fixtures"), S("2028-07-12", "Results"), S("2028-07-13", "CanContinue"),
             S("2028-07-14", "NeedAction"));
 
@@ -439,7 +476,7 @@ public class ContinueGameTests
     [Fact]
     public async Task It_waits_for_processing_to_end_before_it_decides_and_clicks_again()
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12"), S("2028-07-13")) { ProcessingReads = 5 };
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12"), S("2028-07-13")) { ProcessingReads = 5 };
 
         var run = await RunAsync(Service(flow), max: 2);
 
@@ -451,7 +488,7 @@ public class ContinueGameTests
     [Fact]
     public async Task A_click_that_shows_no_effect_is_not_repeated()
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12")) { IgnoresClicks = true };
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12")) { IgnoresClicks = true };
 
         var run = await RunAsync(Service(flow));
 
@@ -463,7 +500,7 @@ public class ContinueGameTests
     [Fact]
     public async Task A_game_that_keeps_processing_is_waited_for_with_a_deadline_and_not_clicked_again()
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12")) { ProcessesForever = true };
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12")) { ProcessesForever = true };
 
         var run = await RunAsync(Service(flow));
 
@@ -475,7 +512,7 @@ public class ContinueGameTests
     [Fact]
     public async Task A_game_that_only_fails_to_answer_after_a_click_is_not_proof_the_click_worked()
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12"));
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12"));
         flow.OnPress = () => flow.ReadThrows = new GameUnavailableException("busy");
 
         var run = await RunAsync(Service(flow));
@@ -498,7 +535,7 @@ public class ContinueGameTests
     [Fact]
     public async Task Failures_before_the_game_answers_are_waited_through()
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12"));
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12"));
         flow.ReadsAfterPress[1] = [new GameUnavailableException("x"), new GameUnavailableException("x"), S("2028-07-12")];
 
         var run = await RunAsync(Service(flow), max: 1);
@@ -516,7 +553,7 @@ public class ContinueGameTests
         // CanContinue -> Processing -> Messages -> Processing -> the day done: one idle read in the middle must not settle it.
         var processing = S("2028-07-11", "Processing");
         processing.Processing = true;
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12", next: null));
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12", next: null));
         flow.ReadsAfterPress[1] = [processing, S("2028-07-11", "Messages"), processing, processing];
 
         var run = await RunAsync(Service(flow), max: 1);
@@ -529,7 +566,7 @@ public class ContinueGameTests
     [Fact]
     public async Task A_late_read_equal_to_the_one_before_the_click_is_not_no_effect_while_the_grace_lasts()
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12"));
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12"));
         flow.ReadsAfterPress[1] = [S("2028-07-11"), S("2028-07-11"), S("2028-07-11"), S("2028-07-12")];
 
         var run = await RunAsync(Service(flow), max: 1);
@@ -545,19 +582,77 @@ public class ContinueGameTests
         var processing = S("2028-07-11", "Processing");
         processing.Processing = true;
         processing.LiveMatch = null;
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12"));
-        flow.ReadsAfterPress[1] = Enumerable.Repeat<object>(processing, 6).ToArray();
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12"));
+        flow.ReadsAfterPress[1] = Enumerable.Repeat<object>(processing, 4).ToArray();
+
+        var begun = _clock.GetUtcNow();
 
         var run = await RunAsync(Service(flow), max: 1);
 
+        // Over 3.2 s of Processing with the live match unknown: waited through, one click, no second one.
+        Assert.True(_clock.GetUtcNow() - begun >= TimeSpan.FromSeconds(3.2));
+        Assert.Equal(1, flow.Presses);
         Assert.Equal(new DateOnly(2028, 7, 12), run.After.Date);
         Assert.Equal(ContinueStop.MaxPresses, run.StoppedBecause);
     }
 
     [Fact]
+    public async Task It_does_not_press_when_too_little_of_the_budget_is_left_to_see_the_click_through()
+    {
+        var days = Enumerable.Range(0, 40).Select(day => S(new DateOnly(2028, 8, 1).AddDays(day).ToString("yyyy-MM-dd"), next: null)).ToArray();
+        var flow = new FakeFlow(_clock, days);
+        var timings = Real with { Budget = TimeSpan.FromSeconds(25) };
+
+        var run = await RunAsync(Service(flow, timings: timings), max: 40);
+
+        Assert.Equal(ContinueStop.TimeBudget, run.StoppedBecause);
+        Assert.InRange(flow.Presses, 2, 8);
+        // Every click sent was seen through: the run ended between clicks, not with one in doubt.
+        Assert.Equal(flow.Presses, run.Settled);
+        Assert.Equal(0, run.NotConfirmed);
+    }
+
+    [Fact]
+    public async Task A_read_of_the_inbox_after_the_run_gives_up_at_its_deadline()
+    {
+        var flow = new FakeFlow(_clock, S("2028-07-11", next: null), S("2028-07-12", next: null));
+        var inbox = Substitute.For<IInboxGameClient>();
+        var calls = 0;
+        inbox.GetInboxAsync(default, default, default, default, default).ReturnsForAnyArgs(call =>
+        {
+            // The baseline read answers; the later ones hang until their own deadline cancels them.
+            if (++calls == 1)
+            {
+                return Task.FromResult(new Inbox { Messages = [Message(100)], Total = 1 });
+            }
+
+            var token = call.ArgAt<CancellationToken>(4);
+            return Task.Run<Inbox>(async () =>
+            {
+                await Task.Delay(Timeout.Infinite, token);
+                return new Inbox();
+            });
+        });
+        var run = default(ContinueRun);
+
+        var pending = Task.Run(async () => run = await RunAsync(Service(flow, inbox), max: 1));
+
+        // The deadline is virtual: it only fires when the clock passes it.
+        while (!pending.IsCompleted)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(1);
+        }
+
+        await pending;
+        Assert.Equal(ContinueStop.MaxPresses, run!.StoppedBecause);
+        Assert.Contains(run.Notes, note => note.Contains("couldn't be read"));
+    }
+
+    [Fact]
     public async Task The_click_carries_the_date_of_the_snapshot_it_was_decided_on()
     {
-        var flow = new FakeFlow(S("2028-07-11", next: null), S("2028-07-12", next: null), S("2028-07-13", next: null));
+        var flow = new FakeFlow(_clock, S("2028-07-11", next: null), S("2028-07-12", next: null), S("2028-07-13", next: null));
 
         await RunAsync(Service(flow), max: 2);
 
@@ -565,10 +660,25 @@ public class ContinueGameTests
     }
 
     [Fact]
+    public async Task The_click_sends_the_dates_exactly_as_the_plugin_wrote_it()
+    {
+        var first = S("2028-07-11", next: null);
+        first.RawDate = "raw-11";
+        var second = S("2028-07-12", next: null);
+        second.RawDate = "raw-12";
+        var flow = new FakeFlow(_clock, first, second, S("2028-07-13", next: null));
+
+        await RunAsync(Service(flow), max: 2);
+
+        Assert.Equal(["raw-11", "raw-12"], flow.ExpectDates);
+
+    }
+
+    [Fact]
     public async Task The_game_is_read_again_right_before_the_first_click()
     {
         // Idle when the plan was made, on a pre-match screen by the time of the click: nothing is pressed.
-        var flow = new FakeFlow(S("2028-07-14", "Tactics", next: "2028-07-14"));
+        var flow = new FakeFlow(_clock, S("2028-07-14", "Tactics", next: "2028-07-14"));
         flow.Enqueue(S("2028-07-13", "CanContinue", next: "2028-07-20"));
 
         var result = await Service(flow).ContinueAsync(null, null, null, true);
@@ -581,7 +691,7 @@ public class ContinueGameTests
     [Fact]
     public async Task An_apply_refuses_a_game_that_is_busy_when_it_begins()
     {
-        var flow = new FakeFlow(S("2028-07-11", "Processing"));
+        var flow = new FakeFlow(_clock, S("2028-07-11", "Processing"));
 
         var result = await Service(flow).ContinueAsync(null, null, null, true);
 
@@ -594,7 +704,7 @@ public class ContinueGameTests
     [Fact]
     public async Task Unread_that_falls_and_then_rises_is_news()
     {
-        var flow = new FakeFlow(S("2028-07-11", unread: 5), S("2028-07-12", unread: 0), S("2028-07-13", unread: 3), S("2028-07-14", unread: 3));
+        var flow = new FakeFlow(_clock, S("2028-07-11", unread: 5), S("2028-07-12", unread: 0), S("2028-07-13", unread: 3), S("2028-07-14", unread: 3));
 
         var run = await RunAsync(Service(flow));
 
@@ -605,7 +715,7 @@ public class ContinueGameTests
     [Fact]
     public async Task A_message_with_a_newer_id_is_news_even_when_the_unread_count_did_not_move()
     {
-        var flow = new FakeFlow(S("2028-07-11", unread: 1), S("2028-07-12", unread: 1), S("2028-07-13", unread: 1));
+        var flow = new FakeFlow(_clock, S("2028-07-11", unread: 1), S("2028-07-12", unread: 1), S("2028-07-13", unread: 1));
         var inbox = Substitute.For<IInboxGameClient>();
         inbox.GetInboxAsync(default, default, default, default, default).ReturnsForAnyArgs(
             Task.FromResult(new Inbox { Messages = [Message(100)], Total = 1 }),
@@ -621,7 +731,7 @@ public class ContinueGameTests
     [Fact]
     public async Task The_newest_message_is_the_highest_id_of_a_page_not_the_first_row()
     {
-        var flow = new FakeFlow(S("2028-07-11", next: null), S("2028-07-12", next: null));
+        var flow = new FakeFlow(_clock, S("2028-07-11", next: null), S("2028-07-12", next: null));
         var inbox = Substitute.For<IInboxGameClient>();
         inbox.GetInboxAsync(default, default, default, default, default).ReturnsForAnyArgs(
             Task.FromResult(new Inbox { Messages = [Message(100), Message(105), Message(103)], Total = 3 }));
@@ -635,7 +745,7 @@ public class ContinueGameTests
     [Fact]
     public async Task An_inbox_with_messages_but_no_rows_leaves_the_newest_unknown()
     {
-        var flow = new FakeFlow(S("2028-07-11", next: null), S("2028-07-12", next: null));
+        var flow = new FakeFlow(_clock, S("2028-07-11", next: null), S("2028-07-12", next: null));
         var inbox = Substitute.For<IInboxGameClient>();
         inbox.GetInboxAsync(default, default, default, default, default).ReturnsForAnyArgs(Task.FromResult(new Inbox { Messages = [], Total = 7 }));
 
@@ -648,7 +758,7 @@ public class ContinueGameTests
     [Fact]
     public async Task A_refused_click_fails_the_step_and_stops()
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12")) { PressThrows = new GameRejectedException("A match is being played.") };
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12")) { PressThrows = new GameRejectedException("A match is being played.") };
 
         var run = await RunAsync(Service(flow));
 
@@ -662,7 +772,7 @@ public class ContinueGameTests
     public async Task A_cancelled_request_stops_between_clicks()
     {
         using var cts = new CancellationTokenSource();
-        var flow = new FakeFlow(S("2028-07-01", next: null), S("2028-07-02", next: null), S("2028-07-03", next: null)) { OnPress = cts.Cancel };
+        var flow = new FakeFlow(_clock, S("2028-07-01", next: null), S("2028-07-02", next: null), S("2028-07-03", next: null)) { OnPress = cts.Cancel };
 
         var result = await Service(flow).ContinueAsync(null, null, 5, true, cts.Token);
 
@@ -676,7 +786,7 @@ public class ContinueGameTests
     [Fact]
     public async Task An_apply_whose_flow_changed_since_the_dry_run_presses_nothing()
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12"));
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12"));
         var service = Service(flow);
 
         var dry = await RunAsync(service, apply: false);
@@ -712,7 +822,7 @@ public class ContinueGameTests
     [InlineData("date", "2029-07-20", null, "date")]
     public async Task A_bad_request_is_refused_before_anything_is_pressed(string until, string? date, int? max, string field)
     {
-        var flow = new FakeFlow(S("2028-07-11"), S("2028-07-12"));
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12"));
 
         var result = await Service(flow).ContinueAsync(until, date, max, true);
 
@@ -723,7 +833,7 @@ public class ContinueGameTests
     [Fact]
     public async Task Results_played_in_the_days_advanced_are_listed()
     {
-        var flow = new FakeFlow(S("2028-07-11", next: null), S("2028-07-13", next: null));
+        var flow = new FakeFlow(_clock, S("2028-07-11", next: null), S("2028-07-13", next: null));
         var matches = Substitute.For<IMatchesGameClient>();
         matches.GetFixturesAsync(default).ReturnsForAnyArgs(Task.FromResult(new TeamFixtures
         {
@@ -752,7 +862,7 @@ public class ContinueGameTests
     [Fact]
     public async Task What_could_not_be_read_afterwards_becomes_a_note_not_a_failure()
     {
-        var flow = new FakeFlow(S("2028-07-11", next: null), S("2028-07-12", next: null));
+        var flow = new FakeFlow(_clock, S("2028-07-11", next: null), S("2028-07-12", next: null));
         var matches = Substitute.For<IMatchesGameClient>();
         matches.GetFixturesAsync(default).ThrowsForAnyArgs(new GameUnavailableException("busy"));
 
