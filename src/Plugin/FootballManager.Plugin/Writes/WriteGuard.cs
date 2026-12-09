@@ -106,7 +106,7 @@ internal static class WriteGuard
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
         {
-            return new Check(WriteVerdict.Refuse(LoadingReason(exception)), SaveLoaded: false, ContinueState: null, LiveMatch: null, Date: null);
+            return new Check(WriteVerdict.Refuse(LoadingReason(exception)), SaveLoaded: false, ContinueState: null, LiveMatch: null, Date: null, DuringMatchAnswered: false);
         }
     }
 
@@ -130,7 +130,7 @@ internal static class WriteGuard
 
         if (!saveLoaded)
         {
-            return (new Check(WriteRules.Evaluate(false, null, null, false), false, null, null, null), null);
+            return (new Check(WriteRules.Evaluate(false, null, null, false), false, null, null, null, DuringMatchAnswered: false), null);
         }
 
         // Kept apart from the result so that a failure while polling (the request expired) still disposes what was
@@ -145,9 +145,13 @@ internal static class WriteGuard
             read = await MainThreadDispatcher.RunAcrossFramesAsync(
                 () => started = StartReads(),
                 reads =>
-                    reads.State.PathBindings[0].Received && reads.Game.PathBindings[0].Received &&
-                    (reads.Game.PathBindings[1].Received || clock.ElapsedMilliseconds >= DuringMatchDeadlineMs)
-                    && (reads.Human.PathBindings[1].Received || NoFixture(reads.Human.PathBindings[0])),
+                    reads.State.PathBindings[0].Received && reads.Game.PathBindings[0].Received
+                    && WriteRules.LiveReadsDone(
+                        reads.State.PathBindings[0].Value as string,
+                        reads.Game.PathBindings[1].Received,
+                        reads.Human.PathBindings[1].Received || NoFixture(reads.Human.PathBindings[0]),
+                        clock.ElapsedMilliseconds,
+                        DuringMatchDeadlineMs),
                 reads =>
                 {
                     try
@@ -198,7 +202,7 @@ internal static class WriteGuard
         return (
             new Check(
                 WriteRules.Evaluate(true, read.State, read.Live.Live, read.Live.DuringUnanswered, read.Live.NoFixture), true, read.State, read.Live.Live, read.Date,
-                !read.Live.DuringUnanswered),
+                WriteRules.DuringAnswered(read.Live)),
             keep ? read.Reads : null);
     }
 

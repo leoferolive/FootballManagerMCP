@@ -16,8 +16,9 @@ internal sealed class BridgeWriteCheckDto
     [JsonPropertyName("liveMatch")]
     public bool? LiveMatch { get; set; }
 
-    // False when the game never answered IsDuringMatch in time: liveMatch then rests on the fixture flag alone, so it
-    // can't be told apart from "no match" and the status reports it as unknown. Absent from older plugins (taken as answered).
+    // False when the live-match reads didn't finish (the game never answered IsDuringMatch in time, or liveMatch is
+    // null): liveMatch then rests on the fixture flag alone or is unknown, so it can't be told apart from "no match" and
+    // the status reports it as unknown. Absent from older plugins (taken as answered).
     [JsonPropertyName("duringMatchAnswered")]
     public bool? DuringMatchAnswered { get; set; }
 
