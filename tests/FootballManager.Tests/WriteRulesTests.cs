@@ -19,6 +19,36 @@ public class WriteRulesTests
         Assert.Equal(expected, WriteRules.CombineLive(fixtureLive, duringMatch));
     }
 
+    // #17: while processing the game never answers the next fixture's flag, and the read used to wait the whole 3 s for it.
+    [Theory]
+    [InlineData("Processing", true, false, 150, true)]
+    [InlineData("Processing", false, false, 150, false)]
+    [InlineData("Processing", false, false, 2000, true)]
+    [InlineData("Match", true, false, 100, true)]
+    [InlineData("CanContinue", true, false, 150, false)]
+    [InlineData("CanContinue", true, true, 150, true)]
+    [InlineData("CanContinue", false, true, 2000, true)]
+    [InlineData(null, true, false, 2500, false)]
+    public void The_fixtures_flag_is_not_waited_for_in_a_state_that_refuses_anyway(
+        string? state, bool duringReceived, bool fixtureReceived, long elapsedMs, bool done)
+    {
+        Assert.Equal(done, WriteRules.LiveReadsDone(state, duringReceived, fixtureReceived, elapsedMs, 2000));
+    }
+
+    [Fact]
+    public void A_read_that_ended_without_a_live_answer_is_not_called_answered()
+    {
+        // Processing, the fixture's flag never came and IsDuringMatch said false: liveMatch null, so not "answered".
+        var live = WriteRules.Resolve(null, false);
+        Assert.Null(live.Live);
+        Assert.False(WriteRules.DuringAnswered(live));
+        Assert.False(WriteRules.Evaluate(true, "Processing", live.Live, live.DuringUnanswered).Allowed);
+
+        Assert.False(WriteRules.DuringAnswered(WriteRules.Resolve(false, null)));
+        Assert.True(WriteRules.DuringAnswered(WriteRules.Resolve(null, true)));
+        Assert.True(WriteRules.DuringAnswered(WriteRules.Resolve(false, false)));
+    }
+
     // The case seen live (MatchLoading was refused anyway): only IsDuringMatch knew the match was on.
     [Fact]
     public void A_match_only_IsDuringMatch_knows_about_refuses_and_is_caught_when_revalidating()

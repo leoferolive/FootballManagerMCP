@@ -135,6 +135,19 @@ public class StatusBridgeClientTests
         Assert.Null(readings.LiveMatch);
     }
 
+    // #17: a /write-check whose live read didn't finish says liveMatch null and duringMatchAnswered false: unknown, not "no match".
+    [Fact]
+    public async Task A_write_check_without_a_live_answer_leaves_the_live_match_unknown()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":false}}";
+
+        var readings = await ClientFor(path =>
+            path.StartsWith("/write-check") ? Ok("{\"allowed\":false,\"reason\":\"x\",\"liveMatch\":null,\"duringMatchAnswered\":false,\"date\":\"2028-07-11\"}")
+            : Answer(path, career)).ReadAsync();
+
+        Assert.Null(readings.LiveMatch);
+    }
+
     // Live, FM 27.1.1: the fixture's flag stayed null during a match (Continue state MatchLoading) while the plugin's
     // /write-check, reading the game's IsDuringMatch too, said true.
     [Fact]

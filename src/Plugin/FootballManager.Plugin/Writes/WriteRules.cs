@@ -92,6 +92,22 @@ internal static class WriteRules
     // IsDuringMatch answers false while idle (captured live, if slowly: peaks of 978 ms), but a missing answer is still
     // treated apart from a missing fixture flag: with the fixture flag false and no IsDuringMatch answer the match is read as none (Live false) but
     // DuringUnanswered is set, and Evaluate then lets through only DegradedIdleStates.
+    // Whether the live-match reads can stop being waited for (#17). A state off the allow-list refuses the write whatever the
+    // match says, so there the next fixture's flag is not waited for: the game never answers it while it is processing
+    // (seen live: the whole timeout, about 3.2 s, went on it, ending in liveMatch null). IsDuringMatch is still waited for
+    // up to the deadline, since it is what tells a match from a busy game. In an allowed state both are waited for.
+    public static bool LiveReadsDone(string? continueState, bool duringReceived, bool fixtureReceivedOrNone, long elapsedMs, int duringDeadlineMs)
+    {
+        var duringDone = duringReceived || elapsedMs >= duringDeadlineMs;
+        var fixtureDone = fixtureReceivedOrNone || !string.IsNullOrEmpty(continueState) && !AllowedStates.Contains(continueState);
+
+        return duringDone && fixtureDone;
+    }
+
+    // IsDuringMatch counts as answered only when the live signal came out of it: with the game not saying (the flag unanswered,
+    // or the match still unknown because the reads didn't finish) the answer is not "answered, live null" but unanswered.
+    public static bool DuringAnswered(LiveSignal live) => !live.DuringUnanswered && live.Live is not null;
+
     public readonly record struct LiveSignal(bool? Live, bool DuringUnanswered, bool NoFixture = false);
 
     public static LiveSignal Resolve(bool? fixtureLive, bool? duringMatch, bool noFixture = false)
