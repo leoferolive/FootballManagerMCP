@@ -170,10 +170,16 @@ internal static class WriteGuard
                         reads.Human.PathBindings[1].Received || NoFixture(reads.Human.PathBindings[0]),
                         clock.ElapsedMilliseconds,
                         DuringMatchDeadlineMs)
-                    && (!needFixtureDate || !WriteRules.FixtureDatesMatter(reads.State.PathBindings[0].Value as string, expectState)
-                        || (reads.Human.PathBindings[2].Received || NoFixture(reads.Human.PathBindings[0]))
-                           && (reads.Human.PathBindings[4].Received || NoFixture(reads.Human.PathBindings[3]))
-                        || clock.ElapsedMilliseconds >= DuringMatchDeadlineMs),
+                    && WriteRules.FixtureDatesDone(
+                        needFixtureDate,
+                        reads.State.PathBindings[0].Value as string,
+                        expectState,
+                        reads.Human.PathBindings[2].Received,
+                        NoFixture(reads.Human.PathBindings[0]),
+                        reads.Human.PathBindings[4].Received,
+                        NoFixture(reads.Human.PathBindings[3]),
+                        clock.ElapsedMilliseconds,
+                        DuringMatchDeadlineMs),
                 reads =>
                 {
                     try

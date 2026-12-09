@@ -514,4 +514,32 @@ public class ContinueRefusalTests
     {
         Assert.Equal(matters, WriteRules.FixtureDatesMatter(state, expect));
     }
+
+    // In an allowed state the fixture dates are still waited for (the #17 shortcut must not drop them).
+    [Theory]
+    [InlineData(false, false, false, false, 100, false)] // nothing answered yet
+    [InlineData(true, false, false, false, 100, false)]  // only the context team's date
+    [InlineData(false, false, true, false, 100, false)]  // only the own team's date
+    [InlineData(true, false, true, false, 100, true)]    // both dates
+    [InlineData(false, true, true, false, 100, true)]    // context says no fixture, own answered
+    [InlineData(true, false, false, true, 100, true)]    // own says no fixture
+    [InlineData(false, false, false, false, 2000, true)] // deadline: the missing date refuses later
+    public void An_allowed_state_still_waits_for_the_fixture_dates(bool ctx, bool ctxNone, bool own, bool ownNone, long elapsed, bool done)
+    {
+        Assert.Equal(done, WriteRules.FixtureDatesDone(true, "CanContinue", null, ctx, ctxNone, own, ownNone, elapsed, 2000));
+    }
+
+    [Theory]
+    [InlineData("Processing")]
+    [InlineData("Tactics")]
+    public void A_refusing_state_does_not_wait_for_the_fixture_dates(string state)
+    {
+        Assert.True(WriteRules.FixtureDatesDone(true, state, null, false, false, false, false, 0, 2000));
+    }
+
+    [Fact]
+    public void Without_continue_the_fixture_dates_are_not_waited_for()
+    {
+        Assert.True(WriteRules.FixtureDatesDone(false, "CanContinue", null, false, false, false, false, 0, 2000));
+    }
 }

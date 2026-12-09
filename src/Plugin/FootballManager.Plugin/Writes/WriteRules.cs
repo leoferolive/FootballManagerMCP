@@ -173,6 +173,19 @@ internal static class WriteRules
                && AllowedStates.Contains(continueState);
     }
 
+    /// <summary>
+    /// Whether /continue's reads can stop waiting for the fixtures' dates: not needed, or not mattering in this state, or
+    /// both teams answered (a date or "no fixture"), or the deadline passed (the missing date then refuses in ContinueRefusal).
+    /// </summary>
+    public static bool FixtureDatesDone(
+        bool needed, string? continueState, string? expectState, bool contextAnswered, bool contextNone, bool ownAnswered, bool ownNone,
+        long elapsedMs, int deadlineMs)
+    {
+        return !needed || !FixtureDatesMatter(continueState, expectState)
+               || (contextAnswered || contextNone) && (ownAnswered || ownNone)
+               || elapsedMs >= deadlineMs;
+    }
+
     /// <summary>A next fixture as read: its date (null when unanswered) and whether the game said there is none.</summary>
     public readonly record struct FixtureDay(string? Date, bool None);
 
