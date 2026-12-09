@@ -68,7 +68,7 @@ internal sealed class GameFlowBridgeClient(GameBridge bridge) : IGameFlowClient
         return snapshot;
     }
 
-    public async Task PressAsync(string? expectDate, CancellationToken cancellationToken = default)
+    public async Task PressAsync(string? expectDate, string? expectState, CancellationToken cancellationToken = default)
     {
         // Putting the user's team back comes first and can fail: then nothing was sent, which is said as a refusal (a
         // failure after the click was sent is another thing: it may have gone through).
@@ -82,7 +82,18 @@ internal sealed class GameFlowBridgeClient(GameBridge bridge) : IGameFlowClient
         }
 
         // The date the click was decided on goes with it: the plugin refuses it when the game's date is another by then.
-        List<(string Name, string Value)> parameters = string.IsNullOrEmpty(expectDate) ? [] : [("expectDate", expectDate)];
+        // The plugin's own Continue rule also checks the state; a plugin without it ignores parameters it doesn't read.
+        List<(string Name, string Value)> parameters = [];
+
+        if (!string.IsNullOrEmpty(expectDate))
+        {
+            parameters.Add(("expectDate", expectDate));
+        }
+
+        if (!string.IsNullOrEmpty(expectState))
+        {
+            parameters.Add(("expectState", expectState));
+        }
 
         try
         {

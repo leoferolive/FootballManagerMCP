@@ -120,13 +120,15 @@ public class ContinueGameEndpointTests
     {
         var (client, handler) = Plugin(_ => """{"pressed":true}""");
 
-        await client.PressAsync("2028-07-11");
-        await client.PressAsync("2028-07-12");
+        await client.PressAsync("2028-07-11", "CanContinue");
+        await client.PressAsync("2028-07-12", "Messages");
 
         var presses = handler.Paths.Where(path => path.StartsWith("/continue")).ToList();
         Assert.Equal(2, presses.Count);
         Assert.Contains("expectDate=2028-07-11", presses[0]);
         Assert.Contains("expectDate=2028-07-12", presses[1]);
+        Assert.Contains("expectState=CanContinue", presses[0]);
+        Assert.Contains("expectState=Messages", presses[1]);
         Assert.All(presses, path =>
         {
             Assert.Contains("confirm=true", path);
@@ -143,7 +145,7 @@ public class ContinueGameEndpointTests
         var lost = new OwnTeamState { IsLost = true };
         var (client, handler) = Plugin(_ => "boom", _ => HttpStatusCode.InternalServerError, lost);
 
-        var failure = await Assert.ThrowsAsync<GameRejectedException>(() => client.PressAsync("2028-07-11"));
+        var failure = await Assert.ThrowsAsync<GameRejectedException>(() => client.PressAsync("2028-07-11", "CanContinue"));
 
         Assert.Contains("Nothing was pressed", failure.Message);
         Assert.DoesNotContain("may have been sent", failure.Message);
@@ -155,7 +157,7 @@ public class ContinueGameEndpointTests
     {
         var (client, _) = Plugin(_ => "A match is being played; writes are refused until it's over.", _ => HttpStatusCode.BadRequest);
 
-        var failure = await Assert.ThrowsAsync<GameRejectedException>(() => client.PressAsync("2028-07-11"));
+        var failure = await Assert.ThrowsAsync<GameRejectedException>(() => client.PressAsync("2028-07-11", "CanContinue"));
         Assert.Contains("A match is being played", failure.Message);
     }
 
@@ -164,7 +166,7 @@ public class ContinueGameEndpointTests
     {
         var (client, _) = Plugin(_ => "Unknown endpoint.", _ => HttpStatusCode.NotFound);
 
-        await Assert.ThrowsAsync<GameIncompatibleException>(() => client.PressAsync("2028-07-11"));
+        await Assert.ThrowsAsync<GameIncompatibleException>(() => client.PressAsync("2028-07-11", "CanContinue"));
     }
 
     // ---- the endpoint

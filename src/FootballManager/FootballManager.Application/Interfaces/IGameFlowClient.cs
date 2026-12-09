@@ -13,8 +13,8 @@ public interface IGameFlowClient
 
     /// <summary>
     /// Presses Continue once, as the user's click would, telling the plugin the date the click was decided on
-    /// (<paramref name="expectDate"/>: the plugin refuses the click if the game's date is another by then). Throws <see cref="Exceptions.GameRejectedException"/> when the
+    /// (<paramref name="expectDate"/>) and the Continue state it was decided in (<paramref name="expectState"/>): the plugin refuses the click if either moved by then; a plugin without that rule ignores the extra parameter. Throws <see cref="Exceptions.GameRejectedException"/> when the
     /// plugin's own write guard or the game refuses (a match, a state off its allow-list, no save).
     /// </summary>
-    Task PressAsync(string? expectDate, CancellationToken cancellationToken = default);
+    Task PressAsync(string? expectDate, string? expectState, CancellationToken cancellationToken = default);
 }

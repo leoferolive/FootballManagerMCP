@@ -65,6 +65,9 @@ public class ContinueGameService(
     private const int NewMessagesRead = 20;
     private const int NewestPage = 10;
 
+    /// <summary>How the plugin's own Continue rule words a refusal.</summary>
+    public const string ContinueRefusedPrefix = "Continue refused:";
+
     private readonly ContinueTimings _timings = timings ?? ContinueTimings.Default;
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
@@ -259,7 +262,15 @@ public class ContinueGameService(
 
             try
             {
-                await flow.PressAsync(snapshot.RawDate ?? snapshot.Date?.ToString("yyyy-MM-dd"), CancellationToken.None);
+                await flow.PressAsync(snapshot.RawDate ?? snapshot.Date?.ToString("yyyy-MM-dd"), snapshot.State, CancellationToken.None);
+            }
+            catch (GameRejectedException exception) when (exception.Message.StartsWith(ContinueRefusedPrefix, StringComparison.Ordinal))
+            {
+                // The plugin's own Continue rule said no: nothing was pressed, and it is not asked again.
+                run.Refused++;
+                run.Notes.Add($"The plugin refused click {run.Presses}.");
+                Stop(run, ContinueStop.PluginRefused, exception.Message);
+                return;
             }
             catch (Exception exception) when (exception is GameRejectedException or GameIncompatibleException)
             {

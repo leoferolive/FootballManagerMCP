@@ -57,6 +57,9 @@ public enum ContinueStop
     /// <summary>The plugin or the game refused the click.</summary>
     Refused,
 
+    /// <summary>The plugin's own Continue rule refused the click ("Continue refused: ...", its text in stopDetail): nothing was pressed and it was not repeated.</summary>
+    PluginRefused,
+
     /// <summary>The client cancelled the request between clicks.</summary>
     Cancelled
 }

@@ -80,6 +80,7 @@ public class ContinueGameTests
         public Action? OnPress { get; set; }
         public Exception? ReadThrows { get; set; }
         public List<string?> ExpectDates { get; } = [];
+        public List<string?> ExpectStates { get; } = [];
 
         // Reads answered before the timeline's own: a snapshot, or an exception thrown. Press N queues what ReadsAfterPress says.
         private readonly Queue<object> _queue = new();
@@ -119,10 +120,11 @@ public class ContinueGameTests
             return Task.FromResult(Copy(timeline[_index]));
         }
 
-        public Task PressAsync(string? expectDate, CancellationToken cancellationToken = default)
+        public Task PressAsync(string? expectDate, string? expectState, CancellationToken cancellationToken = default)
         {
             Presses++;
             ExpectDates.Add(expectDate);
+            ExpectStates.Add(expectState);
             OnPress?.Invoke();
 
             if (PressThrows is { } failure)
@@ -657,6 +659,31 @@ public class ContinueGameTests
         await RunAsync(Service(flow), max: 2);
 
         Assert.Equal(["2028-07-11", "2028-07-12"], flow.ExpectDates);
+        Assert.Equal(["CanContinue", "CanContinue"], flow.ExpectStates);
+    }
+
+    [Fact]
+    public async Task A_refusal_by_the_plugins_own_rule_is_a_stop_with_its_text_and_is_not_repeated()
+    {
+        const string text = "Continue refused: the state 'Tactics' is a step before the match; nothing was pressed.";
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12")) { PressThrows = new GameRejectedException(text) };
+
+        var run = await RunAsync(Service(flow));
+
+        Assert.Equal(ContinueStop.PluginRefused, run.StoppedBecause);
+        Assert.Equal(text, run.StopDetail);
+        Assert.Equal("1 Failed", run.Summary);
+        Assert.Equal(1, flow.Presses);
+    }
+
+    [Fact]
+    public async Task Another_refusal_stays_a_plain_refusal()
+    {
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12")) { PressThrows = new GameRejectedException("A match is being played.") };
+
+        var run = await RunAsync(Service(flow));
+
+        Assert.Equal(ContinueStop.Refused, run.StoppedBecause);
     }
 
     [Fact]
