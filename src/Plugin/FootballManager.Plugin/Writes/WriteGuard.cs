@@ -32,6 +32,10 @@ internal static class WriteGuard
 {
     private const string NextFixturePath = "Team.NextFixture";
     private const string LiveMatchPath = "Team.NextFixture.IsLiveMatch";
+    private const string FixtureDatePath = "Team.NextFixture.FixtureDate";
+    // The user's own team, whatever Human.Team was switched to by another tool (TeamConstants.OwnTeam).
+    private const string OwnFixturePath = "Club.MainTeam.NextFixture";
+    private const string OwnFixtureDatePath = "Club.MainTeam.NextFixture.FixtureDate";
     private const string ContinueRoot = "continue";
     private const string GameRoot = "game";
     private const string ContinueStatePath = "State";
@@ -52,13 +56,21 @@ internal static class WriteGuard
     }
 
     // What the guard read and decided; also the /write-check answer (a read, it writes nothing).
-    public sealed record Check(WriteVerdict Verdict, bool SaveLoaded, string? ContinueState, bool? LiveMatch, string? Date, bool DuringMatchAnswered = true);
+    public sealed record Check(WriteVerdict Verdict, bool SaveLoaded, string? ContinueState, bool? LiveMatch, string? Date, bool DuringMatchAnswered = true,
+        string? NextFixtureDate = null, bool NoFixture = false, string? OwnFixtureDate = null, bool OwnNoFixture = false)
+    {
+        public WriteRules.FixtureDay ContextFixture => new(NextFixtureDate, NoFixture);
+
+        public WriteRules.FixtureDay OwnFixture => new(OwnFixtureDate, OwnNoFixture);
+    }
 
     /// <summary>
     /// Checks that a write is allowed now and returns the latch that keeps the guard's bindings bound until disposed.
     /// The write calls <see cref="WriteLatch.Verify"/> on the main thread right before it mutates the game.
     /// </summary>
-    public static async Task<WriteLatch> AcquireAsync(bool confirmed, TimeSpan timeout, string? expectDate = null)
+    // continueRule: for /continue only, adds the pre-match and match-day refusals (WriteRules.ContinueRefusal), and
+    // waits for the next fixture's date too.
+    public static async Task<WriteLatch> AcquireAsync(bool confirmed, TimeSpan timeout, string? expectDate = null, ContinueRule? continueRule = null)
     {
         EnsureConfirmed(confirmed);
 
@@ -67,14 +79,14 @@ internal static class WriteGuard
 
         try
         {
-            (check, reads) = await ReadAsync(timeout, keep: true);
+            (check, reads) = await ReadAsync(timeout, keep: true, continueRule is not null, continueRule?.ExpectState);
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
         {
             throw new ArgumentException(LoadingReason(exception));
         }
 
-        var latch = new WriteLatch(reads, expectDate ?? check.Date);
+        var latch = new WriteLatch(reads, expectDate ?? check.Date, continueRule);
 
         try
         {
@@ -88,6 +100,12 @@ internal static class WriteGuard
                 throw new ArgumentException(changed);
             }
 
+            if (continueRule is not null
+                && WriteRules.ContinueRefusal(check.ContinueState, check.LiveMatch, check.Date, check.ContextFixture, check.OwnFixture, continueRule.ExpectState) is { } refused)
+            {
+                throw new ArgumentException(refused);
+            }
+
             return latch;
         }
         catch
@@ -98,11 +116,11 @@ internal static class WriteGuard
         }
     }
 
-    public static async Task<Check> CheckAsync(TimeSpan timeout)
+    public static async Task<Check> CheckAsync(TimeSpan timeout, bool needFixtureDate = false, string? expectState = null)
     {
         try
         {
-            return (await ReadAsync(timeout, keep: false)).Check;
+            return (await ReadAsync(timeout, keep: false, needFixtureDate, expectState)).Check;
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
         {
@@ -118,7 +136,7 @@ internal static class WriteGuard
     }
 
     // With keep, the reads stay bound for the caller (a WriteLatch) to dispose; otherwise they're disposed here.
-    private static async Task<(Check Check, GuardReads? Reads)> ReadAsync(TimeSpan timeout, bool keep)
+    private static async Task<(Check Check, GuardReads? Reads)> ReadAsync(TimeSpan timeout, bool keep, bool needFixtureDate, string? expectState = null)
     {
         var saveLoaded = await MainThreadDispatcher.RunAsync(() =>
         {
@@ -137,7 +155,7 @@ internal static class WriteGuard
         // started: RunAcrossFramesAsync discards finish's result when polling throws. The teardown is queued on the
         // main thread, so it runs once that thread does (right away unless the game is stalled).
         GuardReads? started = null;
-        (GuardReads Reads, string? State, string? Date, WriteRules.LiveSignal Live) read;
+        (GuardReads Reads, string? State, string? Date, WriteRules.LiveSignal Live, string? FixtureDate, string? OwnDate, bool OwnNone) read;
         var clock = System.Diagnostics.Stopwatch.StartNew();
 
         try
@@ -151,6 +169,16 @@ internal static class WriteGuard
                         reads.Game.PathBindings[1].Received,
                         reads.Human.PathBindings[1].Received || NoFixture(reads.Human.PathBindings[0]),
                         clock.ElapsedMilliseconds,
+                        DuringMatchDeadlineMs)
+                    && WriteRules.FixtureDatesDone(
+                        needFixtureDate,
+                        reads.State.PathBindings[0].Value as string,
+                        expectState,
+                        reads.Human.PathBindings[2].Received,
+                        NoFixture(reads.Human.PathBindings[0]),
+                        reads.Human.PathBindings[4].Received,
+                        NoFixture(reads.Human.PathBindings[3]),
+                        clock.ElapsedMilliseconds,
                         DuringMatchDeadlineMs),
                 reads =>
                 {
@@ -160,7 +188,10 @@ internal static class WriteGuard
                             reads,
                             reads.State.PathBindings[0].Received ? reads.State.PathBindings[0].Value as string : null,
                             reads.Game.PathBindings[0].Received ? reads.Game.PathBindings[0].Value as string : null,
-                            LiveMatchOf(reads));
+                            LiveMatchOf(reads),
+                            FixtureDateOf(reads),
+                            OwnFixtureDateOf(reads),
+                            NoFixture(reads.Human.PathBindings[3]));
                     }
                     finally
                     {
@@ -202,7 +233,7 @@ internal static class WriteGuard
         return (
             new Check(
                 WriteRules.Evaluate(true, read.State, read.Live.Live, read.Live.DuringUnanswered, read.Live.NoFixture), true, read.State, read.Live.Live, read.Date,
-                WriteRules.DuringAnswered(read.Live)),
+                WriteRules.DuringAnswered(read.Live), read.FixtureDate, read.Live.NoFixture, read.OwnDate, read.OwnNone),
             keep ? read.Reads : null);
     }
 
@@ -219,10 +250,29 @@ internal static class WriteGuard
             NoFixture(reads.Human.PathBindings[0]));
     }
 
+    // The next fixture's date as last received; null when unanswered or there is no fixture. Main thread only.
+    internal static string? FixtureDateOf(GuardReads reads)
+    {
+        var date = reads.Human.PathBindings[2];
+        return date.Received ? date.Value as string : null;
+    }
+
+    internal static string? OwnFixtureDateOf(GuardReads reads)
+    {
+        var date = reads.Human.PathBindings[4];
+        return date.Received ? date.Value as string : null;
+    }
+
+    // What /continue needs from the reads on top of the guard's: both teams' next fixtures (main thread only).
+    internal static (WriteRules.FixtureDay Context, WriteRules.FixtureDay Own) FixturesOf(GuardReads reads)
+    {
+        return (new(FixtureDateOf(reads), NoFixture(reads.Human.PathBindings[0])), new(OwnFixtureDateOf(reads), NoFixture(reads.Human.PathBindings[3])));
+    }
+
     private static GuardReads StartReads()
     {
         var human = PropertyRequest.Start(
-            GameBindings.ValueOf(GameBindings.FindRoot(DataQueries.HumanRoot)), [NextFixturePath, LiveMatchPath], []);
+            GameBindings.ValueOf(GameBindings.FindRoot(DataQueries.HumanRoot)), [NextFixturePath, LiveMatchPath, FixtureDatePath, OwnFixturePath, OwnFixtureDatePath], []);
 
         try
         {
@@ -261,16 +311,18 @@ internal static class WriteGuard
 // holds at that very moment. None (a dry run, which writes nothing) verifies nothing.
 internal sealed class WriteLatch : IAsyncDisposable
 {
-    public static readonly WriteLatch None = new(null, null);
+    public static readonly WriteLatch None = new(null, null, null);
 
     private readonly GuardReads? _reads;
     private readonly string? _expectedDate;
+    private readonly ContinueRule? _continueRule;
     private bool _disposed;
 
-    public WriteLatch(GuardReads? reads, string? expectedDate)
+    public WriteLatch(GuardReads? reads, string? expectedDate, ContinueRule? continueRule = null)
     {
         _reads = reads;
         _expectedDate = expectedDate;
+        _continueRule = continueRule;
     }
 
     /// <summary>
@@ -299,6 +351,18 @@ internal sealed class WriteLatch : IAsyncDisposable
             date.Received ? date.Value as string : null,
             live.DuringUnanswered,
             live.NoFixture);
+
+        if (reason is null && _continueRule is not null)
+        {
+            var (context, own) = WriteGuard.FixturesOf(_reads);
+            reason = WriteRules.ContinueRefusal(
+                state.Received ? state.Value as string : null,
+                live.Live,
+                date.Received ? date.Value as string : null,
+                context,
+                own,
+                _continueRule.ExpectState);
+        }
 
         if (reason is not null)
         {
@@ -332,6 +396,9 @@ internal sealed class WriteLatch : IAsyncDisposable
 
     internal static readonly BepInEx.Logging.ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("MCPFM.WriteLatch");
 }
+
+// /continue's extra rule: expectState is the state the caller saw (any other state refuses), null for none.
+internal sealed record ContinueRule(string? ExpectState);
 
 internal sealed record GuardReads(PropertyRequest Human, PropertyRequest State, PropertyRequest Game) : IDisposable
 {

@@ -11,9 +11,20 @@ namespace FootballManager.Plugin.Session;
 // continue reference's State (root "continue") and the game's date.
 internal static class ContinueButton
 {
-    public static async Task<string> PressAsync(bool confirmed, bool dryRun, TimeSpan timeout, string? expectDate = null)
+    public static async Task<string> PressAsync(bool confirmed, bool dryRun, TimeSpan timeout, string? expectDate = null, string? expectState = null)
     {
-        await using var latch = dryRun ? WriteLatch.None : await WriteGuard.AcquireAsync(confirmed, timeout, expectDate);
+        // A dry run presses nothing, but says whether a real press would be refused now (and why).
+        string? wouldRefuse = null;
+
+        if (dryRun)
+        {
+            var check = await WriteGuard.CheckAsync(timeout, needFixtureDate: true, expectState);
+            wouldRefuse = WriteRules.DateChange(expectDate, check.Date) ?? (check.Verdict.Allowed
+                ? WriteRules.ContinueRefusal(check.ContinueState, check.LiveMatch, check.Date, check.ContextFixture, check.OwnFixture, expectState)
+                : check.Verdict.Reason);
+        }
+
+        await using var latch = dryRun ? WriteLatch.None : await WriteGuard.AcquireAsync(confirmed, timeout, expectDate, new ContinueRule(expectState));
 
         await MainThreadDispatcher.RunAsync(() =>
         {
@@ -29,6 +40,7 @@ internal static class ContinueButton
         return Json.Serialize(new Dictionary<string, object?>
         {
             ["pressed"] = !dryRun,
+            ["wouldRefuse"] = wouldRefuse,
             ["next"] = dryRun
                 ? "Nothing was pressed. The button's state is /get?root=continue&props=State."
                 : "Watch /get?root=continue&props=State: Processing while the game advances, then the next step."

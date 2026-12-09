@@ -556,6 +556,13 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
   Nenhum deles é exposto como ferramenta, e cada um exige `confirm=true`. O `/load` também exige `supervised=true`: só
   use com alguém acompanhando o jogo. Na 27.0.1 ele já abriu o save mais recente em vez da cópia; o `/session` então
   avisa, e quem estiver acompanhando fecha ou joga esse save.
+- **O `/continue` do plugin nunca entra na partida.** Além da checagem geral das escritas (que deixa as edições de
+  pré-jogo passarem), o `/continue` recusa os estados de pré-jogo (`Tactics`, `TeamNews`, `SubmitTeam`, `SquadNumbers`,
+  `PenaltyTakers`, onde o próximo clique já inicia a partida), qualquer estado de partida e o dia de jogo do seu time
+  (a data atual do jogo igual à de `Team.NextFixture.FixtureDate`). Se a data atual ou a da próxima partida não
+  responder, recusa; sem próxima partida (referência nula) não é dia de jogo. Aceita ainda `expectState=<estado>`:
+  se o estado do botão for outro, recusa com uma mensagem própria. O `expectDate` e a conferência logo antes do clique
+  continuam valendo. O dia de jogo vale para o time atual (`Team`) e também para o próprio time (`Club.MainTeam`), que não depende do contexto: qualquer um dos dois com a data de hoje (ou já passada) recusa. Se `Club.MainTeam.NextFixture` nunca responder (técnico sem clube ou só de seleção), todo `/continue` é recusado (fail-fechado). Com `dryRun=true` nada é apertado e a resposta traz `wouldRefuse` (o motivo, ou nulo). As demais escritas (`set_tactic` etc.) não mudam: o pré-jogo segue permitido para elas.
 - **Dados ocultos só se pedir.** Os atributos ocultos e a habilidade atual/potencial só são lidos quando solicitados
   (`includeHidden`), e o jogo os mascara, a menos que você tenha o In-Game Editor.
 

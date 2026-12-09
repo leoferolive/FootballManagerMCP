@@ -364,3 +364,182 @@ public class WriteRulesTests
         Assert.Contains("Processing", WriteRules.Revalidate("Processing", false, "2028-07-11", "2028-07-12", false));
     }
 }
+
+// The /continue rule on top of the allow-list: never into the match.
+public class ContinueRefusalTests
+{
+    private static string? Refusal(string? state, bool? live, string? today, string? next, bool none = false, string? expect = null, string? ownNext = null, bool ownNone = false)
+    {
+        // By default the user's own team has the same fixture as the context team.
+        return WriteRules.ContinueRefusal(
+            state, live, today, new WriteRules.FixtureDay(next, none), new WriteRules.FixtureDay(ownNext ?? next, ownNone || none && ownNext is null), expect);
+    }
+
+    [Theory]
+    [InlineData("Tactics")]
+    [InlineData("TeamNews")]
+    [InlineData("SubmitTeam")]
+    [InlineData("SquadNumbers")]
+    [InlineData("PenaltyTakers")]
+    public void Pre_match_states_are_refused_but_stay_allowed_for_other_writes(string state)
+    {
+        Assert.Contains("before the match", Refusal(state, false, "2028-07-10", "2028-07-15"));
+        Assert.True(WriteRules.Evaluate(true, state, false, false).Allowed);
+    }
+
+    [Theory]
+    [InlineData("Tactics")]
+    [InlineData("SubmitTeam")]
+    public void Pre_match_states_are_refused_with_no_fixture_too(string state)
+    {
+        Assert.Contains("before the match", Refusal(state, false, null, null, none: true));
+    }
+
+    [Theory]
+    [InlineData("Tactics")]
+    [InlineData("SubmitTeam")]
+    public void Pre_match_states_are_refused_even_when_expectState_matches(string state)
+    {
+        Assert.Contains("before the match", Refusal(state, false, "2028-07-10", "2028-07-15", expect: state));
+    }
+
+    [Theory]
+    [InlineData("MatchLoading")]
+    [InlineData("Match")]
+    [InlineData("Processing")]
+    [InlineData("Unknown")]
+    public void Match_and_unknown_states_are_refused(string state)
+    {
+        Assert.NotNull(Refusal(state, false, "2028-07-10", "2028-07-15"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(null)]
+    public void A_live_or_unknown_match_is_refused_even_in_CanContinue(bool? live)
+    {
+        Assert.NotNull(Refusal("CanContinue", live, "2028-07-10", "2028-07-15"));
+    }
+
+    [Theory]
+    [InlineData("2028-07-14", false)] // D-1: allowed
+    [InlineData("2028-07-15", true)]  // D0: match day
+    [InlineData("2028-07-16", true)]  // D+1: a fixture behind today is incoherent
+    public void Only_the_day_before_the_fixture_is_let_through(string today, bool refused)
+    {
+        Assert.Equal(refused, Refusal("CanContinue", false, today, "2028-07-15") is not null);
+    }
+
+    [Fact]
+    public void A_date_with_a_time_part_still_matches()
+    {
+        Assert.NotNull(Refusal("CanContinue", false, "2028-07-15T08:00:00", "2028-07-15"));
+    }
+
+    [Theory]
+    [InlineData(null, "2028-07-15")]
+    [InlineData("2028-07-10", null)]
+    [InlineData("junk", "2028-07-15")]
+    [InlineData("2028-07-10", "junk")]
+    public void An_unanswered_date_fails_closed(string? today, string? next)
+    {
+        Assert.Contains("can't be ruled out", Refusal("CanContinue", false, today, next));
+    }
+
+    [Fact]
+    public void Another_day_is_let_through()
+    {
+        Assert.Null(Refusal("CanContinue", false, "2028-07-10", "2028-07-15"));
+        Assert.Null(Refusal("Messages", false, "2028-07-10", "2028-07-15"));
+    }
+
+    [Fact]
+    public void No_fixture_is_not_match_day_even_without_dates()
+    {
+        Assert.Null(Refusal("CanContinue", false, null, null, none: true));
+    }
+
+    // Another tool switched Human.Team: the context team has no fixture, but the user's own team plays today.
+    [Fact]
+    public void The_own_teams_match_day_refuses_even_when_the_context_team_has_no_fixture()
+    {
+        var reason = WriteRules.ContinueRefusal(
+            "CanContinue", false, "2028-07-15", new WriteRules.FixtureDay(null, true), new WriteRules.FixtureDay("2028-07-15", false));
+
+        Assert.Contains("own team", reason);
+    }
+
+    [Fact]
+    public void The_context_teams_match_day_refuses_even_when_the_own_team_is_idle()
+    {
+        var reason = WriteRules.ContinueRefusal(
+            "CanContinue", false, "2028-07-15", new WriteRules.FixtureDay("2028-07-15", false), new WriteRules.FixtureDay("2028-07-20", false));
+
+        Assert.Contains("current team", reason);
+    }
+
+    [Fact]
+    public void An_unanswered_own_fixture_fails_closed_unless_the_own_team_has_none()
+    {
+        var none = new WriteRules.FixtureDay(null, true);
+
+        Assert.NotNull(WriteRules.ContinueRefusal("CanContinue", false, "2028-07-10", none, new WriteRules.FixtureDay(null, false)));
+        Assert.Null(WriteRules.ContinueRefusal("CanContinue", false, "2028-07-10", none, none));
+    }
+
+    [Fact]
+    public void Expect_state_must_match_and_has_its_own_message()
+    {
+        var reason = Refusal("CanContinue", false, "2028-07-10", "2028-07-15", expect: "Messages");
+
+        Assert.Contains("expected the state 'Messages'", reason);
+        Assert.Null(Refusal("CanContinue", false, "2028-07-10", "2028-07-15", expect: "CanContinue"));
+    }
+
+    [Fact]
+    public void An_unanswered_state_is_refused()
+    {
+        Assert.NotNull(Refusal(null, false, "2028-07-10", "2028-07-15"));
+    }
+
+    [Theory]
+    [InlineData("CanContinue", null, true)]
+    [InlineData("Messages", "Messages", true)]
+    [InlineData("Processing", null, false)]
+    [InlineData("Match", null, false)]
+    [InlineData("Tactics", null, false)]
+    [InlineData("SubmitTeam", null, false)]
+    [InlineData("CanContinue", "Messages", false)]
+    public void The_fixture_dates_are_only_waited_for_when_the_state_alone_doesnt_refuse(string state, string? expect, bool matters)
+    {
+        Assert.Equal(matters, WriteRules.FixtureDatesMatter(state, expect));
+    }
+
+    // In an allowed state the fixture dates are still waited for (the #17 shortcut must not drop them).
+    [Theory]
+    [InlineData(false, false, false, false, 100, false)] // nothing answered yet
+    [InlineData(true, false, false, false, 100, false)]  // only the context team's date
+    [InlineData(false, false, true, false, 100, false)]  // only the own team's date
+    [InlineData(true, false, true, false, 100, true)]    // both dates
+    [InlineData(false, true, true, false, 100, true)]    // context says no fixture, own answered
+    [InlineData(true, false, false, true, 100, true)]    // own says no fixture
+    [InlineData(false, false, false, false, 2000, true)] // deadline: the missing date refuses later
+    public void An_allowed_state_still_waits_for_the_fixture_dates(bool ctx, bool ctxNone, bool own, bool ownNone, long elapsed, bool done)
+    {
+        Assert.Equal(done, WriteRules.FixtureDatesDone(true, "CanContinue", null, ctx, ctxNone, own, ownNone, elapsed, 2000));
+    }
+
+    [Theory]
+    [InlineData("Processing")]
+    [InlineData("Tactics")]
+    public void A_refusing_state_does_not_wait_for_the_fixture_dates(string state)
+    {
+        Assert.True(WriteRules.FixtureDatesDone(true, state, null, false, false, false, false, 0, 2000));
+    }
+
+    [Fact]
+    public void Without_continue_the_fixture_dates_are_not_waited_for()
+    {
+        Assert.True(WriteRules.FixtureDatesDone(false, "CanContinue", null, false, false, false, false, 0, 2000));
+    }
+}
