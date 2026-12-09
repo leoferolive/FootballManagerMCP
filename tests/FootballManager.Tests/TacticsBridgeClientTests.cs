@@ -280,6 +280,45 @@ public class TacticsBridgeClientTests
         Assert.Equal(2000100105, slots[2].Lineup[0].PlayerId);
     }
 
+    // Captured on 27.2.0.2531741, where the game never sent a slot's effectiveness nor its players (#154).
+    [Fact]
+    public async Task A_game_that_sends_no_effectiveness_nor_players_still_gives_the_lineup_with_a_warning()
+    {
+        var game = new Game();
+        game.Unavailable();
+
+        var tactics = await game.Client().GetTacticsAsync();
+
+        Assert.Equal([TacticsBridgeClient.EffectivenessUnavailable], tactics.Warnings);
+        Assert.Equal(3, tactics.Slots.Count);
+        Assert.All(tactics.Slots, slot => Assert.Null(slot.Effectiveness));
+        Assert.All(tactics.Slots.SelectMany(slot => slot.Lineup), position => Assert.Null(position.PlayerId));
+        Assert.Equal("GR (GRC)", tactics.Slots[0].Lineup[0].InPossession);
+        Assert.NotNull(tactics.Active);
+        Assert.Equal(11, tactics.Active.Lineup.Count);
+        Assert.NotEmpty(tactics.Active.TeamInstructions);
+        Assert.Contains(tactics.Active.Lineup, position => position.InPossession.Role is not null);
+    }
+
+    [Fact]
+    public async Task Players_the_game_does_not_send_alone_leave_the_effectiveness_and_warn()
+    {
+        var game = new Game();
+        game.Unavailable(effectiveness: false);
+
+        var tactics = await game.Client().GetTacticsAsync();
+
+        Assert.NotNull(tactics.Slots[0].Effectiveness);
+        Assert.Equal([TacticsBridgeClient.EffectivenessUnavailable], tactics.Warnings);
+        Assert.All(tactics.Slots.SelectMany(slot => slot.Lineup), position => Assert.Null(position.PlayerName));
+    }
+
+    [Fact]
+    public async Task A_game_that_sends_everything_has_no_warnings()
+    {
+        Assert.Empty((await new Game().Client().GetTacticsAsync()).Warnings);
+    }
+
     [Fact]
     public async Task The_game_warnings_of_a_slot_are_listed()
     {
@@ -876,6 +915,19 @@ public class TacticsBridgeClientTests
             change(_fixtures[fixture]);
         }
 
+        /// <summary>The game as 27.2.0 behaved: effectiveness left pending, and the players' list never sent.</summary>
+        public void Unavailable(bool effectiveness = true)
+        {
+            _playersUnavailable = true;
+
+            if (effectiveness)
+            {
+                _fixtures["effectiveness"] = JsonNode.Parse(Fixture("effectiveness-27.2.0-unavailable"))!;
+            }
+        }
+
+        private bool _playersUnavailable;
+
         public void Fail(string path, HttpStatusCode status, string reason)
         {
             _failures[path] = (status, reason);
@@ -954,6 +1006,9 @@ public class TacticsBridgeClientTests
                 "SelectedTeamInstructionOption" => Ok("instruction-values"),
                 "TacticalEffectivenessIPPositionsList" => Sliced("slot-positions", query),
                 _ when props.StartsWith("TacticalEffectivenessForTacticSlot.", StringComparison.Ordinal) => Sliced("effectiveness", query),
+                _ when props.StartsWith("Player.UniqueId", StringComparison.Ordinal) && _playersUnavailable => (
+                    HttpStatusCode.InternalServerError,
+                    "System.InvalidOperationException: The game didn't send 'Team.Tactic.TacticalEffectivenessForTacticSlot.Players' in time (or it isn't a list)."),
                 _ when props.StartsWith("Player.UniqueId", StringComparison.Ordinal) => Ok($"slot-{contexts["TacticIndex"]}-players"),
                 "KeyAttributesForRole" => KeyAttributes(contexts["RoleMask"]),
                 _ when query["list"] == "Team.Players" && props.Contains("PositionalAbilitiesRoleTable", StringComparison.Ordinal) =>
