@@ -86,12 +86,6 @@ internal static class WriteRules
         };
     }
 
-    // A match is live when either signal says so: the next fixture's IsLiveMatch or the game's IsDuringMatch. The first
-    // can stay false for a user's match that is already loading or rolling (seen live), so a true on either wins; with
-    // no true, both must say false, and one that didn't answer leaves it unknown (fails closed).
-    // IsDuringMatch answers false while idle (captured live, if slowly: peaks of 978 ms), but a missing answer is still
-    // treated apart from a missing fixture flag: with the fixture flag false and no IsDuringMatch answer the match is read as none (Live false) but
-    // DuringUnanswered is set, and Evaluate then lets through only DegradedIdleStates.
     // Whether the live-match reads can stop being waited for (#17). A state off the allow-list refuses the write whatever the
     // match says, so there the next fixture's flag is not waited for: the game never answers it while it is processing
     // (seen live: the whole timeout, about 3.2 s, went on it, ending in liveMatch null). IsDuringMatch is still waited for
@@ -108,6 +102,12 @@ internal static class WriteRules
     // or the match still unknown because the reads didn't finish) the answer is not "answered, live null" but unanswered.
     public static bool DuringAnswered(LiveSignal live) => !live.DuringUnanswered && live.Live is not null;
 
+    // A match is live when either signal says so: the next fixture's IsLiveMatch or the game's IsDuringMatch. The first
+    // can stay false for a user's match that is already loading or rolling (seen live), so a true on either wins; with
+    // no true, both must say false, and one that didn't answer leaves it unknown (fails closed).
+    // IsDuringMatch answers false while idle (captured live, if slowly: peaks of 978 ms), but a missing answer is still
+    // treated apart from a missing fixture flag: with the fixture flag false and no IsDuringMatch answer the match is read as none (Live false) but
+    // DuringUnanswered is set, and Evaluate then lets through only DegradedIdleStates.
     public readonly record struct LiveSignal(bool? Live, bool DuringUnanswered, bool NoFixture = false);
 
     public static LiveSignal Resolve(bool? fixtureLive, bool? duringMatch, bool noFixture = false)
