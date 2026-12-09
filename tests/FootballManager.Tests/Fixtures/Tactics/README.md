@@ -50,3 +50,12 @@ the test plugin answers the other 17 with the empty table the game gave for `8-f
 - `512`: `http://localhost:5121/get?root=Human&base=Team.Tactic&ctx=Boolean%3Atrue&contexts=true&list=Team.Players&index=6&itemAs=Person&ctx=RoleMask%3A512&ctx=InPossession%3Atrue&props=KeyAttributesForRole`
 - `281474976710656`: `http://localhost:5121/get?root=Human&base=Team.Tactic&ctx=Boolean%3Atrue&contexts=true&list=Team.Players&index=6&itemAs=Person&ctx=RoleMask%3A281474976710656&ctx=InPossession%3Atrue&props=KeyAttributesForRole`
 - `144115188075855872`: `http://localhost:5121/get?root=Human&base=Team.Tactic&ctx=Boolean%3Atrue&contexts=true&list=Team.Players&index=6&itemAs=Person&ctx=RoleMask%3A144115188075855872&ctx=InPossession%3Atrue&props=KeyAttributesForRole`
+
+## 27.2.0
+
+Captured on 2026-12-09, Football Manager 27 27.2.0.2531741, MCPFM Bridge plugin 0.14.0, with the Training > Tactical
+effectiveness screen open. From 27.2.0 a slot's effectiveness is answered only under the context
+`TacticalEffectivenessComparisonPeriod:0` (the one that screen binds); without it every read stays `pending` (#154).
+
+- `effectiveness-27.2.0.json`: `http://localhost:5121/get?root=Human&base=Team.Tactic&ctx=Boolean%3Atrue&ctx=TacticalEffectivenessComparisonPeriod%3A0&contexts=true&each=TacticIndex%3A0%3A2&props=...` with the same props as `effectiveness.json`; trimmed to `OverallEffectiveness`, `PlayerAbility`, `PlayerBuyIn` and `StatusFlags` (the others carry names of the save's opponent and scout), `source.ids` removed. Every rating has the new `HasRecentChange` and `RecentChange` fields.
+- `effectiveness-27.2.0-unavailable.json`: the same read without that context: nothing but `pending`.

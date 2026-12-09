@@ -319,6 +319,24 @@ public class TacticsBridgeClientTests
         Assert.Empty((await new Game().Client().GetTacticsAsync()).Warnings);
     }
 
+    // The 27.2.0 answers carry the change since a comparison period, which the client ignores (#154).
+    [Fact]
+    public async Task The_27_2_0_effectiveness_with_its_recent_change_fields_is_read()
+    {
+        var game = new Game();
+        game.Replace("effectiveness", "effectiveness-27.2.0");
+
+        var tactics = await game.Client().GetTacticsAsync();
+        var slot = tactics.Slots[0].Effectiveness!;
+
+        Assert.NotNull(tactics.Active);
+        Assert.Equal(new Rating(56, 56), slot.Overall);
+        Assert.Equal(new Rating(53, 53), tactics.Slots[1].Effectiveness!.Overall);
+        Assert.NotNull(slot.PlayerAbility);
+        Assert.NotNull(slot.PlayerBuyIn);
+        Assert.Empty(slot.Warnings);
+    }
+
     [Fact]
     public async Task The_game_warnings_of_a_slot_are_listed()
     {
@@ -526,15 +544,15 @@ public class TacticsBridgeClientTests
                 "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true,InPossession:true,PositionMask:*,TeamSelectionIndex:*] first=PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable",
                 "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true,InPossession:true] first=FormationName",
                 "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true] first=CurrentTacticSlot",
-                "/get root=Human base=Team.Tactic each=TacticIndex:0:2 contexts=true ctx=[Boolean:true] first=TacticalEffectivenessForTacticSlot.OverallEffectiveness",
+                "/get root=Human base=Team.Tactic each=TacticIndex:0:2 contexts=true ctx=[Boolean:true,TacticalEffectivenessComparisonPeriod:0] first=TacticalEffectivenessForTacticSlot.OverallEffectiveness",
                 "/get root=Human base=Team.Tactic each=TeamInstructionID:0:32 contexts=true ctx=[Boolean:true] first=SelectedTeamInstructionOption",
                 "/get root=Human base=Team.Tactic each=TeamSelectionIndex:0:10 contexts=true ctx=[Boolean:true,InPossession:false] first=PlayerFromTeamSelectionIndex.UniqueId",
                 "/get root=Human base=Team.Tactic each=TeamSelectionIndex:0:10 contexts=true ctx=[Boolean:true,InPossession:true] first=PlayerFromTeamSelectionIndex.UniqueId",
                 "/get root=Human ctx=[] first=Team.Name",
                 "/get root=Human list=Team.Players index=0 each=TacticIndex:0:2 ref=HumanTeam:Team contexts=true ctx=[] first=TacticalEffectivenessIPPositionsList",
-                "/get root=Human list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players contexts=true ctx=[Boolean:true,TacticIndex:0] first=Player.UniqueId",
-                "/get root=Human list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players contexts=true ctx=[Boolean:true,TacticIndex:1] first=Player.UniqueId",
-                "/get root=Human list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players contexts=true ctx=[Boolean:true,TacticIndex:2] first=Player.UniqueId",
+                "/get root=Human list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players contexts=true ctx=[Boolean:true,TacticIndex:0,TacticalEffectivenessComparisonPeriod:0] first=Player.UniqueId",
+                "/get root=Human list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players contexts=true ctx=[Boolean:true,TacticIndex:1,TacticalEffectivenessComparisonPeriod:0] first=Player.UniqueId",
+                "/get root=Human list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players contexts=true ctx=[Boolean:true,TacticIndex:2,TacticalEffectivenessComparisonPeriod:0] first=Player.UniqueId",
                 "/instructions ctx=[] first="
             ],
             game.Routes);
@@ -849,7 +867,7 @@ public class TacticsBridgeClientTests
         [
             "overview", "enums", "instructions", "instruction-values", "team", "formation-in-possession",
             "formation-out-of-possession", "slot-positions", "lineup-in-possession", "lineup-out-of-possession",
-            "effectiveness", "slot-0-players", "slot-1-players", "slot-2-players", "role-tables", "names", "role-fit-squad",
+            "effectiveness", "effectiveness-27.2.0-unavailable", "slot-0-players", "slot-1-players", "slot-2-players", "role-tables", "names", "role-fit-squad",
             "key-attributes"
         ];
 
@@ -928,6 +946,16 @@ public class TacticsBridgeClientTests
 
         private bool _playersUnavailable;
 
+        private static bool HasPeriod(Dictionary<string, string> contexts)
+        {
+            return contexts.GetValueOrDefault("TacticalEffectivenessComparisonPeriod") == "0";
+        }
+
+        public void Replace(string fixture, string with)
+        {
+            _fixtures[fixture] = JsonNode.Parse(Fixture(with))!;
+        }
+
         public void Fail(string path, HttpStatusCode status, string reason)
         {
             _failures[path] = (status, reason);
@@ -1005,8 +1033,11 @@ public class TacticsBridgeClientTests
                 "FormationName,Formation" => Ok(inPossession ? "formation-in-possession" : "formation-out-of-possession"),
                 "SelectedTeamInstructionOption" => Ok("instruction-values"),
                 "TacticalEffectivenessIPPositionsList" => Sliced("slot-positions", query),
+                // 27.2.0 answers a slot's effectiveness only under the comparison period its screen binds (#154).
+                _ when props.StartsWith("TacticalEffectivenessForTacticSlot.", StringComparison.Ordinal) && !HasPeriod(contexts) =>
+                    Sliced("effectiveness-27.2.0-unavailable", query),
                 _ when props.StartsWith("TacticalEffectivenessForTacticSlot.", StringComparison.Ordinal) => Sliced("effectiveness", query),
-                _ when props.StartsWith("Player.UniqueId", StringComparison.Ordinal) && _playersUnavailable => (
+                _ when props.StartsWith("Player.UniqueId", StringComparison.Ordinal) && (_playersUnavailable || !HasPeriod(contexts)) => (
                     HttpStatusCode.InternalServerError,
                     "System.InvalidOperationException: The game didn't send 'Team.Tactic.TacticalEffectivenessForTacticSlot.Players' in time (or it isn't a list)."),
                 _ when props.StartsWith("Player.UniqueId", StringComparison.Ordinal) => Ok($"slot-{contexts["TacticIndex"]}-players"),
