@@ -177,7 +177,7 @@ public class ContinueGameTests
         if (matches is null)
         {
             matches = Substitute.For<IMatchesGameClient>();
-            matches.GetFixturesAsync(default).ReturnsForAnyArgs(Task.FromResult(new TeamFixtures { TeamName = "Ituano" }));
+            matches.GetFixturesAsync(default).ReturnsForAnyArgs(Task.FromResult(new TeamFixtures { TeamName = "Real Vilanova" }));
         }
 
         return new ContinueGameService(flow, inbox, matches, logger, timings ?? Real, _clock);
@@ -864,7 +864,7 @@ public class ContinueGameTests
         var matches = Substitute.For<IMatchesGameClient>();
         matches.GetFixturesAsync(default).ReturnsForAnyArgs(Task.FromResult(new TeamFixtures
         {
-            TeamName = "Ituano",
+            TeamName = "Real Vilanova",
             Fixtures =
             [
                 Played("2028-07-09"), Played("2028-07-12"), Played("2028-07-14"),
@@ -882,7 +882,7 @@ public class ContinueGameTests
         Date = DateOnly.Parse(date),
         IsPlayed = true,
         TeamId = 1,
-        Home = new MatchSide { TeamId = 1, TeamName = "Ituano", Goals = 2 },
+        Home = new MatchSide { TeamId = 1, TeamName = "Real Vilanova", Goals = 2 },
         Away = new MatchSide { TeamId = 2, TeamName = "Rival", Goals = 1 }
     };
 

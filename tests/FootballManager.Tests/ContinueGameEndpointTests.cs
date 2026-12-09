@@ -182,7 +182,7 @@ public class ContinueGameEndpointTests
             {
                 Date = new DateOnly(2028, 7, 11),
                 Save = new SaveStatus { Loaded = true, Name = "Copy", IsInvestigationSave = false },
-                Team = "Ituano"
+                Team = "Real Vilanova"
             }));
 
             Service.ContinueAsync(default, default, default, default, default, default).ReturnsForAnyArgs(call =>
