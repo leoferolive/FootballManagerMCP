@@ -390,8 +390,9 @@ internal sealed class TacticsBridgeClient(
     }
 
     public const string EffectivenessUnavailable =
-        "effectiveness unavailable: the game didn't send the tactical effectiveness (and the players' ratings in it) of the slots; " +
-        "open the game's tactics screen and ask again for them. The lineup, roles and instructions are read as usual.";
+        "effectiveness unavailable: the game didn't send the tactical effectiveness (and the players' ratings in it) of the slots. " +
+        "FM27 27.2.0 never sends it, even with the tactics screen and its effectiveness tab open (#154); don't quote one. " +
+        "The lineup, roles and instructions are read as usual.";
 
     // The game sends its overall rating whenever it sends the effectiveness at all.
     private static bool Answered(BridgeSlotEffectivenessDto effectiveness)
