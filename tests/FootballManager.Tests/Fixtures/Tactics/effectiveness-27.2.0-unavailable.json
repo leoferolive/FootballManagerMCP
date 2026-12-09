@@ -1,0 +1,56 @@
+{
+  "count": 3,
+  "items": [
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {},
+      "pending": [
+        "TacticalEffectivenessForTacticSlot.OverallEffectiveness",
+        "TacticalEffectivenessForTacticSlot.PlayerAbility",
+        "TacticalEffectivenessForTacticSlot.PlayerBuyIn",
+        "TacticalEffectivenessForTacticSlot.TacticalUnderstanding",
+        "TacticalEffectivenessForTacticSlot.NextMatchInformation",
+        "TacticalEffectivenessForTacticSlot.StatusFlags"
+      ],
+      "context": {
+        "TacticIndex": 0
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {},
+      "pending": [
+        "TacticalEffectivenessForTacticSlot.OverallEffectiveness",
+        "TacticalEffectivenessForTacticSlot.PlayerAbility",
+        "TacticalEffectivenessForTacticSlot.PlayerBuyIn",
+        "TacticalEffectivenessForTacticSlot.TacticalUnderstanding",
+        "TacticalEffectivenessForTacticSlot.NextMatchInformation",
+        "TacticalEffectivenessForTacticSlot.StatusFlags"
+      ],
+      "context": {
+        "TacticIndex": 1
+      }
+    },
+    {
+      "source": {
+        "$ref": "TeamTactic"
+      },
+      "values": {},
+      "pending": [
+        "TacticalEffectivenessForTacticSlot.OverallEffectiveness",
+        "TacticalEffectivenessForTacticSlot.PlayerAbility",
+        "TacticalEffectivenessForTacticSlot.PlayerBuyIn",
+        "TacticalEffectivenessForTacticSlot.TacticalUnderstanding",
+        "TacticalEffectivenessForTacticSlot.NextMatchInformation",
+        "TacticalEffectivenessForTacticSlot.StatusFlags"
+      ],
+      "context": {
+        "TacticIndex": 2
+      }
+    }
+  ]
+}

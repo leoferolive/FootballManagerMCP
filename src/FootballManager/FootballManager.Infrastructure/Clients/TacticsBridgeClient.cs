@@ -82,7 +82,8 @@ internal sealed class TacticsBridgeClient(
             TeamName = (await team).Values.TeamName ?? string.Empty,
             Slots = ResolvePositions(read.Slots, read.ActiveLabels, actual),
             Active = active,
-            RecommendedStyles = RecommendedStyles(settings, names.Styles)
+            RecommendedStyles = RecommendedStyles(settings, names.Styles),
+            Warnings = read.Warnings
         };
     }
 
@@ -325,7 +326,7 @@ internal sealed class TacticsBridgeClient(
 
         if (indexes.Count == 0 && only is not null)
         {
-            return new SlotsRead([], []);
+            return new SlotsRead([], [], []);
         }
 
         var effectiveness = bridge.GetListAsync<BridgeSlotEffectivenessDto>(
@@ -348,13 +349,25 @@ internal sealed class TacticsBridgeClient(
 
         await Task.WhenAll([effectiveness, positions, .. players.Values]);
 
-        var slots = indexes.Select(index => new TacticSlot
+        // Since FM27 27.2.0 the game may never send a slot's effectiveness or players (see #154): that is not a failure
+        // of the read, the lineup, roles and instructions are still the answer.
+        var unavailable = false;
+
+        var slots = indexes.Select(index =>
         {
-            Slot = index + 1,
-            Name = names[index] ?? string.Empty,
-            IsActive = settings.CurrentSlot == index,
-            Effectiveness = effectiveness.Result.Items[index - first].Values.Adapt<TacticalEffectiveness>(),
-            Lineup = SlotLineup(positions.Result.Items[index - positionsFirst].Values, players[index].Result)
+            var slotEffectiveness = effectiveness.Result.Items[index - first].Values;
+            var slotPlayers = players[index].Result;
+            var read = Answered(slotEffectiveness);
+            unavailable |= !read || slotPlayers is null;
+
+            return new TacticSlot
+            {
+                Slot = index + 1,
+                Name = names[index] ?? string.Empty,
+                IsActive = settings.CurrentSlot == index,
+                Effectiveness = read ? slotEffectiveness.Adapt<TacticalEffectiveness>() : null,
+                Lineup = SlotLineup(positions.Result.Items[index - positionsFirst].Values, slotPlayers ?? new BridgeListDto<BridgeSlotPlayerDto>())
+            };
         }).ToList();
 
         var activeLabels = slots.FirstOrDefault(slot => slot.IsActive)?.Lineup;
@@ -371,7 +384,20 @@ internal sealed class TacticsBridgeClient(
 
         activeLabels ??= [];
 
-        return new SlotsRead(slots, activeLabels);
+        List<string> warnings = unavailable ? [EffectivenessUnavailable] : [];
+
+        return new SlotsRead(slots, activeLabels, warnings);
+    }
+
+    public const string EffectivenessUnavailable =
+        "effectiveness unavailable: the game didn't send the tactical effectiveness (and the players' ratings in it) of the slots; " +
+        "open the game's tactics screen and ask again for them. The lineup, roles and instructions are read as usual.";
+
+    // The game sends its overall rating whenever it sends the effectiveness at all.
+    private static bool Answered(BridgeSlotEffectivenessDto effectiveness)
+    {
+        return effectiveness.Overall is not null || effectiveness.PlayerAbility is not null || effectiveness.PlayerBuyIn is not null
+            || effectiveness.TacticalUnderstanding is not null || effectiveness.NextMatch is not null || effectiveness.StatusFlags.Count > 0;
     }
 
     private async Task<List<SlotPosition>> ActiveLabelsAfterEvaluationAsync(int active, CancellationToken cancellationToken)
@@ -394,9 +420,23 @@ internal sealed class TacticsBridgeClient(
         return SlotLineup(positions.Items[0].Values, new BridgeListDto<BridgeSlotPlayerDto>());
     }
 
-    private sealed record SlotsRead(List<TacticSlot> Slots, List<SlotPosition> ActiveLabels);
+    private sealed record SlotsRead(List<TacticSlot> Slots, List<SlotPosition> ActiveLabels, List<string> Warnings);
 
-    private Task<BridgeListDto<BridgeSlotPlayerDto>> SlotPlayersAsync(int slot, CancellationToken cancellationToken)
+    // Null when the game doesn't send the list (27.2.0 may leave it out): the slot then has no ratings of its players.
+    private async Task<BridgeListDto<BridgeSlotPlayerDto>?> SlotPlayersAsync(int slot, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await SlotPlayersReadAsync(slot, cancellationToken);
+        }
+        catch (GameUnavailableException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            bridge.Warn($"The game didn't send the players of tactic slot {slot + 1}: {exception.Message}");
+            return null;
+        }
+    }
+
+    private Task<BridgeListDto<BridgeSlotPlayerDto>> SlotPlayersReadAsync(int slot, CancellationToken cancellationToken)
     {
         return bridge.GetListAsync<BridgeSlotPlayerDto>(
             BridgeQuery.FromHuman()
