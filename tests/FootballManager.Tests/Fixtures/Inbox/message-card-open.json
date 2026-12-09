@@ -1,12 +1,12 @@
 {
   "_note": "What /message-card answers for an open message with a plain answer and one that opens a dialog. COMPOSED from the shapes seen live on the test save (the card's SpeakTo.Actions row with its ActionTitle/IsSimpleButton/IsPopupButton/IsHeader/IsExitButton/Hint/IsOpenPanelAction/MenuIconID/Ticked/Recommended/IsDisabled fields, and the EventFmxNewsResponseAction recorded in news-response-action-recording.json: ActionResponseId 3, ActionResponseValue 1, ActionID 0). The response id/value field names inside a row were NOT readable before the plugin's untruncated read: confirm them with the live checklist.",
   "open": true,
-  "newsItemId": 1936827,
+  "newsItemId": 1900131,
   "newsItem": {
     "$ref": "NewsItem",
     "ids": {
       "UIRecordID": 70,
-      "UniqueId": 1936827
+      "UniqueId": 1900131
     }
   },
   "speakTo": {
@@ -19,7 +19,7 @@
   },
   "npc": {
     "$ref": "Person",
-    "index": 346414
+    "index": 610651
   },
   "actions": {
     "IsValid": true,

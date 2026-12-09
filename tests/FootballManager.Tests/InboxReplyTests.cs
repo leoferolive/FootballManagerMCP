@@ -32,7 +32,7 @@ public class InboxReplyTests
         FootballManager.Infrastructure.Mappings.MapsterSetup.Ensure();
     }
 
-    private const int Open = 1936827;
+    private const int Open = 1900131;
 
     private static string Fixture(string name) =>
         File.ReadAllText(Path.Combine(Path.GetDirectoryName(SourcePath())!, "Fixtures", "Inbox", name), System.Text.Encoding.UTF8);
@@ -314,7 +314,7 @@ public class InboxReplyTests
 
         var result = await Service().ReplyAsync(Open, "0", apply: true);
 
-        Assert.Contains("open message 1936827 in the game", Message(result));
+        Assert.Contains("open message 1900131 in the game", Message(result));
         await _game.DidNotReceiveWithAnyArgs().ReplyAsync(default, default!, default);
     }
 
@@ -591,7 +591,7 @@ public class InboxReplyTests
         await client.ReplyAsync(Open, Option(0, "Sim"));
 
         var path = handler.Paths.Single(p => p.StartsWith("/reply-message"));
-        Assert.Contains("newsItemId=1936827", path);
+        Assert.Contains("newsItemId=1900131", path);
         Assert.Contains("responseId=3", path);
         Assert.Contains("responseValue=1", path);
         Assert.Contains("confirm=true", path);
@@ -622,7 +622,7 @@ public class InboxReplyTests
             {
                 Date = new DateOnly(2028, 7, 17),
                 Save = new SaveStatus { Loaded = true, Name = "Copy", IsInvestigationSave = false },
-                Team = "Ituano"
+                Team = "Real Vilanova"
             }));
 
             Inbox.ReplyAsync(default, default!, default, default, default).ReturnsForAnyArgs(call =>

@@ -36,7 +36,7 @@ public sealed class PlanTokenEndpointTests
                 {
                     Date = Date is null ? null : DateOnly.Parse(Date),
                     Save = new SaveStatus { Loaded = true, Name = SaveName, IsInvestigationSave = InvestigationSave },
-                    Team = "Ituano"
+                    Team = "Real Vilanova"
                 }));
             Tactic.GetTacticAsync(default).ReturnsForAnyArgs(_ => Task.FromResult(CurrentTactic));
             Training.GetTrainingAsync(default).ReturnsForAnyArgs(_ => Task.FromResult(CurrentTraining));
@@ -75,7 +75,7 @@ public sealed class PlanTokenEndpointTests
 
         public string? Date { get; set; } = "2026-10-06";
         public int PlannedPlayers { get; set; } = 2;
-        public string SaveName { get; set; } = "Ituano - FM27";
+        public string SaveName { get; set; } = "Real Vilanova - FM27";
         public bool InvestigationSave { get; set; }
 
         // What the plan does to each player, and what it would do once applied (when the game moved on since).
@@ -332,7 +332,7 @@ public sealed class PlanTokenEndpointTests
         await using var rig = new Rig { InvestigationSave = true, SaveName = "Investigation" };
         var (_, dry) = await rig.PostAsync("/api/v1/trials", new { playerIds = new[] { 1, 2 }, weeks = 2 });
         rig.InvestigationSave = false;
-        rig.SaveName = "Ituano - FM27";
+        rig.SaveName = "Real Vilanova - FM27";
 
         var (status, problem) = await rig.PostAsync($"/api/v1/trials?apply=true&planToken={Uri.EscapeDataString(TokenOf(dry))}",
             new { playerIds = new[] { 1, 2 }, weeks = 2 });

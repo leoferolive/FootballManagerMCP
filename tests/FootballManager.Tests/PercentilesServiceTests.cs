@@ -490,7 +490,7 @@ public class PercentilesServiceTests
     [Fact]
     public async Task A_real_left_back_read_by_the_mapper_is_ranked_among_full_backs()
     {
-        // Patryck Lanza of the FM27 fixture: 2098 minutes, 31 tackles, 362 possessions lost.
+        // Dorian Mela of the FM27 fixture: 2098 minutes, 31 tackles, 362 possessions lost.
         var config = new TypeAdapterConfig();
         new MappingConfig().Register(config);
         var dto = JsonSerializer.Deserialize<BridgePlayerDto>(PlayerStatGroupsTests.LeftBack)!;
@@ -770,44 +770,44 @@ public class PercentilesServiceTests
         Assert.Equal(12, Assert.Single(result.Value.Players).PlayerId);
     }
 
-    // Live 2026-12-07 (Almazbekov): the game answered 400 "'ScoutingCentreActions.Players' is empty: nothing has UniqueId '2000218802'",
+    // Live 2026-12-07 (Almazbekov): the game answered 400 "'ScoutingCentreActions.Players' is empty: nothing has UniqueId '2000100275'",
     // and with no other player the whole call failed as an invalid `competition`.
     [Fact]
     public async Task A_player_gone_from_the_recommendations_is_not_found_with_his_own_warning_and_the_call_succeeds()
     {
-        _leagues.GetLeagueOfPlayerAsync(2000218802, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
+        _leagues.GetLeagueOfPlayerAsync(2000100275, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
             throw new PlayerNotLocatedException("he is no longer in the recommendations: the game's list changed since it listed him."));
 
-        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000218802], Metrics: [Tackles]));
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000100275], Metrics: [Tackles]));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal([2000218802], result.Value.NotFound);
+        Assert.Equal([2000100275], result.Value.NotFound);
         Assert.Empty(result.Value.Players);
-        Assert.Contains(result.Value.Warnings, w => w.Contains("Player 2000218802 isn't ranked: he is no longer in the recommendations"));
+        Assert.Contains(result.Value.Warnings, w => w.Contains("Player 2000100275 isn't ranked: he is no longer in the recommendations"));
         Assert.DoesNotContain(result.Value.Warnings, w => w.Contains("Not ranked:"));
     }
 
     [Fact]
     public async Task A_raw_400_from_the_game_for_one_player_is_not_an_invalid_competition()
     {
-        _leagues.GetLeagueOfPlayerAsync(2000218802, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
-            throw new GameUnavailableException("The game couldn't answer (400): 'ScoutingCentreActions.Players' is empty: nothing has UniqueId '2000218802'."));
+        _leagues.GetLeagueOfPlayerAsync(2000100275, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
+            throw new GameUnavailableException("The game couldn't answer (400): 'ScoutingCentreActions.Players' is empty: nothing has UniqueId '2000100275'."));
 
-        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000218802], Metrics: [Tackles]));
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000100275], Metrics: [Tackles]));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal([2000218802], result.Value.NotFound);
-        Assert.Contains(result.Value.Warnings, w => w.Contains("Player 2000218802 isn't ranked") && w.Contains("nothing has UniqueId"));
+        Assert.Equal([2000100275], result.Value.NotFound);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("Player 2000100275 isn't ranked") && w.Contains("nothing has UniqueId"));
     }
 
     // A busy game is told as busy, not as a player that couldn't be found.
     [Fact]
     public async Task A_busy_game_while_looking_for_the_only_player_is_game_unavailable_not_a_not_found_report()
     {
-        _leagues.GetLeagueOfPlayerAsync(2000177455, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
+        _leagues.GetLeagueOfPlayerAsync(2000100207, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
             throw new GameUnavailableException("The game is busy (Processing): ask again when it is idle (the Continue button back to CanContinue)."));
 
-        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000177455], Metrics: [Tackles]));
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000100207], Metrics: [Tackles]));
 
         Assert.True(result.IsFailed);
         var error = Assert.IsType<GameUnavailableError>(Assert.Single(result.Errors));
@@ -817,13 +817,13 @@ public class PercentilesServiceTests
     [Fact]
     public async Task A_player_whose_club_has_no_division_is_not_found_with_that_reason()
     {
-        _leagues.GetLeagueOfPlayerAsync(2000177455, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
+        _leagues.GetLeagueOfPlayerAsync(2000100207, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
             throw new PlayerNotLocatedException("he has no club, or his club has no division, so he has no league to be ranked against."));
 
-        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000177455], Metrics: [Tackles]));
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000100207], Metrics: [Tackles]));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal([2000177455], result.Value.NotFound);
+        Assert.Equal([2000100207], result.Value.NotFound);
         Assert.Contains(result.Value.Warnings, w => w.Contains("no division"));
     }
 

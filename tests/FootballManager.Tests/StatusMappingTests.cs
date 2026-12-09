@@ -19,8 +19,8 @@ public class StatusMappingTests
         var status = new GameStatus
         {
             Plugin = new PluginStatus { Reachable = true, Name = "MCPFM Bridge", Version = "0.13.1" },
-            Save = new SaveStatus { Loaded = true, Name = "Ituano - FM27" },
-            Career = new CareerStatus { Date = new DateOnly(2028, 7, 11), Team = "Ituano" },
+            Save = new SaveStatus { Loaded = true, Name = "Real Vilanova - FM27" },
+            Career = new CareerStatus { Date = new DateOnly(2028, 7, 11), Team = "Real Vilanova" },
             Flow = new FlowStatus { ContinueState = "CanContinue", LiveMatch = false, MatchPeriod = "FirstHalf", MatchTime = "25:27" },
             Writes = new WriteStatus { Allowed = true },
             Compatibility = new CompatibilityStatus { GameVersionKnown = true, ReadsTested = true, Note = "ok" },

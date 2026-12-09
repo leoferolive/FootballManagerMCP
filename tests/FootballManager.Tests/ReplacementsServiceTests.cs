@@ -88,7 +88,7 @@ public class ReplacementsServiceTests
     {
         var squad = Substitute.For<ISquadService>();
         squad.GetSquadAsync(default, default, default, default, default, default, default, default)
-            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Ituano", Players = [incumbent, .. others] }));
+            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Real Vilanova", Players = [incumbent, .. others] }));
 
         var percentiles = Substitute.For<IPercentilesService>();
         percentiles.GetPeerMetricsAsync(default!, default).ReturnsForAnyArgs(Result.Ok(pool ?? Pool()));

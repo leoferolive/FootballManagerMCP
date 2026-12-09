@@ -21,7 +21,7 @@ public class StatusBridgeClientTests
         "  \"runInBackground\": true,\r\n  \"frame\": 12,\r\n  \"uiDocuments\": 7\r\n}";
 
     private const string LoadedSession =
-        "{\"loaded\":true,\"loadedSave\":\"Ituano - FM27\",\"isInvestigationSave\":false,\"loading\":false,\"warning\":null}";
+        "{\"loaded\":true,\"loadedSave\":\"Real Vilanova - FM27\",\"isInvestigationSave\":false,\"loading\":false,\"warning\":null}";
 
     private const string DateBody = "{\"values\":{\"CurrentGameDate\":\"2028-07-11\"}}";
     private const string ContinueBody = "{\"values\":{\"State\":\"CanContinue\"}}";
@@ -83,7 +83,7 @@ public class StatusBridgeClientTests
     [Fact]
     public async Task A_loaded_save_is_read_in_full()
     {
-        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture\":{\"$ref\":\"Fixture\"},\"Team.NextFixture.IsLiveMatch\":null}}";
+        const string career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture\":{\"$ref\":\"Fixture\"},\"Team.NextFixture.IsLiveMatch\":null}}";
 
         var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
 
@@ -93,9 +93,9 @@ public class StatusBridgeClientTests
         Assert.Equal("Football Manager 27", readings.Game!.Product);
         Assert.Equal("27.1.1.2511875", readings.Game.Version);
         Assert.False(readings.Game.Focused);
-        Assert.Equal("Ituano - FM27", readings.Save!.Name);
+        Assert.Equal("Real Vilanova - FM27", readings.Save!.Name);
         Assert.Equal(new DateOnly(2028, 7, 11), readings.Date);
-        Assert.Equal("Ituano", readings.Team);
+        Assert.Equal("Real Vilanova", readings.Team);
         Assert.Equal("CanContinue", readings.ContinueState);
         Assert.False(readings.LiveMatch);
         Assert.Empty(readings.Unanswered);
@@ -126,7 +126,7 @@ public class StatusBridgeClientTests
     [Fact]
     public async Task A_plugin_that_got_no_IsDuringMatch_answer_makes_the_live_match_unknown()
     {
-        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":null}}";
+        const string career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture.IsLiveMatch\":null}}";
 
         var readings = await ClientFor(path =>
             path.StartsWith("/write-check") ? Ok("{\"allowed\":false,\"reason\":\"x\",\"liveMatch\":false,\"duringMatchAnswered\":false,\"date\":\"2028-07-11\"}")
@@ -153,7 +153,7 @@ public class StatusBridgeClientTests
     [Fact]
     public async Task A_live_match_the_plugin_reports_wins_over_the_fixtures_null_flag()
     {
-        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":null}}";
+        const string career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture.IsLiveMatch\":null}}";
 
         var readings = await ClientFor(path =>
             path.StartsWith("/write-check") ? Ok("{\"allowed\":false,\"reason\":\"x\",\"liveMatch\":true,\"date\":\"2028-07-11\"}")
@@ -168,7 +168,7 @@ public class StatusBridgeClientTests
     [Fact]
     public async Task A_plugin_saying_not_live_does_not_override_the_fixtures_true()
     {
-        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":true}}";
+        const string career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture.IsLiveMatch\":true}}";
 
         var readings = await ClientFor(path =>
             path.StartsWith("/write-check") ? Ok("{\"allowed\":true,\"reason\":null,\"liveMatch\":false,\"date\":\"2028-07-11\"}")
@@ -180,7 +180,7 @@ public class StatusBridgeClientTests
     [Fact]
     public async Task A_plugin_without_a_live_answer_leaves_the_fixtures_reading()
     {
-        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":true}}";
+        const string career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture.IsLiveMatch\":true}}";
 
         var readings = await ClientFor(path =>
             path.StartsWith("/write-check") ? Ok("{\"allowed\":true,\"reason\":null,\"liveMatch\":null,\"date\":\"2028-07-11\"}")
@@ -192,7 +192,7 @@ public class StatusBridgeClientTests
     [Fact]
     public async Task Without_a_live_match_the_match_is_not_read()
     {
-        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":null}}";
+        const string career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture.IsLiveMatch\":null}}";
         var paths = new List<string>();
 
         var readings = await ClientFor(path =>
@@ -209,7 +209,7 @@ public class StatusBridgeClientTests
     [Fact]
     public async Task A_live_match_whose_clock_cannot_be_read_still_counts_as_live()
     {
-        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":true}}";
+        const string career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture.IsLiveMatch\":true}}";
 
         var readings = await ClientFor(path => path.Contains("root=Match") ? (HttpStatusCode.InternalServerError, "no") : Answer(path, career)).ReadAsync();
 
@@ -220,7 +220,7 @@ public class StatusBridgeClientTests
     [Fact]
     public async Task A_live_match_is_the_games_true()
     {
-        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":true}}";
+        const string career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture.IsLiveMatch\":true}}";
 
         var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
 
@@ -230,7 +230,7 @@ public class StatusBridgeClientTests
     [Fact]
     public async Task A_match_the_game_didnt_answer_for_is_unknown()
     {
-        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture\":{\"$ref\":\"Fixture\"}},\"pending\":[\"Team.NextFixture.IsLiveMatch\"]}";
+        const string career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture\":{\"$ref\":\"Fixture\"}},\"pending\":[\"Team.NextFixture.IsLiveMatch\"]}";
 
         var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
 
@@ -242,7 +242,7 @@ public class StatusBridgeClientTests
     [InlineData("{\"$type\":\"SI.Bindable.NullReference\"}")]
     public async Task A_team_without_a_next_fixture_has_no_live_match(string fixture)
     {
-        var career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture\":" + fixture + "},\"pending\":[\"Team.NextFixture.IsLiveMatch\"]}";
+        var career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture\":" + fixture + "},\"pending\":[\"Team.NextFixture.IsLiveMatch\"]}";
 
         var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
 
@@ -253,7 +253,7 @@ public class StatusBridgeClientTests
     [Fact]
     public async Task A_live_match_the_game_rejected_is_unknown()
     {
-        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture\":null},\"errors\":{\"Team.NextFixture.IsLiveMatch\":\"rejected\"}}";
+        const string career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture\":null},\"errors\":{\"Team.NextFixture.IsLiveMatch\":\"rejected\"}}";
 
         var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
 
@@ -264,7 +264,7 @@ public class StatusBridgeClientTests
     [Fact]
     public async Task A_fixture_the_game_rejected_is_not_taken_for_no_fixture()
     {
-        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture\":null},\"pending\":[\"Team.NextFixture.IsLiveMatch\"],\"errors\":{\"Team.NextFixture\":\"rejected\"}}";
+        const string career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture\":null},\"pending\":[\"Team.NextFixture.IsLiveMatch\"],\"errors\":{\"Team.NextFixture\":\"rejected\"}}";
 
         var readings = await ClientFor(path => Answer(path, career)).ReadAsync();
 
@@ -276,7 +276,7 @@ public class StatusBridgeClientTests
     [Fact]
     public async Task An_old_plugin_without_write_check_reports_changes_refused_with_the_update_advice()
     {
-        var career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":null}}";
+        var career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture.IsLiveMatch\":null}}";
         var readings = await ClientFor(path => path.StartsWith("/write-check") ? (HttpStatusCode.NotFound, "Unknown endpoint.") : Answer(path, career)).ReadAsync();
 
         Assert.False(readings.WriteCheck!.Allowed);
@@ -288,7 +288,7 @@ public class StatusBridgeClientTests
     [Fact]
     public async Task A_write_check_that_fails_for_another_reason_is_unknown_not_an_old_plugin()
     {
-        var career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":null}}";
+        var career = "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture.IsLiveMatch\":null}}";
         var readings = await ClientFor(path => path.StartsWith("/write-check") ? (HttpStatusCode.GatewayTimeout, "busy") : Answer(path, career)).ReadAsync();
 
         Assert.Null(readings.WriteCheck);
@@ -312,10 +312,10 @@ public class StatusBridgeClientTests
     {
         var readings = await ClientFor(path => path.Contains("root=game")
             ? (HttpStatusCode.ServiceUnavailable, "The game is busy")
-            : Answer(path, "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.NextFixture.IsLiveMatch\":null}}")).ReadAsync();
+            : Answer(path, "{\"values\":{\"Team.Name\":\"Real Vilanova\",\"Team.NextFixture.IsLiveMatch\":null}}")).ReadAsync();
 
         Assert.Null(readings.Date);
-        Assert.Equal("Ituano", readings.Team);
+        Assert.Equal("Real Vilanova", readings.Team);
         Assert.Equal("CanContinue", readings.ContinueState);
         Assert.Equal(["the game date"], readings.Unanswered);
     }

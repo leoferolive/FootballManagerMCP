@@ -94,7 +94,7 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "SelectedTeamInstructionOption": 2033537859
+        "SelectedTeamInstructionOption": 2000100666
       },
       "context": {
         "TeamInstructionID": 8
@@ -116,7 +116,7 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "SelectedTeamInstructionOption": 2000905329
+        "SelectedTeamInstructionOption": 2000100428
       },
       "context": {
         "TeamInstructionID": 10
@@ -303,7 +303,7 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "SelectedTeamInstructionOption": 2021157752
+        "SelectedTeamInstructionOption": 2000100649
       },
       "context": {
         "TeamInstructionID": 27

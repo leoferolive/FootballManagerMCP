@@ -1,5 +1,5 @@
 {
-  "note": "Recorded on the test save while the user answered message 1936827 (a single 'Adicionar jogadores a Lista de Sem Interesse' button). The native event is what the game sends; its Target is the card's SpeakTo record (ids change per opened card).",
+  "note": "Recorded on the test save while the user answered message 1900131 (a single 'Adicionar jogadores a Lista de Sem Interesse' button). The native event is what the game sends; its Target is the card's SpeakTo record (ids change per opened card).",
   "events": [
     {
       "type": "ui",
@@ -8,7 +8,7 @@
       "fields": {
         "NPC": {
           "$ref": "Person",
-          "index": 346414,
+          "index": 610651,
           "ids": {
             "UIRecordID": 28,
             "#1198877028": 2579744,
@@ -81,7 +81,7 @@
           "value": {
             "NPC": {
               "$ref": "Person",
-              "index": 346414,
+              "index": 610651,
               "ids": {
                 "UIRecordID": 28,
                 "#1198877028": 2579744,

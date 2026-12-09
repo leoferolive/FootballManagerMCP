@@ -114,7 +114,7 @@
     "options": [
       {
         "option": "CrossingNone",
-        "id": 2001089589,
+        "id": 2000100445,
         "name": "Equilibrado"
       },
       {
@@ -206,7 +206,7 @@
       },
       {
         "option": "GKDistributionTargetFlanks",
-        "id": 2001361485,
+        "id": 2000100462,
         "name": "Flancos"
       },
       {
@@ -274,7 +274,7 @@
       },
       {
         "option": "PassingStyleMoreDirect",
-        "id": 2019653698,
+        "id": 2000100632,
         "name": "Mais directos"
       },
       {
@@ -370,7 +370,7 @@
       },
       {
         "option": "FocusPlayDownTheLeftFlank",
-        "id": 2001548153,
+        "id": 2000100479,
         "name": "Esquerdo"
       },
       {
@@ -394,7 +394,7 @@
     "options": [
       {
         "option": "ShotsFromDistanceStayPatient",
-        "id": 2021157752,
+        "id": 2000100649,
         "name": "Desencorajar"
       },
       {
@@ -558,7 +558,7 @@
     "options": [
       {
         "option": "DefensiveLineMuchDeeper",
-        "id": 2003456321,
+        "id": 2000100615,
         "name": "Muito mais recuada"
       },
       {
@@ -616,7 +616,7 @@
     "options": [
       {
         "option": "DefenceTransitionRegroup",
-        "id": 2001753209,
+        "id": 2000100496,
         "name": "Reagrupar"
       },
       {
@@ -650,7 +650,7 @@
       },
       {
         "option": "LineOfEngagementHigh",
-        "id": 2033537859,
+        "id": 2000100666,
         "name": "Pressão alta"
       }
     ]
@@ -746,7 +746,7 @@
       },
       {
         "option": "PressingIntensityHigher",
-        "id": 2000905329,
+        "id": 2000100428,
         "name": "Com mais frequência"
       },
       {

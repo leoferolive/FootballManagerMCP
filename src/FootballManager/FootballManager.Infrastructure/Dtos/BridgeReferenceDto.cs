@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace FootballManager.Infrastructure.Dtos;
 
 /// <summary>
-/// A reference to a game record as the plugin writes it, e.g. {"$ref": "Person", "index": 30647}. The index is the
+/// A reference to a game record as the plugin writes it, e.g. {"$ref": "Person", "index": 610092}. The index is the
 /// record's place in the game's database, the same for every reference to it.
 /// </summary>
 internal sealed class BridgeReferenceDto

@@ -49,7 +49,7 @@ public class DatabaseSearchServiceTests
     [InlineData(DatabaseSearchService.MaxLimit + 1)]
     public async Task A_limit_out_of_range_is_refused(int limit)
     {
-        var result = await _service.SearchAsync("Ituano", limit: limit);
+        var result = await _service.SearchAsync("Real Vilanova", limit: limit);
 
         Assert.Equal("limit", Assert.IsType<ValidationError>(result.Errors.Single()).PropertyName);
     }
@@ -57,9 +57,9 @@ public class DatabaseSearchServiceTests
     [Fact]
     public async Task The_text_is_trimmed_and_the_defaults_are_filled_in()
     {
-        await _service.SearchAsync("  Ituano  ");
+        await _service.SearchAsync("  Real Vilanova  ");
 
-        await _game.Received(1).SearchAsync("Ituano", Arg.Is<IReadOnlyCollection<DatabaseRecordKind>>(k => k.Count == 0), DatabaseSearchService.DefaultLimit, Arg.Any<CancellationToken>());
+        await _game.Received(1).SearchAsync("Real Vilanova", Arg.Is<IReadOnlyCollection<DatabaseRecordKind>>(k => k.Count == 0), DatabaseSearchService.DefaultLimit, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -67,9 +67,9 @@ public class DatabaseSearchServiceTests
     {
         DatabaseRecordKind[] kinds = [DatabaseRecordKind.Club, DatabaseRecordKind.Staff];
 
-        await _service.SearchAsync("Ituano", kinds, DatabaseSearchService.MaxLimit);
+        await _service.SearchAsync("Real Vilanova", kinds, DatabaseSearchService.MaxLimit);
 
-        await _game.Received(1).SearchAsync("Ituano", kinds, DatabaseSearchService.MaxLimit, Arg.Any<CancellationToken>());
+        await _game.Received(1).SearchAsync("Real Vilanova", kinds, DatabaseSearchService.MaxLimit, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public class DatabaseSearchServiceTests
     {
         _game.SearchAsync(default!, default!, default, default).ReturnsForAnyArgs<Task<DatabaseSearch>>(_ => throw new GameUnavailableException("down"));
 
-        var result = await _service.SearchAsync("Ituano");
+        var result = await _service.SearchAsync("Real Vilanova");
 
         Assert.IsType<GameUnavailableError>(result.Errors.Single());
     }
@@ -87,7 +87,7 @@ public class DatabaseSearchServiceTests
     {
         _game.SearchAsync(default!, default!, default, default).ReturnsForAnyArgs<Task<DatabaseSearch>>(_ => throw new GameRejectedException("no screen"));
 
-        var result = await _service.SearchAsync("Ituano");
+        var result = await _service.SearchAsync("Real Vilanova");
 
         var error = Assert.IsType<ValidationError>(result.Errors.Single());
         Assert.Equal("game", error.PropertyName);

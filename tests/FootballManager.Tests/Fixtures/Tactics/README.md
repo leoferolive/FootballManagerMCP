@@ -5,7 +5,7 @@ running game, by calling the real `TacticsBridgeClient` (`GetTacticsAsync` and `
 pass-through handler that refused anything but GET, so the URLs are exactly the ones the client builds.
 
 - Captured on 2026-12-04: Football Manager 27 27.1.1.2511875, MCPFM Bridge plugin 0.13.1, game language pt-PT.
-- The save is a Brazilian lower-league club ("Ituano"). **Player and team names come from the game's database; they
+- The save is a Brazilian lower-league club ("Real Vilanova"). **Player and team names come from the game's database; they
   are not anonymised.** The ids in them are the game's own unique ids of those database players.
 - Trimmed: the `ids` of every `source` (save-specific record ids), the `source` itself where nothing reads it
   (`team`, `slot-positions`, the players lists, the squad and key attributes, which would carry save-wide database
@@ -29,7 +29,7 @@ pass-through handler that refused anything but GET, so the URLs are exactly the 
 | `slot-1-players.json` | `http://localhost:5121/get?root=Human&list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players&ctx=Boolean%3Atrue&ctx=TacticIndex%3A1&contexts=true&props=Player.UniqueId%2CPlayer.Name%2CTacticalEffectiveness.OverallEffectiveness` | `source` of each player (carries the whole player record) |
 | `slot-2-players.json` | `http://localhost:5121/get?root=Human&list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players&ctx=Boolean%3Atrue&ctx=TacticIndex%3A2&contexts=true&props=Player.UniqueId%2CPlayer.Name%2CTacticalEffectiveness.OverallEffectiveness` | `source` of each player (carries the whole player record) |
 | `role-fit-squad.json` | `http://localhost:5121/get?root=Human&list=Team.Players&ctx=PositionMask%3A1024&ctx=InPossession%3Atrue&contexts=true&props=UniqueId%2CName%2CPositionalAbilitiesRoleTable` | `source`; only the first 10 of the 38 squad players (indexes kept), `total` set to 38 |
-| `names.json` | `http://localhost:5121/names?ids=1345339954,1951095402,1483944022,1850439286,894978671,1397124971,2033537859,2000905329,1870092139,1734436950,928473934` | the ids asked are the eleven main team instructions of `overview`; answer unchanged |
+| `names.json` | `http://localhost:5121/names?ids=1345339954,1951095402,1483944022,1850439286,894978671,1397124971,2000100666,2000100428,1870092139,1734436950,928473934` | the ids asked are the eleven main team instructions of `overview`; answer unchanged |
 
 `role-tables.json` holds five answers, keyed `<lineup index>-<in possession>`, each with the `positionMask` it was
 asked with and the `body` the game gave (`source.ids` trimmed). The client asks 22 tables (11 slots, 2 phases);

@@ -4,7 +4,7 @@ Answers of the MCPFM plugin that `TransferStatusTests` replays for `get_transfer
 against a running game (read only), using the same parameters the client sends.
 
 - Captured on 2026-12-06 (game date 2028-07-17): Football Manager 27 27.1.1, game language pt-PT.
-- The save is a Brazilian lower-league club ("Ituano"). **Player, club and team names come from the game's database; they are
+- The save is a Brazilian lower-league club ("Real Vilanova"). **Player, club and team names come from the game's database; they are
   not anonymised.**
 - Trimmed: the `ids` of every `source` and reference (save-specific record ids). Nothing else was added or re-shaped. Files are
   pretty-printed.

@@ -163,7 +163,7 @@ public class PlayerHistoryServiceTests(ApiFactory api) : IClassFixture<ApiFactor
                     new PlayerHistory
                     {
                         PlayerId = 7,
-                        Name = "Diego Minete",
+                        Name = "Hugo Brandt",
                         SeasonsAvailable = 4,
                         WeightedAverageRating = 7.0612,
                         Career = new PlayerCareerTotals { LeagueAppearances = 39, LeagueAverageRating = 7.062068939208984 },
@@ -176,7 +176,7 @@ public class PlayerHistoryServiceTests(ApiFactory api) : IClassFixture<ApiFactor
                             },
                             new PlayerSeasonEntry
                             {
-                                Year = "2028", Club = "Ituano",
+                                Year = "2028", Club = "Real Vilanova",
                                 League = new PlayerSeasonLine { Type = "Liga", Appearances = 13, AverageRating = 7.240000247955322 }
                             }
                         ]
@@ -192,7 +192,7 @@ public class PlayerHistoryServiceTests(ApiFactory api) : IClassFixture<ApiFactor
         var body = await client.GetFromJsonAsync<JsonNode>("/api/v1/playerhistory?players=7&players=9");
         var player = body!["players"]![0]!;
 
-        Assert.Equal("Diego Minete", player["name"]!.GetValue<string>());
+        Assert.Equal("Hugo Brandt", player["name"]!.GetValue<string>());
         Assert.Equal(7.06, player["weightedAverageRating"]!.GetValue<double>());
         Assert.Equal(7.06, player["career"]!["leagueAverageRating"]!.GetValue<double>());
         Assert.Equal(7.24, player["seasons"]![1]!["league"]!["averageRating"]!.GetValue<double>());

@@ -6,8 +6,8 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "PlayerFromTeamSelectionIndex.UniqueId": 2000094280,
-        "PlayerFromTeamSelectionIndex.Name": "Leandro",
+        "PlayerFromTeamSelectionIndex.UniqueId": 2000100105,
+        "PlayerFromTeamSelectionIndex.Name": "Lauro",
         "PositionValue": 1,
         "RoleValue": 1,
         "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
@@ -25,8 +25,8 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "PlayerFromTeamSelectionIndex.UniqueId": 2000096614,
-        "PlayerFromTeamSelectionIndex.Name": "Erick",
+        "PlayerFromTeamSelectionIndex.UniqueId": 2000100122,
+        "PlayerFromTeamSelectionIndex.Name": "Ravel",
         "PositionValue": 4,
         "RoleValue": 2048,
         "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
@@ -44,8 +44,8 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "PlayerFromTeamSelectionIndex.UniqueId": 2000379663,
-        "PlayerFromTeamSelectionIndex.Name": "Vitão",
+        "PlayerFromTeamSelectionIndex.UniqueId": 2000100360,
+        "PlayerFromTeamSelectionIndex.Name": "Nilton",
         "PositionValue": 1048592,
         "RoleValue": 8,
         "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
@@ -63,8 +63,8 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "PlayerFromTeamSelectionIndex.UniqueId": 19375644,
-        "PlayerFromTeamSelectionIndex.Name": "Luizão",
+        "PlayerFromTeamSelectionIndex.UniqueId": 1900441,
+        "PlayerFromTeamSelectionIndex.Name": "Brutão",
         "PositionValue": 2097168,
         "RoleValue": 8,
         "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
@@ -82,8 +82,8 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "PlayerFromTeamSelectionIndex.UniqueId": 19384379,
-        "PlayerFromTeamSelectionIndex.Name": "Patryck Lanza",
+        "PlayerFromTeamSelectionIndex.UniqueId": 1900503,
+        "PlayerFromTeamSelectionIndex.Name": "Dorian Mela",
         "PositionValue": 8,
         "RoleValue": 2048,
         "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
@@ -101,8 +101,8 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "PlayerFromTeamSelectionIndex.UniqueId": 2000015116,
-        "PlayerFromTeamSelectionIndex.Name": "Rômulo",
+        "PlayerFromTeamSelectionIndex.UniqueId": 2000100003,
+        "PlayerFromTeamSelectionIndex.Name": "Ismael",
         "PositionValue": 128,
         "RoleValue": 262144,
         "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
@@ -120,8 +120,8 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "PlayerFromTeamSelectionIndex.UniqueId": 19290854,
-        "PlayerFromTeamSelectionIndex.Name": "Luizão",
+        "PlayerFromTeamSelectionIndex.UniqueId": 1900317,
+        "PlayerFromTeamSelectionIndex.Name": "Brutão",
         "PositionValue": 2098176,
         "RoleValue": 536870912,
         "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
@@ -139,8 +139,8 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "PlayerFromTeamSelectionIndex.UniqueId": 19399110,
-        "PlayerFromTeamSelectionIndex.Name": "Andrey",
+        "PlayerFromTeamSelectionIndex.UniqueId": 1900534,
+        "PlayerFromTeamSelectionIndex.Name": "Kelvin",
         "PositionValue": 1049600,
         "RoleValue": 536870912,
         "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
@@ -158,8 +158,8 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "PlayerFromTeamSelectionIndex.UniqueId": 84109364,
-        "PlayerFromTeamSelectionIndex.Name": "Luquinhas",
+        "PlayerFromTeamSelectionIndex.UniqueId": 1900596,
+        "PlayerFromTeamSelectionIndex.Name": "Zequinha",
         "PositionValue": 1064960,
         "RoleValue": 8796093022208,
         "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
@@ -177,8 +177,8 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "PlayerFromTeamSelectionIndex.UniqueId": 19284049,
-        "PlayerFromTeamSelectionIndex.Name": "Matheusinho",
+        "PlayerFromTeamSelectionIndex.UniqueId": 1900255,
+        "PlayerFromTeamSelectionIndex.Name": "Gilsinho",
         "PositionValue": 8192,
         "RoleValue": 1073741824,
         "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {
@@ -196,8 +196,8 @@
         "$ref": "TeamTactic"
       },
       "values": {
-        "PlayerFromTeamSelectionIndex.UniqueId": 2000481549,
-        "PlayerFromTeamSelectionIndex.Name": "Diego Minete",
+        "PlayerFromTeamSelectionIndex.UniqueId": 2000100411,
+        "PlayerFromTeamSelectionIndex.Name": "Hugo Brandt",
         "PositionValue": 2113536,
         "RoleValue": 35184372088832,
         "PlayerFromTeamSelectionIndex.CurrentRoleStarRange": {

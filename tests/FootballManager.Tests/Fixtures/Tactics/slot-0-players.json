@@ -3,8 +3,8 @@
   "items": [
     {
       "values": {
-        "Player.UniqueId": 2000094280,
-        "Player.Name": "Leandro",
+        "Player.UniqueId": 2000100105,
+        "Player.Name": "Lauro",
         "TacticalEffectiveness.OverallEffectiveness": {
           "MaxValue": 57,
           "MinValue": 57,
@@ -14,8 +14,8 @@
     },
     {
       "values": {
-        "Player.UniqueId": 2000096614,
-        "Player.Name": "Erick",
+        "Player.UniqueId": 2000100122,
+        "Player.Name": "Ravel",
         "TacticalEffectiveness.OverallEffectiveness": {
           "MaxValue": 58,
           "MinValue": 58,
@@ -25,8 +25,8 @@
     },
     {
       "values": {
-        "Player.UniqueId": 2000379663,
-        "Player.Name": "Vitão",
+        "Player.UniqueId": 2000100360,
+        "Player.Name": "Nilton",
         "TacticalEffectiveness.OverallEffectiveness": {
           "MaxValue": 57,
           "MinValue": 57,
@@ -36,8 +36,8 @@
     },
     {
       "values": {
-        "Player.UniqueId": 19375644,
-        "Player.Name": "Luizão",
+        "Player.UniqueId": 1900441,
+        "Player.Name": "Brutão",
         "TacticalEffectiveness.OverallEffectiveness": {
           "MaxValue": 59,
           "MinValue": 59,
@@ -47,8 +47,8 @@
     },
     {
       "values": {
-        "Player.UniqueId": 19384379,
-        "Player.Name": "Patryck Lanza",
+        "Player.UniqueId": 1900503,
+        "Player.Name": "Dorian Mela",
         "TacticalEffectiveness.OverallEffectiveness": {
           "MaxValue": 61,
           "MinValue": 61,
@@ -58,8 +58,8 @@
     },
     {
       "values": {
-        "Player.UniqueId": 2000015116,
-        "Player.Name": "Rômulo",
+        "Player.UniqueId": 2000100003,
+        "Player.Name": "Ismael",
         "TacticalEffectiveness.OverallEffectiveness": {
           "MaxValue": 51,
           "MinValue": 51,
@@ -69,8 +69,8 @@
     },
     {
       "values": {
-        "Player.UniqueId": 19290854,
-        "Player.Name": "Luizão",
+        "Player.UniqueId": 1900317,
+        "Player.Name": "Brutão",
         "TacticalEffectiveness.OverallEffectiveness": {
           "MaxValue": 51,
           "MinValue": 51,
@@ -80,8 +80,8 @@
     },
     {
       "values": {
-        "Player.UniqueId": 19399110,
-        "Player.Name": "Andrey",
+        "Player.UniqueId": 1900534,
+        "Player.Name": "Kelvin",
         "TacticalEffectiveness.OverallEffectiveness": {
           "MaxValue": 57,
           "MinValue": 57,
@@ -91,8 +91,8 @@
     },
     {
       "values": {
-        "Player.UniqueId": 84109364,
-        "Player.Name": "Luquinhas",
+        "Player.UniqueId": 1900596,
+        "Player.Name": "Zequinha",
         "TacticalEffectiveness.OverallEffectiveness": {
           "MaxValue": 56,
           "MinValue": 56,
@@ -102,8 +102,8 @@
     },
     {
       "values": {
-        "Player.UniqueId": 19284049,
-        "Player.Name": "Matheusinho",
+        "Player.UniqueId": 1900255,
+        "Player.Name": "Gilsinho",
         "TacticalEffectiveness.OverallEffectiveness": {
           "MaxValue": 53,
           "MinValue": 53,
@@ -113,8 +113,8 @@
     },
     {
       "values": {
-        "Player.UniqueId": 2000481549,
-        "Player.Name": "Diego Minete",
+        "Player.UniqueId": 2000100411,
+        "Player.Name": "Hugo Brandt",
         "TacticalEffectiveness.OverallEffectiveness": {
           "MaxValue": 57,
           "MinValue": 57,

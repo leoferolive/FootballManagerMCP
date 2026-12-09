@@ -110,7 +110,7 @@ public class OutputSchemaContractTests(ApiFactory factory) : IClassFixture<ApiFa
         var squad = Substitute.For<ISquadService>();
         squad.GetSquadAsync(default, default, default, default, default, default, default).ReturnsForAnyArgs(Result.Ok(new Squad
         {
-            TeamName = "Ituano",
+            TeamName = "Real Vilanova",
             Players =
             [
                 new Player

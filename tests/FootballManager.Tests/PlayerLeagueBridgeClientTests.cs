@@ -98,10 +98,10 @@ public class PlayerLeagueBridgeClientTests
     [Fact]
     public async Task A_player_gone_from_the_recommendations_is_not_located_with_that_reason_not_as_a_game_failure()
     {
-        Found(2000218802, new PlayerPlace("Human", "ScoutingCentreActions.Players[UniqueId=2000218802]"));
+        Found(2000100275, new PlayerPlace("Human", "ScoutingCentreActions.Players[UniqueId=2000100275]"));
         _game.Gone = true;
 
-        var thrown = await Assert.ThrowsAsync<FootballManager.Application.Exceptions.PlayerNotLocatedException>(() => _leagues.GetLeagueOfPlayerAsync(2000218802));
+        var thrown = await Assert.ThrowsAsync<FootballManager.Application.Exceptions.PlayerNotLocatedException>(() => _leagues.GetLeagueOfPlayerAsync(2000100275));
 
         Assert.Contains("no longer in the recommendations", thrown.Message, StringComparison.Ordinal);
     }
@@ -136,7 +136,7 @@ public class PlayerLeagueBridgeClientTests
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
                 {
-                    Content = new StringContent("'ScoutingCentreActions.Players' is empty: nothing has UniqueId '2000218802'.\nat FootballManager.Plugin", Encoding.UTF8, "text/plain")
+                    Content = new StringContent("'ScoutingCentreActions.Players' is empty: nothing has UniqueId '2000100275'.\nat FootballManager.Plugin", Encoding.UTF8, "text/plain")
                 });
             }
 
