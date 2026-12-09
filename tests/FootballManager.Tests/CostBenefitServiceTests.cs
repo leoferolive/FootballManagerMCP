@@ -54,7 +54,7 @@ public class CostBenefitServiceTests
     {
         var squad = Substitute.For<ISquadService>();
         squad.GetSquadAsync(default, default, default, default, default, default, default, default)
-            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Ituano", Players = players }));
+            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Real Vilanova", Players = players }));
 
         var percentiles = Substitute.For<IPercentilesService>();
         percentiles.GetPercentilesForManyAsync(default!, default).ReturnsForAnyArgs(_ =>
@@ -203,7 +203,7 @@ public class CostBenefitServiceTests
     [Fact]
     public async Task A_player_without_a_club_wage_costs_his_whole_contracts_wage_and_is_flagged()
     {
-        var players = new List<Player> { Squad(1, "A", 27, 300, null), Squad(2, "B", 27, 700, null), Squad(3, "Diego", 27, null, null) };
+        var players = new List<Player> { Squad(1, "A", 27, 300, null), Squad(2, "B", 27, 700, null), Squad(3, "Hugo", 27, null, null) };
         players[2].Contract!.FullWage = new MoneyValue { Amount = 500, Display = "15m R$ p/m" };
         players[0].Contract!.FullWage = new MoneyValue { Amount = 900, Display = "25m R$ p/m" };
         var service = Service(players, Ranked(1, 50), Ranked(2, 50), Ranked(3, 50));
@@ -216,7 +216,7 @@ public class CostBenefitServiceTests
         Assert.Equal(500m, report.Players[2].Wage!.Amount);
         Assert.Equal("known", report.Players[2].CostConfidence);
         Assert.Equal(500m, report.SquadMedianWage!.Amount);
-        Assert.Contains(report.Warnings, w => w.Contains("Diego") && w.Contains("fullContract"));
+        Assert.Contains(report.Warnings, w => w.Contains("Hugo") && w.Contains("fullContract"));
         Assert.Equal("fullContract", report.Adapt<SquadCostBenefitResponse>().Players[2].WageBasis);
     }
 
@@ -322,7 +322,7 @@ public class CostBenefitServiceTests
 
         var squad = Substitute.For<ISquadService>();
         squad.GetSquadAsync(default, default, default, default, default, default, default, default)
-            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Ituano", Players = players }));
+            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Real Vilanova", Players = players }));
         var percentiles = Substitute.For<IPercentilesService>();
         percentiles.GetPercentilesForManyAsync(default!, default).ReturnsForAnyArgs(_ =>
         {
@@ -349,7 +349,7 @@ public class CostBenefitServiceTests
         var players = Enumerable.Range(1, 6).Select(i => Squad(i, $"P{i}", 25, 100 + i, null)).ToList();
         var squad = Substitute.For<ISquadService>();
         squad.GetSquadAsync(default, default, default, default, default, default, default, default)
-            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Ituano", Players = players }));
+            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Real Vilanova", Players = players }));
         var percentiles = Substitute.For<IPercentilesService>();
         percentiles.GetPercentilesForManyAsync(default!, default).ReturnsForAnyArgs(_ =>
         {
@@ -442,7 +442,7 @@ public class CostBenefitServiceTests
     {
         var squad = Substitute.For<ISquadService>();
         squad.GetSquadAsync(default, default, default, default, default, default, default, default)
-            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Ituano", Players = [Squad(1, "A", 27, 100, null)] }));
+            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Real Vilanova", Players = [Squad(1, "A", 27, 100, null)] }));
         var percentiles = Substitute.For<IPercentilesService>();
         percentiles.GetPercentilesForManyAsync(default!, default).ReturnsForAnyArgs(Result.Fail<PercentileReport>("boom"));
 

@@ -21,12 +21,12 @@ using NSubstitute.ExceptionExtensions;
 
 namespace FootballManager.Tests;
 
-// The club's finances: the plugin's answer (the values read live in issue #19, FM27 27.1.1, Ituano; dates are the save's in-game ones) through the
+// The club's finances: the plugin's answer (the values read live in issue #19, FM27 27.1.1, Real Vilanova; dates are the save's in-game ones) through the
 // client, the service and the response. The unit of the raw numbers is unconfirmed, so what's checked is that they
 // aren't relabelled and that what the game didn't answer stays null.
 public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
-    // Read live (in-game date 2028-07-17, Ituano): TransferBudget 0 (the history of the remaining budget ends at 0), WageBudget 49972 =
+    // Read live (in-game date 2028-07-17, Real Vilanova): TransferBudget 0 (the history of the remaining budget ends at 0), WageBudget 49972 =
     // current spending 50272 + remaining -300 ("R$-8m p/m"). The FinanceTotals* paths stay pending.
     private const string Live = """
         {"values":{"Club.RemainingWageBudget":-300,"Club.RemainingWageBudgetWithText":"R$-8m p/m","Club.OriginalTransferBudget":4335,

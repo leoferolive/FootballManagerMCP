@@ -22,7 +22,7 @@ using NSubstitute.ExceptionExtensions;
 
 namespace FootballManager.Tests;
 
-// get_transfer_status: the plugin's answers (Fixtures/Transfers, captured live in issue #114: FM27 27.1.1, Ituano, 2028-07-17)
+// get_transfer_status: the plugin's answers (Fixtures/Transfers, captured live in issue #114: FM27 27.1.1, Real Vilanova, 2028-07-17)
 // through the client, the service and the response.
 public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
@@ -100,9 +100,9 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         var situation = await Client(new FakeGame()).GetSituationAsync();
 
         var offer = Assert.Single(situation.IncomingOffers);
-        Assert.Equal("Saulo", offer.PlayerName);
+        Assert.Equal("Abel", offer.PlayerName);
         Assert.Equal("Cartaginés", offer.Club!.Name);
-        Assert.Equal(102366, offer.Club.Id);
+        Assert.Equal(610365, offer.Club.Id);
         Assert.Equal("2029-01-01", offer.Date);
         Assert.Equal("Fim De Contrato", offer.Type);
         Assert.Null(offer.TypeId);
@@ -117,9 +117,9 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         var situation = await Client(new FakeGame()).GetSituationAsync();
 
         Assert.Equal(6, situation.Interests.Count);
-        Assert.DoesNotContain(situation.Interests, i => i.PlayerName == "Saulo");
+        Assert.DoesNotContain(situation.Interests, i => i.PlayerName == "Abel");
         Assert.Equal(["Falada", "Falada", "Interesse activo", "Interesse activo", "Falada", "Interesse activo"], situation.Interests.Select(i => i.Kind));
-        Assert.Contains(situation.Interests, i => i.Club!.Name == "Tocantinópolis" && i.Club.Id == 301331);
+        Assert.Contains(situation.Interests, i => i.Club!.Name == "Tocantinópolis" && i.Club.Id == 610625);
         Assert.All(situation.Interests, i => Assert.NotNull(i.PlayerId));
     }
 
@@ -130,17 +130,17 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         {
             EditSquad = squad =>
             {
-                var saulo = squad["items"]!.AsArray().Select(i => i!.AsObject()).Single(i => i["values"]!["Name"]!.GetValue<string>() == "Saulo");
-                saulo["values"]!.AsObject().Remove("ActiveTransferOffersList");
-                saulo["pending"] = new JsonArray("ActiveTransferOffersList");
+                var abel = squad["items"]!.AsArray().Select(i => i!.AsObject()).Single(i => i["values"]!["Name"]!.GetValue<string>() == "Abel");
+                abel["values"]!.AsObject().Remove("ActiveTransferOffersList");
+                abel["pending"] = new JsonArray("ActiveTransferOffersList");
             }
         };
 
         var situation = await Client(game).GetSituationAsync();
 
-        Assert.DoesNotContain(situation.Interests, i => i.PlayerName == "Saulo");
-        Assert.DoesNotContain(situation.IncomingOffers, o => o.PlayerName == "Saulo");
-        Assert.Contains(situation.Warnings, w => w.Contains("didn't answer the offers of Saulo", StringComparison.Ordinal));
+        Assert.DoesNotContain(situation.Interests, i => i.PlayerName == "Abel");
+        Assert.DoesNotContain(situation.IncomingOffers, o => o.PlayerName == "Abel");
+        Assert.Contains(situation.Warnings, w => w.Contains("didn't answer the offers of Abel", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -150,15 +150,15 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         {
             EditSquad = squad =>
             {
-                var saulo = squad["items"]!.AsArray().Select(i => i!.AsObject()).Single(i => i["values"]!["Name"]!.GetValue<string>() == "Saulo");
-                saulo["pending"] = new JsonArray("FullContract.EndDate", "TransferStatusDetails");
+                var abel = squad["items"]!.AsArray().Select(i => i!.AsObject()).Single(i => i["values"]!["Name"]!.GetValue<string>() == "Abel");
+                abel["pending"] = new JsonArray("FullContract.EndDate", "TransferStatusDetails");
             }
         };
 
         var situation = await Client(game).GetSituationAsync();
 
-        Assert.Contains(situation.Warnings, w => w.Contains("contract end of Saulo", StringComparison.Ordinal) && w.Contains("expiringContracts", StringComparison.Ordinal));
-        Assert.Contains(situation.Warnings, w => w.Contains("status of Saulo", StringComparison.Ordinal) && w.Contains("listed may be incomplete", StringComparison.Ordinal));
+        Assert.Contains(situation.Warnings, w => w.Contains("contract end of Abel", StringComparison.Ordinal) && w.Contains("expiringContracts", StringComparison.Ordinal));
+        Assert.Contains(situation.Warnings, w => w.Contains("status of Abel", StringComparison.Ordinal) && w.Contains("listed may be incomplete", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -167,10 +167,10 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         var situation = await Client(new FakeGame()).GetSituationAsync();
 
         var offer = Assert.Single(situation.OutgoingOffers!);
-        Assert.Equal("Marcelo", offer.PlayerName);
-        Assert.Equal(2002148429, offer.PlayerId);
+        Assert.Equal("Moacir", offer.PlayerName);
+        Assert.Equal(2000100581, offer.PlayerId);
         Assert.Equal("ABC FC", offer.Club!.Name);
-        Assert.Equal(107205, offer.Club.Id);
+        Assert.Equal(610391, offer.Club.Id);
         Assert.Equal("Transferência", offer.Type);
         Assert.Equal(1, offer.TypeId);
         Assert.Equal("Contrato", offer.Status);
@@ -191,10 +191,10 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         Assert.Equal(new DateOnly(2028, 7, 17), situation.GameDate);
         Assert.Equal(39, situation.Players.Count);
-        var saulo = situation.Players.Single(p => p.Name == "Saulo");
-        Assert.Equal("2028-12-31", saulo.ContractEndDate);
-        Assert.Equal(1, saulo.ActiveTransferOffersCount);
-        Assert.Equal(2, saulo.TransferStatus!.Category);
+        var abel = situation.Players.Single(p => p.Name == "Abel");
+        Assert.Equal("2028-12-31", abel.ContractEndDate);
+        Assert.Equal(1, abel.ActiveTransferOffersCount);
+        Assert.Equal(2, abel.TransferStatus!.Category);
         Assert.Contains(situation.Players, p => p.LoanStatus is { Category: 0, Text: "Listado" });
         Assert.Empty(situation.Warnings);
     }
@@ -234,7 +234,7 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         var offer = game.Reads["Team.Club.TransferActivity.TransferActivityPlayerListAll[0].TransferOffers[0]"]!["values"]!;
         offer["BuyingClub.UniqueId"] = 555;
         offer["BuyingClub.Name"] = "Buyer FC";
-        offer["SellingClub.UniqueId"] = 107216;
+        offer["SellingClub.UniqueId"] = 610404;
 
         var situation = await Client(game).GetSituationAsync();
 
@@ -245,8 +245,8 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         // The same offer already in the player's own list isn't added twice.
         game.Reads["Team.Club.TransferActivity.TransferActivityPlayerListAll[0].TransferOffers[0]"]!["values"]!["Person.UniqueId"] =
-            situation.Players.Single(p => p.Name == "Saulo").Id;
-        game.Reads["Team.Club.TransferActivity.TransferActivityPlayerListAll[0].TransferOffers[0]"]!["values"]!["BuyingClub.UniqueId"] = 102366;
+            situation.Players.Single(p => p.Name == "Abel").Id;
+        game.Reads["Team.Club.TransferActivity.TransferActivityPlayerListAll[0].TransferOffers[0]"]!["values"]!["BuyingClub.UniqueId"] = 610365;
 
         var again = await Client(game).GetSituationAsync();
 
@@ -460,7 +460,7 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(6, report.Interests.Count);
         Assert.Single(report.OutgoingOffers!);
         Assert.Single(report.Listed, l => l.ListedForLoan && !l.ListedForTransfer);
-        Assert.Contains(report.ExpiringContracts, c => c.Name == "Saulo" && c.MonthsLeft == 5);
+        Assert.Contains(report.ExpiringContracts, c => c.Name == "Abel" && c.MonthsLeft == 5);
         Assert.Empty(report.Warnings);
     }
 
@@ -492,7 +492,7 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
             Result.Ok(new TransferStatusReport
             {
                 GameDate = "2028-07-17",
-                IncomingOffers = [new TransferOffer { PlayerName = "Saulo", Source = "squadList", Club = new TransferClub { Id = 1, Name = "Cartaginés" } }]
+                IncomingOffers = [new TransferOffer { PlayerName = "Abel", Source = "squadList", Club = new TransferClub { Id = 1, Name = "Cartaginés" } }]
             }),
             Result.Fail<TransferStatusReport>(new ValidationError("expiringWithinMonths", ["no"])));
 

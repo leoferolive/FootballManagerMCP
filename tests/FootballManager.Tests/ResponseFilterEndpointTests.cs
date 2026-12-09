@@ -59,18 +59,18 @@ public sealed class ResponseFilterEndpointTests(ApiFactory api) : IClassFixture<
         var matches = Substitute.For<IMatchesService>();
         matches.GetMatchesAsync(default, default, default, default, default, default, default).ReturnsForAnyArgs(Result.Ok(new SeasonMatches
         {
-            TeamName = "Ituano",
+            TeamName = "Real Vilanova",
             Overall = new MatchRecord(),
             Home = new MatchRecord(),
             Away = new MatchRecord()
         }));
         var squad = Substitute.For<ISquadService>();
         squad.GetSquadAsync(default, default, default, default, default, default, default)
-            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Ituano", Players = [new Player { Id = 1, Name = "A" }] }));
+            .ReturnsForAnyArgs(Result.Ok(new Squad { TeamName = "Real Vilanova", Players = [new Player { Id = 1, Name = "A" }] }));
         var tactics = Substitute.For<ITacticsService>();
         tactics.GetTacticsAsync(default, default, default).ReturnsForAnyArgs(Result.Ok(new TeamTactics
         {
-            TeamName = "Ituano",
+            TeamName = "Real Vilanova",
             Active = new ActiveTactic()
         }));
 

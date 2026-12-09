@@ -21,7 +21,7 @@ public class ReadsWhileProcessingTests
         FootballManager.Infrastructure.Mappings.MapsterSetup.Ensure();
     }
 
-    private const string Named = """{"UniqueId":1,"Name":"Saulo"}""";
+    private const string Named = """{"UniqueId":1,"Name":"Abel"}""";
     private const string Empty = "{}";
 
     [Fact]
@@ -54,7 +54,7 @@ public class ReadsWhileProcessingTests
 
         var squad = await Client(plugin).GetSquadAsync([], false, false, [], false, CancellationToken.None);
 
-        Assert.Equal(["Saulo", "Bruno", "Caio"], squad.Players.Select(p => p.Name));
+        Assert.Equal(["Abel", "Bruno", "Caio"], squad.Players.Select(p => p.Name));
         Assert.Contains("1 player(s) without a name or id", Assert.Single(squad.Warnings!));
     }
 
@@ -80,7 +80,7 @@ public class ReadsWhileProcessingTests
 
         var squad = await Client(plugin).GetSquadAsync([], false, false, [], false, CancellationToken.None);
 
-        Assert.Equal(["Saulo", "Bruno", "Caio", "player 7"], squad.Players.Select(p => p.Name));
+        Assert.Equal(["Abel", "Bruno", "Caio", "player 7"], squad.Players.Select(p => p.Name));
         Assert.Equal(7, squad.Players[^1].Id);
         Assert.Equal(2, squad.Warnings!.Count);
         Assert.Contains("name of player 7", squad.Warnings[0]);
@@ -90,7 +90,7 @@ public class ReadsWhileProcessingTests
     [Fact]
     public async Task A_name_listed_as_unanswered_counts_as_missing_even_when_a_value_arrived()
     {
-        var plugin = new FakeGame(squad: ["""{"UniqueId":1,"Name":"Saulo"}"""], continueState: "Processing", pending: ["Name"]);
+        var plugin = new FakeGame(squad: ["""{"UniqueId":1,"Name":"Abel"}"""], continueState: "Processing", pending: ["Name"]);
 
         var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Client(plugin).GetSquadAsync([], false, false, [], false, CancellationToken.None));
 
@@ -207,14 +207,14 @@ public class ReadsWhileProcessingTests
         var game = Substitute.For<ISquadGameClient>();
         game.GetSquadAsync(default!, default, default, default!, default, default).ReturnsForAnyArgs(_ => new Squad
         {
-            TeamName = "Ituano",
-            Players = [new Player { Id = 7, Name = "", ContractIncomplete = true }, new Player { Id = 8, Name = "Saulo", ContractIncomplete = true }]
+            TeamName = "Real Vilanova",
+            Players = [new Player { Id = 7, Name = "", ContractIncomplete = true }, new Player { Id = 8, Name = "Abel", ContractIncomplete = true }]
         });
 
         var squad = (await new SquadService(game).GetSquadAsync(includeContracts: true)).Value;
 
         var warning = Assert.Single(squad.Warnings!);
-        Assert.Contains("player 7, Saulo", warning);
+        Assert.Contains("player 7, Abel", warning);
         Assert.DoesNotContain("for ,", warning);
     }
 
@@ -268,7 +268,7 @@ public class ReadsWhileProcessingTests
             }
             else
             {
-                body = path.StartsWith("/enums") ? "{}" : """{"values":{"TeamName":"Ituano"}}""";
+                body = path.StartsWith("/enums") ? "{}" : """{"values":{"TeamName":"Real Vilanova"}}""";
             }
 
             return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });

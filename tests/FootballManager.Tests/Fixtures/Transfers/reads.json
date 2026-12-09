@@ -5,17 +5,17 @@
    "index": 2172
   },
   "values": {
-   "UniqueId": 102366,
+   "UniqueId": 610365,
    "Name": "Cartaginés"
   }
  },
  "Team.Players[24].ActiveTransferOffersAndAllInterestsList[0].Club": {
   "source": {
    "$ref": "Club",
-   "index": 32799
+   "index": 610183
   },
   "values": {
-   "UniqueId": 2000028043,
+   "UniqueId": 2000100037,
    "Name": "Kryvbas"
   }
  },
@@ -25,27 +25,27 @@
    "index": 2350
   },
   "values": {
-   "UniqueId": 107305,
+   "UniqueId": 610417,
    "Name": "RB Omiya Ardija"
   }
  },
  "Team.Players[34].ActiveTransferOffersAndAllInterestsList[0].Club": {
   "source": {
    "$ref": "Club",
-   "index": 32851
+   "index": 610196
   },
   "values": {
-   "UniqueId": 2000029691,
+   "UniqueId": 2000100054,
    "Name": "Tirol (CE)"
   }
  },
  "Team.Players[34].ActiveTransferOffersAndAllInterestsList[1].Club": {
   "source": {
    "$ref": "Club",
-   "index": 36025
+   "index": 610235
   },
   "values": {
-   "UniqueId": 2000154412,
+   "UniqueId": 2000100173,
    "Name": "Centro Oeste"
   }
  },
@@ -55,7 +55,7 @@
    "index": 3551
   },
   "values": {
-   "UniqueId": 301331,
+   "UniqueId": 610625,
    "Name": "Tocantinópolis"
   }
  },
@@ -65,7 +65,7 @@
    "index": 3837
   },
   "values": {
-   "UniqueId": 313279,
+   "UniqueId": 610638,
    "Name": "Bragantino (PA)"
   }
  },
@@ -75,7 +75,7 @@
    "index": 2325
   },
   "values": {
-   "UniqueId": 107216
+   "UniqueId": 610404
   }
  },
  "Team.Club.TransferActivity": {
@@ -107,7 +107,7 @@
    "$ref": "TransferActivityTransferOffer"
   },
   "values": {
-   "UniqueId": 25373,
+   "UniqueId": 610001,
    "TransferOfferType": 1,
    "TransferOfferTypeString": "Transferência",
    "TransferOfferStatus": 8,
@@ -117,12 +117,12 @@
    "Wage": "2,7m R$ p/m",
    "OfferRequiresResponse": false,
    "CanRejectCancelWithdrawOffer": true,
-   "BuyingClub.UniqueId": 107216,
-   "BuyingClub.Name": "Ituano",
-   "SellingClub.UniqueId": 107205,
+   "BuyingClub.UniqueId": 610404,
+   "BuyingClub.Name": "Real Vilanova",
+   "SellingClub.UniqueId": 610391,
    "SellingClub.Name": "ABC FC",
-   "Person.UniqueId": 2002148429,
-   "Person.Name": "Marcelo"
+   "Person.UniqueId": 2000100581,
+   "Person.Name": "Moacir"
   }
  }
 }

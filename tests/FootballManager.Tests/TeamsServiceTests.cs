@@ -91,7 +91,7 @@ public class TeamsServiceTests
     [Fact]
     public async Task A_club_the_search_found_is_reported_when_the_leagues_do_not_have_it()
     {
-        _game.GetSearchedTeamAsync(777, Arg.Any<CancellationToken>()).Returns(new KnownTeam(777, "Ituano", "Paulista"));
+        _game.GetSearchedTeamAsync(777, Arg.Any<CancellationToken>()).Returns(new KnownTeam(777, "Real Vilanova", "Paulista"));
 
         var result = await _service.GetTeamAsync("777");
 

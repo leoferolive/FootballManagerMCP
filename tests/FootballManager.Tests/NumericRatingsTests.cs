@@ -92,7 +92,7 @@ public class NumericRatingsTests : IClassFixture<ApiFactory>
         var squad = Substitute.For<ISquadService>();
         squad.GetSquadAsync(default, default, default, default, default, default, default).ReturnsForAnyArgs(Result.Ok(new Squad
         {
-            TeamName = "Ituano",
+            TeamName = "Real Vilanova",
             Players =
             [
                 new Player
@@ -200,7 +200,7 @@ public class NumericRatingsTests : IClassFixture<ApiFactory>
         var tactics = Substitute.For<ITacticsService>();
         tactics.GetTacticsAsync(default, default, default).ReturnsForAnyArgs(Result.Ok(new TeamTactics
         {
-            TeamName = "Ituano",
+            TeamName = "Real Vilanova",
             Slots =
             [
                 new TacticSlot
@@ -277,7 +277,7 @@ public class NumericRatingsTests : IClassFixture<ApiFactory>
         var squad = Substitute.For<ISquadService>();
         squad.GetSquadAsync(default, default, default, default, default, default, default).ReturnsForAnyArgs(Result.Ok(new Squad
         {
-            TeamName = "Ituano",
+            TeamName = "Real Vilanova",
             Players = [new Player { Id = 1, Name = "A", Attributes = [new PlayerAttribute { Name = "Passing", Category = AttributeCategory.Technical, Min = 11, Max = 14 }] }],
         }));
         using var custom = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(squad)));

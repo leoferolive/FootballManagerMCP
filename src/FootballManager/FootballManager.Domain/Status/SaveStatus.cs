@@ -8,7 +8,7 @@ public class SaveStatus
     /// <summary>The game is still loading a save: nothing in it can be read yet.</summary>
     public bool Loading { get; set; }
 
-    /// <summary>The open save's name, e.g. "Ituano - FM27".</summary>
+    /// <summary>The open save's name, e.g. "Real Vilanova - FM27".</summary>
     public string? Name { get; set; }
 
     /// <summary>The save is the plugin's own investigation save, not the user's career.</summary>

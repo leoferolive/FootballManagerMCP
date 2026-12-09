@@ -357,7 +357,7 @@
   {
    "i": 11,
    "uid": 1900000012,
-   "Person.Name": "Jorge Antônio",
+   "Person.Name": "Jordão Neves",
    "SquadNumber": 32,
    "Condition": 87,
    "ConditionString": "Excelente",
@@ -987,7 +987,7 @@
   {
    "i": 32,
    "uid": 1900000033,
-   "Person.Name": "Toró",
+   "Person.Name": "Zeca",
    "SquadNumber": 20,
    "Condition": 87,
    "ConditionString": "Excelente",
@@ -1197,7 +1197,7 @@
   {
    "i": 39,
    "uid": 1900000040,
-   "Person.Name": "Leandro",
+   "Person.Name": "Lauro",
    "SquadNumber": 14,
    "Condition": 99,
    "ConditionString": "No auge",
@@ -1738,7 +1738,7 @@
   },
   {
    "i": 11,
-   "Player.Name": "Jorge Antônio",
+   "Player.Name": "Jordão Neves",
    "Position": 0,
    "SquadNumber": 32,
    "TotalRating": 6.699999809265137,
@@ -2370,7 +2370,7 @@
   },
   {
    "i": 9,
-   "Player.Name": "Toró",
+   "Player.Name": "Zeca",
    "Position": 4096,
    "SquadNumber": 20,
    "TotalRating": 6.550000190734863,
@@ -2580,7 +2580,7 @@
   },
   {
    "i": 16,
-   "Player.Name": "Leandro",
+   "Player.Name": "Lauro",
    "Position": 0,
    "SquadNumber": 14,
    "TotalRating": 6.699999809265137,

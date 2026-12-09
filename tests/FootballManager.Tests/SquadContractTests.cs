@@ -22,21 +22,21 @@ public class SquadContractTests
     }
 
     private const string FullTime = """
-        {"Name":"Saulo","FullContract.EndDate":"2028-07-07","FullContract.HasEndDate":true,"FullContract.ContractType":{"SortValue":2,"DisplayValue":"Prazo fixo"},"FullContract.ContractStatusWithType":{"SortValue":1,"DisplayValue":"Contrato profissional"},"ContextContractWeeklyWage":{"PropertyValue":3500,"DisplayValue":"R$ 24.000 p/m"},"TransferValueRange":{"AskingPrice":-1,"TransferValueRangeString":"R$ 1,2M - R$ 2M"},"TransferStatusDetails":{"TransferStatusCategory":2,"TransferStatusDescription":{"Text":"Indefinido"}},"CanBeOfferedContract":true,"ActiveTransferOffersCount":1}
+        {"Name":"Abel","FullContract.EndDate":"2028-07-07","FullContract.HasEndDate":true,"FullContract.ContractType":{"SortValue":2,"DisplayValue":"Prazo fixo"},"FullContract.ContractStatusWithType":{"SortValue":1,"DisplayValue":"Contrato profissional"},"ContextContractWeeklyWage":{"PropertyValue":3500,"DisplayValue":"R$ 24.000 p/m"},"TransferValueRange":{"AskingPrice":-1,"TransferValueRangeString":"R$ 1,2M - R$ 2M"},"TransferStatusDetails":{"TransferStatusCategory":2,"TransferStatusDescription":{"Text":"Indefinido"}},"CanBeOfferedContract":true,"ActiveTransferOffersCount":1}
         """;
 
     private const string Amateur = """
         {"Name":"Garoto","FullContract.EndDate":"1900-01-01","FullContract.HasEndDate":false,"FullContract.ContractType":{"SortValue":0,"DisplayValue":"Mensal"},"FullContract.ContractStatusWithType":{"SortValue":0,"DisplayValue":"Contrato amador"},"ContextContractWeeklyWage":{"PropertyValue":0,"DisplayValue":"N/A"},"TransferValueRange":{"AskingPrice":7500,"TransferValueRangeString":"0 R$"},"TransferStatusDetails":{"TransferStatusDescription":{"Text":"Na lista"}},"CanBeOfferedContract":false,"ActiveTransferOffersCount":0}
         """;
 
-    // Real shapes from FM27 27.1.1 (Ituano): a loanee's club share differs from the whole contract's wage, and for some own
+    // Real shapes from FM27 27.1.1 (Real Vilanova): a loanee's club share differs from the whole contract's wage, and for some own
     // players the club's wage is "N/D" with 0 while the whole contract's wage has a value.
     private const string Loanee = """
-        {"Name":"Evertow","FullContract.EndDate":"2027-12-31","FullContract.HasEndDate":true,"FullContract.Wage":{"DisplayValue":"13m R$ p/m","SortValue":481},"ContextContractWeeklyWage":{"DisplayValue":"2,8m R$ p/m","PropertyValue":104}}
+        {"Name":"Everaldo","FullContract.EndDate":"2027-12-31","FullContract.HasEndDate":true,"FullContract.Wage":{"DisplayValue":"13m R$ p/m","SortValue":481},"ContextContractWeeklyWage":{"DisplayValue":"2,8m R$ p/m","PropertyValue":104}}
         """;
 
     private const string NoClubWage = """
-        {"Name":"Diego Minete","FullContract.EndDate":"2027-12-31","FullContract.HasEndDate":true,"FullContract.Wage":{"DisplayValue":"15m R$ p/m","SortValue":561},"ContextContractWeeklyWage":{"DisplayValue":"N/D","PropertyValue":0}}
+        {"Name":"Hugo Brandt","FullContract.EndDate":"2027-12-31","FullContract.HasEndDate":true,"FullContract.Wage":{"DisplayValue":"15m R$ p/m","SortValue":561},"ContextContractWeeklyWage":{"DisplayValue":"N/D","PropertyValue":0}}
         """;
 
     // Constructed payloads (not captured live): a negative amount in the save's currency for an unknown estimate (issue 127).
@@ -61,7 +61,7 @@ public class SquadContractTests
     [InlineData("Não está à venda")]
     public async Task The_games_own_value_text_is_kept(string written)
     {
-        var json = $$$"""{"Name":"Saulo","TransferValueRange":{"AskingPrice":-1,"TransferValueRangeString":"{{{written}}}"}}""";
+        var json = $$$"""{"Name":"Abel","TransferValueRange":{"AskingPrice":-1,"TransferValueRangeString":"{{{written}}}"}}""";
 
         var squad = await Client(new FakeSquadGame(json)).GetSquadAsync([], false, false, [], true, CancellationToken.None);
 
@@ -148,7 +148,7 @@ public class SquadContractTests
     public async Task A_value_the_game_has_not_answered_is_null_and_the_squad_warns_who_it_happened_to()
     {
         // The game sends some values only with a screen's context: the wage is pending, the rest arrived.
-        var partial = """{"Name":"Saulo","FullContract.EndDate":"2028-07-07","FullContract.HasEndDate":true,"CanBeOfferedContract":true}""";
+        var partial = """{"Name":"Abel","FullContract.EndDate":"2028-07-07","FullContract.HasEndDate":true,"CanBeOfferedContract":true}""";
         var plugin = new FakeSquadGame(partial, pending: [ContractConstants.Wage]);
 
         var squad = await Client(plugin).GetSquadAsync([], false, false, [], true, CancellationToken.None);
@@ -177,7 +177,7 @@ public class SquadContractTests
         var game = Substitute.For<ISquadGameClient>();
         game.GetSquadAsync(default!, default, default, default!, default, default).ReturnsForAnyArgs(_ => new Squad
         {
-            TeamName = "Ituano",
+            TeamName = "Real Vilanova",
             Players =
             [
                 new Player { Id = 1, Name = "Shown", ContractIncomplete = true },
@@ -200,7 +200,7 @@ public class SquadContractTests
     {
         var game = Substitute.For<ISquadGameClient>();
         game.GetSquadAsync(default!, default, default, default!, default, default)
-            .ReturnsForAnyArgs(new Squad { TeamName = "Ituano", Players = [new Player { Id = 1, Name = "A" }], Warnings = ["from the game"] });
+            .ReturnsForAnyArgs(new Squad { TeamName = "Real Vilanova", Players = [new Player { Id = 1, Name = "A" }], Warnings = ["from the game"] });
 
         var squad = (await new SquadService(game).GetSquadAsync(includeContracts: true, playerIds: [1, 99])).Value;
 
@@ -251,7 +251,7 @@ public class SquadContractTests
             }
             else
             {
-                body = path.StartsWith("/enums") ? "{}" : """{"values":{"TeamName":"Ituano"}}""";
+                body = path.StartsWith("/enums") ? "{}" : """{"values":{"TeamName":"Real Vilanova"}}""";
             }
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });

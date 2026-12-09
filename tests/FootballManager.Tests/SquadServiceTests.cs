@@ -25,7 +25,7 @@ public class SquadServiceTests
     private void Returns(params Player[] players)
     {
         _game.GetSquadAsync(default!, default, default, default!, default)
-            .ReturnsForAnyArgs(_ => new Squad { TeamName = "Ituano", Players = [.. players] });
+            .ReturnsForAnyArgs(_ => new Squad { TeamName = "Real Vilanova", Players = [.. players] });
     }
 
     private static Player Plain() => new() { Id = 1, Name = "A" };

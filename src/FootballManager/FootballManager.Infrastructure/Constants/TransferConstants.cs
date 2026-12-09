@@ -1,6 +1,6 @@
 namespace FootballManager.Infrastructure.Constants;
 
-// Where the game keeps the club's negotiations. Read live in FM27 27.1.1 (Ituano), read only.
+// Where the game keeps the club's negotiations. Read live in FM27 27.1.1 (Real Vilanova), read only.
 //
 // On a squad player: ActiveTransferOffersList holds the formal proposals other clubs have on him (each {Club ref, Date,
 // TotalTransferCost, TransferOfferType}: text, in the game's language) and ActiveTransferOffersAndAllInterestsList those

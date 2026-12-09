@@ -42,7 +42,7 @@ public class TacticsServiceTests
         };
         _game.GetTacticsAsync(default).ReturnsForAnyArgs(new TeamTactics
         {
-            TeamName = "Ituano",
+            TeamName = "Real Vilanova",
             Active = new ActiveTactic { Lineup = [position] }
         });
 
@@ -118,7 +118,7 @@ public class TacticsServiceTests
                 RoleOptions = [new RoleRating { Role = "Winger", Rating = new Rating(12, 14) }, new RoleRating { Role = "Other" }]
             }
         };
-        _game.GetTacticsAsync(default).ReturnsForAnyArgs(new TeamTactics { TeamName = "Ituano", Active = new ActiveTactic { Lineup = [position] } });
+        _game.GetTacticsAsync(default).ReturnsForAnyArgs(new TeamTactics { TeamName = "Real Vilanova", Active = new ActiveTactic { Lineup = [position] } });
 
         var tactics = (await _service.GetTacticsAsync(includeRoleOptions: false)).Value;
 
@@ -132,7 +132,7 @@ public class TacticsServiceTests
     {
         _game.GetTacticsAsync(default, default).ReturnsForAnyArgs(new TeamTactics
         {
-            TeamName = "Ituano",
+            TeamName = "Real Vilanova",
             Slots = [new TacticSlot { Slot = 2, Name = "4-4-2" }],
             Active = null
         });
@@ -159,7 +159,7 @@ public class TacticsServiceTests
     [Fact]
     public async Task A_slot_the_game_does_not_have_is_refused()
     {
-        _game.GetTacticsAsync(default, default).ReturnsForAnyArgs(new TeamTactics { TeamName = "Ituano", Slots = [] });
+        _game.GetTacticsAsync(default, default).ReturnsForAnyArgs(new TeamTactics { TeamName = "Real Vilanova", Slots = [] });
 
         var result = await _service.GetTacticsAsync(slot: 3);
 

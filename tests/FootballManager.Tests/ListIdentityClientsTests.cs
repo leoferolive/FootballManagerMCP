@@ -68,7 +68,7 @@ public class ListIdentityClientsTests
 
         var inbox = await Inbox(game).GetInboxAsync(false, 0, 10, false);
 
-        var open = inbox.Messages.Single(m => m.Id == 1936827);
+        var open = inbox.Messages.Single(m => m.Id == 1900131);
         Assert.True(open.CanReply);
         Assert.Equal(116, open.ActionType);
         Assert.Null(open.LatestResponse);
@@ -76,7 +76,7 @@ public class ListIdentityClientsTests
         var answered = inbox.Messages.Where(m => m.HasReplied).ToList();
         Assert.NotEmpty(answered);
         Assert.All(answered, m => Assert.False(string.IsNullOrEmpty(m.LatestResponse)));
-        Assert.Contains(answered, m => m.LatestResponse == "Discutiu o assunto com Diego Minete.");
+        Assert.Contains(answered, m => m.LatestResponse == "Discutiu o assunto com Hugo Brandt.");
     }
 
     [Fact]
@@ -307,7 +307,7 @@ public class ListIdentityClientsTests
     public async Task A_player_in_the_search_that_this_process_never_listed_is_found_by_his_id_and_kept_with_his_place()
     {
         var game = new Game("CanContinue").Record(
-            "PersonList[UniqueId=2000177455]", """{"values":{"UniqueId":2000177455,"Name":"Maximiliano Solari"}}""");
+            "PersonList[UniqueId=2000100207]", """{"values":{"UniqueId":2000100207,"Name":"Maximiliano Solari"}}""");
         var bridge = game.Bridge();
         var teams = new TeamsBridgeClient(bridge, new GameVocabulary(bridge), new DatabaseSearchBridgeClient(bridge, new SearchedRecords()));
         var scouting = Substitute.For<FootballManager.Application.Interfaces.IScoutingGameClient>();
@@ -317,10 +317,10 @@ public class ListIdentityClientsTests
             new DatabaseSearchBridgeClient(bridge, new SearchedRecords()), teams, new CompetitionPlaces(),
             new GameIds(bridge, new ResolvedIdsCache(), NullLogger<GameIds>.Instance, TimeProvider.System));
 
-        var places = await ((IPlayerPlaces)editor).PlacesOfAsync([2000177455]);
+        var places = await ((IPlayerPlaces)editor).PlacesOfAsync([2000100207]);
 
         var place = Assert.Single(places).Value;
-        Assert.Equal("HumanPersonSearch.PersonList[UniqueId=2000177455]", place.Path);
+        Assert.Equal("HumanPersonSearch.PersonList[UniqueId=2000100207]", place.Path);
         Assert.Equal(1, place.SearchType);
     }
 
@@ -330,27 +330,27 @@ public class ListIdentityClientsTests
     public async Task A_player_the_search_lists_only_on_the_second_read_by_id_is_found()
     {
         var game = new Game("CanContinue")
-            .Record("PersonList[UniqueId=2000177455]", """{"values":{"UniqueId":2000177455,"Name":"Maximiliano Solari"}}""")
-            .FailWith400("PersonList[UniqueId=2000177455]", "'HumanPersonSearch.PersonList' is empty: nothing has UniqueId '2000177455'.", times: 1);
+            .Record("PersonList[UniqueId=2000100207]", """{"values":{"UniqueId":2000100207,"Name":"Maximiliano Solari"}}""")
+            .FailWith400("PersonList[UniqueId=2000100207]", "'HumanPersonSearch.PersonList' is empty: nothing has UniqueId '2000100207'.", times: 1);
         var editor = Editor(game.Bridge());
 
-        var places = await ((IPlayerPlaces)editor).PlacesOfAsync([2000177455]);
+        var places = await ((IPlayerPlaces)editor).PlacesOfAsync([2000100207]);
 
-        Assert.Equal("HumanPersonSearch.PersonList[UniqueId=2000177455]", Assert.Single(places).Value.Path);
-        Assert.Equal(2, game.ReadsOf("PersonList[UniqueId=2000177455]"));
+        Assert.Equal("HumanPersonSearch.PersonList[UniqueId=2000100207]", Assert.Single(places).Value.Path);
+        Assert.Equal(2, game.ReadsOf("PersonList[UniqueId=2000100207]"));
     }
 
     [Fact]
     public async Task A_player_the_search_never_lists_is_asked_for_by_id_only_twice_and_not_found()
     {
         var game = new Game("CanContinue")
-            .FailWith400("PersonList[UniqueId=2000177455]", "'HumanPersonSearch.PersonList' is empty: nothing has UniqueId '2000177455'.", times: int.MaxValue);
+            .FailWith400("PersonList[UniqueId=2000100207]", "'HumanPersonSearch.PersonList' is empty: nothing has UniqueId '2000100207'.", times: int.MaxValue);
         var editor = Editor(game.Bridge());
 
-        var places = await ((IPlayerPlaces)editor).PlacesOfAsync([2000177455]);
+        var places = await ((IPlayerPlaces)editor).PlacesOfAsync([2000100207]);
 
         Assert.Empty(places);
-        Assert.Equal(2, game.ReadsOf("PersonList[UniqueId=2000177455]"));
+        Assert.Equal(2, game.ReadsOf("PersonList[UniqueId=2000100207]"));
     }
 
     private static ScoutingEditorBridgeClient Editor(GameBridge bridge)
@@ -609,7 +609,7 @@ public class ListIdentityClientsTests
                 }
 
                 return _routes.FirstOrDefault(route => plain.Contains(route.Key)).Body
-                    ?? """{"values":{"TeamName":"Ituano"},"count":0,"items":[]}""";
+                    ?? """{"values":{"TeamName":"Real Vilanova"},"count":0,"items":[]}""";
             }, path =>
             {
                 var plain = Uri.UnescapeDataString(path);

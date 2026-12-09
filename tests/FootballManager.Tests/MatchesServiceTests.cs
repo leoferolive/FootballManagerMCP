@@ -27,7 +27,7 @@ public class MatchesServiceTests
 
     private static MatchSummary Match(string date, bool home, int? ours, int? theirs, bool played = true, bool friendly = false)
     {
-        var us = new MatchSide { TeamId = Us, TeamName = "Ituano", Goals = ours, ExpectedGoals = ours };
+        var us = new MatchSide { TeamId = Us, TeamName = "Real Vilanova", Goals = ours, ExpectedGoals = ours };
         var them = new MatchSide { TeamId = Rival, TeamName = "Rival", Goals = theirs, ExpectedGoals = theirs };
 
         return new MatchSummary
@@ -43,7 +43,7 @@ public class MatchesServiceTests
 
     private void Fixtures(params MatchSummary[] matches)
     {
-        _game.GetFixturesAsync(default).ReturnsForAnyArgs(new TeamFixtures { TeamName = "Ituano", Fixtures = [.. matches] });
+        _game.GetFixturesAsync(default).ReturnsForAnyArgs(new TeamFixtures { TeamName = "Real Vilanova", Fixtures = [.. matches] });
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public class MatchesServiceTests
         Assert.Single(matches.Played);
         Assert.Single(matches.Upcoming);
         Assert.Equal(1, matches.Overall.Played);
-        Assert.Equal("Ituano", matches.TeamName);
+        Assert.Equal("Real Vilanova", matches.TeamName);
     }
 
     [Fact]

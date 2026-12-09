@@ -24,7 +24,7 @@ public class CompetitionMappingTests
     {
         var row = new BridgeStatRowDto
         {
-            PlayerId = 2000199529,
+            PlayerId = 2000100241,
             Name = "Cameron Gauci",
             Age = 26,
             Positions = 4680,

@@ -9,11 +9,11 @@
           "#1198877028": 2579744,
           "#1752526177": 17123629,
           "IsExternalNews": 0,
-          "UniqueId": 1936827
+          "UniqueId": 1900131
         }
       },
       "values": {
-        "UniqueId": 1936827,
+        "UniqueId": 1900131,
         "NewsTitleString": "Jogadores retirados da lista Sem interesse",
         "CanRespond": true,
         "NewsHasResponded": false,
@@ -29,12 +29,12 @@
           "#1198877028": 2579744,
           "#1752526177": 17123629,
           "IsExternalNews": 0,
-          "UniqueId": 1935628
+          "UniqueId": 1900100
         }
       },
       "values": {
-        "UniqueId": 1935628,
-        "NewsTitleString": "Leandro sofre um ligeiro toque",
+        "UniqueId": 1900100,
+        "NewsTitleString": "Lauro sofre um ligeiro toque",
         "CanRespond": false,
         "NewsHasResponded": true,
         "LatestResponseString": "OK, vamos envi\u00e1-lo para casa at\u00e9 que se sinta melhor.",
@@ -49,12 +49,12 @@
           "#1198877028": 2579744,
           "#1752526177": 17123629,
           "IsExternalNews": 0,
-          "UniqueId": 1934113
+          "UniqueId": 1900069
         }
       },
       "values": {
-        "UniqueId": 1934113,
-        "NewsTitleString": "Recomenda\u00e7\u00e3o da Selec\u00e7\u00e3o da Equipa: Crici\u00fama",
+        "UniqueId": 1900069,
+        "NewsTitleString": "Recomenda\u00e7\u00e3o da Selec\u00e7\u00e3o da Equipa: Atl\u00e9tico Serrano",
         "CanRespond": true,
         "NewsHasResponded": false,
         "LatestResponseString": "",
@@ -69,15 +69,15 @@
           "#1198877028": 2579744,
           "#1752526177": 17123629,
           "IsExternalNews": 0,
-          "UniqueId": 1930461
+          "UniqueId": 1900038
         }
       },
       "values": {
-        "UniqueId": 1930461,
-        "NewsTitleString": "Ituano alcan\u00e7a vit\u00f3ria f\u00e1cil com Diego Minete em \u00f3ptima forma",
+        "UniqueId": 1900038,
+        "NewsTitleString": "Real Vilanova alcan\u00e7a vit\u00f3ria f\u00e1cil com Hugo Brandt em \u00f3ptima forma",
         "CanRespond": false,
         "NewsHasResponded": true,
-        "LatestResponseString": "Discutiu o assunto com Diego Minete.",
+        "LatestResponseString": "Discutiu o assunto com Hugo Brandt.",
         "NewsActionData.NewsItemAction": 92
       }
     },
@@ -89,12 +89,12 @@
           "#1198877028": 2579744,
           "#1752526177": 17123629,
           "IsExternalNews": 0,
-          "UniqueId": 1927640
+          "UniqueId": 1900007
         }
       },
       "values": {
-        "UniqueId": 1927640,
-        "NewsTitleString": "Mauricio Ben\u00edtez lesionado",
+        "UniqueId": 1900007,
+        "NewsTitleString": "Mat\u00edas Ledesma lesionado",
         "CanRespond": false,
         "NewsHasResponded": true,
         "LatestResponseString": "Ele ser\u00e1 tratado pelos nossos fisioterapeutas.",

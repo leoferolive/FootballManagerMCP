@@ -36,7 +36,7 @@ public class TacticsBridgeClientTests
     {
         var tactics = await new Game().Client().GetTacticsAsync();
 
-        Assert.Equal("Ituano", tactics.TeamName);
+        Assert.Equal("Real Vilanova", tactics.TeamName);
 
         var active = tactics.Active!;
         Assert.Equal("4-1-2-3 MD Com Extremos", active.InPossessionFormation);
@@ -273,11 +273,11 @@ public class TacticsBridgeClientTests
         Assert.Empty(slots[2].Effectiveness!.Warnings);
 
         // The players come in lineup order with the slot's own rating for each.
-        Assert.Equal(["Leandro", "Erick", "Vitão"], slots[0].Lineup.Take(3).Select(position => position.PlayerName));
+        Assert.Equal(["Lauro", "Ravel", "Nilton"], slots[0].Lineup.Take(3).Select(position => position.PlayerName));
         Assert.Equal(new Rating(57, 57), slots[0].Lineup[0].Effectiveness);
         Assert.Equal(new Rating(52, 52), slots[1].Lineup[0].Effectiveness);
         Assert.Equal(new Rating(55, 55), slots[2].Lineup[0].Effectiveness);
-        Assert.Equal(2000094280, slots[2].Lineup[0].PlayerId);
+        Assert.Equal(2000100105, slots[2].Lineup[0].PlayerId);
     }
 
     [Fact]
@@ -299,8 +299,8 @@ public class TacticsBridgeClientTests
         var lineup = (await new Game().Client().GetTacticsAsync()).Active!.Lineup;
 
         Assert.Equal(Enumerable.Range(0, 11), lineup.Select(position => position.Index));
-        Assert.Equal(["Leandro", "Erick", "Vitão"], lineup.Take(3).Select(position => position.PlayerName));
-        Assert.Equal(2000094280, lineup[0].PlayerId);
+        Assert.Equal(["Lauro", "Ravel", "Nilton"], lineup.Take(3).Select(position => position.PlayerName));
+        Assert.Equal(2000100105, lineup[0].PlayerId);
 
         var goalkeeper = lineup[0];
         Assert.Equal("GK", goalkeeper.InPossession.Position?.Code);
@@ -511,7 +511,7 @@ public class TacticsBridgeClientTests
 
         Assert.Null(tactics.Active);
         Assert.Equal([2], tactics.Slots.Select(slot => slot.Slot));
-        Assert.Equal("Ituano", tactics.TeamName);
+        Assert.Equal("Real Vilanova", tactics.TeamName);
 
         // Read as with all three: the same effectiveness, the same players and the same decoded positions.
         var slot = tactics.Slots[0];
@@ -617,8 +617,8 @@ public class TacticsBridgeClientTests
         var central = fit.Roles[0];
         Assert.Equal("Médio Centro", central.Role);
         Assert.Equal("MC", central.ShortName);
-        Assert.Equal(["Luizão", "Andrey", "Matheusinho"], central.Players.Select(player => player.Name));
-        Assert.Equal([19290854, 19399110, 19284049], central.Players.Select(player => player.PlayerId));
+        Assert.Equal(["Brutão", "Kelvin", "Gilsinho"], central.Players.Select(player => player.Name));
+        Assert.Equal([1900317, 1900534, 1900255], central.Players.Select(player => player.PlayerId));
         Assert.Equal([new Rating(16, 16), new Rating(16, 16), new Rating(13, 13)], central.Players.Select(player => player.Rating));
         Assert.Equal(
             ["Passe", "Desarme", "Decisões", "Primeiro Toque", "Trabalho de Equipa"],
@@ -654,7 +654,7 @@ public class TacticsBridgeClientTests
         var fit = await game.Client().GetRoleFitAsync(PitchPosition.MC, inPossession: true);
 
         var central = fit.Roles.Single(role => role.Key == "CentralMidfielder");
-        Assert.Equal(["Luizão", "Andrey"], central.Players.Select(player => player.Name));
+        Assert.Equal(["Brutão", "Kelvin"], central.Players.Select(player => player.Name));
         Assert.Equal(3, fit.Roles.Single(role => role.Key == "ChannelMidfielder").Players.Count);
     }
 
@@ -688,10 +688,10 @@ public class TacticsBridgeClientTests
         Assert.Equal(
             ["GR (GRC)", "DD (LI)", "DCD (CC)", "DCE (CC)", "DAE (AP)", "MDCD (MAA)", "MOC (CJA)", "MDCE (CJR)", "MOD (EAI)", "MOE (AI)", "PLC (AA)"],
             lineup.Select(position => position.InPossession));
-        Assert.Equal(["Leandro", "Erick", "Vitão"], lineup.Take(3).Select(position => position.PlayerName));
-        Assert.Equal(2000094280, lineup[0].PlayerId);
+        Assert.Equal(["Lauro", "Ravel", "Nilton"], lineup.Take(3).Select(position => position.PlayerName));
+        Assert.Equal(2000100105, lineup[0].PlayerId);
         Assert.Equal(new Rating(57, 57), lineup[0].Effectiveness);
-        Assert.Equal("Diego Minete", lineup[10].PlayerName);
+        Assert.Equal("Hugo Brandt", lineup[10].PlayerName);
     }
 
     [Fact]

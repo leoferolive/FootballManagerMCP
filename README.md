@@ -154,7 +154,7 @@ o corte de minutos e a comparação com os pares.
   `expectedSavePercentage` (o percentual que os chutes enfrentados valiam), `expectedGoalsPrevented` e
   `expectedGoalsPreventedPer90` (abaixo de zero: sofreu mais do que os chutes valiam), `cleanSheets` e `concededPer90`.
 - **Peso.** O parâmetro é opcional e a resposta padrão não muda. Cada grupo custa uns 0,15 KB por jogador (o elenco do
-  Criciúma, 46 jogadores, vai de 42 KB para 60 KB com `defending`, `pressing` e `goalkeeping`, e para 84 KB com os oito;
+  Atlético Serrano, 46 jogadores, vai de 42 KB para 60 KB com `defending`, `pressing` e `goalkeeping`, e para 84 KB com os oito;
   o `get_squad` de 38 jogadores, de 18 KB para 36 KB e 59 KB), então peça só os grupos de que a pergunta precisa.
   `includeStats` continua dando os totais da temporada (gols, xG, xA, passes-chave), sem repetição aqui.
 - **Fora.** Os números que a tela de estatísticas tem mas o jogo não entrega por jogador (`TacklesWonPer90`,
@@ -358,7 +358,7 @@ grosseira, não uma recomendação de compra: encaixe tático, taxa, disponibili
   competição (cache por data) ou até `candidatesRead` observados.
 
 **Respostas menores (filtros opcionais).** As respostas entram inteiras no contexto do modelo, então três ferramentas
-aceitam filtros. Todos são opcionais e, sem eles, a resposta é a de sempre. Pesos medidos num save real (Ituano, 38
+aceitam filtros. Todos são opcionais e, sem eles, a resposta é a de sempre. Pesos medidos num save real (Real Vilanova, 38
 jogadores, 44 partidas):
 
 | Ferramenta | Parâmetro | Efeito |

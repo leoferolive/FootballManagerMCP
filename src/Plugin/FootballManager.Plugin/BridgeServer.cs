@@ -294,7 +294,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
 
     private static async Task<string> ReplyMessageAsync(NameValueCollection query)
     {
-        var newsItemId = ParseOptionalInt(query["newsItemId"]) ?? throw new ArgumentException("Name the message that must be open: newsItemId=1936827.");
+        var newsItemId = ParseOptionalInt(query["newsItemId"]) ?? throw new ArgumentException("Name the message that must be open: newsItemId=1900131.");
         var responseId = ParseOptionalInt(query["responseId"]) ?? throw new ArgumentException("Give the action's response id: responseId=3.");
         var responseValue = ParseOptionalInt(query["responseValue"]) ?? throw new ArgumentException("Give the action's response value: responseValue=1.");
         var actionId = NullIfEmpty(query["actionId"]) is { } actionText

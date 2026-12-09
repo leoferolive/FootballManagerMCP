@@ -21,9 +21,9 @@ public class StatusServiceTests
     {
         Plugin = new PluginStatus { Reachable = true, Name = "MCPFM Bridge", Version = "0.13.1" },
         Game = new GameInfo { Product = "Football Manager 27", Version = version, Unity = "6000.3.18f1-custom", Focused = false },
-        Save = new SaveStatus { Loaded = true, Name = "Ituano - FM27" },
+        Save = new SaveStatus { Loaded = true, Name = "Real Vilanova - FM27" },
         Date = new DateOnly(2028, 7, 11),
-        Team = "Ituano",
+        Team = "Real Vilanova",
         ContinueState = "CanContinue",
         LiveMatch = liveMatch,
         WriteCheck = new WriteStatus { Allowed = true }
@@ -70,7 +70,7 @@ public class StatusServiceTests
     public async Task A_save_that_is_still_loading_is_not_read()
     {
         var readings = Running();
-        readings.Save = new SaveStatus { Loaded = true, Loading = true, Name = "Ituano - FM27" };
+        readings.Save = new SaveStatus { Loaded = true, Loading = true, Name = "Real Vilanova - FM27" };
 
         var status = await StatusOf(readings);
 
@@ -85,7 +85,7 @@ public class StatusServiceTests
         var status = await StatusOf(Running());
 
         Assert.Equal(new DateOnly(2028, 7, 11), status.Career!.Date);
-        Assert.Equal("Ituano", status.Career.Team);
+        Assert.Equal("Real Vilanova", status.Career.Team);
         Assert.Equal("CanContinue", status.Flow!.ContinueState);
         Assert.False(status.Flow.LiveMatch);
         Assert.True(status.Writes.Allowed);
@@ -210,7 +210,7 @@ public class StatusServiceTests
         var status = await StatusOf(readings);
 
         Assert.Null(status.Career!.Date);
-        Assert.Equal("Ituano", status.Career.Team);
+        Assert.Equal("Real Vilanova", status.Career.Team);
         Assert.Contains(status.Warnings, warning => warning.Contains("the game date"));
     }
 
