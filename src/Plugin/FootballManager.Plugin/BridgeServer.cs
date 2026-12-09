@@ -106,8 +106,9 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
                     + "someone watching the game: on FM 27.0.1 it has opened the most recent save instead (/session then warns). "
                     + "Writes (/set, /event, /native, /move, /pick, /load, /quit, /continue) are POST requests with the header "
                     + "X-MCPFM-Write: true, except dry runs (dryRun=true). "
-                    + "Continue: /continue (confirm=true, or dryRun=true) presses the Continue button as a click does; its state is "
-                    + "/get?root=continue&props=State. "
+                    + "Continue: /continue (confirm=true, or dryRun=true; optional expectState=<State>, refused if the state differs) presses the "
+                    + "Continue button as a click does; its state is /get?root=continue&props=State. It also refuses the pre-match states "
+                    + "(Tactics, TeamNews, SubmitTeam, SquadNumbers, PenaltyTakers), any match state and the user's match day. "
                     + "Recording: /events?start=true[&interop=false][&writes=false][&ui=false][&data=true]|stop=true|clear=true, "
                     + "read with /events[?stream=data].");
             }
@@ -186,7 +187,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         "/load" => Json(() => SaveSession.LoadAsync(investigationSave, SessionSend(query), query["supervised"] == "true", AnswerTimeout(query))),
         "/quit" => Json(() => SaveSession.QuitAsync(investigationSave, SessionSend(query), AnswerTimeout(query))),
         "/write-check" => Json(() => WriteCheckAsync(AnswerTimeout(query))),
-        "/continue" => Json(() => ContinueButton.PressAsync(query["confirm"] == "true", query["dryRun"] == "true", AnswerTimeout(query), NullIfEmpty(query["expectDate"]))),
+        "/continue" => Json(() => ContinueButton.PressAsync(query["confirm"] == "true", query["dryRun"] == "true", AnswerTimeout(query), NullIfEmpty(query["expectDate"]), NullIfEmpty(query["expectState"]))),
         "/status" => query["format"] == "json"
             ? Text(GameStatus.DescribeJson, "application/json; charset=utf-8")
             : Text(GameStatus.Describe),

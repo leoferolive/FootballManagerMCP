@@ -153,6 +153,95 @@ internal static class WriteRules
         return DateChange(expectedDate, currentDate);
     }
 
+    // /continue has a rule of its own on top of Evaluate: the allow-list lets the pre-match steps through for edits, but
+    // a Continue from them enters the match (seen live: from SubmitTeam the next click already starts it, and at the
+    // opening whistle the state is CanContinue with IsDuringMatch true). Pressing it must never start the user's match.
+    public static readonly IReadOnlySet<string> PreMatchStates = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Tactics", "TeamNews", "SubmitTeam", "SquadNumbers", "PenaltyTakers"
+    };
+
+    /// <summary>
+    /// Whether /continue still needs the fixtures' dates to decide: false when the state alone already refuses it
+    /// (pre-match, off the allow-list, not the expected one), so nothing is waited for.
+    /// </summary>
+    public static bool FixtureDatesMatter(string? continueState, string? expectState = null)
+    {
+        return !string.IsNullOrEmpty(continueState)
+               && (string.IsNullOrEmpty(expectState) || string.Equals(expectState, continueState, StringComparison.Ordinal))
+               && !PreMatchStates.Contains(continueState)
+               && AllowedStates.Contains(continueState);
+    }
+
+    /// <summary>A next fixture as read: its date (null when unanswered) and whether the game said there is none.</summary>
+    public readonly record struct FixtureDay(string? Date, bool None);
+
+    /// <summary>Why /continue must not be pressed now, or null to go ahead (fails closed on anything unanswered).</summary>
+    /// <param name="continueState">The Continue button's State; null when the game didn't answer.</param>
+    /// <param name="liveMatch">True during the user's match, false when none, null when unknown.</param>
+    /// <param name="currentDate">The game's current date (yyyy-MM-dd); null when it didn't answer.</param>
+    /// <param name="contextFixture">The next fixture of Human.Team, which another tool may have switched to another team.</param>
+    /// <param name="ownFixture">The next fixture of Club.MainTeam, the user's own team, which doesn't depend on the context.</param>
+    /// <param name="expectState">When given, the state the caller saw; any other state refuses.</param>
+    public static string? ContinueRefusal(string? continueState, bool? liveMatch, string? currentDate, FixtureDay contextFixture, FixtureDay ownFixture, string? expectState = null)
+    {
+        if (string.IsNullOrEmpty(continueState))
+        {
+            return "Continue refused: the game didn't say what the Continue button is doing, so it was not pressed. Try again.";
+        }
+
+        if (!string.IsNullOrEmpty(expectState) && !string.Equals(expectState, continueState, StringComparison.Ordinal))
+        {
+            return $"Continue refused: expected the state '{expectState}' but the game is in '{continueState}' (it moved on); nothing was pressed.";
+        }
+
+        if (PreMatchStates.Contains(continueState))
+        {
+            return $"Continue refused: the state '{continueState}' is a step before the match, and Continue from it would enter the match. "
+                   + "Press Continue in the game yourself to play it.";
+        }
+
+        if (liveMatch is not false || !AllowedStates.Contains(continueState))
+        {
+            return $"Continue refused: a match is being played, or may be (state '{continueState}'); Continue is never pressed in the match flow.";
+        }
+
+        // Either team's fixture on (or behind) today refuses; "no fixture" only counts for a team that says so itself.
+        return FixtureRefusal(currentDate, contextFixture, "the current team") ?? FixtureRefusal(currentDate, ownFixture, "the user's own team");
+    }
+
+    private static string? FixtureRefusal(string? currentDate, FixtureDay fixture, string whose)
+    {
+        if (fixture.None)
+        {
+            return null;
+        }
+
+        var today = DayOf(currentDate);
+        var next = DayOf(fixture.Date);
+
+        if (today is null || next is null)
+        {
+            return $"Continue refused: the game didn't say today's date or the next fixture's date of {whose}, so match day can't be ruled out. Try again.";
+        }
+
+        // A fixture on today or already behind it is match day or incoherent: refused either way.
+        return string.CompareOrdinal(today, next) >= 0
+            ? $"Continue refused: today ({currentDate}) is match day or past the next fixture of {whose} ({fixture.Date}); Continue would start the match. "
+              + "Press it in the game yourself."
+            : null;
+    }
+
+    // The date part (yyyy-MM-dd) of what the game gave; null when it isn't one.
+    private static string? DayOf(string? text)
+    {
+        return text is { Length: >= 10 }
+               && System.DateTime.TryParseExact(text.AsSpan(0, 10), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                   System.Globalization.DateTimeStyles.None, out _)
+            ? text[..10]
+            : null;
+    }
+
     // For a long write that carries the date it began on: a Continue pressed meanwhile advanced the game, so what is
     // left of the work may now be meant for another day. A date the game didn't give refuses (fails closed).
     public static string? DateChange(string? expectedDate, string? currentDate)
