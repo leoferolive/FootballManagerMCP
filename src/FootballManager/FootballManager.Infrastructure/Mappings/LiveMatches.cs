@@ -120,6 +120,7 @@ internal static class LiveMatches
         var taken = new HashSet<int>();
         var entries = new List<(LiveMatchPlayer Player, int Slot)>();
         var unmatched = new List<string>();
+        var noPosition = new List<string>();
 
         for (var index = 0; index < rows.Count; index++)
         {
@@ -141,7 +142,21 @@ internal static class LiveMatches
                 unmatched.Add(row.Values.Text(LiveMatchConstants.PlayerName)!);
             }
 
-            entries.Add(Player(row.Values, found is { } hit ? stats[hit].Values : null));
+            var entry = Player(row.Values, found is { } hit ? stats[hit].Values : null);
+
+            // One who left should keep his slot's position (seen live in the 55' capture, #142). With his numbers row found
+            // and no position in it, say so rather than leave it out in silence (an unmatched row has its own warning below).
+            if (found is not null && entry.Player.Status is LivePlayerStatus.SubbedOff or LivePlayerStatus.SentOff && entry.Player.Position is null)
+            {
+                noPosition.Add(entry.Player.Name);
+            }
+
+            entries.Add(entry);
+        }
+
+        if (noPosition.Count > 0)
+        {
+            warnings.Add($"Position not sent by the game for {string.Join(", ", noPosition)} ({side} side), who left the pitch, so it is left out.");
         }
 
         if (unmatched.Count > 0)
@@ -160,6 +175,13 @@ internal static class LiveMatches
     }
 
     // The numbers row of the player at a place: see Side. Null when none answers for him.
+    // Checked for #142 (a player who left, seen without a position): a substitution doesn't move rows. In the 55' capture the
+    // numbers lists keep the same order as at half time (bench players stay at their place with slot -1, the leaver keeps his
+    // row and mask), so the match by place agrees for him, and a wrong row can't be told apart by name or number (squad numbers
+    // repeat only across sides, names are compared too). So no pairing bug was found. Still open: whether the game clears the
+    // mask of a player substituted at the interval. To settle it, capture live right after an interval substitution:
+    // /get?root=Match&list=MatchHomeTeamPlayers (and MatchAwayTeamPlayers) with props=Player.Name,SquadNumber,Position,
+    // PlayerTeamSelectionIndex,MatchTime, and compare the leaver's Position with the same read before the change.
     private static int? Find(BridgeRowValues player, int place, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> stats, HashSet<int> taken)
     {
         var name = player.Text(LiveMatchConstants.PlayerName);

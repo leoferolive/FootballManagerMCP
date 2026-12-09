@@ -113,6 +113,24 @@ public class LiveMatchTests
     }
 
     [Fact]
+    public async Task A_player_who_left_keeps_his_position_and_one_the_game_sent_none_for_is_named_in_a_warning()
+    {
+        var kept = await Client(new LiveGame("minute-55")).GetLiveMatchAsync();
+        Assert.Equal("AMR", kept.Away!.Players.Single(player => player.Name == "Juninho").Position!.Code);
+        Assert.DoesNotContain(kept.Warnings, warning => warning.Contains("Position not sent"));
+
+        // #142: a leaver whose numbers row has no position.
+        var data = Harvest("minute-55");
+        data["AwayStats"]!.AsArray().Single(row => row!["Player.Name"]!.GetValue<string>() == "Juninho")!["Position"] = 0;
+
+        var match = await Client(new LiveGame("minute-55", data: data)).GetLiveMatchAsync();
+
+        Assert.Null(match.Away!.Players.Single(player => player.Name == "Juninho").Position);
+        Assert.Contains(match.Warnings, warning => warning.Contains("Position not sent by the game for Juninho"));
+        Assert.NotNull(match.Away.Players.Single(player => player.Name == "Juninho").Stats);
+    }
+
+    [Fact]
     public async Task Cards_goals_and_the_central_slots_side_come_from_the_players()
     {
         var match = await Client(new LiveGame("minute-55")).GetLiveMatchAsync();
