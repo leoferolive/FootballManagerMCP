@@ -111,6 +111,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Banco de dados | `search_database` | A caixa de busca do jogo: qualquer jogador, membro da comissão técnica, clube, competição ou país do mundo |
 | Caixa de entrada | `get_inbox` | As suas mensagens, das mais novas para as mais antigas, com as matérias de imprensa encaminhadas se pedir. Cada mensagem traz `canReply`/`hasReplied`, `latestResponse` (o texto da resposta já dada, nas palavras do jogo) e `actionType` (o tipo de cartão do jogo, um número: o mesmo valor vem com tipos diferentes de mensagem). Com `includeReplies`, a mensagem que está **aberta** na tela Mensagens do jogo traz `isOpen` e `replyOptions` (índice, rótulo, `isDisabled`, `isRecommended`, `isSupported`): o jogo só monta as respostas de uma mensagem para o cartão aberto, então as das outras não existem; sem mensagem aberta vem um aviso pedindo para abri-la. Só lê |
 | | `reply_to_message` | Responde a mensagem aberta no jogo com uma das respostas do cartão (por índice ou rótulo exato), como o seu clique: simulação por padrão, `apply` com o `planToken`. A mensagem tem de ser a aberta (senão nada é enviado e a resposta diz qual está aberta) e só botões de resposta simples são enviados: uma resposta que abre diálogo ou painel (proposta de contrato, conversa) é listada como não suportada, para você responder no jogo. Depois de aplicar, a mensagem é relida (`hasReplied`, `latestResponse`); se o jogo não a mostra respondida, o passo fica `Unknown`. O `planToken` cobre a mensagem, o rótulo e os números da resposta e o cartão aberto: se o cartão mudou (por exemplo, respostas reordenadas, de modo que o índice passou a ser outra resposta), o apply é recusado com 409. A simulação traz `wirePlan`, o evento que o plugin enviaria, para conferir com o do jogo. Só envia botões que o jogo marca como resposta simples (lista de permissão). Exige o plugin recompilado (com um antigo, recusa pedindo para atualizá-lo) |
+| Fluxo do jogo | `continue_game` | Avança o jogo apertando Continuar, como os seus cliques, e **para antes** de qualquer coisa que peça a sua atenção. `until`: `next_event` (padrão: até uma mensagem nova não lida, uma mensagem que exige resposta, um estado desconhecido ou o dia de jogo), `next_match` (até o dia de jogo; só para por mensagem que exige resposta, partida, dia de jogo ou estado desconhecido, não por mensagens comuns novas), `next_step` (um único clique; da véspera ele leva ao dia de jogo, e a simulação avisa disso) ou `date` (até `date`, `yyyy-MM-dd`, no máximo 60 dias à frente, como teto). `maxPresses` limita os cliques (1 a 100, 30 por padrão; um clique pode passar vários dias). Depois de cada clique espera o jogo terminar de processar (prazo de 90 s) e só decide de novo com o jogo parado; **nunca clica duas vezes sem ver o primeiro fazer efeito**. **Nunca entra em partida**: não clica com partida ao vivo, em estado do fluxo da partida (`TeamTalk`, `MatchLoading`, `Match`...), nas telas pré-jogo (`Tactics`, `SubmitTeam`...) nem no dia do jogo do seu time: da véspera ele aperta e, ao chegar à data da partida, para sem apertar (antes da escalação e da partida). Cada clique leva a data em que foi decidido (`expectDate`), e o plugin o recusa se o jogo já estiver em outra. Responde com `before`/`after` (data, estado do Continuar, não lidas, `mustRespond`, próxima partida), `presses`, `stoppedBecause` (`NewMessage`, `MustRespond`, `MatchDay`, `MatchFlow`, `NeedAction`, `UnknownState`, `NoEffect`, `ProcessingTimeout`, `MaxPresses`, `TargetDate`...) com `stopDetail`, as `newMessages` que chegaram e os `results` das partidas jogadas no intervalo. **O `apply` exige sempre o `planToken`**, mesmo com `PlanTokens:Required=false`, e é recusado (409) se o jogo estiver ocupado ao começar. Simulação por padrão (não aperta nada: diz se apertaria e onde pararia; com o jogo ocupado, em partida ou no dia de jogo diz por quê e não devolve `planToken`), `apply` com o `planToken`, que cobre o pedido e o estado do fluxo (data, estado, não lidas, próxima partida). **Avançar não tem desfazer** além de recarregar um save, e o autosave semanal pode sobrescrever o estado anterior: só aplique com o aval do usuário, de preferência numa cópia do save |
 | Finanças | `get_finances` | Só leitura: orçamentos de transferências (inicial, comprado e **restante**, este lido do orçamento atual do clube e conferido ao vivo só uma vez, valor 0: confirme na tela Clube > Finanças antes de dizer que uma contratação é inviável) e salarial (total, restante, comprado), gasto e comprometido em salários e saldo do clube. Cada valor traz `amount` (número cru do jogo) e, quando o jogo tem, `display` (o texto dele, na sua moeda e período). **A unidade do `amount` não está confirmada** (hipótese: libras, salários por semana): veja `rawUnit`. O que o jogo não responde é omitido, com aviso; com `canViewBudgets` falso os orçamentos vêm `{}` |
 | Transferências | `get_transfer_status` | Só leitura: o acompanhamento das negociações. `incomingOffers` (propostas formais de outros clubes por jogadores do elenco, com clube `{id, name}`, tipo, valor e data), `interests` (clubes só interessados, sem proposta), `listed` (jogadores na lista de transferências e/ou de empréstimos), `expiringContracts` (contratos que acabam em até `expiringWithinMonths` meses, 6 por padrão, com `canBeOfferedContract`) e `outgoingOffers` (as propostas que **você** fez, com estágio da negociação). Valores em `{amount, display}`: quote `display`; o `amount` (quando o jogo manda número) segue a unidade presumida em libras, **sem conferência** nos valores de transferência. Textos no idioma do jogo |
 
@@ -472,7 +473,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
   jogo.
 - **Toda alteração é primeiro uma simulação.** As ferramentas que alteram algo (`set_tactic`, `run_player_search`,
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
-  `create_shortlist`, `offer_trials`, `end_trials`, `set_training`, `reply_to_message`) apenas verificam e descrevem a alteração, a menos
+  `create_shortlist`, `offer_trials`, `end_trials`, `set_training`, `reply_to_message`, `continue_game`) apenas verificam e descrevem a alteração, a menos
   que sejam chamadas com `apply: true`. As descrições delas instruem a IA a pedir a sua confirmação antes de aplicar.
 - **Aplicar exige o `planToken` da simulação mostrada.** Toda simulação (`apply` ausente) de uma ferramenta de escrita
   devolve um `planToken` (e `planTokenExpiresAt`) quando há algo a aplicar, e `apply: true` só vale com esse token e os
@@ -520,6 +521,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
   | `shortlist_player` | não | sim | sim | Também retira jogadores da lista (`remove`) |
   | `scout_player`, `scout_team` | não | sim | não | Gastam orçamento de observação, sem volta; repetir gasta de novo |
   | `reply_to_message` | não | sim | não | A resposta pode ter consequências que o jogo não desfaz (promessas, falas à imprensa); responder de novo muda ou repete o efeito |
+  | `continue_game` | não | sim | não | Avançar o jogo não tem desfazer (só recarregando o save, e o autosave pode ter sobrescrito o anterior); repetir avança mais |
   | `create_recruitment_focus`, `create_shortlist`, `offer_trials` | não | não | não | Acrescentam ao save (o `offer_trials` pode colocar o jogador no elenco na hora). Repetir falha por nome repetido ou pula quem já recebeu oferta. Ficam como não idempotentes por cautela |
 
 - **A observação mostra o custo antes.** A observação não tem preço antecipado: ela custa viagens e despesas conforme o
@@ -550,10 +552,17 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
   de outra origem não consegue enviar (sem ele, 403). A API e o Seq só escutam nesta máquina. Quem chama a API por
   script precisa mandar esse cabeçalho nas alterações, e quem a acessa por outro nome (IP da rede, nome da máquina)
   precisa listá-lo em `AllowedHosts`.
-- **Os seus saves ficam intocados.** Nenhuma ferramenta salva o jogo, avança para o dia seguinte, ou abre ou fecha um
-  save. O plugin tem endpoints que fazem isso: `/continue` aperta o botão Continuar, e `/load` e `/quit` abrem e fecham
+- **Os seus saves ficam intocados, com uma exceção: `continue_game`.** Nenhuma ferramenta salva o jogo ou abre ou fecha
+  um save. A única que avança o jogo é o `continue_game`, só com `apply` e o `planToken` da simulação, e **avançar não
+  tem desfazer** além de recarregar um save (e o autosave semanal pode já ter sobrescrito o anterior): faça um backup ou
+  use uma cópia do save. Ele só aperta Continuar em estados parados e conhecidos (`CanContinue`, `Messages`,
+  `NextUnreadMessage`, `Fixtures`, `Results`), para antes de uma mensagem nova, de uma que exige resposta, de um estado
+  desconhecido e do dia de jogo, e **nunca entra em partida** (preleção, escalação e a partida em si ficam
+  com você). Ele não repete um clique que não mostrou efeito. O plugin mantém a sua própria trava: o `/continue` do
+  plugin continua passando pelo `WriteGuard` (lista de estados seguros, sem partida ao vivo, com save). O plugin
+  também tem `/load` e `/quit`, que abrem e fecham
   um save escolhido por você, uma cópia para uma IA fazer experimentos sozinha (veja [Configuração](#configuração)).
-  Nenhum deles é exposto como ferramenta, e cada um exige `confirm=true`. O `/load` também exige `supervised=true`: só
+  Nenhum dos dois é exposto como ferramenta, e cada um exige `confirm=true`. O `/load` também exige `supervised=true`: só
   use com alguém acompanhando o jogo. Na 27.0.1 ele já abriu o save mais recente em vez da cópia; o `/session` então
   avisa, e quem estiver acompanhando fecha ou joga esse save.
 - **O `/continue` do plugin nunca entra na partida.** Além da checagem geral das escritas (que deixa as edições de
@@ -1121,7 +1130,13 @@ Mude a porta do plugin no `mcpfm.bridge.cfg` e o `InfrastructureSettings__GameBr
 - **Só times principais, pelo que foi testado.** Depois de ler outro time, o `get_team` volta para o time principal do
   seu clube. Se você treina um time B, um time de base ou uma seleção, confira o seu time depois de usá-lo.
 - **Ainda não coberto:** responder mensagens que abrem diálogo ou painel (as de botão simples, sim), fazer propostas de transferência ou de
-  contrato, avançar o jogo e os dias de jogo.
+  contrato e os dias de jogo (escalação final, preleção, partida e substituições): o `continue_game` avança o jogo mas
+  para antes da partida.
+- **O `continue_game` tem pontos ASSUMIDOS até o teste ao vivo** (nada foi apertado nesta primeira versão): que um clique em `CanContinue`, `Messages`, `NextUnreadMessage`,
+  `Fixtures` ou `Results` só avança o fluxo e que, ao apertar na véspera, o jogo para no dia do jogo sem entrar na partida (a trava por data
+  vale de qualquer modo); que abrir mensagens já não lidas ao apertar (`NextUnreadMessage`) pode marcá-las como lidas (elas não bloqueiam a execução, e só as que passam do mínimo de não lidas visto contam como novas); que `GameProcessing`, `ManagerResponseRequiredCount`, `NumberUnreadMessages` e
+  `Team.NextFixture.FixtureDate` respondem como na issue #10; que os ids das mensagens crescem com o tempo (a lista de
+  `newMessages` é feita assim) e que um clique que o jogo ainda não mostrou em até 6 s não é repetido (a chamada para com `NoEffect`).
 - **Os testes param no plugin.** Tudo o que conversa com o próprio jogo é verificado à mão, dentro do jogo.
 
 ## Desenvolvimento
@@ -1182,8 +1197,9 @@ as ferramentas.
 ## Roteiro
 
 O MCPFM começou como um copiloto: um assistente que lê o seu save e ajuda você a decidir. O objetivo é uma IA capaz
-de dirigir um clube sozinha enquanto você assiste. Próximos passos: treino, responder mensagens e o fluxo do dia de
-jogo (avançar o jogo, preleções, alterações durante a partida).
+de dirigir um clube sozinha enquanto você assiste. Já há `continue_game` (avançar o jogo até o próximo evento, sem
+entrar em partida). Próximos passos: o fluxo do dia de jogo (escalação final, preleções, alterações durante a partida)
+e voltar ao `continue_game` com o que o teste ao vivo mostrar.
 
 ## Como contribuir
 

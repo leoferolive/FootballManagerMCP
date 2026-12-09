@@ -1,5 +1,24 @@
 [
   {
+    "name": "continue_game",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Continue the game"
+    },
+    "properties": {
+      "apply": "boolean",
+      "date": "string|null",
+      "maxPresses": "integer|null",
+      "planToken": "string|null",
+      "until": "string"
+    },
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "create_recruitment_focus",
     "annotations": {
       "destructiveHint": false,

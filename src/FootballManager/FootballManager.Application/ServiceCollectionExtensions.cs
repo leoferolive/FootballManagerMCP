@@ -34,6 +34,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITrainingService, TrainingService>();
         services.AddScoped<ICompetitionsService, CompetitionsService>();
         services.AddScoped<IStatusService, StatusService>();
+        services.AddScoped<IContinueGameService, ContinueGameService>();
         services.AddScoped<IPlayerHistoryService, PlayerHistoryService>();
         return services;
     }

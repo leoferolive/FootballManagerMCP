@@ -25,6 +25,7 @@ public static class PlanTools
     public const string EndTrials = "end_trials";
     public const string SetTransferStatus = "set_transfer_status";
     public const string ReplyToMessage = "reply_to_message";
+    public const string ContinueGame = "continue_game";
 }
 
 /// <summary>A request that may state the dry run's count of players (expectedPlayers); with a token it must agree with it.</summary>
@@ -70,8 +71,9 @@ public sealed class PlanGuard(
         var request = PlanRequest.Hash(body, route);
         var hasToken = !string.IsNullOrWhiteSpace(planToken);
 
-        // Without a token, an apply is the old way (the tools' own checks) when the fork allows it.
-        if (apply && !hasToken && !options.Value.Required)
+        // Without a token, an apply is the old way (the tools' own checks) when the fork allows it. continue_game is never
+        // allowed: advancing the game can't be undone, so it is always applied from a dry run's plan.
+        if (apply && !hasToken && !options.Value.Required && tool != PlanTools.ContinueGame)
         {
             return new PlanOpening(tokens, tool, request, null, null);
         }
