@@ -530,7 +530,8 @@ public class ContinueGameTests
         Assert.Equal(ContinueStop.NoEffect, run.StoppedBecause);
         Assert.Equal(2, flow.Presses);
         Assert.Equal(2, run.Presses);
-        Assert.Equal(1, run.NotConfirmed);
+        // Both clicks are in doubt: the navigation click (screen unconfirmed) and the second one (no effect).
+        Assert.Equal(2, run.NotConfirmed);
     }
 
     [Fact]
@@ -542,6 +543,9 @@ public class ContinueGameTests
 
         Assert.Equal(1, flow.Presses);
         Assert.Equal(ContinueStop.MaxPresses, run.StoppedBecause);
+        // The one click sent is counted, not left out of the outcome counts.
+        Assert.Equal(1, run.NotConfirmed);
+        Assert.Equal("1 Unknown", run.Summary);
     }
 
     [Fact]

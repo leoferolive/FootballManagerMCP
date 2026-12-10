@@ -205,6 +205,14 @@ public class ContinueGameService(
         }
 
         await RunAsync(run, mode, target, cap, clock, cancellationToken);
+
+        // The run ended right after a navigation click that no later click confirmed (the cap, a stop, a refusal): that click
+        // is in doubt, so it is counted as unknown instead of vanishing from the outcome counts.
+        if (run.NavigationUnconfirmed)
+        {
+            run.NotConfirmed++;
+        }
+
         await AddWhatHappenedAsync(run, clock);
 
         if (cancellationToken.IsCancellationRequested && run.Presses > 0)
@@ -300,6 +308,7 @@ public class ContinueGameService(
                     // decided again by the rules on what the game says (same state and date, so the plugin's guard still holds),
                     // counted in presses and the cap; a second silent click stops as NoEffect below.
                     openedScreen = true;
+                    run.NavigationUnconfirmed = true;
                     run.Notes.Add($"Click {run.Presses} only opened the screen of the day (state {snapshot.State}, no change in state, date or messages): one more click may follow.");
                     snapshot = after.Snapshot;
                     break;
@@ -321,6 +330,7 @@ public class ContinueGameService(
                 default:
                     run.Settled++;
                     openedScreen = false;
+                    run.NavigationUnconfirmed = false;
                     snapshot = after.Snapshot;
                     break;
             }
