@@ -1,0 +1,536 @@
+{
+ "count": 4,
+ "items": [
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 1,
+    "ids": {}
+   },
+   "values": {
+    "UniqueID": 9001,
+    "Name": "Ana Treinadora",
+    "JobString": "Treinador",
+    "FullContract.HasEndDate": true,
+    "FullContract.EndDate": "2029-12-31",
+    "AttackingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 3,
+     "DisplayString": "12",
+     "Name": "Atributo",
+     "PropertyValue": 12
+    },
+    "DefendingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 4,
+     "DisplayString": "7",
+     "Name": "Atributo",
+     "PropertyValue": 7
+    },
+    "CoachingFitnessAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 5,
+     "DisplayString": "7",
+     "Name": "Atributo",
+     "PropertyValue": 7
+    },
+    "TechnicalAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 7,
+     "DisplayString": "9",
+     "Name": "Atributo",
+     "PropertyValue": 9
+    },
+    "TacticalAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 8,
+     "DisplayString": "10",
+     "Name": "Atributo",
+     "PropertyValue": 10
+    },
+    "TacticalKnowledgeAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 10,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "AdaptabilityAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 11,
+     "DisplayString": "11",
+     "Name": "Atributo",
+     "PropertyValue": 11
+    },
+    "DeterminationAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 12,
+     "DisplayString": "7",
+     "Name": "Atributo",
+     "PropertyValue": 7
+    },
+    "JudgingPlayerAbilityAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 13,
+     "DisplayString": "10",
+     "Name": "Atributo",
+     "PropertyValue": 10
+    },
+    "JudgingPlayerPotentialAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 14,
+     "DisplayString": "12",
+     "Name": "Atributo",
+     "PropertyValue": 12
+    },
+    "MotivatingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 16,
+     "DisplayString": "12",
+     "Name": "Atributo",
+     "PropertyValue": 12
+    },
+    "PhysiotherapyAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 17,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "JudgingStaffAbilityAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 19,
+     "DisplayString": "11",
+     "Name": "Atributo",
+     "PropertyValue": 11
+    },
+    "SportsScienceAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 20,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "NegotiatingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 21,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "WorkingWithYoungsterAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 1,
+     "DisplayString": "16",
+     "Name": "Atributo",
+     "PropertyValue": 16
+    },
+    "GoalkeepingCoachingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 0,
+     "DisplayString": "5",
+     "Name": "Atributo",
+     "PropertyValue": 5
+    }
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 1,
+    "ids": {}
+   },
+   "values": {
+    "UniqueID": 9002,
+    "Name": "Bruno Goleiro",
+    "JobString": "Treinador de Guarda-redes",
+    "FullContract.HasEndDate": true,
+    "FullContract.EndDate": "2030-12-31",
+    "AttackingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 3,
+     "DisplayString": "5",
+     "Name": "Atributo",
+     "PropertyValue": 5
+    },
+    "DefendingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 4,
+     "DisplayString": "8",
+     "Name": "Atributo",
+     "PropertyValue": 8
+    },
+    "CoachingFitnessAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 5,
+     "DisplayString": "5",
+     "Name": "Atributo",
+     "PropertyValue": 5
+    },
+    "TechnicalAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 7,
+     "DisplayString": "5",
+     "Name": "Atributo",
+     "PropertyValue": 5
+    },
+    "TacticalAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 8,
+     "DisplayString": "7",
+     "Name": "Atributo",
+     "PropertyValue": 7
+    },
+    "TacticalKnowledgeAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 10,
+     "DisplayString": "8",
+     "Name": "Atributo",
+     "PropertyValue": 8
+    },
+    "AdaptabilityAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 11,
+     "DisplayString": "12",
+     "Name": "Atributo",
+     "PropertyValue": 12
+    },
+    "DeterminationAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 12,
+     "DisplayString": "10",
+     "Name": "Atributo",
+     "PropertyValue": 10
+    },
+    "JudgingPlayerAbilityAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 13,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "JudgingPlayerPotentialAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 14,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "MotivatingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 16,
+     "DisplayString": "15",
+     "Name": "Atributo",
+     "PropertyValue": 15
+    },
+    "PhysiotherapyAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 17,
+     "DisplayString": "3",
+     "Name": "Atributo",
+     "PropertyValue": 3
+    },
+    "JudgingStaffAbilityAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 19,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "SportsScienceAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 20,
+     "DisplayString": "3",
+     "Name": "Atributo",
+     "PropertyValue": 3
+    },
+    "NegotiatingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 21,
+     "DisplayString": "11",
+     "Name": "Atributo",
+     "PropertyValue": 11
+    },
+    "WorkingWithYoungsterAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 1,
+     "DisplayString": "17",
+     "Name": "Atributo",
+     "PropertyValue": 17
+    },
+    "GoalkeepingCoachingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 0,
+     "DisplayString": "16",
+     "Name": "Atributo",
+     "PropertyValue": 16
+    }
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 1,
+    "ids": {}
+   },
+   "values": {
+    "UniqueID": 9003,
+    "Name": "Caio Olheiro",
+    "JobString": "Olheiro",
+    "FullContract.HasEndDate": true,
+    "FullContract.EndDate": "2029-12-31",
+    "AttackingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 3,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "DefendingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 4,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "CoachingFitnessAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 5,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "TechnicalAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 7,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "TacticalAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 8,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "TacticalKnowledgeAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 10,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "AdaptabilityAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 11,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "DeterminationAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 12,
+     "DisplayString": "7",
+     "Name": "Atributo",
+     "PropertyValue": 7
+    },
+    "JudgingPlayerAbilityAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 13,
+     "DisplayString": "14",
+     "Name": "Atributo",
+     "PropertyValue": 14
+    },
+    "JudgingPlayerPotentialAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 14,
+     "DisplayString": "12",
+     "Name": "Atributo",
+     "PropertyValue": 12
+    },
+    "MotivatingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 16,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "PhysiotherapyAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 17,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "JudgingStaffAbilityAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 19,
+     "DisplayString": "10",
+     "Name": "Atributo",
+     "PropertyValue": 10
+    },
+    "SportsScienceAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 20,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "NegotiatingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 21,
+     "DisplayString": "5",
+     "Name": "Atributo",
+     "PropertyValue": 5
+    },
+    "WorkingWithYoungsterAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 1,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "GoalkeepingCoachingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 0,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    }
+   }
+  },
+  {
+   "source": {
+    "$ref": "Person",
+    "index": 1,
+    "ids": {}
+   },
+   "values": {
+    "UniqueID": 9004,
+    "Name": "Dora Presidente",
+    "JobString": "Presidente",
+    "FullContract.HasEndDate": false,
+    "AttackingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 3,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "DefendingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 4,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "CoachingFitnessAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 5,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "TechnicalAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 7,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "TacticalAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 8,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "TacticalKnowledgeAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 10,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "AdaptabilityAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 11,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "DeterminationAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 12,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "JudgingPlayerAbilityAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 13,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "JudgingPlayerPotentialAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 14,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "MotivatingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 16,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "PhysiotherapyAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 17,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "JudgingStaffAbilityAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 19,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "SportsScienceAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 20,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "NegotiatingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 21,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "WorkingWithYoungsterAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 1,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    },
+    "GoalkeepingCoachingAttribute": {
+     "AttributeHighlightCategory": 0,
+     "AttributeType": 0,
+     "DisplayString": "-",
+     "Name": "Atributo",
+     "PropertyValue": 0
+    }
+   }
+  }
+ ]
+}
