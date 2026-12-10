@@ -95,6 +95,9 @@
     "weight": 0.35,
     "key": "rating"
    },
+   "presentWeight": 0.87,
+   "ratingShareWithoutByHand": 0.402,
+   "recombine": "The tool renormalises by the weights it is given (presentWeight of the dashboard's total), so on its own the rating weighs 40.2% instead of 35%. Dashboard score = toolScore x 0.87 + 100 x sum(effectiveWeight x s) over byHand, with s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 if absent). Show both parts.",
    "formula": "score = 100 x (0.35 x clamp((rating - 5)/3) + 0.65 x sum(weight x s)); s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 when absent); invert: s = clamp(1 - x/cap, 0, 1)."
   },
   {
@@ -732,6 +735,9 @@
     "weight": 0.35,
     "key": "rating"
    },
+   "presentWeight": 0.935,
+   "ratingShareWithoutByHand": 0.374,
+   "recombine": "The tool renormalises by the weights it is given (presentWeight of the dashboard's total), so on its own the rating weighs 37.4% instead of 35%. Dashboard score = toolScore x 0.935 + 100 x sum(effectiveWeight x s) over byHand, with s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 if absent). Show both parts.",
    "formula": "score = 100 x (0.35 x clamp((rating - 5)/3) + 0.65 x sum(weight x s)); s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 when absent); invert: s = clamp(1 - x/cap, 0, 1)."
   },
   {

@@ -267,9 +267,12 @@ scouting lists (players of other clubs have none). Without the tool: pull the pr
 components so the user can check the arithmetic. Say which components were approximate:
 - `fidelity: "same-concept"`: the game's key for the same idea (save %, open-play crosses, key passes, dribbles).
 - `"stand-in"` (GR's xG ratio): a different unit, no dashboard cap; normalise it by percentile and say so.
-- `byHand` (GR's clean sheet %, ATA's goals minus xG): not in the catalogue, so not passable; compute
-  `effectiveWeight x clamp((x - floor) / (cap - floor))` yourself, show it beside the tool's components and add it to
-  the score, saying the tool's score lacks it.
+- `byHand` (GR's clean sheet %, ATA's goals minus xG): not in the catalogue, so not passable. The tool renormalises
+  by the weights it gets, so without them the rating weighs about 40% in GR (`presentWeight` 0.87) and 37% in ATA
+  (0.935) instead of the dashboard's 35%. To get the dashboard's number, compute `s = clamp((x - floor) / (cap - floor))`
+  for the manual component and combine: **dashboard score = toolScore x presentWeight + 100 x effectiveWeight x s**
+  (the preset has both numbers and a `recombine` note). Show the tool's components and the manual one, and say that
+  the tool's own score alone is slightly off the dashboard's.
 - A key with no cap in `caps` (the stand-in) is normalised by percentile, with a warning from the tool.
 - **Esforco** reproduces the dashboard's effort score, which mixes season totals with per-90 rates (it favours who
   played more); `allanEffortScore` (requer #163 C) is that heuristic, distinct from `effortPer90`. Use it only between
