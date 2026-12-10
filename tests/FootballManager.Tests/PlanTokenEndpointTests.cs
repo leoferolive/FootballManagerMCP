@@ -65,6 +65,8 @@ public sealed class PlanTokenEndpointTests
                     services.AddScoped(_ => Trials);
                     services.AddScoped(_ => Tactics);
                     services.AddScoped(_ => TrainingService);
+                    services.AddScoped(_ => SetPieceReads);
+                    services.AddScoped(_ => SetPieces);
                     services.AddSingleton<TimeProvider>(Clock);
                 });
             });
@@ -102,6 +104,8 @@ public sealed class PlanTokenEndpointTests
         public ITrialsService Trials { get; } = Substitute.For<ITrialsService>();
         public ITacticEditingService Tactics { get; } = Substitute.For<ITacticEditingService>();
         public ITrainingService TrainingService { get; } = Substitute.For<ITrainingService>();
+        public ITacticsGameClient SetPieceReads { get; } = Substitute.For<ITacticsGameClient>();
+        public ISetPieceEditingService SetPieces { get; } = Substitute.For<ISetPieceEditingService>();
         public HttpClient Client { get; }
 
         private Result<TrialChanges> Answer(bool applied, Func<IReadOnlyList<PlannedPlayer>, bool>? planMatches)
@@ -421,6 +425,41 @@ public sealed class PlanTokenEndpointTests
         // Back as it was, the same token applies.
         rig.CurrentTactic = new EditableTactic { ActiveSlot = 2, Slots = [1, 2, 3], Style = "BlankSlate" };
         Assert.Equal(HttpStatusCode.OK, (await rig.PostAsync(url, new { slot = 2, style = "Gegenpress" })).Status);
+    }
+
+    [Fact]
+    public async Task Set_set_pieces_is_refused_when_the_takers_changed_after_the_dry_run()
+    {
+        await using var rig = new Rig();
+        var takers = new[] { 1001, 1002 };
+        rig.SetPieceReads.GetSetPiecesAsync(Arg.Any<CancellationToken>()).Returns(_ => new FootballManager.Domain.Tactics.SetPieces
+        {
+            PenaltyTakers = [.. takers.Select(index => new FootballManager.Domain.Tactics.SetPiecePerson(index))]
+        });
+        rig.SetPieces.SetAsync(Arg.Any<FootballManager.Domain.Tactics.Editing.SetPieceChanges>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(call => Result.Ok(new FootballManager.Domain.Tactics.Editing.SetPieceEdit
+            {
+                Applied = call.ArgAt<bool>(1),
+                Steps = [new FootballManager.Domain.Tactics.Editing.TacticEditStep { Action = "Move penalty taker", Status = call.ArgAt<bool>(1) ? EditStepStatus.Done : EditStepStatus.Planned }]
+            }));
+
+        var request = new { penaltyOrder = new[] { 2000000002 } };
+        var (dryStatus, dry) = await rig.PostAsync("/api/v1/tactics/set-pieces", request);
+        Assert.Equal(HttpStatusCode.OK, dryStatus);
+        var url = $"/api/v1/tactics/set-pieces?apply=true&planToken={Uri.EscapeDataString(TokenOf(dry))}";
+
+        takers = [1002, 1001];
+
+        var (status, problem) = await rig.PostAsync(url, request);
+
+        Assert.Equal(HttpStatusCode.Conflict, status);
+        Assert.Contains("set pieces", Detail(problem));
+        await rig.SetPieces.DidNotReceive().SetAsync(Arg.Any<FootballManager.Domain.Tactics.Editing.SetPieceChanges>(), true, Arg.Any<CancellationToken>());
+
+        takers = [1001, 1002];
+        var (applied, body) = await rig.PostAsync(url, request);
+        Assert.Equal(HttpStatusCode.OK, applied);
+        Assert.Equal("1 Done", body.GetProperty("summary").GetString());
     }
 
     [Fact]

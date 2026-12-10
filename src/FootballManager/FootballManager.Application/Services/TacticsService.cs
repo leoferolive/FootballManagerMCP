@@ -9,7 +9,7 @@ namespace FootballManager.Application.Services;
 public interface ITacticsService
 {
     Task<Result<TeamTactics>> GetTacticsAsync(
-        int? slot = null, bool includeRoleOptions = true, bool includeSetPieces = false, CancellationToken cancellationToken = default);
+        int? slot = null, bool includeRoleOptions = true, bool includeSetPieces = false, bool includeSetPieceRoutines = false, CancellationToken cancellationToken = default);
 
     Task<Result<RoleFit>> GetRoleFitAsync(
         string position, bool inPossession, int top = TacticsService.DefaultPlayersPerRole, CancellationToken cancellationToken = default);
@@ -22,7 +22,7 @@ public class TacticsService(ITacticsGameClient gameClient) : ITacticsService
     public const int SlotCount = 3;
 
     public async Task<Result<TeamTactics>> GetTacticsAsync(
-        int? slot = null, bool includeRoleOptions = true, bool includeSetPieces = false, CancellationToken cancellationToken = default)
+        int? slot = null, bool includeRoleOptions = true, bool includeSetPieces = false, bool includeSetPieceRoutines = false, CancellationToken cancellationToken = default)
     {
         if (slot is < 1 or > SlotCount)
         {
@@ -56,6 +56,18 @@ public class TacticsService(ITacticsGameClient gameClient) : ITacticsService
             try
             {
                 tactics.SetPieces = await gameClient.GetSetPiecesAsync(cancellationToken);
+
+                if (includeSetPieceRoutines)
+                {
+                    try
+                    {
+                        tactics.SetPieces.Routines = await gameClient.GetSetPieceRoutinesAsync(SetPieceKinds.WithRoutines, cancellationToken);
+                    }
+                    catch (GameUnavailableException exception) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        tactics.SetPieces.Warnings.Add($"routines unavailable: {exception.Message}");
+                    }
+                }
             }
             catch (GameUnavailableException exception) when (!cancellationToken.IsCancellationRequested)
             {

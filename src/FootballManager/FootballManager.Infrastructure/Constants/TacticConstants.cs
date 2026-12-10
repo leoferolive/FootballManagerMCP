@@ -46,6 +46,21 @@ internal static class TacticConstants
     public const string SetPieceScenario = "SetPieceScenario";
     public const long SetPieceScenarioDefault = 1;
     public const int SetPieceLastType = 4;
+    public const string SetPieceRoutineIndex = "SetPieceRoutineIndex";
+    public const string SetPieceRoutine = "CurrentSetPieceRoutine";
+    public const string SetPieceTacticalType = "SetPieceTakerDataForSide.SetPieceTacticalType";
+    public const string SetPiecePenaltyCandidates = "SetPiecePenaltyCandidatesList";
+    public const int SetPieceMaxRoutineReads = 8;
+
+    // The screen's events (as /events records them) the set-piece writes send, each to the tactic's SetPiece record.
+    public const string TakerRemoveEvent = "EventFmxSetPieceTakerRemoveFromList";
+    public const string TakerMoveEvent = "EventFmxSetPieceTakerMove";
+    public const string TakerAddLeftEvent = "EventFmxAddSetPieceLeftFooter";
+    public const string TakerAddRightEvent = "EventFmxAddSetPieceRightFooter";
+    public const string AskToAssignEvent = "EventFmxSetPieceAskToAssignTakers";
+    public const string PenaltyMoveEvent = "EventFmxSetPiecePenaltyCandidatesMove";
+    public const string InstructionChangedEvent = "EventFmxSetPieceInstrChanged";
+    public const string InstructionDraggedEvent = "EventFmxSetPieceInstructionDragged";
     public const string CaptainId = "Captain.UniqueId";
     public const string CaptainName = "Captain.Name";
     public const string ViceCaptainId = "ViceCaptain.UniqueId";

@@ -42,3 +42,56 @@ public sealed class LineupEntry
                  "for another fails, naming the one the role sets.")]
     public PhaseLists? Instructions { get; set; }
 }
+
+[Description("One whole ordered taker list of a kind and foot.")]
+public sealed class TakerListArgument
+{
+    [Description("corners, freeKickDirect, freeKickWide, freeKickLong or throwIns.")]
+    public string Kind { get; set; } = string.Empty;
+
+    [Description("left or right: the takers' foot (the game's two lists), not a pitch side.")]
+    public string Foot { get; set; } = string.Empty;
+
+    [Description("FM ids, the main taker first. Players not named leave the list.")]
+    public List<int> Players { get; set; } = [];
+}
+
+[Description("Asks the set-piece coach or assistant to fill taker lists.")]
+public sealed class AssistantArgument
+{
+    [Description("corners, freeKickDirect, freeKickWide, freeKickLong or throwIns.")]
+    public string Kind { get; set; } = string.Empty;
+
+    [Description("left, right or both.")]
+    public string Feet { get; set; } = string.Empty;
+}
+
+[Description("The instruction of one spot of a routine.")]
+public sealed class InstructionArgument
+{
+    [Description("corners, freeKickDirect, freeKickWide, freeKickLong, throwInDefensive, throwInMiddle or throwInAttacking.")]
+    public string Kind { get; set; } = string.Empty;
+
+    [Description("The routine's index in get_tactics (0 is the first).")]
+    public int Routine { get; set; }
+
+    [Description("The category's type, as get_tactics lists it.")]
+    public int Category { get; set; }
+
+    [Description("The spot's slot in the category.")]
+    public int Slot { get; set; }
+
+    [Description("The instruction's label among the spot's options, in the game's language.")]
+    public string Instruction { get; set; } = string.Empty;
+}
+
+[Description("Drags a spot of a routine onto another: it goes to the other's category.")]
+public sealed class SpotMoveArgument
+{
+    public string Kind { get; set; } = string.Empty;
+    public int Routine { get; set; }
+    public int FromCategory { get; set; }
+    public int FromSlot { get; set; }
+    public int ToCategory { get; set; }
+    public int ToSlot { get; set; }
+}

@@ -15,6 +15,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISquadService, SquadService>();
         services.AddScoped<ITacticsService, TacticsService>();
         services.AddScoped<ITacticEditingService, TacticEditingService>();
+        services.AddScoped<ISetPieceEditingService, SetPieceEditingService>();
         services.AddScoped<IMatchesService, MatchesService>();
         services.AddScoped<ILiveMatchService, LiveMatchService>();
         services.AddScoped<ITeamsService, TeamsService>();

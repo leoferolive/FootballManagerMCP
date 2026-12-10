@@ -420,6 +420,7 @@
     },
     "properties": {
       "includeRoleOptions": "boolean",
+      "includeSetPieceRoutines": "boolean",
       "includeSetPieces": "boolean",
       "slot": "integer|null"
     },
@@ -612,6 +613,27 @@
     "required": [
       "query"
     ],
+    "hasOutputSchema": false
+  },
+  {
+    "name": "set_set_pieces",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Set set pieces"
+    },
+    "properties": {
+      "apply": "boolean",
+      "assistant": "array|null",
+      "instructions": "array|null",
+      "moves": "array|null",
+      "penaltyOrder": "array|null",
+      "planToken": "string|null",
+      "takers": "array|null"
+    },
+    "required": [],
     "hasOutputSchema": false
   },
   {

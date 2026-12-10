@@ -96,8 +96,8 @@ internal sealed class TacticsBridgeClient(
     {
         var captains = Attempt("captains", () => ReadCaptainsAsync(cancellationToken), cancellationToken);
         var admin = Attempt("responsibility and penalty takers", () => ReadSetPieceAdminAsync(cancellationToken), cancellationToken);
-        var left = Attempt("takers (left)", () => ReadTakersAsync(0, cancellationToken), cancellationToken);
-        var right = Attempt("takers (right)", () => ReadTakersAsync(1, cancellationToken), cancellationToken);
+        var left = Attempt("takers (left foot)", () => ReadTakersAsync(0, cancellationToken), cancellationToken);
+        var right = Attempt("takers (right foot)", () => ReadTakersAsync(1, cancellationToken), cancellationToken);
         var people = Attempt("names of the takers", () => ReadPeopleAsync(cancellationToken), cancellationToken);
 
         await Task.WhenAll(captains, admin, left, right, people);
@@ -203,6 +203,98 @@ internal sealed class TacticsBridgeClient(
 
         setPieces.Warnings = warnings;
         return setPieces;
+    }
+
+    public async Task<List<SetPieceRoutines>> GetSetPieceRoutinesAsync(
+        IReadOnlyCollection<string> kinds, CancellationToken cancellationToken = default)
+    {
+        var people = await ReadPeopleAsync(cancellationToken);
+        var reads = await Task.WhenAll(kinds.Select(kind => ReadRoutinesOfKindAsync(kind, people, cancellationToken)));
+        return reads.OfType<SetPieceRoutines>().ToList();
+    }
+
+    // The first routine says how many there are; the others are read after it, a few at a time.
+    private async Task<SetPieceRoutines?> ReadRoutinesOfKindAsync(
+        string kind, Dictionary<int, SetPiecePerson> people, CancellationToken cancellationToken)
+    {
+        var type = SetPieceKinds.TypeOf(kind) ?? throw new GameRejectedException($"'{kind}' isn't a kind of set piece with routines.");
+        var first = await ReadRoutineAsync(type, 0, cancellationToken);
+
+        if (first is null)
+        {
+            return null;
+        }
+
+        var count = Math.Clamp(first.Count ?? 1, 1, TacticConstants.SetPieceMaxRoutineReads);
+        var rest = await Task.WhenAll(Enumerable.Range(1, count - 1).Select(index => ReadRoutineAsync(type, index, cancellationToken)));
+        var routines = new SetPieceRoutines { Kind = kind, Count = count, Max = first.Max };
+
+        foreach (var (routine, index) in new[] { first }.Concat(rest).Select((routine, index) => (routine, index)))
+        {
+            if (routine is not null)
+            {
+                routines.Routines.Add(RoutineOf(routine, index, people));
+            }
+        }
+
+        return routines;
+    }
+
+    private async Task<BridgeSetPieceRoutineDto?> ReadRoutineAsync(int type, int index, CancellationToken cancellationToken)
+    {
+        var record = await bridge.GetRecordAsync<BridgeSetPieceRoutineDto>(
+            OnSetPieces()
+                .Context(TacticConstants.SetPieceType, (long)type)
+                .Context(TacticConstants.SetPieceSide, 0L)
+                .Context(TacticConstants.SetPieceScenario, TacticConstants.SetPieceScenarioDefault)
+                .Context(TacticConstants.SetPieceRoutineIndex, (long)index)
+                .Props([
+                    TacticConstants.SetPieceRoutine + ".SetPieceRoutineName", TacticConstants.SetPieceRoutine + ".SetPieceRoutineEffectiveness",
+                    TacticConstants.SetPieceRoutine + ".SetPieceRoutineCount", TacticConstants.SetPieceRoutine + ".SetPieceMaxRoutines",
+                    TacticConstants.SetPieceRoutine + ".SetPieceTaker", TacticConstants.SetPieceRoutine + ".InTheBoxList",
+                    TacticConstants.SetPieceRoutine + ".OutTheBoxList"
+                ]),
+            cancellationToken);
+
+        return record.Values.InTheBox is null && record.Values.OutOfTheBox is null ? null : record.Values;
+    }
+
+    private static SetPieceRoutine RoutineOf(BridgeSetPieceRoutineDto dto, int index, Dictionary<int, SetPiecePerson> people)
+    {
+        SetPiecePerson? Person(BridgeReferenceDto? reference)
+        {
+            return reference?.Index is { } gameIndex ? people.GetValueOrDefault(gameIndex) ?? new SetPiecePerson(gameIndex) : null;
+        }
+
+        IEnumerable<RoutineCategory> Categories(List<BridgeRoutineCategoryDto>? categories, string zone)
+        {
+            return (categories ?? []).Select(category => new RoutineCategory
+            {
+                Type = category.SetPieceCategoryType,
+                Zone = zone,
+                Spots = (category.SetPieceCategoryInstructionList ?? []).Select(spot => new RoutineSpot
+                {
+                    Slot = spot.Index,
+                    Name = spot.Name,
+                    Player = Person(spot.Player),
+                    Instruction = string.IsNullOrEmpty(spot.SetPieceInstruction?.DisplayValue) ? null : spot.SetPieceInstruction.DisplayValue,
+                    InstructionId = spot.SetPieceInstruction?.PropertyValue?.SetPieceInstruction,
+                    Options = (spot.SetPieceInstructionOptionsList ?? [])
+                        .Where(option => option.RowData?.DisplayValue is not null)
+                        .Select(option => new RoutineOption(option.RowData!.DisplayValue!, option.Disabled != true))
+                        .ToList()
+                }).ToList()
+            });
+        }
+
+        return new SetPieceRoutine
+        {
+            Index = index,
+            Name = dto.Name,
+            Effectiveness = dto.Effectiveness,
+            Taker = Person(dto.Taker),
+            Categories = [.. Categories(dto.InTheBox, "inTheBox"), .. Categories(dto.OutOfTheBox, "outOfTheBox")]
+        };
     }
 
     public const string CaptainsUnavailable = "captain or vice-captain unavailable: the game didn't send them (the team may have none).";
@@ -312,7 +404,7 @@ internal sealed class TacticsBridgeClient(
         Func<BridgeReferenceDto?, SetPiecePerson?> resolve)
     {
         return left.TryGetValue(type, out var onLeft) && right.TryGetValue(type, out var onRight)
-            ? new SetPieceTakerSides { Left = Ordered(onLeft, resolve), Right = Ordered(onRight, resolve) }
+            ? new SetPieceTakerSides { LeftFoot = Ordered(onLeft, resolve), RightFoot = Ordered(onRight, resolve) }
             : null;
     }
 
