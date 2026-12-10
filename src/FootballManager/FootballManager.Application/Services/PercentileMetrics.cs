@@ -37,6 +37,16 @@ internal static class PercentileMetrics
         BoringPassRate, BadPassRate, AttackingActionShare, DefensiveActionShare, AllanEffortScore, NonPenaltyConversion
     ];
 
+    /// <summary>What the answer says when allanEffortScore is asked for.</summary>
+    public const string AllanEffortWarning =
+        "allanEffortScore is a heuristic from the Allan FCL spreadsheet, not a rate: it mixes season totals (distance, pressures, tackles won) with per-90 rates, so its total terms grow with the minutes played.";
+
+    /// <summary>Whether any of these metrics is the Allan effort score.</summary>
+    public static bool AsksForAllanEffort(IEnumerable<MetricSpec>? specs)
+    {
+        return specs?.Any(spec => spec.Key == AllanEffortScore) == true;
+    }
+
     /// <summary>The composites that need the player's whole team as context (its squad), which only a league read has.</summary>
     public static IReadOnlyList<string> TeamContextNames { get; } = [RelativeDefensiveActions, AttackingActionShare, DefensiveActionShare];
 
@@ -211,10 +221,12 @@ internal static class PercentileMetrics
             return null;
         }
 
+        // The totals are the rates back over the games, which leaves a residue of about 1e-16: rounded to the whole number
+        // they are, so that shots which were all penalties leave none rather than 1e-16 of one.
         var games = detail.Usage.Minutes / 90.0;
-        var shotsWithoutPenalties = (shots * games) - taken;
+        var shotsWithoutPenalties = Math.Round(shots * games) - taken;
 
-        return shotsWithoutPenalties > 0 ? Math.Max(0, (goals * games) - scored) / shotsWithoutPenalties : null;
+        return shotsWithoutPenalties > 0 ? Math.Max(0, Math.Round(goals * games) - scored) / shotsWithoutPenalties : null;
     }
 
     /// <summary>Passes attempted + crosses attempted + shots, per 90 (Mustermann's combined attacking actions).</summary>

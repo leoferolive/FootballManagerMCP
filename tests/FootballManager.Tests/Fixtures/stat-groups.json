@@ -18,13 +18,13 @@
       "shotsPer90": 1.93,
       "shotsOnTargetPer90": 0.987,
       "shotsOutsideBoxPer90": 0.686,
-      "shotsOnTargetPercentage": 52,
       "penaltiesTaken": 0,
       "penaltiesScored": 0,
       "goalsOutsideBox": 1,
       "goalsFromDirectFreeKicks": 0,
       "freeKickShots": 2,
-      "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90": 0.59
+      "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90": 0.59,
+      "shotsOnTargetPercentage": 52.27
     },
     "creating": {
       "assistsPer90": 0.472,
@@ -106,7 +106,6 @@
       "shotsPer90": 0,
       "shotsOnTargetPer90": 0,
       "shotsOutsideBoxPer90": 0,
-      "shotsOnTargetPercentage": 0,
       "penaltiesTaken": 0,
       "penaltiesScored": 0,
       "goalsOutsideBox": 0,

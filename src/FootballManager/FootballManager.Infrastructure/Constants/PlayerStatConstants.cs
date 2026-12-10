@@ -44,6 +44,8 @@ internal static class PlayerStatConstants
     public const string NonPenaltyExpectedGoalsPlusExpectedAssistsPer90 = PlayerStatKeys.Shooting.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90;
     public const string PressureSuccessPercentage = PlayerStatKeys.Pressing.PressureSuccessPercentage;
     public const string PassCompletionPercentage = PlayerStatKeys.Passing.PassCompletionPercentage;
+    public const string ShotsOnTargetPercentage = PlayerStatKeys.Shooting.ShotsOnTargetPercentage;
+    public const string ShotAttempts = "ShotAttempts";
 
     /// <summary>
     /// The groups whose numbers come from the game's possession and running tracking, which it doesn't do for every
@@ -64,7 +66,6 @@ internal static class PlayerStatConstants
             new(PlayerStatKeys.Shooting.ShotsPer90, GameConstants.ShotsPer90),
             new(PlayerStatKeys.Shooting.ShotsOnTargetPer90, "ShotsOnTarget", PerNinety: true),
             new(PlayerStatKeys.Shooting.ShotsOutsideBoxPer90, "ShotsOutsideBoxPer90"),
-            new(PlayerStatKeys.Shooting.ShotsOnTargetPercentage, "ShotsOnTargetPercentage"),
             new(PlayerStatKeys.Shooting.PenaltiesTaken, "PenaltiesTaken"),
             new(PlayerStatKeys.Shooting.PenaltiesScored, "PenaltiesScored"),
             new(PlayerStatKeys.Shooting.GoalsOutsideBox, "GoalsOutsideBox"),
@@ -173,7 +174,9 @@ internal static class PlayerStatConstants
             .SelectMany(group => Groups[group].Select(stat => stat.Path))
             .Concat([GameConstants.Appearances, GameConstants.Minutes, DistanceRan, PossessionLost])
             .Concat([StartingAppearances, SubAppearances, ManOfMatch, OverallAverageRating, Height])
-            .Concat(wanted.Contains(PlayerStatGroup.Shooting) ? [GameConstants.NonPenaltyExpectedGoals, GameConstants.ExpectedAssists] : [])
+            .Concat(wanted.Contains(PlayerStatGroup.Shooting)
+                ? [GameConstants.NonPenaltyExpectedGoals, GameConstants.ExpectedAssists, ShotAttempts, GameConstants.ShotsOnTarget]
+                : [])
             .Distinct();
     }
 }

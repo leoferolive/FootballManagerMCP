@@ -268,6 +268,12 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
 
         audit.Candidates = ordered;
         warnings.AddRange(Notes(audit, source, cost?.Basis));
+
+        if (PercentileMetrics.AsksForAllanEffort(specs))
+        {
+            warnings.Add(PercentileMetrics.AllanEffortWarning);
+        }
+
         audit.Warnings = warnings;
         return Result.Ok(audit);
     }

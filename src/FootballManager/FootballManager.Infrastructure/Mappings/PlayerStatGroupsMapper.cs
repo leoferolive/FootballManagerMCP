@@ -93,6 +93,14 @@ internal static class PlayerStatGroupsMapper
             stats[PlayerStatConstants.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90] = Per90(npxg + xa, minutes);
         }
 
+        // No shot, no share: a 0 would rank him last among players who simply never shot.
+        if (group == PlayerStatGroup.Shooting
+            && raw(PlayerStatConstants.ShotAttempts) is > 0 and var shots
+            && raw(GameConstants.ShotsOnTarget) is { } onTarget)
+        {
+            stats[PlayerStatConstants.ShotsOnTargetPercentage] = onTarget / shots * 100;
+        }
+
         if (group == PlayerStatGroup.Passing
             && raw(PlayerStatConstants.PassAttempts) is > 0 and var passes
             && raw(PlayerStatConstants.PassCompleted) is { } passed)

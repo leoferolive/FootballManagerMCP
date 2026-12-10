@@ -166,7 +166,7 @@ o corte de minutos e a comparação com os pares.
 - **Leituras complementares (#163).** `passing`: `passesAttempted`/`passesCompleted` (totais) e `...Per90`, e
   `passCompletionPercentage` calculado dos totais (o jogo só dá o inteiro arredondado). `creating`:
   `openPlayCrossesAttempted`/`openPlayCrossesCompleted` (totais e por 90, só jogo aberto; `crossAttemptsPer90` e
-  `crossesCompletedPer90` seguem contando todos). `shooting`: `shotsOnTargetPercentage`, `penaltiesTaken`,
+  `crossesCompletedPer90` seguem contando todos). `shooting`: `shotsOnTargetPercentage` (no alvo / chutes, dos totais; some sem chutes), `penaltiesTaken`,
   `penaltiesScored`, `goalsOutsideBox`, `goalsFromDirectFreeKicks`, `freeKickShots` (totais). `defending`:
   `tacklesAttemptedPer90` (o jogo dá as tentativas; `tackleCompletionPercentage` = certos / tentados). `goalkeeping`:
   `penaltiesFaced`, `penaltiesSaved`. Grupo novo `discipline`: `yellowCards`, `redCards`, `offsides`, cada um em total e
@@ -307,7 +307,13 @@ grupos) e têm `minMinutes` de temporada (0 a 5000, padrão 900). Vale a liga in
   `allanEffortScore` é uma **heurística** da planilha do Allan FCL, não uma taxa: mistura **totais** da temporada
   (distância em km /100 x 10, pressões tentadas /100 x 10, pressões certas /50 x 10, desarmes certos /90 x 10) com
   **taxas** (km por 90 /12 x 10, desarmes decisivos por 90 /0,1 x 10) e subtrai 10 por erro que deu gol; os termos de total
-  crescem com os minutos, então compare jogadores com minutagem parecida e leia `effortPer90` para a visão por 90. Estas
+  crescem com os minutos, então compare jogadores com minutagem parecida e leia `effortPer90` para a visão por 90; pedida em
+  `metrics`, a resposta traz um aviso em `warnings` dizendo isso. **Cruzamentos:** `combinedAttackingActionsPer90` e
+  `badPassRate` somam os cruzamentos aos passes como na planilha do Mustermann, e **não foi verificado no jogo** se
+  `PassAttempts` já inclui os cruzamentos (se incluir, contam em dobro). **Sem rastreamento:** passes, desarmes e
+  bloqueios dependem do rastreamento detalhado do jogo; em ligas sem ele (`usage.detailed` falso) os grupos `passing` e
+  `defending` somem, e todas as compostas que dependem deles (ações combinadas e suas taxas, shares, `allanEffortScore`)
+  ficam em `unavailable`, nunca como zero. Estas
   também valem em `find_replacements` (as de time, só com a fonte `league`). Estatísticas novas ranqueáveis:
   `tacklesAttemptedPer90`, `shotsOnTargetPercentage`, `passesAttemptedPer90`, `passCompletionPercentage`,
   `openPlayCrossesCompletedPer90`, `yellowCardsPer90`, `offsidesPer90`.

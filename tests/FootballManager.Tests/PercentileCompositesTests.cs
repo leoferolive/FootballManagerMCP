@@ -129,6 +129,28 @@ public class PercentileCompositesTests
     }
 
     [Fact]
+    public void Shots_that_were_all_penalties_leave_no_conversion_whatever_the_rounding()
+    {
+        // 900 minutes = 10 games: 3 goals and 3 shots over 900 minutes as the mapper gives them, 3 / 900 x 90, which x 10 is 3.0000000000000004.
+        var rate = 3.0 / 900 * 90;
+        var player = Peer(1, 1, 900, 11, ("GoalsPer90", rate), ("ShotsPer90", rate), ("PenaltiesTaken", 3), ("PenaltiesScored", 3));
+
+        Assert.Null(Value("nonPenaltyConversion", player));
+    }
+
+    [Fact]
+    public void The_allan_effort_score_comes_with_a_warning_that_it_is_a_heuristic()
+    {
+        var asked = new[] { PercentileMetrics.Resolve("allanEffortScore")! };
+
+        Assert.True(PercentileMetrics.AsksForAllanEffort(asked));
+        Assert.False(PercentileMetrics.AsksForAllanEffort([PercentileMetrics.Resolve("effortPer90")!]));
+        Assert.False(PercentileMetrics.AsksForAllanEffort(null));
+        Assert.Contains("heuristic", PercentileMetrics.AllanEffortWarning);
+        Assert.Contains("totals", PercentileMetrics.AllanEffortWarning);
+    }
+
+    [Fact]
     public void Every_new_composite_and_stat_is_in_the_catalogue_and_ranks_in_the_right_direction()
     {
         foreach (var name in new[]

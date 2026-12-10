@@ -632,6 +632,11 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
 
         report.Warnings.AddRange(warnings);
 
+        if (PercentileMetrics.AsksForAllanEffort(named))
+        {
+            report.Warnings.Add(PercentileMetrics.AllanEffortWarning);
+        }
+
         foreach (var run in runs)
         {
             var (pool, read) = (run.Pool, run.Read);
