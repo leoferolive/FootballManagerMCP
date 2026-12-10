@@ -61,13 +61,6 @@ internal sealed class BridgePromiseDto
     public double? TargetGoal { get; set; }
 }
 
-/// <summary>One happiness area record: the level and the game's sentence.</summary>
-internal sealed class BridgeHappinessAreaDto
-{
-    public int? Severity { get; set; }
-    public string? Description { get; set; }
-}
-
 /// <summary>One thing a player is unhappy about.</summary>
 internal sealed class BridgeHappinessReasonDto
 {
@@ -86,15 +79,27 @@ internal sealed class BridgePlayerHappinessDto
     [JsonPropertyName(PromiseConstants.Negatives)]
     public List<BridgeHappinessReasonDto>? Negatives { get; set; }
 
-    [JsonPropertyName(PromiseConstants.PlayingTime)]
-    public BridgeHappinessAreaDto? PlayingTime { get; set; }
+    [JsonPropertyName(PromiseConstants.PlayingTimeSeverity)]
+    public int? PlayingTimeSeverity { get; set; }
 
-    [JsonPropertyName(PromiseConstants.Club)]
-    public BridgeHappinessAreaDto? Club { get; set; }
+    [JsonPropertyName(PromiseConstants.PlayingTimeDescription)]
+    public string? PlayingTimeDescription { get; set; }
 
-    [JsonPropertyName(PromiseConstants.Management)]
-    public BridgeHappinessAreaDto? Management { get; set; }
+    [JsonPropertyName(PromiseConstants.ClubSeverity)]
+    public int? ClubSeverity { get; set; }
 
-    [JsonPropertyName(PromiseConstants.Treatment)]
-    public BridgeHappinessAreaDto? Treatment { get; set; }
+    [JsonPropertyName(PromiseConstants.ClubDescription)]
+    public string? ClubDescription { get; set; }
+
+    [JsonPropertyName(PromiseConstants.ManagementSeverity)]
+    public int? ManagementSeverity { get; set; }
+
+    [JsonPropertyName(PromiseConstants.ManagementDescription)]
+    public string? ManagementDescription { get; set; }
+
+    [JsonPropertyName(PromiseConstants.TreatmentSeverity)]
+    public int? TreatmentSeverity { get; set; }
+
+    [JsonPropertyName(PromiseConstants.TreatmentDescription)]
+    public string? TreatmentDescription { get; set; }
 }

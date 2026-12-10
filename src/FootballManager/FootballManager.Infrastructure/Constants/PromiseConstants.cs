@@ -35,12 +35,26 @@ internal static class PromiseConstants
     ];
 
     // A squad player's happiness: what he is unhappy about (the game's list, empty when nothing) and its areas, each a
-    // record { Severity, Description, ... } (0 content; verified live, FM27 27.2.0).
+    // record { Severity, Description, ... } (0 neutral; other values' meaning isn't confirmed; verified live, FM27 27.2.0).
     public const string Negatives = "HappinessNegatives";
     public const string PlayingTime = "HappinessPlayingTime";
     public const string Club = "HappinessClub";
     public const string Management = "HappinessManagement";
     public const string Treatment = "HappinessTreatment";
 
-    public static readonly string[] SquadProperties = [GameConstants.UniqueId, GameConstants.Name, Negatives, PlayingTime, Club, Management, Treatment];
+    public const string PlayingTimeSeverity = PlayingTime + ".Severity";
+    public const string PlayingTimeDescription = PlayingTime + ".Description";
+    public const string ClubSeverity = Club + ".Severity";
+    public const string ClubDescription = Club + ".Description";
+    public const string ManagementSeverity = Management + ".Severity";
+    public const string ManagementDescription = Management + ".Description";
+    public const string TreatmentSeverity = Treatment + ".Severity";
+    public const string TreatmentDescription = Treatment + ".Description";
+
+    // Subpaths, not the area records: the records carry long pro and con lists nobody here needs.
+    public static readonly string[] SquadProperties =
+    [
+        GameConstants.UniqueId, GameConstants.Name, Negatives, PlayingTimeSeverity, PlayingTimeDescription, ClubSeverity, ClubDescription,
+        ManagementSeverity, ManagementDescription, TreatmentSeverity, TreatmentDescription
+    ];
 }

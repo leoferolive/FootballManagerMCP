@@ -11,7 +11,7 @@ public class PromiseReport
     /// <summary>Whether the concerns were read: false when not asked for or when the squad read failed.</summary>
     public bool ConcernsRead { get; set; }
 
-    /// <summary>Only the squad's players with something to be concerned about, in the squad's order.</summary>
+    /// <summary>Squad players with a reason the game lists, or an area the game rates above neutral, in the squad's order.</summary>
     public List<PlayerConcerns> Concerns { get; set; } = [];
 
     /// <summary>What to tell the user about what is missing or uncertain.</summary>
@@ -87,10 +87,10 @@ public class PlayerConcerns
 
     public string? Name { get; set; }
 
-    /// <summary>The game's own list of what the player is unhappy about, in its language, most with a severity tag such as "(Pediu para sair)".</summary>
+    /// <summary>The game's own list of what the player is unhappy about, in its language, most tagged by the game such as "(Pediu para sair)".</summary>
     public List<string> Reasons { get; set; } = [];
 
-    /// <summary>The happiness areas whose level isn't neutral (playing time, club, management, treatment).</summary>
+    /// <summary>The areas the game doesn't rate neutral (0), in either direction (playing time, club, management, treatment): read the description, a non-zero level can be a happy one.</summary>
     public List<HappinessArea> Areas { get; set; } = [];
 }
 
@@ -99,7 +99,7 @@ public class HappinessArea
     /// <summary>playingTime, club, management or treatment.</summary>
     public string Area { get; set; } = string.Empty;
 
-    /// <summary>The game's level: 0 is content, positive is more worried (1 worried; 5 has asked to leave), a negative is below neutral. Not a stable scale.</summary>
+    /// <summary>The game's raw level; 0 is neutral. Its other values' meaning isn't confirmed (seen: 1 worried, 2 supporting a team-mate, 5 asked to leave, -2 dissatisfied, -3 to -5 content to radiant): read the description.</summary>
     public int Severity { get; set; }
 
     /// <summary>The game's sentence, in its language, without its markup.</summary>

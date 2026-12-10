@@ -159,7 +159,7 @@ public class PromisesTests(ApiFactory api) : IClassFixture<ApiFactory>
         var report = await client.GetPromisesAsync(false, true);
 
         Assert.True(report.ConcernsRead);
-        Assert.Equal([19000011, 19000012, 19000013], report.Concerns.Select(concerns => concerns.Id));
+        Assert.Equal([19000011, 19000012, 19000015], report.Concerns.Select(concerns => concerns.Id));
 
         var worried = report.Concerns[0];
         Assert.Equal("Preocupado Souza", worried.Name);
@@ -173,11 +173,60 @@ public class PromisesTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(["playingTime", "club"], left.Areas.Select(a => a.Area));
         Assert.Equal(5, left.Areas[0].Severity);
 
-        // A level below neutral counts, and an area without a sentence has no description.
-        var mistreated = report.Concerns[2];
-        Assert.Empty(mistreated.Reasons);
-        Assert.Equal(-2, Assert.Single(mistreated.Areas).Severity);
+        // A reason makes the player listed, with every area the game doesn't rate neutral, even a content one: read the description.
+        var supporter = report.Concerns[2];
+        Assert.Single(supporter.Reasons);
+        Assert.Equal(["playingTime", "club"], supporter.Areas.Select(a => a.Area));
+        Assert.Equal(-3, supporter.Areas[1].Severity);
+        Assert.Contains("contente", supporter.Areas[1].Description, StringComparison.Ordinal);
         Assert.Contains(handler.Paths, path => path.StartsWith("/squad?", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_player_whose_only_non_neutral_area_is_below_zero_is_not_listed()
+    {
+        var (client, _) = Client();
+
+        var report = await client.GetPromisesAsync(false, true);
+
+        // -4 "muito contente" (Teixeira) and -2 "insatisfeito" (Alves) have no reason and no positive level.
+        Assert.DoesNotContain(report.Concerns, concerns => concerns.Id is 19000013 or 19000014);
+    }
+
+    [Fact]
+    public async Task The_squad_is_read_with_the_area_subpaths_only()
+    {
+        var (client, handler) = Client();
+
+        await client.GetPromisesAsync(false, true);
+
+        var squad = Uri.UnescapeDataString(handler.Paths.Single(path => path.StartsWith("/squad?", StringComparison.Ordinal)));
+        Assert.Contains("HappinessPlayingTime.Severity", squad, StringComparison.Ordinal);
+        Assert.DoesNotContain("HappinessPlayingTime,", squad, StringComparison.Ordinal);
+        Assert.DoesNotContain("HappinessTreatment,", squad, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_completed_list_the_game_cant_answer_keeps_the_active_promises_and_warns()
+    {
+        var (client, _) = Client(status: path => path.Contains("Completed", StringComparison.Ordinal) ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK);
+
+        var report = await client.GetPromisesAsync(true, false);
+
+        Assert.Equal(3, report.Promises.Count);
+        Assert.Contains(report.Warnings, warning => warning.Contains("completed ones couldn't be read", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Pending_target_values_count_as_unanswered_when_the_promise_has_a_target()
+    {
+        var (client, _) = Client(path => path.Contains("HumanActive", StringComparison.Ordinal)
+            ? """{"count":1,"items":[{"values":{"HasTarget":true,"InteractionPromisePromiser.UniqueId":5},"pending":["InteractionPromiseRequiredTargetProgressString"]}]}"""
+            : Answer(path));
+
+        var report = await client.GetPromisesAsync(false, false);
+
+        Assert.Contains(report.Warnings, warning => warning.Contains("unanswered in 1 promise", StringComparison.Ordinal));
     }
 
     [Fact]

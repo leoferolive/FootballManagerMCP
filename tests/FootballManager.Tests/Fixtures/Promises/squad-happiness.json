@@ -1,48 +1,133 @@
 {
-  "count": 4,
+  "count": 6,
   "items": [
     {
-      "source": { "$ref": "Person", "index": 10 },
+      "source": {
+        "$ref": "Person",
+        "index": 10
+      },
       "values": {
-        "UniqueId": 19000010, "Name": "Satisfeito Silva",
+        "UniqueId": 19000010,
+        "Name": "Satisfeito Silva",
         "HappinessNegatives": [],
-        "HappinessPlayingTime": { "Severity": 0, "Description": "Silva está <b>satisfeito</b> com o tempo de jogo dele.", "ProsList": ["---"], "ConsList": ["---"] },
-        "HappinessClub": { "Severity": 0, "Description": "Silva está <b>satisfeito</b> com a situação dele no clube." },
-        "HappinessManagement": { "Severity": 0, "Description": "Silva está <b>satisfeito</b> com a sua gestão da equipa." },
-        "HappinessTreatment": { "Severity": 0, "Description": "Silva está <b>satisfeito</b> com a forma como o tem tratado." }
+        "HappinessPlayingTime.Severity": 0,
+        "HappinessPlayingTime.Description": "Silva está <b>satisfeito</b> com o tempo de jogo.",
+        "HappinessClub.Severity": 0,
+        "HappinessClub.Description": "Silva está <b>satisfeito</b> com a situação no clube.",
+        "HappinessManagement.Severity": 0,
+        "HappinessManagement.Description": "Silva está <b>satisfeito</b> com a gestão.",
+        "HappinessTreatment.Severity": 0,
+        "HappinessTreatment.Description": "Silva está <b>satisfeito</b> com o tratamento."
       }
     },
     {
-      "source": { "$ref": "Person", "index": 11 },
+      "source": {
+        "$ref": "Person",
+        "index": 11
+      },
       "values": {
-        "UniqueId": 19000011, "Name": "Preocupado Souza",
-        "HappinessNegatives": [ { "Name": "(Questão Menor) Está insatisfeito com o actual tempo de jogo.", "Image": 2 } ],
-        "HappinessPlayingTime": { "Severity": 1, "Description": "Souza está <b>preocupado</b> com o tempo de jogo dele.", "ProsList": ["---"], "ConsList": ["(Questão Menor) Está insatisfeito com o actual tempo de jogo."] },
-        "HappinessClub": { "Severity": 0, "Description": "Souza está <b>satisfeito</b> com a situação dele no clube." },
-        "HappinessManagement": { "Severity": 0, "Description": "Souza está <b>satisfeito</b> com a sua gestão da equipa." },
-        "HappinessTreatment": { "Severity": 0, "Description": "Souza está <b>satisfeito</b> com a forma como o tem tratado." }
+        "UniqueId": 19000011,
+        "Name": "Preocupado Souza",
+        "HappinessNegatives": [
+          {
+            "Name": "(Questão Menor) Está insatisfeito com o actual tempo de jogo.",
+            "Image": 2
+          }
+        ],
+        "HappinessPlayingTime.Severity": 1,
+        "HappinessPlayingTime.Description": "Souza está <b>preocupado</b> com o tempo de jogo dele.",
+        "HappinessClub.Severity": 0,
+        "HappinessClub.Description": "Souza está <b>satisfeito</b> com a situação no clube.",
+        "HappinessManagement.Severity": 0,
+        "HappinessManagement.Description": "Souza está <b>satisfeito</b> com a gestão.",
+        "HappinessTreatment.Severity": 0,
+        "HappinessTreatment.Description": "Souza está <b>satisfeito</b> com o tratamento."
       }
     },
     {
-      "source": { "$ref": "Person", "index": 12 },
+      "source": {
+        "$ref": "Person",
+        "index": 12
+      },
       "values": {
-        "UniqueId": 19000012, "Name": "Saida Santos",
-        "HappinessNegatives": [ { "Name": "(Pediu para sair) Quer ser titular em mais jogos.", "Image": 2 } ],
-        "HappinessPlayingTime": { "Severity": 5, "Description": "Santos <b>pediu para sair</b> devido a estar insatisfeito com o tempo de jogo dele.", "ProsList": ["---"], "ConsList": ["(Pediu para sair) Quer ser titular em mais jogos."] },
-        "HappinessClub": { "Severity": 5, "Description": "Santos <b>pediu para sair</b> devido à situação dele no clube." },
-        "HappinessManagement": { "Severity": 0, "Description": "Santos está <b>satisfeito</b> com a sua gestão da equipa." },
-        "HappinessTreatment": { "Severity": 0, "Description": "Santos está <b>satisfeito</b> com a forma como o tem tratado." }
+        "UniqueId": 19000012,
+        "Name": "Saida Santos",
+        "HappinessNegatives": [
+          {
+            "Name": "(Pediu para sair) Quer ser titular em mais jogos.",
+            "Image": 2
+          }
+        ],
+        "HappinessPlayingTime.Severity": 5,
+        "HappinessPlayingTime.Description": "Santos <b>pediu para sair</b> devido a estar insatisfeito com o tempo de jogo dele.",
+        "HappinessClub.Severity": 5,
+        "HappinessClub.Description": "Santos <b>pediu para sair</b> devido à situação dele no clube.",
+        "HappinessManagement.Severity": 0,
+        "HappinessManagement.Description": "Santos está <b>satisfeito</b> com a gestão.",
+        "HappinessTreatment.Severity": 0,
+        "HappinessTreatment.Description": "Santos está <b>satisfeito</b> com o tratamento."
       }
     },
     {
-      "source": { "$ref": "Person", "index": 13 },
+      "source": {
+        "$ref": "Person",
+        "index": 13
+      },
       "values": {
-        "UniqueId": 19000013, "Name": "Tratado Teixeira",
+        "UniqueId": 19000013,
+        "Name": "Contente Teixeira",
         "HappinessNegatives": [],
-        "HappinessPlayingTime": { "Severity": 0, "Description": "Teixeira está <b>satisfeito</b> com o tempo de jogo dele." },
-        "HappinessClub": { "Severity": 0 },
-        "HappinessManagement": { "Severity": 0 },
-        "HappinessTreatment": { "Severity": -2, "Description": "Teixeira acha que foi <b>mal tratado</b>." }
+        "HappinessPlayingTime.Severity": 0,
+        "HappinessPlayingTime.Description": "Teixeira está <b>satisfeito</b> com o tempo de jogo.",
+        "HappinessClub.Severity": 0,
+        "HappinessClub.Description": "Teixeira está <b>satisfeito</b> com a situação no clube.",
+        "HappinessManagement.Severity": 0,
+        "HappinessManagement.Description": "Teixeira está <b>satisfeito</b> com a gestão.",
+        "HappinessTreatment.Severity": -4,
+        "HappinessTreatment.Description": "Teixeira está <b>muito contente</b> com a forma como o tem tratado."
+      }
+    },
+    {
+      "source": {
+        "$ref": "Person",
+        "index": 14
+      },
+      "values": {
+        "UniqueId": 19000014,
+        "Name": "Insatisfeito Alves",
+        "HappinessNegatives": [],
+        "HappinessPlayingTime.Severity": 0,
+        "HappinessPlayingTime.Description": "Alves está <b>satisfeito</b> com o tempo de jogo.",
+        "HappinessClub.Severity": 0,
+        "HappinessClub.Description": "Alves está <b>satisfeito</b> com a situação no clube.",
+        "HappinessManagement.Severity": 0,
+        "HappinessManagement.Description": "Alves está <b>satisfeito</b> com a gestão.",
+        "HappinessTreatment.Severity": -2,
+        "HappinessTreatment.Description": "Alves está <b>insatisfeito</b> com a forma como o tem tratado."
+      }
+    },
+    {
+      "source": {
+        "$ref": "Person",
+        "index": 15
+      },
+      "values": {
+        "UniqueId": 19000015,
+        "Name": "Apoio Lima",
+        "HappinessNegatives": [
+          {
+            "Name": "Acha que Santos devia ter o tempo de jogo que lhe foi proposto.",
+            "Image": 2
+          }
+        ],
+        "HappinessPlayingTime.Severity": 2,
+        "HappinessPlayingTime.Description": "Lima está a <b>dar apoio</b> a Santos devido às preocupações deste com o tempo de jogo dele.",
+        "HappinessClub.Severity": -3,
+        "HappinessClub.Description": "Lima está <b>contente</b> com a situação dele no clube.",
+        "HappinessManagement.Severity": 0,
+        "HappinessManagement.Description": "Lima está <b>satisfeito</b> com a gestão.",
+        "HappinessTreatment.Severity": 0,
+        "HappinessTreatment.Description": "Lima está <b>satisfeito</b> com o tratamento."
       }
     }
   ]

@@ -19,15 +19,16 @@ public static class PromisesTools
                  "(seen: flags 3 and 5, icons 0 and 1, all on promises being kept): don't turn them into kept/broken/at risk; use status, " +
                  "daysRemaining and the target. get_squad's PlayerWaitingOnPromiseForHappiness only flags a player; this gives the " +
                  "promise itself, with its deadline. A status 'Objectivo definido' (PlayerHasActivePromiseTarget) in get_squad can come " +
-                 "without a promise listed here. concerns (with includeConcerns, on by default; concernsRead tells whether it was read): only squad " +
-                 "players with a reason to be unhappy, each with id, name, reasons (the game's own list of what he is unhappy about, in its " +
-                 "language, often tagged such as '(Pediu para sair)', '(Questão Menor)') and areas (playingTime, club, management, " +
-                 "treatment: only those not at 0, with severity - positive is more worried, 5 has asked to leave, a negative is below " +
-                 "neutral, not a stable scale - and the game's sentence without markup). Players with nothing to complain about are not listed. " +
+                 "without a promise listed here. concerns (with includeConcerns, on by default; concernsRead tells whether it was read): squad players with a reason the game gives " +
+                 "or an area it rates above neutral, each with id, name, reasons (the game's own list of what he is unhappy about, in its " +
+                 "language, often tagged such as '(Pediu para sair)') and areas (playingTime, club, management, treatment: those the game doesn't " +
+                 "rate neutral, in either direction, with severity and the game's sentence without markup). severity is a raw number: 0 is neutral and " +
+                 "the rest isn't confirmed (seen: 1 worried, 2 supporting a team-mate, 5 asked to leave, but also -2 dissatisfied and -3 to -5 content to " +
+                 "radiant), so read the description, never the sign. A player whose only signal is a negative level and no reason is not listed. " +
                  "With includeCompleted the promises the game lists as completed come too, with active false (not yet seen with " +
-                 "any: the list was empty on the test save). Cost: one game read of the promises (about 0.5 KB of answer each) and, for the concerns, " +
-                 "one of the whole squad (the game's raw reply for 40 players is about 110 KB; what comes back is a few KB, one entry per unhappy player), " +
-                 "so a moment longer; includeConcerns=false skips the squad read. If one read can't be done the other still comes back, with a warning. " +
+                 "any: the list was empty on the test save). Cost: one game read of the promises and, for the concerns, one of the whole squad " +
+                 "(about 45 KB raw from the game, a few KB back), so a moment longer; includeConcerns=false skips it. If the squad or " +
+                 "completed read can't be done the rest still comes back, with a warning. " +
                  "Talking to players and making promises is not supported yet. Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetPlayerPromises(
         IHttpClientFactory httpFactory,
