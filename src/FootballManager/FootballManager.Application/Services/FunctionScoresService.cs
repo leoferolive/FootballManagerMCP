@@ -665,8 +665,10 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         {
             if (population.Count is > 0 and < MinValues)
             {
+                var noScore = request.Entries.All(e => request.Mode != Mode.Cap || e.Cap is null);
                 report.Warnings.Add(
-                    $"Only {population.Count} player in the pool: {report.Normalization} has nothing to normalise against, so he gets no score. " +
+                    $"Only {population.Count} player in the pool: {report.Normalization} has nothing to normalise against, so " +
+                    (noScore ? "he gets no score. " : "the components without a cap are left out of his score. ") +
                     "Add players, or use normalization 'cap' (with caps) to score him on his own.");
             }
             else if (population.Count > 0 && population.Count < PercentilesService.MinPeers)
@@ -749,7 +751,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         report.Scored = scored.Count(p => p.Score is not null);
         var listed = request.Players is null ? ordered.Take(request.Limit).ToList() : ordered;
 
-        if (listed.Count < ordered.Count)
+        if (listed.Count < ordered.Count && listed.Count(p => p.Score is not null) < report.Scored)
         {
             // Counted as the report's scored total is: players with no score (too few minutes, no value) come after the scored.
             report.Warnings.Add(

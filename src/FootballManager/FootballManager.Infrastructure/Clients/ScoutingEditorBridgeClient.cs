@@ -229,8 +229,9 @@ internal sealed class ScoutingEditorBridgeClient(
         {
             return await FindInDatabaseSearchAsync(playerId, cancellationToken) is not null ? _players[playerId] : null;
         }
-        catch (GameUnavailableException)
+        catch (Exception exception) when (exception is GameUnavailableException or GameRejectedException)
         {
+            // Not found there, or an older plugin's write guard refused the retype: the caller reports its own first cause.
             return null;
         }
     }

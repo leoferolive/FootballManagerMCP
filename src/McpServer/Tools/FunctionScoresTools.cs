@@ -29,7 +29,8 @@ public static class FunctionScoresTools
                  "weights are in profile. format 'json', 'table' (columns + rows) or 'csv' (the text itself: header, ';' separator, '.' " +
                  "decimal, LF, '# ' warning lines; no file) with columns: rank, name, age, club, minutes, score, coverage, id, wage, " +
                  "value, rating, any metric/sum, attr.<Attribute> (default: rank, name, age, club, minutes, score and the profile's " +
-                 "components). The first league read of a game date takes tens of seconds; search reads up to readLimit players in full.")]
+                 "components). With pool 'players', a player found through the game's search box can retype the query already in the " +
+                 "search_database box (screen state only); a player the game can't read his league for is skipped with a warning (search_database him, then retry). The first league read of a game date takes tens of seconds; search reads up to readLimit players in full.")]
     public static async Task<string> GetFunctionScores(
         IHttpClientFactory httpFactory,
         [Description("The profile: {\"tacklesCompletedPer90\": 0.3, \"interceptionsPer90+blocksPer90\": 0.2, \"attr.Passing\": 0.1, \"rating\": 0.35}. Weights above 0.")]

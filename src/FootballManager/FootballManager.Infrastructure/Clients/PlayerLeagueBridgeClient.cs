@@ -12,6 +12,8 @@ namespace FootballManager.Infrastructure.Clients;
 // under him (person.Club.MainTeam.Division.TeamList), and those teams are made known to the teams client with that place.
 internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces players, TeamsBridgeClient teams) : IPlayerLeagueGameClient
 {
+    private const string PlainReadError = "The game couldn't answer (";
+
     public async Task<CompetitionTeams?> GetLeagueOfPlayerAsync(int playerId, CancellationToken cancellationToken = default)
     {
         var places = await players.PlacesOfAsync([playerId], cancellationToken);
@@ -62,18 +64,11 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
         {
             return await ReadDivisionAtAsync(place, cancellationToken);
         }
-        catch (GameUnavailableException first)
+        catch (GameUnavailableException first) when (first.Message.StartsWith(PlainReadError, StringComparison.Ordinal))
         {
-            PlayerPlace? other = null;
-
-            try
-            {
-                other = await players.PlaceInDatabaseSearchAsync(playerId, cancellationToken);
-            }
-            catch (GameUnavailableException)
-            {
-                // Not found there either: the first failure is the cause told.
-            }
+            // Only the game's plain read errors (a 400, or a 5xx not explained as busy) are tried elsewhere: a busy, closed or
+            // slow game propagates as it is, so the caller tells the user to ask again and nothing is typed into the search box.
+            var other = await players.PlaceInDatabaseSearchAsync(playerId, cancellationToken);
 
             if (other is not null && other.Path != place.Path)
             {
@@ -90,7 +85,8 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
             throw new PlayerNotLocatedException(
                 first.Message.Contains("(400)", StringComparison.Ordinal)
                     ? $"he is no longer {Where(place)}: the game's list changed since it listed him. Look him up again and retry ({first.Message})"
-                    : $"the game couldn't read his club's division {Where(place)}, and the database search doesn't give it either ({FirstLine(first.Message)})",
+                    : $"the game couldn't read his club's division {Where(place)} ({FirstLine(first.Message)}), and the database search hasn't listed him: " +
+                      "search_database him, then retry.",
                 first);
         }
     }
@@ -115,7 +111,7 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
     private static string Where(PlayerPlace place)
     {
         return place.Path.StartsWith(ScoutingConstants.Recommendations, StringComparison.Ordinal) ? "in the recommendations"
-            : place.Path.StartsWith(ScoutingConstants.PersonSearch, StringComparison.Ordinal) ? "in the player search"
+            : place.Path.StartsWith(ScoutingConstants.PersonSearch, StringComparison.Ordinal) ? "in the player search or the shortlist"
             : "where the game listed him";
     }
 }

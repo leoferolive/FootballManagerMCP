@@ -466,6 +466,19 @@ public class FunctionScoresServiceTests
         Assert.DoesNotContain(report.Warnings, w => w.Contains("rough", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task A_one_player_pool_in_cap_mode_with_a_capped_component_still_gets_a_score()
+    {
+        _clubs[1] = Five();
+        _leagues.GetLeagueOfPlayerAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new CompetitionTeams("Liga", [new KnownTeam(1, "Alfa", "Liga"), new KnownTeam(2, "Beta", "Liga")]));
+
+        var report = await Ok(Q(new() { [Tackles] = 1, [Interceptions] = 1 }, pool: "players", players: [3], normalization: "cap", caps: new() { [Tackles] = 6 }));
+
+        Assert.NotNull(report.Players.Single().Score);
+        Assert.DoesNotContain(report.Warnings, w => w.Contains("he gets no score", StringComparison.Ordinal));
+    }
+
     // #163 live checks: "3 of 34 listed" while 25 were scored: the 9 with no score are not counted as listed players.
     [Fact]
     public async Task The_limit_warning_counts_scored_players_as_the_total_does()

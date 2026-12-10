@@ -133,14 +133,29 @@ public class PlayerLeagueBridgeClientTests
         Assert.Contains("database search", thrown.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_game_that_is_busy_or_slow_is_not_tried_through_the_database_search()
+    {
+        Found(19407427, new PlayerPlace("Human", "HumanPersonSearch.PersonList[UniqueId=19407427]"));
+        _places.Database = new PlayerPlace("game", "Search.Results[2].RowData");
+        _game.Slow = true;
+
+        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(() => _leagues.GetLeagueOfPlayerAsync(19407427));
+
+        Assert.Equal(0, _places.DatabaseAsked);
+    }
+
     private sealed class Places : IPlayerPlaces
     {
         public Dictionary<int, PlayerPlace> Found { get; set; } = [];
 
         public PlayerPlace? Database { get; set; }
 
+        public int DatabaseAsked { get; private set; }
+
         public Task<PlayerPlace?> PlaceInDatabaseSearchAsync(int playerId, CancellationToken cancellationToken = default)
         {
+            DatabaseAsked++;
             return Task.FromResult(Database);
         }
 
@@ -162,11 +177,18 @@ public class PlayerLeagueBridgeClientTests
 
         public string? BrokenPath { get; set; }
 
+        public bool Slow { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
             Requests.Add(path);
             string body;
+
+            if (Slow)
+            {
+                throw new TaskCanceledException("timeout", new TimeoutException());
+            }
 
             if (BrokenPath is not null && path.Contains(BrokenPath, StringComparison.Ordinal))
             {
