@@ -140,21 +140,26 @@ internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
 
                 try
                 {
+                    // A slot freed by the failure must not start a read the failure already cancelled.
+                    stop.Token.ThrowIfCancellationRequested();
                     return await read(input, stop.Token);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException || first is null)
+                {
+                    // Stop the others before this slot is released, or a queued read takes it and starts anyway.
+                    Interlocked.CompareExchange(ref first, exception, null);
+                    await stop.CancelAsync();
+                    return default;
                 }
                 finally
                 {
                     turn.Release();
                 }
             }
-            catch (Exception exception) when (exception is not OperationCanceledException || !stop.IsCancellationRequested || first is null)
+            catch (OperationCanceledException exception)
             {
+                // Cancelled while waiting for a slot: by the first failure, or by the caller (then it is the first).
                 Interlocked.CompareExchange(ref first, exception, null);
-                await stop.CancelAsync();
-                return default;
-            }
-            catch (OperationCanceledException)
-            {
                 return default;
             }
         }

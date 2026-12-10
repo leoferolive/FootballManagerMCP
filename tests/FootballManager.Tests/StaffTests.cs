@@ -422,4 +422,95 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
             ["/api/v1/club/staff?includeResponsibilities=false&allTeams=false", "/api/v1/club/staff?includeResponsibilities=true&allTeams=true"],
             handler.Requests.Select(request => request.Uri!.PathAndQuery));
     }
+
+    // Answers the staff list and the tabs at once, and each tab's groups after a pause, counting the reads in flight.
+    private sealed class SlowTabsHandler(int tabs, int failingTab) : HttpMessageHandler
+    {
+        private int _inFlight;
+        public int MaxInFlight { get; private set; }
+        public int GroupReads;
+        public int ItemReads;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
+            string body;
+            var status = HttpStatusCode.OK;
+
+            if (path.Contains("list=Team.StaffAllList", StringComparison.Ordinal))
+            {
+                body = List;
+            }
+            else if (path.Contains("ResponsibilityTabList&", StringComparison.Ordinal))
+            {
+                body = "{\"count\":" + tabs + ",\"items\":[" + string.Join(",", Enumerable.Range(0, tabs).Select(id =>
+                    "{\"values\":{\"ResponsibilityTabID\":" + id + ",\"ResponsibilityName\":\"T" + id + "\"}}")) + "]}";
+            }
+            else if (path.Contains("ResponsibilityGroupList&", StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref GroupReads);
+                var now = Interlocked.Increment(ref _inFlight);
+                lock (this)
+                {
+                    MaxInFlight = Math.Max(MaxInFlight, now);
+                }
+
+                try
+                {
+                    await Task.Delay(30, cancellationToken);
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref _inFlight);
+                }
+
+                status = path.Contains($"ResponsibilityTabList[{failingTab}]", StringComparison.Ordinal) ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK;
+                body = "{\"count\":0,\"items\":[]}";
+            }
+            else if (path.Contains("ResponsibilityList", StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref ItemReads);
+                body = "{\"count\":0,\"items\":[]}";
+            }
+            else
+            {
+                body = "{}";
+            }
+
+            return new HttpResponseMessage(status) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+        }
+    }
+
+    [Fact]
+    public async Task With_many_tabs_at_most_six_reads_run_at_once_and_a_failure_skips_the_reads_not_yet_started()
+    {
+        var handler = new SlowTabsHandler(tabs: 20, failingTab: 6);
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5121") });
+        var client = new StaffBridgeClient(new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState()));
+
+        var staff = await client.GetStaffAsync(true, false);
+
+        Assert.False(staff.Responsibilities.Available);
+        Assert.True(handler.MaxInFlight <= 6, $"{handler.MaxInFlight} reads at once");
+        // Reads 0-5 finish together and 6-11 start; 6 fails and cancels 7-11, whose freed slots must not start 12-19.
+        Assert.True(handler.GroupReads <= 12, $"{handler.GroupReads} group reads sent");
+        Assert.Equal(0, handler.ItemReads);
+    }
+
+    [Fact]
+    public async Task Without_a_failure_many_tabs_are_all_read_six_at_a_time()
+    {
+        var handler = new SlowTabsHandler(tabs: 20, failingTab: -1);
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5121") });
+        var client = new StaffBridgeClient(new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState()));
+
+        var staff = await client.GetStaffAsync(true, false);
+
+        Assert.True(staff.Responsibilities.Available);
+        Assert.Equal(20, staff.Responsibilities.Tabs.Count);
+        Assert.Equal(20, handler.GroupReads);
+        Assert.Equal(6, handler.MaxInFlight);
+    }
 }
