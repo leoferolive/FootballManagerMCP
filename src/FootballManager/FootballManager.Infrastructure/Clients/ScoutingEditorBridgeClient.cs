@@ -223,6 +223,18 @@ internal sealed class ScoutingEditorBridgeClient(
         return found.Keys.ToDictionary(id => id, id => _players[id]);
     }
 
+    public async Task<PlayerPlace?> PlaceInDatabaseSearchAsync(int playerId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await FindInDatabaseSearchAsync(playerId, cancellationToken) is not null ? _players[playerId] : null;
+        }
+        catch (GameUnavailableException)
+        {
+            return null;
+        }
+    }
+
     private static List<int> Missing(IReadOnlyCollection<int> playerIds, Dictionary<int, ScoutedPlayer> found)
     {
         return playerIds.Where(id => !found.ContainsKey(id)).ToList();

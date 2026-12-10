@@ -21,22 +21,8 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
             return null;
         }
 
-        var divisionPath = $"{place.Path}.{TeamConstants.PersonDivision}";
-        var root = place.Root == GameConstants.GameRoot ? BridgeQuery.FromGame().WithHumanAndTeam() : BridgeQuery.FromHuman();
-
-        BridgeRecordDto<BridgeTeamDto> division;
-
-        try
-        {
-            division = await bridge.GetRecordAsync<BridgeTeamDto>(
-                place.On(root).Base(divisionPath).Props([GameConstants.UniqueId, GameConstants.Name]), cancellationToken);
-        }
-        catch (GameUnavailableException exception) when (exception.Message.Contains("(400)", StringComparison.Ordinal))
-        {
-            // The game found him a moment ago and now has no such item: the list moved on (recommendations are renewed).
-            throw new PlayerNotLocatedException(
-                $"he is no longer {Where(place)}: the game's list changed since it listed him. Look him up again and retry ({exception.Message})", exception);
-        }
+        var (division, divisionPath, root, at) = await ReadDivisionAsync(playerId, place, cancellationToken);
+        place = at;
 
         // A free agent has no club, a club no division: the game answers with nothing in them.
         if (division.Values is not { Id: { } divisionId, Name: { } divisionName })
@@ -64,6 +50,66 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
             rows.Where(row => row.Id is not null && row.Name is not null).Select(row => new KnownTeam(row.Id!.Value, row.Name!, divisionName)).DistinctBy(t => t.Id).ToList(),
             divisionId,
             ListIdentity.Warnings(identity, "team") is { Count: > 0 } dropped ? dropped : null);
+    }
+
+    // The division under the place he was found at; when the game can't answer there (live 2026-12-10: reads under the player
+    // search and the shortlist, "HumanPersonSearch.PersonList not sent in time", 500), the same read under the place the game's
+    // search box holds him at, which answers for the same player.
+    private async Task<(BridgeRecordDto<BridgeTeamDto> Division, string Path, BridgeQuery Root, PlayerPlace At)> ReadDivisionAsync(
+        int playerId, PlayerPlace place, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ReadDivisionAtAsync(place, cancellationToken);
+        }
+        catch (GameUnavailableException first)
+        {
+            PlayerPlace? other = null;
+
+            try
+            {
+                other = await players.PlaceInDatabaseSearchAsync(playerId, cancellationToken);
+            }
+            catch (GameUnavailableException)
+            {
+                // Not found there either: the first failure is the cause told.
+            }
+
+            if (other is not null && other.Path != place.Path)
+            {
+                try
+                {
+                    return await ReadDivisionAtAsync(other, cancellationToken);
+                }
+                catch (GameUnavailableException)
+                {
+                    // Told with the first failure below.
+                }
+            }
+
+            throw new PlayerNotLocatedException(
+                first.Message.Contains("(400)", StringComparison.Ordinal)
+                    ? $"he is no longer {Where(place)}: the game's list changed since it listed him. Look him up again and retry ({first.Message})"
+                    : $"the game couldn't read his club's division {Where(place)}, and the database search doesn't give it either ({FirstLine(first.Message)})",
+                first);
+        }
+    }
+
+    private async Task<(BridgeRecordDto<BridgeTeamDto> Division, string Path, BridgeQuery Root, PlayerPlace At)> ReadDivisionAtAsync(
+        PlayerPlace place, CancellationToken cancellationToken)
+    {
+        var divisionPath = $"{place.Path}.{TeamConstants.PersonDivision}";
+        var root = place.Root == GameConstants.GameRoot ? BridgeQuery.FromGame().WithHumanAndTeam() : BridgeQuery.FromHuman();
+
+        var division = await bridge.GetRecordAsync<BridgeTeamDto>(
+            place.On(root).Base(divisionPath).Props([GameConstants.UniqueId, GameConstants.Name]), cancellationToken);
+
+        return (division, divisionPath, root, place);
+    }
+
+    private static string FirstLine(string message)
+    {
+        return message.Split('\n', 2)[0].Trim();
     }
 
     private static string Where(PlayerPlace place)

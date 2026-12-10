@@ -37,8 +37,8 @@ public static class PercentilesTools
                  "passes, crosses completed or shots per 90 over combinedAttackingActionsPer90 (fractions, 0.1 = 10%); " +
                  "boringPassRate = (passes completed - progressive - key) / it (style, not quality); badPassRate = (passes " +
                  "attempted - completed + crosses attempted - completed) / it (lower is better). Crosses are added to the passes as in " +
-                 "Mustermann's spreadsheet; it was NOT verified in the game whether passes attempted already include crosses (if so they " +
-                 "count twice). Passes and anything built on them are unavailable in leagues without detailed tracking; attackingActionShare and " +
+                 "Mustermann's spreadsheet; verified live that passes attempted do NOT include crosses (the players' passes sum to the " +
+                 "team's passes), so nothing counts twice. Passes and anything built on them are unavailable in leagues without detailed tracking; attackingActionShare and " +
                  "defensiveActionShare = his combined actions per 90 over the team's total in a match (the squad's season " +
                  "totals over its matches, matches = all minutes / 990), so 0.1 = a tenth of what the team does, league " +
                  "reads only, like relativeDefensiveActions; nonPenaltyConversion = (goals - penalties scored) / (shots - " +

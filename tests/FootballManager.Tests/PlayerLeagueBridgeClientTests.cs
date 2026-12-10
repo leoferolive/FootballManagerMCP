@@ -106,9 +106,43 @@ public class PlayerLeagueBridgeClientTests
         Assert.Contains("no longer in the recommendations", thrown.Message, StringComparison.Ordinal);
     }
 
+    // Live 2026-12-10 (#171): a player listed in the player search or the shortlist: the division read under his place there
+    // answered 500 ("PersonList not sent in time"), while the game's search box holds the same player.
+    [Fact]
+    public async Task A_division_the_game_cant_read_at_his_place_is_read_through_the_database_search()
+    {
+        Found(19407427, new PlayerPlace("Human", "HumanPersonSearch.PersonList[UniqueId=19407427]"));
+        _places.Database = new PlayerPlace("game", "Search.Results[2].RowData");
+        _game.BrokenPath = "HumanPersonSearch";
+
+        var league = await _leagues.GetLeagueOfPlayerAsync(19407427);
+
+        Assert.Equal("Liga Vizinha", league!.Name);
+        Assert.Contains(_game.Requests, r => r.Contains("base=Search.Results[2].RowData.Club.MainTeam.Division", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_division_that_fails_everywhere_is_not_located_with_the_games_error_not_a_500()
+    {
+        Found(19407427, new PlayerPlace("Human", "HumanPersonSearch.PersonList[UniqueId=19407427]"));
+        _game.BrokenPath = "HumanPersonSearch";
+
+        var thrown = await Assert.ThrowsAsync<FootballManager.Application.Exceptions.PlayerNotLocatedException>(() => _leagues.GetLeagueOfPlayerAsync(19407427));
+
+        Assert.Contains("PersonList", thrown.Message, StringComparison.Ordinal);
+        Assert.Contains("database search", thrown.Message, StringComparison.Ordinal);
+    }
+
     private sealed class Places : IPlayerPlaces
     {
         public Dictionary<int, PlayerPlace> Found { get; set; } = [];
+
+        public PlayerPlace? Database { get; set; }
+
+        public Task<PlayerPlace?> PlaceInDatabaseSearchAsync(int playerId, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Database);
+        }
 
         public Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)
         {
@@ -126,11 +160,21 @@ public class PlayerLeagueBridgeClientTests
 
         public bool Gone { get; set; }
 
+        public string? BrokenPath { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
             Requests.Add(path);
             string body;
+
+            if (BrokenPath is not null && path.Contains(BrokenPath, StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                {
+                    Content = new StringContent("System.InvalidOperationException: The game didn't send 'HumanPersonSearch.PersonList' in time (or it isn't a list).", Encoding.UTF8, "text/plain")
+                });
+            }
 
             if (Gone)
             {

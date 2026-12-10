@@ -663,7 +663,13 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
 
         if (request.Mode != Mode.Cap || HasUncapped(request))
         {
-            if (population.Count > 0 && population.Count < PercentilesService.MinPeers)
+            if (population.Count is > 0 and < MinValues)
+            {
+                report.Warnings.Add(
+                    $"Only {population.Count} player in the pool: {report.Normalization} has nothing to normalise against, so he gets no score. " +
+                    "Add players, or use normalization 'cap' (with caps) to score him on his own.");
+            }
+            else if (population.Count > 0 && population.Count < PercentilesService.MinPeers)
             {
                 report.Warnings.Add($"Only {population.Count} player(s) in the pool: {report.Normalization} values are rough.");
             }
@@ -706,7 +712,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
                     $"Not in the pool: {string.Join(", ", report.NotFound)}. " + request.Pool switch
                     {
                         PoolKind.League => "The league pool holds the players of the competition's clubs: ask for another competition or pool players.",
-                        PoolKind.Players => "His league couldn't be found or read (a free agent has none).",
+                        PoolKind.Players => PlayersNotFoundReason(report.Warnings, report.NotFound),
                         PoolKind.Squad => "Only the user's own players are in the squad pool.",
                         _ => "The list doesn't hold him (for the search: not among its first results read)."
                     });
@@ -745,7 +751,9 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
 
         if (listed.Count < ordered.Count)
         {
-            report.Warnings.Add($"{listed.Count} of {ordered.Count} players are listed (limit {request.Limit}); the ranks are over all of them.");
+            // Counted as the report's scored total is: players with no score (too few minutes, no value) come after the scored.
+            report.Warnings.Add(
+                $"{listed.Count(p => p.Score is not null)} of {report.Scored} scored players are listed (limit {request.Limit}); the ranks are over all of them.");
         }
 
         if (request.Format == OutputFormat.Json)
@@ -771,6 +779,14 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
     private static bool HasUncapped(Checked request)
     {
         return request.Entries.Any(e => e.Cap is null);
+    }
+
+    // The cause is the one the lookup warned of ("Player N isn't ranked: ..."); only a lookup that said nothing is a league not found.
+    private static string PlayersNotFoundReason(List<string> warnings, List<int> notFound)
+    {
+        return notFound.Any(id => warnings.Any(w => w.StartsWith($"Player {id} isn't ranked:", StringComparison.Ordinal)))
+            ? "The cause is in the 'Player N isn't ranked' warning(s) above (a free agent has no league; otherwise the game couldn't answer)."
+            : "His league couldn't be found or read (a free agent has none).";
     }
 
     private static string ExcludedReason(ScorePlayer player, Checked request)
