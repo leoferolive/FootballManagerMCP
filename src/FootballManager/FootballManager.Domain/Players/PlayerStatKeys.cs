@@ -48,6 +48,7 @@ public static class PlayerStatKeys
     {
         public const string AssistsPer90 = "AssistsPer90";
         public const string ExpectedAssistsPer90 = "ExpectedAssistsPer90";
+        public const string KeyPassesPer90 = "KeyPassesPer90";
         public const string OpenPlayKeyPassesPer90 = "OpenPlayKeyPassesPer90";
         public const string ChancesCreatedPer90 = "ChancesCreatedPer90";
         public const string DribblesMadePer90 = "DribblesMadePer90";
@@ -160,7 +161,7 @@ public static class PlayerStatKeys
         ],
         [PlayerStatGroup.Creating] =
         [
-            Creating.AssistsPer90, Creating.ExpectedAssistsPer90, Creating.OpenPlayKeyPassesPer90, Creating.ChancesCreatedPer90,
+            Creating.AssistsPer90, Creating.ExpectedAssistsPer90, Creating.KeyPassesPer90, Creating.OpenPlayKeyPassesPer90, Creating.ChancesCreatedPer90,
             Creating.DribblesMadePer90, Creating.CrossAttemptsPer90, Creating.CrossesCompletedPer90,
             Creating.OpenPlayCrossCompletionPercentage, Creating.FoulsAgainstPer90, Creating.OpenPlayCrossesAttempted,
             Creating.OpenPlayCrossesAttemptedPer90, Creating.OpenPlayCrossesCompleted, Creating.OpenPlayCrossesCompletedPer90

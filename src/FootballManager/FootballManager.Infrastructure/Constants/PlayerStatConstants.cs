@@ -17,7 +17,8 @@ namespace FootballManager.Infrastructure.Constants;
 // "Percentage" runs 0-100.
 //
 // Names the stats screens use that the player never answers in FM27 27.1.1 (pending, even in the user's own squad):
-// TacklesWonPer90 (TackleCompleted is the same count), ClearCutChances, SavesPercentage (the player's is
+// TacklesWonPer90 (TackleCompleted is the same count), ClearCutChances (ChancesCreated is the "Oportunidades Claras de Golo
+// criadas" column: validated 65/65 against the game's own export), SavesPercentage (the player's is
 // TotalSavePercentage), PlayerOfTheMatchAwards (ManOfMatch is the count), FinalThirdPasses, FoulsPer90 (FoulsMade is
 // its total). Not in the game at all: goals scored from open-play crosses, key interceptions, shots on target from
 // free kicks (FreeKickShots counts the shots, GoalsFromDfks the goals).
@@ -79,6 +80,7 @@ internal static class PlayerStatConstants
         [
             new(PlayerStatKeys.Creating.AssistsPer90, "Assists", PerNinety: true),
             new(PlayerStatKeys.Creating.ExpectedAssistsPer90, "ExpectedAssists", PerNinety: true),
+            new(PlayerStatKeys.Creating.KeyPassesPer90, "KeyPasses", PerNinety: true),
             new(PlayerStatKeys.Creating.OpenPlayKeyPassesPer90, "OpenPlayKeyPasses", PerNinety: true),
             new(PlayerStatKeys.Creating.ChancesCreatedPer90, "ChancesCreated", PerNinety: true),
             new(PlayerStatKeys.Creating.DribblesMadePer90, "DribblesMade", PerNinety: true),

@@ -33,6 +33,7 @@
     "creating": {
       "assistsPer90": 0.472,
       "expectedAssistsPer90": 0.405,
+      "keyPassesPer90": 3.861,
       "openPlayKeyPassesPer90": 3.475,
       "chancesCreatedPer90": 1.03,
       "dribblesMadePer90": 3.26,
