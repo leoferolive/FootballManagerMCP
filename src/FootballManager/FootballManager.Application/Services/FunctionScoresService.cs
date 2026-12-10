@@ -921,7 +921,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
 
             columns.Add(new PlayerColumn(
                 $"{column.Key}.pct",
-                row => values.Count >= MinValues && numeric(row) is { } value ? Math.Round(PercentileMath.Rank(values, value, lower), 1) : null,
+                row => values.Count >= MinValues && row.Score?.Excluded is null && numeric(row) is { } value ? Math.Round(PercentileMath.Rank(values, value, lower), 1) : null,
                 column.Groups, column.NeedsAttributes, column.NeedsContract, column.NeedsUsage));
         }
 

@@ -436,6 +436,18 @@
       "byHand": true
      },
      {
+      "label": "Jogos sem sofrer (total)",
+      "key": "cleanSheets"
+     },
+     {
+      "label": "Pen. Enfrentados",
+      "key": "penaltiesFaced"
+     },
+     {
+      "label": "Pen. Defendidos",
+      "key": "penaltiesSaved"
+     },
+     {
       "label": "% Jogos sem sofrer",
       "derive": "cleanSheets / (minutes / 90) * 100",
       "byHand": true
