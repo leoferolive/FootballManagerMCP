@@ -189,20 +189,20 @@
     "sheet": "Armadores BD, Overall DK",
     "parts": {
      "chancesCreatedPer90": 0.45,
-     "openPlayKeyPassesPer90": 0.15,
+     "keyPassesPer90": 0.15,
      "progressivePassesPer90": 0.05,
      "dribblesMadePer90": 0.15,
      "expectedAssistsPer90": 0.15,
      "foulsAgainstPer90": 0.05
     },
-    "deviation": "The sheet's weights (OCG, passes-chave, passes em progressao, fintas, xA, faltas sofridas). OCG is read as chancesCreatedPer90 (the nearest, wider than OCG). The Armadores tab reads 'faltas sofridas' from possession lost (a column bug); here it is the real foulsAgainstPer90."
+    "deviation": "The sheet's weights (OCG, passes-chave, passes em progressao, fintas, xA, faltas sofridas). OCG is chancesCreatedPer90 exactly (validated 65/65 against the game's own export) and passes-chave are the total key passes (keyPassesPer90, as the sheet's Passes Ch/Pass D). The Armadores tab reads 'faltas sofridas' from possession lost (a column bug); here it is the real foulsAgainstPer90."
    },
    "flairFw": {
     "label": "Flair Index (Avancados)",
     "sheet": "Avancados DH",
     "parts": {
      "chancesCreatedPer90": 0.85,
-     "openPlayKeyPassesPer90": 0.15,
+     "keyPassesPer90": 0.15,
      "dribblesMadePer90": 0.15,
      "expectedAssistsPer90": 0.15,
      "tacklesAttemptedPer90": 0.05,
@@ -237,7 +237,7 @@
      "penaltiesScoredPer90": -2,
      "chancesCreatedPer90": 8
     },
-    "deviation": "Sheet: [2.5 shots + 6 shots on target + 12 x (SoT/shots) + 3 xG + 2 non-penalty goals + 8 OCG] / games x sqrt(minutes/900). The ratio term (already divided by games in the sheet, so small) and the sqrt factor are left out; OCG is read as chancesCreatedPer90, which is wider, so the 8 weighs more than in the sheet."
+    "deviation": "Sheet: [2.5 shots + 6 shots on target + 12 x (SoT/shots) + 3 xG + 2 non-penalty goals + 8 OCG] / games x sqrt(minutes/900). The ratio term (already divided by games in the sheet, so small) and the sqrt factor are left out; OCG is chancesCreatedPer90 exactly (validated 65/65 against the game's own export)."
    },
    "er": {
     "label": "ER = 0,4 IPO + 0,6 IVO",
@@ -261,13 +261,13 @@
      "chancesCreatedPer90": 5,
      "expectedAssistsPer90": 4.5,
      "expectedGoalsPer90": 3.8,
-     "openPlayKeyPassesPer90": 2.5,
+     "keyPassesPer90": 2.5,
      "openPlayCrossesCompletedPer90": 1.8,
      "progressivePassesPer90": 2.2,
      "goalsPer90": 2,
      "assistsPer90": 2.5
     },
-    "deviation": "Exactly the sheet's weights over per-90 rates (OCG 5, xA 4.5, xG 3.8, passes decisivos 2.5, cruzamentos completos de jogo aberto 1.8, passes em progressao 2.2, golos 2, assistencias 2.5), with OCG as chancesCreatedPer90 and the passes decisivos as the open-play key passes."
+    "deviation": "Exactly the sheet's weights over per-90 rates (OCG 5, xA 4.5, xG 3.8, passes decisivos 2.5, cruzamentos completos de jogo aberto 1.8, passes em progressao 2.2, golos 2, assistencias 2.5), with OCG as chancesCreatedPer90 (exact, validated against the export) and the passes decisivos as the total key passes (keyPassesPer90)."
    },
    "dvLancesDefTentados": {
     "label": "Lances defensivos tentados (DV, por 90)",
@@ -472,7 +472,7 @@
      },
      {
       "label": "Pass D/90",
-      "key": "openPlayKeyPassesPer90"
+      "key": "keyPassesPer90"
      },
      {
       "label": "Poss Con/90",
@@ -653,7 +653,7 @@
      },
      {
       "label": "Pass D/90",
-      "key": "openPlayKeyPassesPer90"
+      "key": "keyPassesPer90"
      },
      {
       "label": "Erros->Gol/90",
@@ -813,7 +813,7 @@
      },
      {
       "label": "Pass D/90",
-      "key": "openPlayKeyPassesPer90"
+      "key": "keyPassesPer90"
      },
      {
       "label": "Cruz Tent JA/90",
@@ -833,8 +833,7 @@
      },
      {
       "label": "Chances Criadas/90",
-      "key": "chancesCreatedPer90",
-      "approx": true
+      "key": "chancesCreatedPer90"
      },
      {
       "label": "xA/90",
@@ -1028,7 +1027,7 @@
      },
      {
       "label": "Pass D/90",
-      "key": "openPlayKeyPassesPer90"
+      "key": "keyPassesPer90"
      },
      {
       "label": "xA/90",
@@ -1215,12 +1214,11 @@
      },
      {
       "label": "Pass D/90",
-      "key": "openPlayKeyPassesPer90"
+      "key": "keyPassesPer90"
      },
      {
       "label": "Chances Criadas/90",
-      "key": "chancesCreatedPer90",
-      "approx": true
+      "key": "chancesCreatedPer90"
      },
      {
       "label": "Fintas/90",
@@ -1337,12 +1335,11 @@
      },
      {
       "label": "Chances Criadas (OCG)/90",
-      "key": "chancesCreatedPer90",
-      "approx": true
+      "key": "chancesCreatedPer90"
      },
      {
       "label": "Pass D/90",
-      "key": "openPlayKeyPassesPer90"
+      "key": "keyPassesPer90"
      },
      {
       "label": "Passes em Progressao/90",
@@ -1566,12 +1563,11 @@
      },
      {
       "label": "Chances Criadas (OCG)/90",
-      "key": "chancesCreatedPer90",
-      "approx": true
+      "key": "chancesCreatedPer90"
      },
      {
       "label": "Pass D/90",
-      "key": "openPlayKeyPassesPer90"
+      "key": "keyPassesPer90"
      },
      {
       "label": "Fintas/90",
@@ -1651,7 +1647,7 @@
      "IPO / IVO / ER are scaled in the sheet by sqrt(minutes/900), a small-sample penalty that is not reproduced (minMinutes does the job); IPO's distance term is left out (author's column slip).",
      "Where the sheet computes xG - 0.76 x penalties, MCPFM reads the game's own non-penalty xG.",
      "IDA: IDA here is the per-90 form (header % x sqrt(headers won per 90)); this tab's sheet formula is (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: same order for similar minutes, other scale.",
-     "Not readable yet: clear-cut chances (OCG proper), career goals (FS/FT), cost per goal (wage / goals: by hand from get_squad)."
+     "Not readable yet: career goals (FS/FT), cost per goal (wage / goals: by hand from get_squad)."
     ],
     "extra": [
      {
@@ -1762,12 +1758,11 @@
      },
      {
       "label": "Pass D/90",
-      "key": "openPlayKeyPassesPer90"
+      "key": "keyPassesPer90"
      },
      {
       "label": "Chances Criadas/90",
-      "key": "chancesCreatedPer90",
-      "approx": true
+      "key": "chancesCreatedPer90"
      },
      {
       "label": "Fintas/90",
@@ -1986,7 +1981,7 @@
      },
      {
       "label": "Pass D/90",
-      "key": "openPlayKeyPassesPer90"
+      "key": "keyPassesPer90"
      },
      {
       "label": "Fintas/90",
@@ -2064,7 +2059,7 @@
       },
       {
        "label": "Pass D/90, Fintas/90, Des/90",
-       "do": "sum(openPlayKeyPassesPer90), sum(dribblesMadePer90), sum(tacklesCompletedPer90)"
+       "do": "sum(keyPassesPer90), sum(dribblesMadePer90), sum(tacklesCompletedPer90)"
       },
       {
        "label": "Media de altura",
@@ -2084,7 +2079,7 @@
    "Rates come from the totals the game answers (rate = total / minutes x 90); the sheet's /90 use games = minutes/90 the same way.",
    "Headers: 'Cabs' = headers won and 'Cab A' = attempted in every tab (only the order of the two export columns differs between tabs). MCPFM: Cabs won = headersCompletedPer90. IDA: only the Zagueiros tab uses sqrt(headers won per 90); Laterais, Volantes, Avancados and Overall use (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: the per-90 form is used everywhere.",
    "'Rem %' in the sheet's export is a count of shots on target, not a percentage; MCPFM's shotsOnTargetPer90 / shotsOnTargetPercentage are the real reads.",
-   "OCG: ClearCutChances is not answered per player by the game; chancesCreatedPer90 is the nearest (marked approx). Passes Ch is the open-play key passes.",
+   "OCG: chancesCreatedPer90 IS the sheet's OCG exactly (equal on 65/65 players of the game's own export); ClearCutChances is never answered per player, but is not needed. Passes Ch / Pass D / Passes Decisivos is the total key passes (keyPassesPer90, validated against the export, set pieces included); openPlayKeyPassesPer90 (~7% lower) stays available.",
    "Not readable: xGD (goalkeeper), career goals (Golos DS / Jogos DS), the 'Inf' column, man-of-the-match per 90 (only the total in usage), Titular % (usage.startingAppearances / usage.appearances by hand)."
   ]
  }
