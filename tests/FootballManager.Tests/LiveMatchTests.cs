@@ -722,7 +722,10 @@ public class LiveMatchTests
             () => Client(game, TimeSpan.FromMilliseconds(300)).GetLiveMatchAsync().WaitAsync(TimeSpan.FromSeconds(30))); // a broken deadline fails (TimeoutException) instead of hanging
 
         Assert.Contains("can't be trusted", exception.Message);
-        Assert.True(game.Paths.Count(path => path.Contains("base=Match")) < 60);
+
+        // Only the reads of the first turns started: the 6 at once, all blocked until the deadline, and then no freed turn started another (the rest of the items weren't even tried).
+        var itemReads = game.Paths.Select(Uri.UnescapeDataString).Count(path => path.Contains("base=Match") && path.Contains('['));
+        Assert.Equal(6, itemReads);
     }
 
     [Fact]
