@@ -98,7 +98,7 @@ internal sealed class LiveMatchBridgeClient(
         var away = ReadRowsAsync(LiveMatchConstants.AwayStats, "", LiveMatchConstants.StatsProps,
             path => path, LiveMatchConstants.SquadSize, slow, cancellationToken);
 
-        var tactic = includePlayers ? ReadTacticAsync(cancellationToken) : Task.FromResult<(LiveMatchTactic?, string?)>((null, null));
+        var tactic = includePlayers ? ReadTacticAsync(cancellationToken) : Task.FromResult<(LiveMatchTactic?, List<string>)>((null, []));
 
         await Task.WhenAll(players, home, away, tactic);
 
@@ -109,12 +109,9 @@ internal sealed class LiveMatchBridgeClient(
         var homeStats = await Checked(await home, "home players' numbers", LiveMatchConstants.StatsName, true, warnings, cancellationToken);
         var awayStats = await Checked(await away, "away players' numbers", LiveMatchConstants.StatsName, true, warnings, cancellationToken);
 
-        var (liveTactic, tacticWarning) = await tactic;
+        var (liveTactic, tacticWarnings) = await tactic;
 
-        if (tacticWarning is not null)
-        {
-            warnings.Add(tacticWarning);
-        }
+        warnings.AddRange(tacticWarnings);
 
         var built = LiveMatches.Build(match.Values, matchPlayers.All, homeStats, awayStats, warnings);
         built.Tactic = liveTactic;
@@ -123,7 +120,7 @@ internal sealed class LiveMatchBridgeClient(
 
     // The tactic in use in the match, read from the match's own "Tactic" (the saved one stays what it was before the
     // kick-off). Not essential to the answer: a read the game doesn't answer is a warning, the busy game the caller's to hear.
-    private async Task<(LiveMatchTactic? Tactic, string? Warning)> ReadTacticAsync(CancellationToken cancellationToken)
+    private async Task<(LiveMatchTactic? Tactic, List<string> Warnings)> ReadTacticAsync(CancellationToken cancellationToken)
     {
         try
         {
@@ -147,6 +144,7 @@ internal sealed class LiveMatchBridgeClient(
 
             var ball = (await withBall).Items;
             var noBall = (await withoutBall).Items;
+            var (teamInstructions, instructionWarnings) = await instructions;
 
             return (new LiveMatchTactic
             {
@@ -157,7 +155,7 @@ internal sealed class LiveMatchBridgeClient(
                 FormationOutOfPossession = Formation(await outOfPossession, keys),
                 SubstitutionsRemaining = values.SubsRemaining,
                 StoppagesRemaining = values.StoppagesRemaining,
-                TeamInstructions = await instructions,
+                TeamInstructions = teamInstructions,
                 Lineup = Enumerable.Range(0, Math.Max(ball.Count, noBall.Count)).Select(slot => new LiveMatchLineupSlot
                 {
                     Slot = slot,
@@ -165,7 +163,7 @@ internal sealed class LiveMatchBridgeClient(
                     InPossession = Role(slot < ball.Count ? ball[slot].Values : null, keys.InPossessionRoles),
                     OutOfPossession = Role(slot < noBall.Count ? noBall[slot].Values : null, keys.OutOfPossessionRoles)
                 }).ToList()
-            }, null);
+            }, instructionWarnings);
         }
         catch (GameUnavailableException exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -175,7 +173,7 @@ internal sealed class LiveMatchBridgeClient(
                 throw new GameUnavailableException(busy);
             }
 
-            return (null, $"The tactic in use in the match couldn't be read, so it is missing from the answer. The game said: {exception.Message}");
+            return (null, [$"The tactic in use in the match couldn't be read, so it is missing from the answer. The game said: {exception.Message}"]);
         }
     }
 
@@ -198,10 +196,19 @@ internal sealed class LiveMatchBridgeClient(
             cancellationToken);
     }
 
-    private async Task<Dictionary<string, string?>> InstructionsAsync(CancellationToken cancellationToken)
+    // Read apart from the rest of the tactic: without the game's instruction catalog (its tactics screen not yet opened
+    // this session) the other fields still stand, and the instructions are missing with a warning.
+    private async Task<(Dictionary<string, string?> Instructions, List<string> Warnings)> InstructionsAsync(CancellationToken cancellationToken)
     {
-        var read = await teamInstructionReader.ReadAsync(Tactic(), cancellationToken);
-        return read.ToDictionary(instruction => instruction.Key, instruction => instruction.Current);
+        try
+        {
+            var read = await teamInstructionReader.ReadAsync(Tactic(), cancellationToken);
+            return (read.ToDictionary(instruction => instruction.Key, instruction => instruction.Current), []);
+        }
+        catch (GameUnavailableException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return ([], [$"The team instructions in use in the match couldn't be read, so they are missing from the answer. The game said: {exception.Message}"]);
+        }
     }
 
     private static LiveMatchFormation? Formation(BridgeRecordDto<BridgeFormationDto> read, TacticKeys keys)

@@ -92,6 +92,21 @@ public class LiveMatchTests
     }
 
     [Fact]
+    public async Task Without_the_instruction_catalog_the_rest_of_the_tactic_is_kept_and_the_instructions_are_a_warning()
+    {
+        var match = await Client(new LiveGame("minute-55", instructionCatalogRefused: true)).GetLiveMatchAsync();
+        var tactic = match.Tactic!;
+
+        Assert.Equal("Cautious", tactic.Mentality);
+        Assert.Equal(5, tactic.SubstitutionsRemaining);
+        Assert.Equal("4-1-2-3 MD Com Extremos", tactic.FormationInPossession!.Name);
+        Assert.Equal(11, tactic.Lineup.Count);
+        Assert.Empty(tactic.TeamInstructions);
+        Assert.Contains(match.Warnings, warning => warning.StartsWith("The team instructions in use in the match couldn't be read"));
+        Assert.DoesNotContain(match.Warnings, warning => warning.StartsWith("The tactic in use in the match couldn't be read"));
+    }
+
+    [Fact]
     public async Task A_light_poll_without_players_does_not_read_the_tactic()
     {
         var game = new LiveGame("minute-55");
@@ -943,7 +958,7 @@ public class LiveMatchTests
         string harvest, bool? duringMatch = true, HttpStatusCode matchStatus = HttpStatusCode.OK, string continueState = "CanContinue",
         ListsAnswer listsAnswer = ListsAnswer.Items, JsonObject? data = null, string matchError = "The game didn't send 'Match' in time.",
         HttpStatusCode flagStatus = HttpStatusCode.OK, TimeSpan? itemDelay = null, string? failingItem = null, bool emptyMatch = false,
-        bool tacticRefused = false) : HttpMessageHandler
+        bool tacticRefused = false, bool instructionCatalogRefused = false) : HttpMessageHandler
     {
         private readonly JsonObject _data = data ?? Harvest(harvest);
         private readonly object _lock = new();
@@ -1010,6 +1025,11 @@ public class LiveMatchTests
 
                 var value = duringMatch is { } flag ? (flag ? "true" : "false") : "null";
                 return (HttpStatusCode.OK, "{\"values\":{\"IsDuringMatch\":" + value + "}}");
+            }
+
+            if (instructionCatalogRefused && query.StartsWith("/instructions"))
+            {
+                return (HttpStatusCode.InternalServerError, "The game didn't send 'Instructions' in time (its tactics screen isn't open).");
             }
 
             if (query.StartsWith("/enums") || query.StartsWith("/instructions") || query.StartsWith("/names"))
