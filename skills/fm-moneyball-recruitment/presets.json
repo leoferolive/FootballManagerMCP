@@ -1,6 +1,6 @@
 {
  "credits": "Dashboard profiles: the user's own HTML dashboard, built on Allan FCL's 'Moneyball FM26' per-position views. Attribute functions: MustermannFM's 'Function Analysis' sheets. Only weights, ceilings and attribute lists (facts) are reproduced; the third-party files are not in this repo.",
- "usage": "Pass profile, caps, floors and invert to get_function_scores as they are, with normalization 'cap'. A key 'a+b' is one component made of the sum of the metrics (one weight, one cap); the plus is sent as %2B by the tool. A metric with no cap (stand-in) falls back to percentile, with a warning. byHand entries cannot be passed (derived from totals, not in the catalogue): compute effectiveWeight x clamp((x - floor)/(cap - floor)) yourself and show it beside the tool's components (the tool's score does not include it, and its weights are not rescaled by you). fidelity: exact = same quantity as the dashboard; same-concept = the game's own key for the same idea; stand-in = different unit, cap not the dashboard's; derived = computed by hand; sum = a+b component.",
+ "usage": "Weights are always positive: the direction comes from the catalogue (possessionLostPer90, foulsPer90, goalMistakesPer90 and concededPer90 are already flipped) or from the invert list (only for a metric the catalogue does not flip; none of these presets needs it). Pass profile, caps, floors and invert to get_function_scores as they are, with normalization 'cap'. A key 'a+b' is one component made of the sum of the metrics (one weight, one cap); the plus is sent as %2B by the tool. A metric with no cap (stand-in) falls back to percentile, with a warning. byHand entries cannot be passed (derived from totals, not in the catalogue): compute effectiveWeight x clamp((x - floor)/(cap - floor)) yourself and show it beside the tool's components (the tool's score does not include it, and its weights are not rescaled by you). fidelity: exact = same quantity as the dashboard; same-concept = the game's own key for the same idea; stand-in = different unit, cap not the dashboard's; derived = computed by hand; sum = a+b component.",
  "grades": {
   "S": 70,
   "A": 50,
@@ -77,9 +77,6 @@
    "floors": {
     "passCompletionPercentage": 60
    },
-   "invert": [
-    "goalMistakesPer90"
-   ],
    "byHand": [
     {
      "label": "Clean sheet %",
@@ -192,9 +189,6 @@
    "floors": {
     "passCompletionPercentage": 70
    },
-   "invert": [
-    "goalMistakesPer90"
-   ],
    "byHand": [],
    "rating": {
     "floor": 5,
@@ -749,14 +743,14 @@
    "warning": "The dashboard mixes season TOTALS (distance, pressures, goal mistakes) with per-90 rates, so it favours who played more and is only fair between players of similar minutes. #163 C's allanEffortScore reproduces it and is flagged as a heuristic.",
    "tool": "allanEffortScore (composite, a heuristic)",
    "per90Adaptation": {
-    "origin": "adaptation, NOT in the dashboard: the same ingredients, all per 90, equal weight, percentile normalisation",
+    "origin": "adaptation, NOT in the dashboard: the same ingredients, all per 90, equal weight, percentile normalisation. goalMistakesPer90 has weight +1: the catalogue already flips it (less is better).",
     "profile": {
      "distanceRanPer90": 1,
      "pressuresAttemptedPer90": 1,
      "pressuresCompletedPer90": 1,
      "tacklesCompletedPer90": 1,
      "keyTacklesPer90": 1,
-     "goalMistakesPer90": -1
+     "goalMistakesPer90": 1
     },
     "normalization": "percentile"
    }

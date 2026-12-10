@@ -255,8 +255,14 @@ as one metric).
 
 The score is `0.35 x` the FM rating normalised, `(rating - 5) / 3` clamped to 0-1, `+ 0.65 x` the sum of
 `weight x min(x / cap, 1)`, times 100. Two shapes beyond a plain ceiling: a **floor** (`(x - floor) / (cap - floor)`,
-used for pass % with floors of 60 to 70) and an **inverted** metric (`1 - x / cap`, goal mistakes). The `profile`
+used for pass % with floors of 60 to 70) and an **inverted** metric (`1 - x / cap`, goal mistakes: the catalogue flips it, so no `invert` is needed). The `profile`
 weights already carry the 0.65, so they sum to 1 with the rating's 0.35.
+
+**Weights are always positive: the direction comes from the catalogue or from `invert`.** `get_function_scores` refuses a
+zero or negative weight. A metric where less is better and that the catalogue already flips (`possessionLostPer90`,
+`foulsPer90`, `goalMistakesPer90`, `concededPer90`) takes a plain positive weight: more of the good side scores
+higher. `invert` is only for a metric the catalogue doesn't flip, and none of the presets needs it. To penalise a
+metric, never use a minus sign: give it a positive weight on its flipped form.
 
 Run it with `get_function_scores` (requer #163 B): pass the preset's `profile`, `caps`, `floors` and `invert` as they
 are, with `normalization: "cap"` and `minMinutes: 900`; `pool` says who is scored and against what (`league`, `search`,
