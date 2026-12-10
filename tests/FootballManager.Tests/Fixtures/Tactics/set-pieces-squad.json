@@ -1,0 +1,55 @@
+{
+  "count": 5,
+  "items": [
+    {
+      "source": {
+        "$ref": "Person",
+        "index": 1001
+      },
+      "values": {
+        "Name": "Jogador Um",
+        "UniqueId": 2000000011
+      }
+    },
+    {
+      "source": {
+        "$ref": "Person",
+        "index": 1002
+      },
+      "values": {
+        "Name": "Jogador Dois",
+        "UniqueId": 2000000012
+      }
+    },
+    {
+      "source": {
+        "$ref": "Person",
+        "index": 1003
+      },
+      "values": {
+        "Name": "Jogador Tres",
+        "UniqueId": 2000000013
+      }
+    },
+    {
+      "source": {
+        "$ref": "Person",
+        "index": 1004
+      },
+      "values": {
+        "Name": "Jogador Quatro",
+        "UniqueId": 2000000014
+      }
+    },
+    {
+      "source": {
+        "$ref": "Person",
+        "index": 1005
+      },
+      "values": {
+        "Name": "Jogador Cinco",
+        "UniqueId": 2000000015
+      }
+    }
+  ]
+}

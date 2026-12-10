@@ -30,9 +30,8 @@ public static class TacticsTools
                  "screen has been opened, team instructions come as the game's property names (and only the main ones), " +
                  "which set_tactic may not accept. Returns an error when the game " +
                  "isn't running or no save is loaded. The whole answer is about 23 KB and takes a couple of seconds: slot " +
-                 "and includeRoleOptions narrow it, the second by about 14 KB. includeSetPieces adds the captain and vice-captain (id and name), one more read. " +
-                 "Set-piece takers (penalties, free kicks, corners, long throws) and who is responsible for set pieces are " +
-                 "not read yet, nor written by set_tactic.")]
+                 "and includeRoleOptions narrow it, the second by about 14 KB. includeSetPieces adds 'setPieces' (see that parameter), six small reads made together, about 0.3 s and ~20 KB transferred from the game (the answer itself adds only a few KB). " +
+                 "set_tactic doesn't write set pieces yet.")]
     public static async Task<string> GetTactics(
         IHttpClientFactory httpFactory,
         [Description("Only this tactic slot (1-3): it alone is evaluated and listed (about 3 KB, and the game rates only " +
@@ -43,7 +42,15 @@ public static class TacticsTools
                      "(roleOptions comes back empty; about 800 bytes per player, 14 KB for the eleven). The position's " +
                      "own role and rating stay. To compare roles use get_role_fit.")]
         bool includeRoleOptions = true,
-        [Description("True adds 'setPieces': the captain and vice-captain. One more read; false (the default) leaves it out.")]
+        [Description("True adds 'setPieces': captain and vice-captain (id and name); 'responsibility' (takers, personnel and tactic, " +
+                     "each with managerControls and the person responsible); 'penaltyTakers' in the game's order, first is the main " +
+                     "taker; and 'takers' for corners, freeKickDirect (within shooting range), freeKickWide, freeKickLong and throwIns " +
+                     "(one list for all three thirds: the game keeps one), each with left and right lists in the game's order. " +
+                     "A person has gameIndex always, and id and name when they are in the first-team squad or the user's manager; " +
+                     "others (youth, reserves) come with gameIndex only and a warning. Six small reads together (about 0.3 s, ~20 KB " +
+                     "transferred from the game, a few KB in the answer); an empty taker list may mean none is set or that the game decides (unknown); a part the game doesn't send is a warning and the rest still comes. Seen on 27.2.0 with the " +
+                     "Set Pieces screen closed but opened once in the session; a cold session is not tested. Left = pitch side 0 " +
+                     "(assumed, not verified in the game's screen). False (the default) leaves it out.")]
         bool includeSetPieces = false,
         CancellationToken cancellationToken = default)
     {
