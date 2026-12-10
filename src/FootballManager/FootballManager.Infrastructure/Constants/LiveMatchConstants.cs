@@ -100,4 +100,17 @@ internal static class LiveMatchConstants
 
     // What the match players' list read asks of each item's "player".
     public static string OfPlayer(string path) => $"{PlayerOfItem}.{path}";
+
+    // The tactic in use in the match (the match's "Tactic", a MatchTactic), not the saved one: it answers only with the
+    // user's manager and team passed as contexts ("contexts=true"), and without the tactics panel open (seen live, #143).
+    public const string Tactic = "Tactic";
+    public const string TacticName = "Name";
+    public const string SubsRemaining = "SubsRemaining";
+    public const string StoppagesRemaining = "StoppagesRemaining";
+    public const int LineupSize = 11;
+
+    public static readonly string[] TacticProps =
+    [
+        TacticConstants.MentalityValue, TacticConstants.Mentality, TacticName, SubsRemaining, StoppagesRemaining
+    ];
 }

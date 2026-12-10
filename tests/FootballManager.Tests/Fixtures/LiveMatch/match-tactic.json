@@ -1,0 +1,230 @@
+{
+ "whole": {
+  "Mentality": 3,
+  "MentalityString": "Cautelosa",
+  "Name": "4-3-3 MD Com Extremos Cauteloso - Custom",
+  "SubsRemaining": 5,
+  "StoppagesRemaining": 3
+ },
+ "formation": {
+  "true": {
+   "FormationName": "4-1-2-3 MD Com Extremos",
+   "Formation": 4
+  },
+  "false": {
+   "FormationName": "4-4-2 Losango Sem Extremos",
+   "Formation": 7
+  }
+ },
+ "lineup": {
+  "true": [
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Lauro",
+    "PositionValue": 1,
+    "RoleValue": 1
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Rafael Montoya",
+    "PositionValue": 4,
+    "RoleValue": 4
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Eder Campos",
+    "PositionValue": 2097168,
+    "RoleValue": 2
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Brutão",
+    "PositionValue": 1048592,
+    "RoleValue": 2
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Dorian Mela",
+    "PositionValue": 8,
+    "RoleValue": 8
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Ismael",
+    "PositionValue": 128,
+    "RoleValue": 16
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Brutão",
+    "PositionValue": 2098176,
+    "RoleValue": 72057594037927936
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Artur Valim",
+    "PositionValue": 1049600,
+    "RoleValue": 512
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Zequinha",
+    "PositionValue": 4096,
+    "RoleValue": 35184372088832
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Marcos Alvarenga",
+    "PositionValue": 2048,
+    "RoleValue": 134217728
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Hugo Brandt",
+    "PositionValue": 16384,
+    "RoleValue": 2048
+   }
+  ],
+  "false": [
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Lauro",
+    "PositionValue": 1,
+    "RoleValue": 1
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Rafael Montoya",
+    "PositionValue": 4,
+    "RoleValue": 2048
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Eder Campos",
+    "PositionValue": 1048592,
+    "RoleValue": 8
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Brutão",
+    "PositionValue": 2097168,
+    "RoleValue": 8
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Dorian Mela",
+    "PositionValue": 8,
+    "RoleValue": 2048
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Ismael",
+    "PositionValue": 128,
+    "RoleValue": 262144
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Brutão",
+    "PositionValue": 2098176,
+    "RoleValue": 536870912
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Artur Valim",
+    "PositionValue": 1049600,
+    "RoleValue": 536870912
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Zequinha",
+    "PositionValue": 8192,
+    "RoleValue": 1073741824
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Marcos Alvarenga",
+    "PositionValue": 2113536,
+    "RoleValue": 35184372088832
+   },
+   {
+    "PlayerFromTeamSelectionIndex.Name": "Hugo Brandt",
+    "PositionValue": 1064960,
+    "RoleValue": 35184372088832
+   }
+  ]
+ },
+ "teamInstructions": [
+  {
+   "SelectedTeamInstructionOption": null
+  },
+  {
+   "SelectedTeamInstructionOption": 1483944022
+  },
+  {
+   "SelectedTeamInstructionOption": null
+  },
+  {
+   "SelectedTeamInstructionOption": 1734436950
+  },
+  {
+   "SelectedTeamInstructionOption": 1951095402
+  },
+  {
+   "SelectedTeamInstructionOption": 1934574368
+  },
+  {
+   "SelectedTeamInstructionOption": 1869829494
+  },
+  {
+   "SelectedTeamInstructionOption": 1733973351
+  },
+  {
+   "SelectedTeamInstructionOption": 1196979288
+  },
+  {
+   "SelectedTeamInstructionOption": 894978671
+  },
+  {
+   "SelectedTeamInstructionOption": 2000905329
+  },
+  {
+   "SelectedTeamInstructionOption": 928473934
+  },
+  {
+   "SelectedTeamInstructionOption": 896480825
+  },
+  {
+   "SelectedTeamInstructionOption": null
+  },
+  {
+   "SelectedTeamInstructionOption": null
+  },
+  {
+   "SelectedTeamInstructionOption": 1397124971
+  },
+  {
+   "SelectedTeamInstructionOption": 1097811032
+  },
+  {
+   "SelectedTeamInstructionOption": 842232368
+  },
+  {
+   "SelectedTeamInstructionOption": 1196903216
+  },
+  {
+   "SelectedTeamInstructionOption": 1480870768
+  },
+  {
+   "SelectedTeamInstructionOption": 1196126273
+  },
+  {
+   "SelectedTeamInstructionOption": 1496610426
+  },
+  {
+   "SelectedTeamInstructionOption": 1684615797
+  },
+  {
+   "SelectedTeamInstructionOption": 1667524405
+  },
+  {
+   "SelectedTeamInstructionOption": 1365857100
+  },
+  {
+   "SelectedTeamInstructionOption": 1870092139
+  },
+  {
+   "SelectedTeamInstructionOption": 1850439286
+  },
+  {
+   "SelectedTeamInstructionOption": 2021157752
+  },
+  {
+   "SelectedTeamInstructionOption": 1128871265
+  },
+  {
+   "SelectedTeamInstructionOption": 1730167140
+  },
+  {
+   "SelectedTeamInstructionOption": 2001548153
+  }
+ ]
+}

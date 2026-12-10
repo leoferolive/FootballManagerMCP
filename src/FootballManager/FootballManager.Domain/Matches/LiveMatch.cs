@@ -34,6 +34,9 @@ public class LiveMatch
     /// <summary>The competition's substitution rules, as the game words them.</summary>
     public string? SubstitutionRules { get; set; }
 
+    /// <summary>The tactic the user's team plays now, which the saved one (get_tactics) is not; null when it couldn't be read.</summary>
+    public LiveMatchTactic? Tactic { get; set; }
+
     public LiveMatchTeam? Home { get; set; }
     public LiveMatchTeam? Away { get; set; }
 

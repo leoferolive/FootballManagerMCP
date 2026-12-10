@@ -36,3 +36,13 @@ only saw the value `true` in `/bindings`). `LiveMatchTests` builds those answers
 documented shape (`{"count":n,"items":[{"values":{...}}]}`, the match players' values under `player.`) and also replays the one-by-one
 reads, which are exactly the captured ones. Whether the game answers the list reads is the first thing to check live (see the
 issue's checklist).
+
+## `match-tactic.json` (#143)
+
+The tactic in use in a match, assembled from plain GETs on :5121 during a live match (2026-12-10, first half, FM27 27.2.0, game
+language pt-PT), all `GET /get?root=Match&base=Tactic&contexts=true`: `whole` (`props=Mentality,MentalityString,Name,SubsRemaining,StoppagesRemaining`),
+`formation` (`ctx=InPossession:true|false&props=FormationName,Formation`), `lineup` (`ctx=InPossession:true|false&each=TeamSelectionIndex:0:10&props=PlayerFromTeamSelectionIndex.Name,PositionValue,RoleValue`;
+the out-of-possession read gave no names, so the in-possession ones are repeated: same eleven) and `teamInstructions`
+(`each=TeamInstructionId:0:30&props=SelectedTeamInstructionOption`). Without `contexts=true` the game answers none of it; it
+answered with the tactics panel closed. Player names are anonymised with the same mapping as the rest. The team instruction ids
+are the game's own; `/enums`, `/instructions` and `/names` are served from `Fixtures/Tactics`.

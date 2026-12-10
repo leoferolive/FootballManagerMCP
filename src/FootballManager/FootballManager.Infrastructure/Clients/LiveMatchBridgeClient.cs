@@ -5,6 +5,7 @@ using FootballManager.Domain.Matches;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Matches;
+using FootballManager.Infrastructure.Dtos.Tactics;
 using FootballManager.Infrastructure.Mappings;
 
 namespace FootballManager.Infrastructure.Clients;
@@ -13,7 +14,8 @@ namespace FootballManager.Infrastructure.Clients;
 // itself and three lists (the match players, and each side's players' numbers) together: five small reads in all (four
 // with includePlayers false). Should the game not answer a list's items in one go, they are read one by one, at most
 // IndexedReadsAtOnce at a time across all the lists and within SlowPathDeadline in all; that path is slow and says so.
-internal sealed class LiveMatchBridgeClient(GameBridge bridge) : ILiveMatchGameClient
+internal sealed class LiveMatchBridgeClient(
+    GameBridge bridge, GameVocabulary vocabulary, TeamInstructionReader teamInstructionReader) : ILiveMatchGameClient
 {
     // The reads one by one, should the game not answer a list's items, go this many at a time (all lists together).
     private const int IndexedReadsAtOnce = 6;
@@ -96,7 +98,9 @@ internal sealed class LiveMatchBridgeClient(GameBridge bridge) : ILiveMatchGameC
         var away = ReadRowsAsync(LiveMatchConstants.AwayStats, "", LiveMatchConstants.StatsProps,
             path => path, LiveMatchConstants.SquadSize, slow, cancellationToken);
 
-        await Task.WhenAll(players, home, away);
+        var tactic = includePlayers ? ReadTacticAsync(cancellationToken) : Task.FromResult<(LiveMatchTactic?, string?)>((null, null));
+
+        await Task.WhenAll(players, home, away, tactic);
 
         var warnings = new List<string>();
         warnings.AddRange(slow.Warnings);
@@ -105,7 +109,119 @@ internal sealed class LiveMatchBridgeClient(GameBridge bridge) : ILiveMatchGameC
         var homeStats = await Checked(await home, "home players' numbers", LiveMatchConstants.StatsName, true, warnings, cancellationToken);
         var awayStats = await Checked(await away, "away players' numbers", LiveMatchConstants.StatsName, true, warnings, cancellationToken);
 
-        return LiveMatches.Build(match.Values, matchPlayers.All, homeStats, awayStats, warnings);
+        var (liveTactic, tacticWarning) = await tactic;
+
+        if (tacticWarning is not null)
+        {
+            warnings.Add(tacticWarning);
+        }
+
+        var built = LiveMatches.Build(match.Values, matchPlayers.All, homeStats, awayStats, warnings);
+        built.Tactic = liveTactic;
+        return built;
+    }
+
+    // The tactic in use in the match, read from the match's own "Tactic" (the saved one stays what it was before the
+    // kick-off). Not essential to the answer: a read the game doesn't answer is a warning, the busy game the caller's to hear.
+    private async Task<(LiveMatchTactic? Tactic, string? Warning)> ReadTacticAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var keys = await vocabulary.KeysAsync(cancellationToken);
+
+            var whole = bridge.GetRecordAsync<BridgeLiveTacticDto>(Tactic().Props(LiveMatchConstants.TacticProps), cancellationToken);
+            var inPossession = FormationAsync(true, cancellationToken);
+            var outOfPossession = FormationAsync(false, cancellationToken);
+            var withBall = LineupAsync(true, cancellationToken);
+            var withoutBall = LineupAsync(false, cancellationToken);
+            var instructions = InstructionsAsync(cancellationToken);
+
+            await Task.WhenAll(whole, inPossession, outOfPossession, withBall, withoutBall, instructions);
+
+            var values = (await whole).Values;
+
+            if (values.MentalityId is null && values.Name is null)
+            {
+                throw new GameUnavailableException("The game sent nothing of the match's tactic.");
+            }
+
+            var ball = (await withBall).Items;
+            var noBall = (await withoutBall).Items;
+
+            return (new LiveMatchTactic
+            {
+                Name = values.Name,
+                Mentality = values.MentalityId is { } id ? keys.Mentalities.GetValueOrDefault(id) : null,
+                MentalityName = values.MentalityName,
+                FormationInPossession = Formation(await inPossession, keys),
+                FormationOutOfPossession = Formation(await outOfPossession, keys),
+                SubstitutionsRemaining = values.SubsRemaining,
+                StoppagesRemaining = values.StoppagesRemaining,
+                TeamInstructions = await instructions,
+                Lineup = Enumerable.Range(0, Math.Max(ball.Count, noBall.Count)).Select(slot => new LiveMatchLineupSlot
+                {
+                    Slot = slot,
+                    Player = (slot < ball.Count ? ball[slot].Values : null)?.PlayerName ?? (slot < noBall.Count ? noBall[slot].Values.PlayerName : null),
+                    InPossession = Role(slot < ball.Count ? ball[slot].Values : null, keys.InPossessionRoles),
+                    OutOfPossession = Role(slot < noBall.Count ? noBall[slot].Values : null, keys.OutOfPossessionRoles)
+                }).ToList()
+            }, null);
+        }
+        catch (GameUnavailableException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The game busy is the caller's to hear, as for the rest of the match.
+            if (await bridge.BusyMessageAsync(cancellationToken) is { } busy)
+            {
+                throw new GameUnavailableException(busy);
+            }
+
+            return (null, $"The tactic in use in the match couldn't be read, so it is missing from the answer. The game said: {exception.Message}");
+        }
+    }
+
+    private static BridgeQuery Tactic() => BridgeQuery.FromLiveMatch().Base(LiveMatchConstants.Tactic).WithHumanAndTeam();
+
+    private Task<BridgeRecordDto<BridgeFormationDto>> FormationAsync(bool inPossession, CancellationToken cancellationToken)
+    {
+        return bridge.GetRecordAsync<BridgeFormationDto>(
+            Tactic().Context(TacticConstants.InPossession, inPossession).Props([TacticConstants.FormationName, TacticConstants.Formation]),
+            cancellationToken);
+    }
+
+    private Task<BridgeListDto<BridgeLiveLineupSlotDto>> LineupAsync(bool inPossession, CancellationToken cancellationToken)
+    {
+        return bridge.GetListAsync<BridgeLiveLineupSlotDto>(
+            Tactic()
+                .Context(TacticConstants.InPossession, inPossession)
+                .Each(TacticConstants.TeamSelectionIndex, 0, LiveMatchConstants.LineupSize - 1)
+                .Props([TacticConstants.LineupPlayerName, TacticConstants.PositionValue, TacticConstants.RoleValue]),
+            cancellationToken);
+    }
+
+    private async Task<Dictionary<string, string?>> InstructionsAsync(CancellationToken cancellationToken)
+    {
+        var read = await teamInstructionReader.ReadAsync(Tactic(), cancellationToken);
+        return read.ToDictionary(instruction => instruction.Key, instruction => instruction.Current);
+    }
+
+    private static LiveMatchFormation? Formation(BridgeRecordDto<BridgeFormationDto> read, TacticKeys keys)
+    {
+        var formation = read.Values;
+
+        return formation.Name is null && formation.Id is null
+            ? null
+            : new LiveMatchFormation { Name = formation.Name, Key = formation.Id is { } id ? keys.Formations.GetValueOrDefault(id) : null };
+    }
+
+    private static LiveMatchRole? Role(BridgeLiveLineupSlotDto? slot, IReadOnlyDictionary<ulong, string> roles)
+    {
+        return slot is null || slot.Position is null && slot.Role is null
+            ? null
+            : new LiveMatchRole
+            {
+                Position = slot.Position is { } mask ? PositionMasks.ToPosition(mask) : null,
+                Role = slot.Role is { } role ? roles.GetValueOrDefault(role) : null
+            };
     }
 
     private static readonly System.Text.RegularExpressions.Regex PastEnd = new(
