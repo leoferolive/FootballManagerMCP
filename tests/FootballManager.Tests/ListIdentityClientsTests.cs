@@ -488,6 +488,36 @@ public class ListIdentityClientsTests
         Assert.Equal(1, game.ContinueReads);
     }
 
+    // Issue 167: after an autosave the list came back with most fixtures lacking a date (the game no longer reported Saving),
+    // and the season was answered short (11 played of 53) without a word.
+    [Fact]
+    public async Task Most_fixtures_without_a_date_while_the_game_is_idle_fail_instead_of_answering_a_short_season()
+    {
+        var dated = Enumerable.Range(1, 3).Select(day => $$$"""{"FixtureDate":"2028-07-0{{{day}}}","Competition.Name":"Liga","HasResult":true}""");
+        var undated = Enumerable.Repeat("""{"Competition.Name":"Liga","HomeTeam.Name":"A","AwayTeam.Name":"B"}""", 9);
+        var game = new Game("CanContinue").Lists((Fixtures, [.. dated, .. undated]));
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Matches(game).GetFixturesAsync());
+
+        Assert.Contains("fixtures without a date, a competition or teams", exception.Message);
+        Assert.Contains("Ask again", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_fixture_whose_date_the_game_did_not_answer_is_an_anomaly_and_is_warned_about_when_left_out()
+    {
+        var pending = """{"values":{"Competition.Name":"Liga","HomeTeam.Name":"A","AwayTeam.Name":"B"},"pending":["FixtureDate"]}""";
+        var game = new Game("CanContinue").Lists((Fixtures, [
+            """{"FixtureDate":"2028-07-01","Competition.Name":"Liga"}""", """{"FixtureDate":"2028-07-08","Competition.Name":"Liga"}""",
+            """{"FixtureDate":"2028-07-15","Competition.Name":"Liga"}""", """{"FixtureDate":"2028-07-22","Competition.Name":"Liga"}""", pending]));
+
+        var fixtures = await Matches(game).GetFixturesAsync();
+
+        Assert.Equal(4, fixtures.Fixtures.Count);
+        Assert.Equal(1, game.ContinueReads);
+        Assert.Contains("1 fixture(s) without a date, a competition or teams", Assert.Single(fixtures.Warnings));
+    }
+
     [Fact]
     public async Task Healthy_fixtures_never_ask_the_continue_state()
     {

@@ -64,6 +64,48 @@ public class MatchesServiceTests
     }
 
     [Fact]
+    public async Task A_played_match_without_xg_is_not_summed_as_zero_and_the_answer_warns()
+    {
+        var withoutXg = Match("2026-08-08", home: true, 1, 0);
+        withoutXg.Us.ExpectedGoals = null;
+        withoutXg.Them.ExpectedGoals = null;
+        Fixtures(Match("2026-08-01", home: true, 2, 1), withoutXg);
+
+        var matches = (await _service.GetMatchesAsync()).Value;
+
+        Assert.Equal(2, matches.Overall.Played);
+        Assert.Equal(2, matches.Overall.ExpectedGoalsFor);
+        Assert.Equal(1, matches.Overall.ExpectedGoalsAgainst);
+        Assert.Contains("no xG for 1 of the 2", Assert.Single(matches.Warnings));
+    }
+
+    [Fact]
+    public async Task A_record_with_no_xg_at_all_leaves_it_absent_rather_than_zero()
+    {
+        var match = Match("2026-08-01", home: true, 2, 1);
+        match.Us.ExpectedGoals = null;
+        match.Them.ExpectedGoals = null;
+        Fixtures(match);
+
+        var matches = (await _service.GetMatchesAsync()).Value;
+
+        Assert.Null(matches.Overall.ExpectedGoalsFor);
+        Assert.Null(matches.Overall.ExpectedGoalsAgainst);
+        Assert.Equal(1, matches.Overall.Played);
+    }
+
+    [Fact]
+    public async Task The_fixtures_warnings_reach_the_answer()
+    {
+        _game.GetFixturesAsync(default).ReturnsForAnyArgs(new TeamFixtures { TeamName = "X", Fixtures = [Match("2026-08-01", home: true, 1, 0)], Warnings = ["left out"] });
+
+        var matches = (await _service.GetMatchesAsync()).Value;
+
+        Assert.Contains("left out", matches.Warnings);
+        Assert.Equal(1, matches.Overall.ExpectedGoalsFor);
+    }
+
+    [Fact]
     public async Task Friendlies_are_listed_only_when_asked_for_and_never_count_towards_the_record()
     {
         Fixtures(Match("2026-07-20", home: true, 5, 0, friendly: true), Match("2026-08-01", home: true, 1, 0));

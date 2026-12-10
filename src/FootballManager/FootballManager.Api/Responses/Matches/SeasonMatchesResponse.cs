@@ -14,4 +14,6 @@ public class SeasonMatchesResponse
 
     public List<MatchSummaryResponse> Played { get; set; } = [];
     public List<MatchSummaryResponse> Upcoming { get; set; } = [];
+
+    public List<string>? Warnings { get; set; }
 }

@@ -18,4 +18,7 @@ public class SeasonMatches
 
     public List<MatchSummary> Played { get; set; } = [];
     public List<MatchSummary> Upcoming { get; set; } = [];
+
+    /// <summary>Fixtures the game didn't send in full, or matches without xG: the record may be short of them.</summary>
+    public List<string> Warnings { get; set; } = [];
 }

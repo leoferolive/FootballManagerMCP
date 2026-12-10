@@ -17,7 +17,9 @@ public static class MatchesTools
                  "display language. Each match played is about 0.4 KB (a whole season, 40-70 matches, 15-25 KB): to look at a " +
                  "stretch of it, narrow with last, competition, from and to. Those narrow only played and upcoming; the " +
                  "season record (overall, home, away) always covers the whole season, and filteredRecord then gives the " +
-                 "record over the matches listed. Returns an error when the game isn't running or no save is loaded.")]
+                 "record over the matches listed. xG in a record covers only the played matches the game kept xG for (absent " +
+                 "when it kept none, never 0), and 'warnings' says when fixtures were left out of the answer because the " +
+                 "game sent them incomplete (it may be busy: ask again). Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetMatches(
         IHttpClientFactory httpFactory,
         [Description("Also list friendlies among the matches played. They never count in the record.")]

@@ -22,10 +22,13 @@ internal sealed class MatchesBridgeClient(GameBridge bridge, GameVocabulary voca
 
         await Task.WhenAll(team, fixtures);
 
+        var (list, warnings) = await fixtures;
+
         return new TeamFixtures
         {
             TeamName = (await team).TeamName ?? string.Empty,
-            Fixtures = Summaries(await fixtures, (await team).TeamId).Select(dated => dated.Summary).ToList()
+            Fixtures = Summaries(list, (await team).TeamId).Select(dated => dated.Summary).ToList(),
+            Warnings = warnings
         };
     }
 
@@ -37,7 +40,7 @@ internal sealed class MatchesBridgeClient(GameBridge bridge, GameVocabulary voca
 
         await Task.WhenAll(team, fixtures, squad);
 
-        var summaries = Summaries(await fixtures, (await team).TeamId);
+        var summaries = Summaries((await fixtures).Fixtures, (await team).TeamId);
         var found = summaries.FindIndex(match => match.Summary.Date == date);
 
         if (found < 0)
@@ -64,7 +67,7 @@ internal sealed class MatchesBridgeClient(GameBridge bridge, GameVocabulary voca
         await Task.WhenAll(ours, theirs, outOfPossession, events, incidents, named);
 
         var people = new MatchPeople(await squad, await named);
-        var withBall = (await fixtures).Items[index].Values.Lineup ?? [];
+        var withBall = (await fixtures).Fixtures.Items[index].Values.Lineup ?? [];
         var lines = (await ours).Players ?? [];
         var rearranged = MatchSubstitutions.Rearranged(withBall, lines);
         var (lineup, substitutions) = await PlayersAsync(
@@ -107,7 +110,7 @@ internal sealed class MatchesBridgeClient(GameBridge bridge, GameVocabulary voca
     // A match is reached by its place in the list, which stays whole; a blank row (no date, competition or teams, the game
     // answering while it processes) is left out later with the undated ones, after the read has failed if the game is
     // busy or most rows are blank. The list has no warnings channel, so what was left out is logged.
-    private async Task<BridgeListDto<BridgeFixtureDto>> FixturesAsync(CancellationToken cancellationToken)
+    private async Task<(BridgeListDto<BridgeFixtureDto> Fixtures, List<string> Warnings)> FixturesAsync(CancellationToken cancellationToken)
     {
         var fixtures = await bridge.GetListAsync<BridgeFixtureDto>(
             Fixtures().Context(TacticConstants.InPossession, true).Props(MatchConstants.Summary),
@@ -115,12 +118,12 @@ internal sealed class MatchesBridgeClient(GameBridge bridge, GameVocabulary voca
             gapsExpected: true);
 
         var identity = await ListIdentity.RequireRowsAsync(
-            bridge, fixtures.Items, "fixtures", tolerateSome: true, ListIdentity.FixtureBlank, _ => null, cancellationToken,
+            bridge, fixtures.Items, "fixtures", tolerateSome: true, ListIdentity.FixtureAnomaly(fixtures.Items), _ => null, cancellationToken,
             missing: "a date, a competition or teams");
 
         ListIdentity.Log(bridge, identity, "fixture", "a date, a competition or teams");
 
-        return fixtures;
+        return (fixtures, ListIdentity.Warnings(identity, "fixture", "a date, a competition or teams"));
     }
 
     // Each dated fixture (one still to be arranged has no date to show) with its place in the fixture list.
