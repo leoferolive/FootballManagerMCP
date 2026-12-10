@@ -11,6 +11,13 @@ public class LiveMatchPlayerResponse
     /// <summary>FM's abbreviation of the slot he holds or last held ("DCL", "AMR"...); left out on the bench.</summary>
     public string? Position { get; set; }
 
+    /// <summary>
+    /// Only sent when the position isn't the game's own: "slotOfSubstitute" (a player of the user's side who left, whose position the
+    /// game zeroes: deduced from the substitute holding his slot; wrong if that substitute changed position since) or "uncertain"
+    /// (no position, and it could not be deduced).
+    /// </summary>
+    public string? PositionFrom { get; set; }
+
     /// <summary>Only sent when true.</summary>
     public bool? IsCaptain { get; set; }
 
