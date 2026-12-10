@@ -9,7 +9,7 @@ public class MoneyValue
 {
     /// <summary>
     /// What the raw numbers are. The wages were verified live against the game's own display (38 raw/display pairs in a R$ save), and so
-    /// were the fees of the season history (get_player_history: 17695 raw = "110 mil R$", 5330 raw = "33 mil R$", about 6.2 R$ per pound,
+    /// were the fees of the season history (get_player_history: 17695 raw = "110m R$" (m = mil), 5330 raw = "33m R$", about 6.2 R$ per pound,
     /// the same rate as the wages); asking price, balance and budgets are assumed to be in the same unit (pounds), not verified.
     /// </summary>
     public const string RawUnit =

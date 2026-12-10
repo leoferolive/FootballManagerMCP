@@ -167,7 +167,8 @@ internal sealed class ScoutingEditorBridgeClient(
 
     public async Task<ScoutedPlayer?> FindPlayerAsync(int playerId, CancellationToken cancellationToken = default)
     {
-        var lists = await ScoutingListsAsync(cancellationToken);
+        // The scouting lists and the club's players on loan elsewhere (as FindPlayersAsync reads them).
+        List<(string Path, int? SearchType)> lists = [(TeamConstants.OutOnLoan, null), .. await ScoutingListsAsync(cancellationToken)];
 
         // The player search last, and on its own: it can hold a thousand players or more, read in half a minute.
         return (await FindInAsync([playerId], lists, cancellationToken)).GetValueOrDefault(playerId)

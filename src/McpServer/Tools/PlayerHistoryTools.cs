@@ -11,7 +11,7 @@ public static class PlayerHistoryTools
                  "good season and the age curve. For each player (1-10 FM ids), the newest `seasons` (default 3, max 10; a " +
                  "year counts once however many clubs he had in it), newest first, one entry per season and club with the " +
                  "year ('2028', or '26-27' for a season across two calendar years), club, division, the game's transfer text " +
-                 "(a loan, a fee such as '560m R$', 'Descon.' for unknown; empty when none), transferFee {amount, display} when the game has a fee number for it (amount is the raw number in pounds, see rawUnit: 0 for a free transfer 'Livre'; absent for none, 'Descon.' or a loan without a fee; display is the game's text, in the user's currency, so quote it) and the league line: appearances, goals, assists, " +
+                 "(a loan, a fee such as '560m R$', 'Descon.' for unknown; empty when none), transferFee {amount, display} when the game has a fee number for it (amount is the raw number in pounds, see rawUnit: 0 = no fee paid, a free transfer or a loan without a fee (the text says which); absent when the game has none (-1: no transfer, 'Descon.'); display is the game's text, in the user's currency, so quote it, and may carry text before the value, as 'Empréstimo - 33m R$') and the league line: appearances, goals, assists, " +
                  "average rating, pass completion %, tackles won and dribbles per 90, player-of-the-match awards, yellow and " +
                  "red cards, clean sheets and goals conceded. A season without matches has appearances 0 and the rest left " +
                  "out. Also his league career totals (appearances, goals, assists, average rating, clean sheets, " +

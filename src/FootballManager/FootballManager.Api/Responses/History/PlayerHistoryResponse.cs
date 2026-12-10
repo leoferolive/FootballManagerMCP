@@ -52,7 +52,7 @@ public class PlayerSeasonEntryResponse
     /// <summary>The game's text for how the player came or went: a loan, a fee, "Descon." (unknown).</summary>
     public string? Transfer { get; set; }
 
-    /// <summary>The fee as a number: amount (raw, see rawUnit; 0 for a free transfer) and the game's own text. Absent when the game has no fee for the entry.</summary>
+    /// <summary>The fee as a number: amount (raw, see rawUnit; 0 = no fee paid: a free transfer or a loan without a fee, the text says which) and the game's own text, which may carry text before the value ("Empréstimo - 33m R$"). Absent when the game's fee is -1 (no transfer, "Descon.").</summary>
     public MoneyResponse? TransferFee { get; set; }
 
     public PlayerSeasonLineResponse League { get; set; } = new();

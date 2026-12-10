@@ -20,7 +20,7 @@ internal static class HistoryConstants
     public const string Transfer = "SeasonTransferInfo";
 
     // The fee as a number (verified live on FM27 27.2.0 against the Transfer text): raw pounds sterling; -1 when the game has
-    // none to give (no transfer, a loan without a fee, "Descon."), 0 for a free transfer ("Livre"). GuaranteedFee and PotentialFee
+    // none to give (no transfer, "Descon."), 0 = no fee paid (a free transfer, "Livre", or a loan without a fee; the text says which). GuaranteedFee and PotentialFee
     // (the add-on split of a deal) are left out: their meaning wasn't established.
     public const string Fee = "Fee";
 

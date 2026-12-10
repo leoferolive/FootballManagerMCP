@@ -12,12 +12,12 @@ public class PlayerHistoryBridgeClientTests
     private const int Hugo = 2000100411;
     private const int Other = 19360960;
     private const string HugoPath = "Club.MainTeam.Players[UniqueId=2000100411]";
-    private const int Duda = 19290603;
-    private const int Edgar = 2000458253;
-    private const int Rui = 2002209360;
-    private const string DudaPath = "Club.MainTeam.Players[UniqueId=19290603]";
-    private const string EdgarPath = "Club.PlayersOutOnLoan[UniqueId=2000458253]";
-    private const string RuiPath = "Club.MainTeam.Division.TeamList[10].Players[UniqueId=2002209360]";
+    private const int Duda = 1900286;
+    private const int Edgar = 2000100683;
+    private const int Rui = 2000100700;
+    private const string DudaPath = "Club.MainTeam.Players[UniqueId=1900286]";
+    private const string EdgarPath = "Club.PlayersOutOnLoan[UniqueId=2000100683]";
+    private const string RuiPath = "Club.MainTeam.Division.TeamList[10].Players[UniqueId=2000100700]";
     private const string OtherPath = "Club.MainTeam.Division.TeamList[1].Players[UniqueId=19360960]";
 
     private readonly RouteHandler _game;

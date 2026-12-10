@@ -52,7 +52,8 @@ public class PlayerSeasonEntry
 
     /// <summary>
     /// The fee as a number: the game's <c>Fee</c> of the entry, in the raw unit of <see cref="MoneyValue.RawUnit"/> (pounds), with the
-    /// game's text beside it. 0 is a free transfer; null when the game has no fee (no transfer, a loan without one, "Descon.").
+    /// game's text beside it (which may carry text before the value, as "Empréstimo - 33m R$"). 0 = no fee paid (a free transfer or a loan without a
+    /// fee; the text says which); null when the game's Fee is -1 (no transfer, "Descon.").
     /// </summary>
     public MoneyValue? TransferFee { get; set; }
 
