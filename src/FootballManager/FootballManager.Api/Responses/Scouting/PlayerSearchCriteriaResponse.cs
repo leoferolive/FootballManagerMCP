@@ -13,4 +13,7 @@ public class PlayerSearchCriteriaResponse
     public List<PitchPosition>? Positions { get; set; }
     public PositionFamiliarity? PositionFamiliarity { get; set; }
     public string? MinScoutingGrade { get; set; }
+
+    public List<SearchCondition>? Conditions { get; set; }
+    public bool? KeepExistingConditions { get; set; }
 }

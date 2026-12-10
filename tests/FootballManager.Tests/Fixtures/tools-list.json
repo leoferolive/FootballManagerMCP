@@ -558,8 +558,10 @@
     },
     "properties": {
       "apply": "boolean",
+      "conditions": "array|null",
       "interestLevel": "string|null",
       "interestType": "string|null",
+      "keepExistingConditions": "boolean",
       "maxAge": "integer|null",
       "minAge": "integer|null",
       "minScoutingGrade": "string|null",

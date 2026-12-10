@@ -22,4 +22,13 @@ public class RunPlayerSearchRequest
 
     /// <summary>"A+" to "F".</summary>
     public string? MinScoutingGrade { get; set; }
+
+    /// <summary>
+    /// Conditions of the game's filter editor (minutes, division, value, ...), by the game's names; they replace the
+    /// conditions the user added by hand unless <see cref="KeepExistingConditions"/> is set.
+    /// </summary>
+    public List<SearchCondition>? Conditions { get; set; }
+
+    /// <summary>Keeps the conditions the search already holds (the default replaces them).</summary>
+    public bool? KeepExistingConditions { get; set; }
 }

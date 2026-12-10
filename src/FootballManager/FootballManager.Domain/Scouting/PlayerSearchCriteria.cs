@@ -24,4 +24,13 @@ public class PlayerSearchCriteria
 
     /// <summary>The scouts' grade he needs at least, as the game writes it: "A+", "B", "C-".</summary>
     public string? MinScoutingGrade { get; set; }
+
+    /// <summary>
+    /// Conditions to add in the game's filter editor (minutes, division, value, ...), after the rules above. Replaces
+    /// the conditions the user added by hand unless <see cref="KeepExistingConditions"/> is set.
+    /// </summary>
+    public List<SearchCondition> Conditions { get; set; } = [];
+
+    /// <summary>Keeps the conditions the search already holds, which are otherwise replaced.</summary>
+    public bool KeepExistingConditions { get; set; }
 }

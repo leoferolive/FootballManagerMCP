@@ -12,6 +12,9 @@ public class PlayerSearchFiltersResponse
     /// <summary>The standing rules switched on, with the game's labels.</summary>
     public List<SearchRuleResponse> Rules { get; set; } = [];
 
-    /// <summary>Conditions added in the game's filter editor beyond these, not read one by one.</summary>
+    /// <summary>The conditions added in the game's filter editor (minutes, division, ...), in its order.</summary>
+    public List<SearchConditionState>? Conditions { get; set; }
+
+    /// <summary>Conditions the game counts beyond these, not read one by one.</summary>
     public int? OtherConditions { get; set; }
 }

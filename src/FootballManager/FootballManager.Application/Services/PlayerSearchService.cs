@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentResults;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
@@ -19,6 +20,13 @@ public interface IPlayerSearchService
 // search screen is the user's own: a dry run reads what it holds, so the user knows what a run would replace.
 public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameClient scouting) : IPlayerSearchService
 {
+    /// <summary>
+    /// Writing conditions to the game's filter editor has not been verified live: a first attempt (a Store without the
+    /// editor panel open, then an Add with a hand-built record) crashed the game (#185). Until the sequence is checked
+    /// against the game, a dry run validates and plans conditions but applying them is refused.
+    /// </summary>
+    public bool ConditionWritesVerified { get; init; }
+
     public async Task<Result<PlayerSearchChange>> RunAsync(
         PlayerSearchCriteria criteria, bool apply, CancellationToken cancellationToken = default)
     {
@@ -37,10 +45,23 @@ public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameCl
             }
 
             var change = new PlayerSearchChange { Applied = apply, Before = await before, Planned = criteria };
+            var replaced = ReplacedConditions(criteria, change.Before);
+
+            if (replaced is not null)
+            {
+                change.Notes.Add(replaced);
+            }
 
             if (!apply)
             {
                 return Result.Ok(change);
+            }
+
+            if (criteria.Conditions.Count > 0 && !ConditionWritesVerified)
+            {
+                return Result.Fail<PlayerSearchChange>(new ValidationError("conditions", [
+                    "Setting filter-editor conditions is not verified against the game yet (a first attempt crashed it), so applying them is " +
+                    "refused. A dry run (apply=false) still validates and plans them; reading them back in the search's filters works."]));
             }
 
             await search.RunAsync(criteria, change.Before, cancellationToken);
@@ -53,7 +74,8 @@ public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameCl
 
             change.After = after;
             change.Total = page.Total;
-            change.Notes.AddRange(Differences(criteria, after.Filters));
+            change.Notes.AddRange(Differences(criteria, change.Before, after.Filters));
+            change.Steps = Steps(criteria, change.Before, after.Filters);
             return Result.Ok(change);
         }
         catch (GameUnavailableException exception)
@@ -120,6 +142,8 @@ public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameCl
             criteria.MinScoutingGrade = known ?? grade;
         }
 
+        CheckConditions(criteria, choices, Add);
+
         if (criteria is { InterestType: SearchInterestType.NotConsidered, InterestLevel: not null })
         {
             Add("interestLevel", "A level only goes with an interest that's considered.");
@@ -128,8 +152,159 @@ public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameCl
         return errors;
     }
 
+    private static void CheckConditions(PlayerSearchCriteria criteria, PlayerSearchChoices choices, Action<string, string> add)
+    {
+        for (var i = 0; i < criteria.Conditions.Count; i++)
+        {
+            var condition = criteria.Conditions[i];
+            var at = $"conditions[{i}]";
+            var name = condition.Condition.Trim();
+            var matches = choices.Conditions.Where(c => string.Equals(c, name, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            if (matches.Count == 0)
+            {
+                var near = choices.Conditions
+                    .Where(c => name.Length > 0 && (c.Contains(name, StringComparison.OrdinalIgnoreCase)
+                        || name.Contains(c, StringComparison.OrdinalIgnoreCase)))
+                    .Distinct().Take(10).ToList();
+                add($"{at}.condition", $"The filter editor has no condition '{name}'." +
+                    (near.Count > 0 ? $" Close: {string.Join(", ", near)}." : " Use the name as the game's add-condition list shows it."));
+            }
+            else if (matches.Count > 1)
+            {
+                add($"{at}.condition", $"The game has more than one condition called '{name}'; it can't be told which is meant.");
+            }
+            else
+            {
+                condition.Condition = matches[0];
+            }
+
+            if (condition is { Min: null, Max: null } && condition.Values.Count == 0)
+            {
+                add(at, "A condition needs min, max or values.");
+            }
+
+            if (condition is { Min: { } min, Max: { } max } && min > max)
+            {
+                add(at, "The range ends before it starts.");
+            }
+
+            if (condition.Compare is SearchComparison.Between or SearchComparison.NotBetween && condition is not { Min: not null, Max: not null })
+            {
+                add(at, "Between and NotBetween need both min and max.");
+            }
+
+            if (condition.Values.Count > 0 && (condition.Min is not null || condition.Max is not null))
+            {
+                add(at, "A condition takes min/max or values, not both.");
+            }
+        }
+    }
+
+    // What a run drops: the conditions the user added by hand, which a replacing run switches off. Said before the run.
+    private static string? ReplacedConditions(PlayerSearchCriteria criteria, PlayerSearchFilters before)
+    {
+        if (before.Conditions.Count == 0)
+        {
+            return null;
+        }
+
+        var held = string.Join("; ", before.Conditions.Select(Describe));
+
+        return criteria.KeepExistingConditions
+            ? $"The search keeps its {before.Conditions.Count} conditions: {held}."
+            : $"The run replaces the search's {before.Conditions.Count} conditions: {held}. Set keepExistingConditions to keep them.";
+    }
+
+    private static string Describe(SearchConditionState state)
+    {
+        var value = state.Value ?? string.Join("-", new[] { state.Min, state.Max }.Where(v => v is not null));
+        return $"{state.Operator?.ToString() ?? "And"} {state.Name} {state.ComparisonText ?? state.Comparison?.ToString()} {value}".Trim();
+    }
+
+    private static int ExpectedConditions(PlayerSearchCriteria criteria, PlayerSearchFilters before)
+    {
+        return (criteria.KeepExistingConditions ? before.Conditions.Count : 0) + criteria.Conditions.SelectMany(c => c.Rows()).ToList().Count;
+    }
+
+    // Each row against the condition the game holds at its place: after the kept ones, in the order asked.
+    private static List<SearchStep> Steps(PlayerSearchCriteria criteria, PlayerSearchFilters before, PlayerSearchFilters after)
+    {
+        var offset = criteria.KeepExistingConditions ? before.Conditions.Count : 0;
+        var steps = new List<SearchStep>();
+
+        foreach (var (row, index) in criteria.Conditions.SelectMany(c => c.Rows()).ToList().Select((row, index) => (row, index)))
+        {
+            var c = row.Condition;
+            var description = $"{c.Condition} {Wanted(row)}".Trim();
+            var held = offset + index < after.Conditions.Count ? after.Conditions[offset + index] : null;
+
+            if (held is null)
+            {
+                steps.Add(new SearchStep { Description = description, Status = "Failed", Detail = "The game doesn't hold this condition." });
+                continue;
+            }
+
+            var wrong = new List<string>();
+
+            if (row.Value is not null && !string.Equals(held.Value, row.Value, StringComparison.OrdinalIgnoreCase))
+            {
+                wrong.Add($"value {held.Value ?? "none"}");
+            }
+
+            if (c.Min is { } min && held.Min != min.ToString(CultureInfo.InvariantCulture))
+            {
+                wrong.Add($"min {held.Min ?? "none"}");
+            }
+
+            if (c.Max is { } max && held.Max != max.ToString(CultureInfo.InvariantCulture))
+            {
+                wrong.Add($"max {held.Max ?? "none"}");
+            }
+
+            if (c.Compare is { } compare && held.Comparison != compare)
+            {
+                wrong.Add($"comparison {held.ComparisonText ?? held.Comparison?.ToString() ?? "none"}");
+            }
+
+            if (held.Operator != row.Operator)
+            {
+                wrong.Add($"operator {held.Operator?.ToString() ?? "none"}");
+            }
+
+            steps.Add(wrong.Count == 0
+                ? new SearchStep { Description = description, Status = "Done" }
+                : new SearchStep { Description = description, Status = "Failed", Detail = $"The game holds {string.Join(", ", wrong)}." });
+        }
+
+        return steps;
+    }
+
+    private static string Wanted(SearchConditionRow row)
+    {
+        var c = row.Condition;
+        var parts = new List<string>();
+
+        if (row.Value is not null)
+        {
+            parts.Add(row.Value);
+        }
+
+        if (c.Min is { } min)
+        {
+            parts.Add($"min {min}");
+        }
+
+        if (c.Max is { } max)
+        {
+            parts.Add($"max {max}");
+        }
+
+        return string.Join(" ", parts);
+    }
+
     // What the game holds that differs from what was asked: it can quietly leave a step out.
-    private static IEnumerable<string> Differences(PlayerSearchCriteria criteria, PlayerSearchFilters after)
+    private static IEnumerable<string> Differences(PlayerSearchCriteria criteria, PlayerSearchFilters before, PlayerSearchFilters after)
     {
         if (!criteria.QuickFilters.ToHashSet().SetEquals(after.QuickFilters))
         {
@@ -158,6 +333,13 @@ public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameCl
         if (!wanted.SetEquals(on))
         {
             yield return $"The game's rules differ from those asked for: on {Listed(on)}.";
+        }
+
+        var expected = ExpectedConditions(criteria, before);
+
+        if (after.Conditions.Count != expected)
+        {
+            yield return $"The game holds {after.Conditions.Count} filter conditions; {expected} were expected.";
         }
 
         if (criteria.InterestType is { } type && after.InterestType != type)

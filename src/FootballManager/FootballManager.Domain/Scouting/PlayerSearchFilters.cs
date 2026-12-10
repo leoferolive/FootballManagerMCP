@@ -13,6 +13,9 @@ public class PlayerSearchFilters
     /// <summary>The standing rules switched on.</summary>
     public List<SearchRule> Rules { get; set; } = [];
 
+    /// <summary>The conditions added in the game's filter editor (minutes, division, ...), in its order.</summary>
+    public List<SearchConditionState> Conditions { get; set; } = [];
+
     /// <summary>
     /// Conditions the game counts beyond <see cref="Rules"/> and <see cref="QuickFilters"/>: ones added in its filter
     /// editor (nationality, value, a statistic, ...), which aren't read one by one.

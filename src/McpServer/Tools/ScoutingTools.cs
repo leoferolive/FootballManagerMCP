@@ -193,6 +193,17 @@ public static class ScoutingTools
         [Description("How interested he must at least be in it: Interested, SlightInterest (can be persuaded) or " +
                      "Doubtful. Unchanged when left out.")]
         string? interestLevel = null,
+        [Description("Conditions of the game's filter editor (minutes, division, value, ...) as objects " +
+                     "{condition, min?, max?, values?, compare?, operator?}: condition is the game's name in its display " +
+                     "language (e.g. 'Minutos', 'Divisão'); min/max are the editor's steps (minutes: 0, 1000, 2000, 3000, " +
+                     "4000, 5000; Moneyball's minutes rule is 1000 mid-season, 2000 at season end); values are names " +
+                     "(one row each, joined with Or); compare: AtLeast, AtMost, Between, NotBetween, Is, IsNot; operator: " +
+                     "And (default) or Or. NOT VERIFIED against the game yet: a dry run validates and plans them, applying " +
+                     "them is refused. Reading the search's current conditions works (before/after filters).")]
+        List<SearchConditionArgument>? conditions = null,
+        [Description("Keeps the conditions the search already holds; by default a run replaces them (the dry run lists " +
+                     "which).")]
+        bool keepExistingConditions = false,
         [Description("False (the default) only checks and plans. True runs the search, replacing the user's filters: " +
                      "only once the user has agreed.")]
         bool apply = false,
@@ -204,7 +215,7 @@ public static class ScoutingTools
 
         var response = await http.PutAsJsonAsync(
             $"/api/v1/scouting/search?{PlanTokenQuery.Of(apply, planToken)}",
-            new { quickFilters, minAge, maxAge, positions, positionFamiliarity, minScoutingGrade, interestType, interestLevel }, cancellationToken);
+            new { quickFilters, minAge, maxAge, positions, positionFamiliarity, minScoutingGrade, interestType, interestLevel, conditions, keepExistingConditions }, cancellationToken);
 
         return await response.ReadContentOrError(cancellationToken);
     }
@@ -417,3 +428,7 @@ public static class ScoutingTools
         return await response.ReadContentOrError(cancellationToken);
     }
 }
+
+/// <summary>A filter-editor condition for run_player_search.</summary>
+public sealed record SearchConditionArgument(
+    string Condition, int? Min = null, int? Max = null, List<string>? Values = null, string? Compare = null, string? Operator = null);

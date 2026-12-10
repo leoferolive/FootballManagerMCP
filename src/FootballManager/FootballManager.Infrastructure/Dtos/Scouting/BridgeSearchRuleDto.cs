@@ -33,6 +33,13 @@ internal sealed class BridgeSearchRuleDto
     [JsonPropertyName(PlayerSearchConstants.MinValues)]
     public List<BridgeFilterItemDto>? MinValues { get; set; }
 
+    [JsonPropertyName(PlayerSearchConstants.MaxValues)]
+    public List<BridgeFilterItemDto>? MaxValues { get; set; }
+
+    // On a condition: whether it joins the one above with And (true) or Or (false).
+    [JsonPropertyName(PlayerSearchConstants.Operator)]
+    public bool? And { get; set; }
+
     [JsonPropertyName(PlayerSearchConstants.Comparisons)]
     public List<BridgeCompareFlagDto>? Comparisons { get; set; }
 }

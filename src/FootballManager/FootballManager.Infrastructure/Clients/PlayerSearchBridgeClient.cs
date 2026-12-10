@@ -15,6 +15,8 @@ namespace FootballManager.Infrastructure.Clients;
 // bound while its event goes, as the screen's editor keeps the rules it shows.
 internal sealed class PlayerSearchBridgeClient(GameBridge bridge) : IPlayerSearchGameClient
 {
+    private readonly SearchConditionEditor _conditions = new(bridge);
+
     public async Task<PlayerSearchFilters> GetFiltersAsync(CancellationToken cancellationToken = default)
     {
         var state = bridge.GetRecordAsync<BridgeSearchStateDto>(
@@ -26,14 +28,22 @@ internal sealed class PlayerSearchBridgeClient(GameBridge bridge) : IPlayerSearc
             .Select(kind => ReadRuleAsync(kind, PlayerSearchConstants.RuleState, cancellationToken))
             .ToList();
 
-        await Task.WhenAll(Task.WhenAll(quickFilters), Task.WhenAll(rules), state);
+        var held = _conditions.ReadAsync(cancellationToken);
 
-        return new BridgeSearchFiltersDto
+        await Task.WhenAll(Task.WhenAll(quickFilters), Task.WhenAll(rules), state, held);
+
+        var all = rules.Select(read => read.Result).ToList();
+        var filters = new BridgeSearchFiltersDto
         {
             State = (await state).Values,
             QuickFilters = quickFilters.Select(read => read.Result).Where(read => read.On).Select(read => read.Filter).ToList(),
-            Rules = rules.Select(read => read.Result).Where(rule => rule.Enabled == true).ToList()
+            Rules = all.Where(rule => rule.Enabled == true).ToList()
         }.Adapt<PlayerSearchFilters>();
+
+        // The conditions added in the editor are read one by one; the game's count beyond the rules only has the rest.
+        filters.Conditions = SearchConditionEditor.Conditions(await held, StandingNames(all));
+        filters.OtherConditions = filters.OtherConditions - filters.Conditions.Count is > 0 and var other ? other : null;
+        return filters;
     }
 
     public async Task<PlayerSearchChoices> GetChoicesAsync(CancellationToken cancellationToken = default)
@@ -42,9 +52,13 @@ internal sealed class PlayerSearchBridgeClient(GameBridge bridge) : IPlayerSearc
         var position = ReadRuleAsync(SearchRuleKind.Position, [PlayerSearchConstants.Values, PlayerSearchConstants.Comparisons], cancellationToken);
         var grade = ReadRuleAsync(SearchRuleKind.ScoutingGrade, [PlayerSearchConstants.MinValues], cancellationToken);
 
-        await Task.WhenAll(age, position, grade);
+        var options = _conditions.OptionsAsync(cancellationToken);
 
-        return new BridgeSearchChoicesDto { Age = await age, Position = await position, Grade = await grade }.Adapt<PlayerSearchChoices>();
+        await Task.WhenAll(age, position, grade, options);
+
+        var choices = new BridgeSearchChoicesDto { Age = await age, Position = await position, Grade = await grade }.Adapt<PlayerSearchChoices>();
+        choices.Conditions = (await options).Select(option => option.Name!).ToList();
+        return choices;
     }
 
     public async Task RunAsync(PlayerSearchCriteria criteria, PlayerSearchFilters current, CancellationToken cancellationToken = default)
@@ -57,6 +71,7 @@ internal sealed class PlayerSearchBridgeClient(GameBridge bridge) : IPlayerSearc
             await SearchEventAsync(PlayerSearchConstants.ResetEvent, null, cancellationToken);
             await InterestAsync(criteria.InterestType, criteria.InterestLevel, current, cancellationToken);
             await RulesAsync(criteria, cancellationToken);
+            await ConditionsAsync(criteria, current, cancellationToken);
             await SearchEventAsync(PlayerSearchConstants.RestoreEvent, "true", cancellationToken);
 
             // The quick filters last, each read before it's toggled: sent straight after the reset, a toggle can land
@@ -134,6 +149,71 @@ internal sealed class PlayerSearchBridgeClient(GameBridge bridge) : IPlayerSearc
             await RuleEventAsync(SearchRuleKind.ScoutingGrade, PlayerSearchConstants.MinValueEvent,
                 $"@{PlayerSearchConstants.MinValues}[{PlayerSearchConstants.Name}={grade}]", cancellationToken);
         }
+    }
+
+    // The editor's conditions after the reset: the user's own are removed (a replacing run) or kept (put back if the reset
+    // took them), then each condition asked for is added as a row.
+    private async Task ConditionsAsync(PlayerSearchCriteria criteria, PlayerSearchFilters current, CancellationToken cancellationToken)
+    {
+        // Writes to conditions are gated off until verified live (PlayerSearchService.ConditionWritesVerified); the service
+        // refuses them, and a run without conditions leaves the user's conditions to the reset exactly as before.
+        if (criteria.Conditions.Count == 0)
+        {
+            return;
+        }
+
+        var standing = StandingNames(await Task.WhenAll(
+            Enum.GetValues<SearchRuleKind>().Select(kind => ReadRuleAsync(kind, [PlayerSearchConstants.Name], cancellationToken))));
+        var extras = SearchConditionEditor.Conditions(await _conditions.ReadAsync(cancellationToken), standing);
+
+        if (criteria.KeepExistingConditions)
+        {
+            // What the reset left stays; what it took is added again, in the user's order.
+            var options = await _conditions.OptionsAsync(cancellationToken);
+
+            foreach (var state in current.Conditions.Skip(extras.Count))
+            {
+                await _conditions.AddAsync(KeptRow(state, options), cancellationToken);
+            }
+        }
+        else
+        {
+            var held = await _conditions.ReadAsync(cancellationToken);
+            await _conditions.RemoveAsync(held.Where(rule => rule.Rule.Name is { } name && !standing.Contains(name)), cancellationToken);
+        }
+
+        foreach (var row in criteria.Conditions.SelectMany(condition => condition.Rows()))
+        {
+            var condition = row.Condition;
+            await _conditions.AddAsync(
+                new SearchConditionEditor.Row(condition.Condition, null, condition.Min, condition.Max, row.Value, condition.Compare, row.Operator),
+                cancellationToken);
+        }
+    }
+
+    // A condition the user had, as a row: its option is the one named like it (a rule's name can be longer: "Divisão em
+    // que Joga" for "Divisão").
+    private static SearchConditionEditor.Row KeptRow(SearchConditionState state, List<BridgeFilterItemDto> options)
+    {
+        var name = state.Name ?? "";
+        var option = options.FirstOrDefault(o => string.Equals(o.Name, name, StringComparison.OrdinalIgnoreCase))
+            ?? options.Where(o => o.Name is { Length: > 0 } && name.Contains(o.Name, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(o => o.Name!.Length).FirstOrDefault()
+            ?? throw new GameRejectedException($"The condition '{name}' isn't one the add-condition list offers, so it can't be kept.");
+
+        return new SearchConditionEditor.Row(
+            option.Name!, (long?)option.Id, ParseNumber(state.Min), ParseNumber(state.Max), state.Value, state.Comparison,
+            state.Operator ?? SearchLogicalOperator.And);
+    }
+
+    private static int? ParseNumber(string? text)
+    {
+        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
+    }
+
+    private static HashSet<string> StandingNames(IEnumerable<BridgeSearchRuleDto> rules)
+    {
+        return rules.Select(rule => rule.Name).OfType<string>().ToHashSet();
     }
 
     // The type first: a new type takes the level the search had.
