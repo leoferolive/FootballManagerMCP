@@ -463,6 +463,28 @@ public sealed class PlanTokenEndpointTests
     }
 
     [Fact]
+    public async Task Set_set_pieces_takes_the_explicit_nulls_the_mcp_tool_sends_for_what_it_leaves_out()
+    {
+        await using var rig = new Rig();
+        rig.SetPieceReads.GetSetPiecesAsync(Arg.Any<CancellationToken>()).Returns(_ => new FootballManager.Domain.Tactics.SetPieces());
+        FootballManager.Domain.Tactics.Editing.SetPieceChanges? seen = null;
+        rig.SetPieces.SetAsync(Arg.Any<FootballManager.Domain.Tactics.Editing.SetPieceChanges>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                seen = call.Arg<FootballManager.Domain.Tactics.Editing.SetPieceChanges>();
+                return Result.Ok(new FootballManager.Domain.Tactics.Editing.SetPieceEdit());
+            });
+
+        var (status, _) = await rig.PostAsync("/api/v1/tactics/set-pieces",
+            new { takers = (object?)null, assistant = (object?)null, penaltyOrder = new[] { 2000000002 }, instructions = (object?)null, moves = (object?)null });
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal([2000000002], seen!.PenaltyOrder);
+        Assert.Empty(seen.Takers);
+        Assert.Empty(seen.Moves);
+    }
+
+    [Fact]
     public async Task Set_set_pieces_with_routine_changes_is_refused_when_the_routine_changed_after_the_dry_run()
     {
         await using var rig = new Rig();

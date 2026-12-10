@@ -122,6 +122,12 @@ public class MappingConfig
             .Map(dest => dest.TeamInstructions, src => src.TeamInstructions ?? new Dictionary<string, string>())
             .Map(dest => dest.Lineup, src => src.Lineup ?? new List<LineupChangeRequest>());
 
+        config.NewConfig<SetSetPiecesRequest, SetPieceChanges>()
+            .Map(dest => dest.Takers, src => src.Takers ?? new List<TakerListRequest>())
+            .Map(dest => dest.Assistant, src => src.Assistant ?? new List<AssistantRequest>())
+            .Map(dest => dest.Instructions, src => src.Instructions ?? new List<InstructionRequest>())
+            .Map(dest => dest.Moves, src => src.Moves ?? new List<SpotMoveRequest>());
+
         RegisterMatches(config);
         RegisterLiveMatch(config);
         RegisterScouting(config);

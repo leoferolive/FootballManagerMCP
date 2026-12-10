@@ -50,17 +50,17 @@ public class SpotMoveRequest
 public class SetSetPiecesRequest
 {
     /// <summary>Whole ordered taker lists to set.</summary>
-    public List<TakerListRequest> Takers { get; set; } = [];
+    public List<TakerListRequest>? Takers { get; set; }
 
     /// <summary>Asks the set-piece coach or assistant to fill taker lists.</summary>
-    public List<AssistantRequest> Assistant { get; set; } = [];
+    public List<AssistantRequest>? Assistant { get; set; }
 
     /// <summary>FM ids in the order the penalties are taken; naming only the first ones leaves the rest in their order.</summary>
     public List<int>? PenaltyOrder { get; set; }
 
     /// <summary>Routine spots' instructions.</summary>
-    public List<InstructionRequest> Instructions { get; set; } = [];
+    public List<InstructionRequest>? Instructions { get; set; }
 
     /// <summary>Routine spots dragged onto another's place.</summary>
-    public List<SpotMoveRequest> Moves { get; set; } = [];
+    public List<SpotMoveRequest>? Moves { get; set; }
 }

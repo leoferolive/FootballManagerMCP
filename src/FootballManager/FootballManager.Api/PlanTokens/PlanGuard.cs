@@ -141,7 +141,7 @@ public sealed class PlanGuard(
         return scope switch
         {
             PlanScope.Tactic => new PlanState(day, PlanRequest.HashOf(await tactics.GetTacticAsync(cancellationToken)), "the tactic being edited (its slot, settings, lineup, bench or squad)", career),
-            PlanScope.SetPieces => new PlanState(day, PlanRequest.HashOf(await SetPieceFingerprintAsync(body as FootballManager.Api.Requests.Tactics.Editing.SetSetPiecesRequest, cancellationToken)), "the set pieces' takers or penalty order", career),
+            PlanScope.SetPieces => new PlanState(day, PlanRequest.HashOf(await SetPieceFingerprintAsync(body as FootballManager.Api.Requests.Tactics.Editing.SetSetPiecesRequest, cancellationToken)), "the set pieces' takers, penalty order or routines", career),
             PlanScope.Training => new PlanState(day, PlanRequest.HashOf(await TrainingFingerprintAsync(cancellationToken)), "the training schedule or a player's own training", career),
             _ => new PlanState(day, Career: career)
         };
@@ -156,7 +156,7 @@ public sealed class PlanGuard(
         // A plan that touches routines also depends on them: the active tactic slot and, for each kind named, every routine's
         // categories, spots, instructions (by id) and what each spot offers.
         object? routines = null;
-        var kinds = (request?.Instructions.Select(change => change.Kind) ?? []).Concat(request?.Moves.Select(move => move.Kind) ?? []).Distinct().Order().ToList();
+        var kinds = (request?.Instructions?.Select(change => change.Kind) ?? []).Concat(request?.Moves?.Select(move => move.Kind) ?? []).Distinct().Order().ToList();
 
         if (kinds.Count > 0)
         {
