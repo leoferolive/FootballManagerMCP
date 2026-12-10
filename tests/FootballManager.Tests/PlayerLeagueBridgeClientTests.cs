@@ -133,6 +133,18 @@ public class PlayerLeagueBridgeClientTests
         Assert.Contains("database search", thrown.Message, StringComparison.Ordinal);
     }
 
+    // Codex review on #175: the fallback read timing out is the game being slow, not a player it couldn't place.
+    [Fact]
+    public async Task A_fallback_read_the_game_is_too_slow_for_is_told_as_unavailable_not_as_not_located()
+    {
+        Found(19407427, new PlayerPlace("Human", "HumanPersonSearch.PersonList[UniqueId=19407427]"));
+        _places.Database = new PlayerPlace("game", "Search.Results[2].RowData");
+        _game.BrokenPath = "HumanPersonSearch";
+        _game.SlowPath = "Search.Results[2]";
+
+        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(() => _leagues.GetLeagueOfPlayerAsync(19407427));
+    }
+
     [Fact]
     public async Task A_game_that_is_busy_or_slow_is_not_tried_through_the_database_search()
     {
@@ -179,13 +191,15 @@ public class PlayerLeagueBridgeClientTests
 
         public bool Slow { get; set; }
 
+        public string? SlowPath { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
             Requests.Add(path);
             string body;
 
-            if (Slow)
+            if (Slow || SlowPath is not null && path.Contains(SlowPath, StringComparison.Ordinal))
             {
                 throw new TaskCanceledException("timeout", new TimeoutException());
             }

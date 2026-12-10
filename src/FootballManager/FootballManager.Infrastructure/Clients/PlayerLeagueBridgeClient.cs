@@ -76,6 +76,11 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
                 {
                     return await ReadDivisionAtAsync(other, cancellationToken);
                 }
+                catch (GameUnavailableException second) when (!second.Message.StartsWith(PlainReadError, StringComparison.Ordinal))
+                {
+                    // A busy, closed or slow game is told as it is, not as a player the game couldn't place.
+                    throw;
+                }
                 catch (GameUnavailableException)
                 {
                     // Told with the first failure below.
