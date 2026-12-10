@@ -14,7 +14,7 @@ public class TeamTactics
     /// <summary>The tactical styles the game recommends for this squad, best first: the key set_tactic takes and the game's label.</summary>
     public List<TacticOption> RecommendedStyles { get; set; } = [];
 
-    /// <summary>Captains, and who is responsible for set pieces; only when asked for (includeSetPieces).</summary>
+    /// <summary>Captain and vice-captain; only when asked for (includeSetPieces).</summary>
     public SetPieces? SetPieces { get; set; }
 
     /// <summary>What the game didn't send, e.g. "effectiveness unavailable"; the rest of the answer is still good.</summary>

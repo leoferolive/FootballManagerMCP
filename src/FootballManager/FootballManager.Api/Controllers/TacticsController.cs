@@ -24,7 +24,7 @@ public class TacticsController(ITacticsService tacticsService, ITacticEditingSer
     /// </summary>
     /// <param name="slot">Only this slot (1-3) is evaluated and listed; the active tactic comes only when it is this slot.</param>
     /// <param name="includeRoleOptions">False leaves out each lineup position's rating in every other role (about 14 KB for a full squad).</param>
-    /// <param name="includeSetPieces">True adds the captains and who is responsible for the set pieces (one more read).</param>
+    /// <param name="includeSetPieces">True adds the captain and vice-captain (one more read).</param>
     [HttpGet]
     public async Task<Results<Ok<TeamTacticsResponse>, ProblemHttpResult>> GetAsync(
         [FromQuery] int? slot = null,

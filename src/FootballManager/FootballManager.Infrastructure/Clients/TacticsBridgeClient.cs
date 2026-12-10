@@ -87,43 +87,30 @@ internal sealed class TacticsBridgeClient(
         };
     }
 
+    // One read of the team's captains. Not read yet: who is responsible for set pieces and the takers, which the game left
+    // pending with its Set Pieces screen closed (probably sent only while it is open, as in #154; not verified).
     public async Task<SetPieces> GetSetPiecesAsync(CancellationToken cancellationToken = default)
     {
-        var captains = bridge.GetRecordAsync<BridgeCaptainsDto>(
+        var captains = await bridge.GetRecordAsync<BridgeCaptainsDto>(
             BridgeQuery.FromHuman()
                 .Base(TacticConstants.TeamPath)
                 .WithHumanAndTeam()
                 .Props([TacticConstants.CaptainName, TacticConstants.CaptainId, TacticConstants.ViceCaptainName, TacticConstants.ViceCaptainId]),
             cancellationToken);
-        var responsibility = bridge.GetRecordAsync<BridgeSetPieceResponsibilityDto>(
-            OnTactic().Props([
-                TacticConstants.ManagerResponsibleForSetPieces, TacticConstants.ManagerControlsSetPieceTakers,
-                TacticConstants.SetPieceTakersResponsibleName
-            ]),
-            cancellationToken);
 
-        await Task.WhenAll(captains, responsibility);
-
-        var team = (await captains).Values;
-        var staff = (await responsibility).Values;
-
-        // The game sends the responsibility only while its set pieces screen is open: all three are then null.
-        var unanswered = staff.ManagerResponsible is null && staff.ManagerControlsTakers is null;
+        var team = captains.Values;
+        var captain = Player(team.CaptainId, team.CaptainName);
+        var viceCaptain = Player(team.ViceCaptainId, team.ViceCaptainName);
 
         return new SetPieces
         {
-            Captain = Player(team.CaptainId, team.CaptainName),
-            ViceCaptain = Player(team.ViceCaptainId, team.ViceCaptainName),
-            ManagerResponsible = staff.ManagerResponsible,
-            ManagerControlsTakers = staff.ManagerControlsTakers,
-            ResponsiblePerson = staff.ResponsiblePerson,
-            Warnings = unanswered ? [SetPiecesUnavailable] : []
+            Captain = captain,
+            ViceCaptain = viceCaptain,
+            Warnings = captain is null || viceCaptain is null ? [CaptainsUnavailable] : []
         };
     }
 
-    public const string SetPiecesUnavailable =
-        "set piece responsibility unavailable: the game sends who is responsible for set pieces only while its set pieces " +
-        "screen is open (Tactics > Set Pieces), and it wasn't. Open it and ask again; the captains don't need it.";
+    public const string CaptainsUnavailable = "captain or vice-captain unavailable: the game didn't send them (the team may have none).";
 
     private static SetPiecePlayer? Player(int? id, string? name)
     {

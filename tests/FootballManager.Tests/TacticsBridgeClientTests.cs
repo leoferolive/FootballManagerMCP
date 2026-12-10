@@ -864,48 +864,35 @@ public class TacticsBridgeClientTests
     }
 
     [Fact]
-    public async Task Responsibility_the_game_has_not_sent_is_unknown_and_warned_about_with_the_takers()
-    {
-        var setPieces = await new Game().Client().GetSetPiecesAsync();
-
-        Assert.Null(setPieces.ManagerResponsible);
-        Assert.Null(setPieces.ManagerControlsTakers);
-        Assert.Null(setPieces.ResponsiblePerson);
-        Assert.Equal([TacticsBridgeClient.SetPiecesUnavailable], setPieces.Warnings);
-    }
-
-    [Fact]
-    public async Task Responsibility_the_game_sends_is_read_with_no_warning()
+    public async Task A_team_the_game_names_no_captain_for_reads_as_none_with_a_warning()
     {
         var game = new Game();
-        game.Edit("set-pieces-responsibility-pending", answer =>
-        {
-            answer["pending"] = null;
-            answer["values"] = new JsonObject
-            {
-                ["IsManagerResponsibleForSetPieces"] = false,
-                ["DoesManagerControlSetPieceTakers"] = false,
-                ["SetPieceTakersResponsibilityPerson.Name"] = "Assistente Sintetico"
-            };
-        });
+        game.Edit("set-pieces-captains", answer => answer["values"] = new JsonObject());
 
         var setPieces = await game.Client().GetSetPiecesAsync();
 
-        Assert.False(setPieces.ManagerResponsible);
-        Assert.False(setPieces.ManagerControlsTakers);
-        Assert.Equal("Assistente Sintetico", setPieces.ResponsiblePerson);
-        Assert.Empty(setPieces.Warnings);
+        Assert.Null(setPieces.Captain);
+        Assert.Null(setPieces.ViceCaptain);
+        Assert.Equal([TacticsBridgeClient.CaptainsUnavailable], setPieces.Warnings);
     }
 
     [Fact]
-    public async Task A_game_that_does_not_answer_the_set_pieces_reads_still_gives_what_it_could()
+    public async Task The_set_pieces_read_is_one_read_of_the_team()
+    {
+        var game = new Game();
+
+        await game.Client().GetSetPiecesAsync();
+
+        Assert.Single(game.Requests);
+    }
+
+    [Fact]
+    public async Task A_game_that_fails_the_set_pieces_read_is_reported_as_unavailable()
     {
         var game = new Game();
         game.Fail("/get", HttpStatusCode.InternalServerError, "System.InvalidOperationException: The game didn't send 'Team' in time.");
 
-        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => game.Client().GetSetPiecesAsync());
-
-        Assert.Contains("couldn't answer", exception.Message);
+        await Assert.ThrowsAsync<GameUnavailableException>(() => game.Client().GetSetPiecesAsync());
     }
 
     private static string Fixture(string name)
@@ -926,7 +913,7 @@ public class TacticsBridgeClientTests
             "overview", "enums", "instructions", "instruction-values", "team", "formation-in-possession",
             "formation-out-of-possession", "slot-positions", "lineup-in-possession", "lineup-out-of-possession",
             "effectiveness", "effectiveness-27.2.0-unavailable", "slot-0-players", "slot-1-players", "slot-2-players", "role-tables", "names", "role-fit-squad",
-            "key-attributes", "set-pieces-captains", "set-pieces-responsibility-pending"
+            "key-attributes", "set-pieces-captains"
         ];
 
         private readonly Dictionary<string, JsonNode> _fixtures = Names.ToDictionary(name => name, name => JsonNode.Parse(Fixture(name))!);
@@ -1100,7 +1087,6 @@ public class TacticsBridgeClientTests
                     "System.InvalidOperationException: The game didn't send 'Team.Tactic.TacticalEffectivenessForTacticSlot.Players' in time (or it isn't a list)."),
                 _ when props.StartsWith("Player.UniqueId", StringComparison.Ordinal) => Ok($"slot-{contexts["TacticIndex"]}-players"),
                 _ when props.StartsWith("Captain.Name", StringComparison.Ordinal) => Ok("set-pieces-captains"),
-                _ when props.StartsWith("IsManagerResponsibleForSetPieces", StringComparison.Ordinal) => Ok("set-pieces-responsibility-pending"),
                 "KeyAttributesForRole" => KeyAttributes(contexts["RoleMask"]),
                 _ when query["list"] == "Team.Players" && props.Contains("PositionalAbilitiesRoleTable", StringComparison.Ordinal) =>
                     Ok("role-fit-squad"),
