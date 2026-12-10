@@ -44,8 +44,10 @@ public class PlayerSearchConditionsBridgeClientTests
                 _ when url.Contains("PossibleConditions", StringComparison.Ordinal) => Options,
                 _ when url.Contains("MinItems", StringComparison.Ordinal) => """{"source":{"$ref":"R"},"values":{"MinItems":[{"Name":"0","ID":0},{"Name":"18","ID":18}]}}""",
                 _ when url.Contains("EditFilterString", StringComparison.Ordinal) => """{"source":{"$ref":"S"},"values":{"EditFilterString":"Edit (4)"}}""",
-                _ when url.Contains("FilterRule", StringComparison.Ordinal) =>
+                _ when url.Contains("FilterRuleAge", StringComparison.Ordinal) =>
                     """{"source":{"$ref":"R"},"values":{"Enabled":true,"Name":"Idade"}}""",
+                _ when url.Contains("FilterRule", StringComparison.Ordinal) =>
+                    """{"source":{"$ref":"R"},"values":{"Enabled":false,"Name":"Other"}}""",
                 _ => """{"source":{"$ref":"S"},"values":{}}"""
             };
         }, path => _rulesTimeOut && Uri.UnescapeDataString(path).Contains("CompareRules", StringComparison.Ordinal)
@@ -86,7 +88,8 @@ public class PlayerSearchConditionsBridgeClientTests
 
         Assert.True(filters.ConditionsUnread);
         Assert.Empty(filters.Conditions);
-        Assert.Equal(4, filters.OtherConditions ?? 4);
+        // "Edit (4)" less the one standing rule that is on: the game's count is kept when the conditions can't be read.
+        Assert.Equal(3, filters.OtherConditions);
     }
 
     [Fact]

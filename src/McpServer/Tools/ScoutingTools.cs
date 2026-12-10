@@ -201,8 +201,8 @@ public static class ScoutingTools
                      "And (default) or Or. NOT VERIFIED against the game yet: a dry run validates and plans them, applying " +
                      "them is refused. Reading the search's current conditions works (before/after filters).")]
         List<SearchConditionArgument>? conditions = null,
-        [Description("Keeps the conditions the search already holds; by default a run replaces them (the dry run lists " +
-                     "which).")]
+        [Description("Not enabled yet: apply with this set is refused (#185). The dry run lists the conditions the search " +
+                     "holds; whether a run keeps them is not verified.")]
         bool keepExistingConditions = false,
         [Description("False (the default) only checks and plans. True runs the search, replacing the user's filters: " +
                      "only once the user has agreed.")]

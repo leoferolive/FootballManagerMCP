@@ -72,11 +72,6 @@ internal sealed class SearchConditionEditor(GameBridge bridge)
         return items.SelectMany(item => item.ChildList is { } children ? Leaves(children) : item.Name is null ? [] : [item]).ToList();
     }
 
-    private static bool Same(string? a, string? b)
-    {
-        return string.Equals(a?.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);
-    }
-
     private static SearchComparison? Compare(long? flag)
     {
         return flag switch

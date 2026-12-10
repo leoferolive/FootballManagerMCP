@@ -37,11 +37,7 @@ internal static class PlayerSearchConstants
     public const string CompareRules = Filter + ".CompareRules";
     public const string PossibleConditions = "PossibleConditions";
     public const string Operator = "LogicalOperatorSelection";
-    public const string AddConditionEvent = "EventFmxAddFilterCondition";
-    public const string RemoveConditionEvent = "EventFmxRemoveFilterCondition";
-    public const string OperatorEvent = "EventFmxSelectFilterLogicalOperator";
     public static readonly string[] ConditionState = [Name, Enabled, Comparison, MinValue, MaxValue, Value, Operator];
-    public static readonly string[] ConditionOptions = [Comparisons, MinValues, MaxValues, Values];
 
     public const uint Is = 1;
     public const uint IsNot = 2;
