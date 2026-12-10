@@ -26,9 +26,10 @@ public class PlayerSearchServiceTests
             Ages = [.. Enumerable.Range(15, 30)],
             Positions = [PitchPosition.GK, PitchPosition.DC, PitchPosition.ST],
             Familiarities = [PositionFamiliarity.Natural, PositionFamiliarity.Accomplished],
-            Grades = ["A", "B+", "B", "C"],
-            Conditions = ["Minutos", "Divisão", "Valor Estimado", "Cabeceamentos Ganhos", "Cabeceamentos Ganhos"]
+            Grades = ["A", "B+", "B", "C"]
         });
+        _search.GetConditionNamesAsync(Arg.Any<CancellationToken>())
+            .Returns(["Minutos", "Divisão", "Valor Estimado", "Cabeceamentos Ganhos", "Cabeceamentos Ganhos"]);
         _search.GetFiltersAsync(Arg.Any<CancellationToken>()).Returns(_ => _held);
         _scouting.GetPlayersAsync(default, default, default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(_ => new ScoutedPlayerPage { Total = 37, Search = new PlayerSearchStatus { Status = "done" } });
@@ -298,7 +299,7 @@ public class PlayerSearchServiceTests
     }
 
     [Fact]
-    public async Task The_dry_run_lists_the_conditions_a_replacing_run_would_remove()
+    public async Task The_dry_run_lists_the_conditions_the_search_holds_without_promising_what_a_run_does_with_them()
     {
         _held = new PlayerSearchFilters { Conditions = [Minutes(2000), Division("Serie C", SearchLogicalOperator.And)] };
 
@@ -306,34 +307,69 @@ public class PlayerSearchServiceTests
             new PlayerSearchCriteria { Conditions = [new SearchCondition { Condition = "Minutos", Min = 1000 }] }, apply: false)).Value;
 
         var note = Assert.Single(change.Notes);
-        Assert.Contains("replaces", note);
+        Assert.Contains("added by hand", note);
+        Assert.Contains("hasn't been verified", note);
         Assert.Contains("Minutos", note);
         Assert.Contains("Serie C", note);
+        Assert.DoesNotContain("replaces", note);
     }
 
     [Fact]
-    public async Task Keeping_the_conditions_removes_nothing_and_says_so()
+    public async Task A_run_without_conditions_notes_the_users_conditions_and_does_not_expect_any_after()
     {
         _held = new PlayerSearchFilters { Conditions = [Minutes(2000)] };
 
-        var change = (await _service.RunAsync(new PlayerSearchCriteria
+        var change = (await _service.RunAsync(new PlayerSearchCriteria { MinAge = 18 }, apply: true)).Value;
+
+        Assert.Contains(change.Notes, n => n.Contains("added by hand") && n.Contains("Minutos"));
+        Assert.DoesNotContain(change.Notes, n => n.Contains("0 were expected") || n.Contains("were expected"));
+    }
+
+    [Fact]
+    public async Task Applying_with_keepExistingConditions_alone_is_refused_while_writes_are_not_verified()
+    {
+        var result = await _service.RunAsync(new PlayerSearchCriteria { KeepExistingConditions = true }, apply: true);
+
+        Assert.Contains("not verified", Message(result, "conditions"));
+        await _search.DidNotReceiveWithAnyArgs().RunAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task The_condition_names_are_only_read_when_conditions_are_asked_for()
+    {
+        await _service.RunAsync(new PlayerSearchCriteria { MinAge = 18 }, apply: false);
+
+        await _search.DidNotReceiveWithAnyArgs().GetConditionNamesAsync(default);
+    }
+
+    [Fact]
+    public async Task A_held_condition_with_a_longer_editor_name_matches_the_condition_asked_for()
+    {
+        _search.RunAsync(default!, default!, default).ReturnsForAnyArgs(_ =>
         {
-            KeepExistingConditions = true,
-            Conditions = [new SearchCondition { Condition = "Minutos", Min = 1000 }]
-        }, apply: false)).Value;
+            _held = new PlayerSearchFilters { Conditions = [Division("Serie C", SearchLogicalOperator.And)] };
+            return Task.CompletedTask;
+        });
 
-        Assert.DoesNotContain(change.Notes, n => n.Contains("replaces"));
-        Assert.Contains(change.Notes, n => n.Contains("keeps"));
+        var change = (await _enabled.RunAsync(
+            new PlayerSearchCriteria { Conditions = [new SearchCondition { Condition = "Divisão", Values = ["Serie C"] }] }, apply: true)).Value;
+
+        Assert.Equal("Done", Assert.Single(change.Steps!).Status);
     }
 
     [Fact]
-    public async Task A_run_without_conditions_that_drops_the_users_conditions_says_so_too()
+    public async Task A_held_condition_of_another_name_fails_its_step()
     {
-        _held = new PlayerSearchFilters { Conditions = [Minutes(2000)] };
+        _search.RunAsync(default!, default!, default).ReturnsForAnyArgs(_ =>
+        {
+            _held = new PlayerSearchFilters { Conditions = [Minutes(1000)] };
+            return Task.CompletedTask;
+        });
 
-        var change = (await _service.RunAsync(new PlayerSearchCriteria { MinAge = 18 }, apply: false)).Value;
+        var change = (await _enabled.RunAsync(
+            new PlayerSearchCriteria { Conditions = [new SearchCondition { Condition = "Divisão", Values = ["Minutos"] }] }, apply: true)).Value;
 
-        Assert.Contains(change.Notes, n => n.Contains("replaces") && n.Contains("Minutos"));
+        Assert.Equal("Failed", Assert.Single(change.Steps!).Status);
     }
 
     [Fact]
@@ -392,7 +428,7 @@ public class PlayerSearchServiceTests
         }, apply: true)).Value;
 
         Assert.Equal("Done", Assert.Single(change.Steps!).Status);
-        Assert.Contains("keeps", Assert.Single(change.Notes));
+        Assert.Contains("added by hand", Assert.Single(change.Notes));
     }
 
     [Fact]

@@ -34,10 +34,14 @@ public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameCl
         {
             var choices = search.GetChoicesAsync(cancellationToken);
             var before = search.GetFiltersAsync(cancellationToken);
+            var names = criteria.Conditions.Count > 0 ? search.GetConditionNamesAsync(cancellationToken) : Task.FromResult(new List<string>());
 
-            await Task.WhenAll(choices, before);
+            await Task.WhenAll(choices, before, names);
 
-            var errors = Check(criteria, await choices);
+            var known = await choices;
+            known.Conditions = await names;
+
+            var errors = Check(criteria, known);
 
             if (errors.Count > 0)
             {
@@ -46,6 +50,11 @@ public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameCl
 
             var change = new PlayerSearchChange { Applied = apply, Before = await before, Planned = criteria };
             var replaced = ReplacedConditions(criteria, change.Before);
+
+            if (change.Before.ConditionsUnread)
+            {
+                change.Notes.Add("The game didn't answer the read of the filter's conditions in time, so they aren't listed.");
+            }
 
             if (replaced is not null)
             {
@@ -57,10 +66,10 @@ public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameCl
                 return Result.Ok(change);
             }
 
-            if (criteria.Conditions.Count > 0 && !ConditionWritesVerified)
+            if ((criteria.Conditions.Count > 0 || criteria.KeepExistingConditions) && !ConditionWritesVerified)
             {
                 return Result.Fail<PlayerSearchChange>(new ValidationError("conditions", [
-                    "Setting filter-editor conditions is not verified against the game yet (a first attempt crashed it), so applying them is " +
+                    "Setting filter-editor conditions (or asking to keep them) is not verified against the game yet (a first attempt crashed it), so applying it is " +
                     "refused. A dry run (apply=false) still validates and plans them; reading them back in the search's filters works."]));
             }
 
@@ -201,7 +210,8 @@ public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameCl
         }
     }
 
-    // What a run drops: the conditions the user added by hand, which a replacing run switches off. Said before the run.
+    // What the search holds that was added by hand. What a run does with them (the reset's effect on the editor's
+    // conditions) hasn't been verified against the game, so no promise is made.
     private static string? ReplacedConditions(PlayerSearchCriteria criteria, PlayerSearchFilters before)
     {
         if (before.Conditions.Count == 0)
@@ -210,10 +220,8 @@ public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameCl
         }
 
         var held = string.Join("; ", before.Conditions.Select(Describe));
-
-        return criteria.KeepExistingConditions
-            ? $"The search keeps its {before.Conditions.Count} conditions: {held}."
-            : $"The run replaces the search's {before.Conditions.Count} conditions: {held}. Set keepExistingConditions to keep them.";
+        return $"The search holds {before.Conditions.Count} conditions added by hand: {held}. " +
+            "Whether a run keeps them hasn't been verified; check them in the game after the run.";
     }
 
     private static string Describe(SearchConditionState state)
@@ -246,6 +254,12 @@ public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameCl
             }
 
             var wrong = new List<string>();
+
+            // The editor may name a condition longer than the add list does ("Divisão em que Joga" for "Divisão").
+            if (held.Name is { } heldName && !heldName.Contains(c.Condition, StringComparison.OrdinalIgnoreCase))
+            {
+                wrong.Add($"condition {heldName}");
+            }
 
             if (row.Value is not null && !string.Equals(held.Value, row.Value, StringComparison.OrdinalIgnoreCase))
             {
@@ -337,7 +351,7 @@ public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameCl
 
         var expected = ExpectedConditions(criteria, before);
 
-        if (after.Conditions.Count != expected)
+        if (criteria.Conditions.Count > 0 && !after.ConditionsUnread && after.Conditions.Count != expected)
         {
             yield return $"The game holds {after.Conditions.Count} filter conditions; {expected} were expected.";
         }

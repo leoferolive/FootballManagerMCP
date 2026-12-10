@@ -30,10 +30,12 @@ public class PlayerSearchConditionsBridgeClientTests
         """;
 
     private readonly PlayerSearchBridgeClient _client;
+    private readonly RouteHandler _plugin;
+    private bool _rulesTimeOut;
 
     public PlayerSearchConditionsBridgeClientTests()
     {
-        var plugin = new RouteHandler(path =>
+        _plugin = new RouteHandler(path =>
         {
             var url = Uri.UnescapeDataString(path);
             return url switch
@@ -46,9 +48,11 @@ public class PlayerSearchConditionsBridgeClientTests
                     """{"source":{"$ref":"R"},"values":{"Enabled":true,"Name":"Idade"}}""",
                 _ => """{"source":{"$ref":"S"},"values":{}}"""
             };
-        });
+        }, path => _rulesTimeOut && Uri.UnescapeDataString(path).Contains("CompareRules", StringComparison.Ordinal)
+            ? System.Net.HttpStatusCode.InternalServerError
+            : System.Net.HttpStatusCode.OK);
         var factory = Substitute.For<IHttpClientFactory>();
-        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(plugin) { BaseAddress = new Uri("http://localhost:5121") });
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(_plugin) { BaseAddress = new Uri("http://localhost:5121") });
         _client = new PlayerSearchBridgeClient(new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState()));
     }
 
@@ -70,8 +74,31 @@ public class PlayerSearchConditionsBridgeClientTests
     [Fact]
     public async Task The_add_condition_list_is_flattened_to_the_conditions_the_editor_can_add()
     {
-        var choices = await _client.GetChoicesAsync();
+        Assert.Equal(["Nationality", "Division", "Minutes"], await _client.GetConditionNamesAsync());
+    }
 
-        Assert.Equal(["Nationality", "Division", "Minutes"], choices.Conditions);
+    [Fact]
+    public async Task A_filters_read_still_succeeds_when_the_conditions_read_fails_and_says_so()
+    {
+        _rulesTimeOut = true;
+
+        var filters = await _client.GetFiltersAsync();
+
+        Assert.True(filters.ConditionsUnread);
+        Assert.Empty(filters.Conditions);
+        Assert.Equal(4, filters.OtherConditions ?? 4);
+    }
+
+    [Fact]
+    public async Task Applying_conditions_sends_nothing_to_the_game_for_them()
+    {
+        var criteria = new PlayerSearchCriteria { Conditions = [new SearchCondition { Condition = "Minutes", Min = 1000 }] };
+
+        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameRejectedException>(
+            () => _client.RunAsync(criteria, new PlayerSearchFilters()));
+        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameRejectedException>(
+            () => _client.RunAsync(new PlayerSearchCriteria { KeepExistingConditions = true }, new PlayerSearchFilters()));
+
+        Assert.DoesNotContain(_plugin.Paths, path => path.StartsWith("/native", StringComparison.Ordinal));
     }
 }

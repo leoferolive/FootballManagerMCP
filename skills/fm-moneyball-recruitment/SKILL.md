@@ -436,14 +436,14 @@ Example, "Moneyball Allan FCL Avancados na Serie B": `get_function_scores` with 
 
 **Pool filtered by the game (`pool: "search"`).** To run the view over a pool the game itself already filtered (minutes, division,
 value, age), set the game's search first with `run_player_search`, then score `pool: "search"`. Example: `run_player_search`
-with `positions: ["ST"]`, `conditions: [{"condition": "Minutos", "min": 1000}, {"condition": "Divisao", "values": ["<division A>", "<division B>"]}]`
+with `positions: ["ST"]`, `conditions: [{"condition": "Minutos", "min": 1000}, {"condition": "Divisão", "values": ["<division A>", "<division B>"]}]`
 (names exactly as the game's add-condition list shows them, in its language), dry run first, then `apply: true` with the user's
 agreement; then `get_function_scores` with `pool: "search"`, `positionGroup: "ST"`, the `fw` view's `profile` and `columns`,
 `format: "table"`, `columnPercentiles: true`. The editor's minutes only take the steps 0 / 1000 / 2000 / 3000 / 4000 / 5000: use
 1000 for the mid-season cut and 2000 near the end of the season (the "Minutes cut" above, rounded to a step), and still pass
 `minMinutes` to `get_function_scores`. Several `values` for one condition become one row each, joined with Or; conditions
-join with And unless `operator: "Or"`. A run replaces the conditions the user added by hand unless `keepExistingConditions: true`;
-the dry run lists what would go: say it. **Status (#185): setting conditions is not verified against the game yet and `apply` is
+join with And unless `operator: "Or"`. The search may already hold conditions the user added by hand; the dry run lists them, and what a run does
+with them is not verified (`keepExistingConditions` is not enabled yet): say so and check them in the game after the run. **Status (#185): setting conditions is not verified against the game yet and `apply` is
 refused with "not verified"; the dry run validates and plans, and the search's current conditions are read back in the filters.
 Until it is enabled, ask the user to add the conditions in the game's filter editor and then use `pool: "search"`.**
 

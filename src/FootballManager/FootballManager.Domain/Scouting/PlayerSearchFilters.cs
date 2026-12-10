@@ -16,6 +16,9 @@ public class PlayerSearchFilters
     /// <summary>The conditions added in the game's filter editor (minutes, division, ...), in its order.</summary>
     public List<SearchConditionState> Conditions { get; set; } = [];
 
+    /// <summary>True when the game didn't answer the read of <see cref="Conditions"/> in time (it then holds none here).</summary>
+    public bool ConditionsUnread { get; set; }
+
     /// <summary>
     /// Conditions the game counts beyond <see cref="Rules"/> and <see cref="QuickFilters"/>: ones added in its filter
     /// editor (nationality, value, a statistic, ...), which aren't read one by one.
