@@ -109,6 +109,9 @@ public class MappingConfig
         config.NewConfig<TeamTactics, TeamTacticsResponse>()
             .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
 
+        config.NewConfig<SetPieces, SetPiecesResponse>()
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
         config.NewConfig<TacticalEffectiveness, TacticalEffectivenessResponse>()
             .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
 

@@ -1,0 +1,9 @@
+{
+  "source": { "$ref": "Team" },
+  "values": {
+    "Captain.Name": "Fulano Capitao",
+    "Captain.UniqueId": 2000000001,
+    "ViceCaptain.Name": "Beltrano Vice",
+    "ViceCaptain.UniqueId": 2000000002
+  }
+}

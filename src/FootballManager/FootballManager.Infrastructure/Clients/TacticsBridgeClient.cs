@@ -87,6 +87,36 @@ internal sealed class TacticsBridgeClient(
         };
     }
 
+    // One read of the team's captains. Not read yet: who is responsible for set pieces and the takers, which the game left
+    // pending with its Set Pieces screen closed (probably sent only while it is open, as in #154; not verified).
+    public async Task<SetPieces> GetSetPiecesAsync(CancellationToken cancellationToken = default)
+    {
+        var captains = await bridge.GetRecordAsync<BridgeCaptainsDto>(
+            BridgeQuery.FromHuman()
+                .Base(TacticConstants.TeamPath)
+                .WithHumanAndTeam()
+                .Props([TacticConstants.CaptainName, TacticConstants.CaptainId, TacticConstants.ViceCaptainName, TacticConstants.ViceCaptainId]),
+            cancellationToken);
+
+        var team = captains.Values;
+        var captain = Player(team.CaptainId, team.CaptainName);
+        var viceCaptain = Player(team.ViceCaptainId, team.ViceCaptainName);
+
+        return new SetPieces
+        {
+            Captain = captain,
+            ViceCaptain = viceCaptain,
+            Warnings = captain is null || viceCaptain is null ? [CaptainsUnavailable] : []
+        };
+    }
+
+    public const string CaptainsUnavailable = "captain or vice-captain unavailable: the game didn't send them (the team may have none).";
+
+    private static SetPiecePlayer? Player(int? id, string? name)
+    {
+        return id is { } value && name is not null ? new SetPiecePlayer(value, name) : null;
+    }
+
     public async Task<RoleFit> GetRoleFitAsync(PitchPosition position, bool inPossession, CancellationToken cancellationToken = default)
     {
         var squad = await bridge.GetListAsync<BridgeRoleFitPlayerDto>(

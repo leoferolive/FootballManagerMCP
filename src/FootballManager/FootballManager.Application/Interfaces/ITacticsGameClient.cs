@@ -11,6 +11,9 @@ public interface ITacticsGameClient
     /// </summary>
     Task<TeamTactics> GetTacticsAsync(int? slot = null, CancellationToken cancellationToken = default);
 
+    /// <summary>Returns the team's captain and vice-captain.</summary>
+    Task<SetPieces> GetSetPiecesAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Returns every role available at <paramref name="position"/> with each squad player's rating in it.</summary>
     Task<RoleFit> GetRoleFitAsync(PitchPosition position, bool inPossession, CancellationToken cancellationToken = default);
 }

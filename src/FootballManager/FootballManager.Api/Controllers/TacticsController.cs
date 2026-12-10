@@ -24,13 +24,15 @@ public class TacticsController(ITacticsService tacticsService, ITacticEditingSer
     /// </summary>
     /// <param name="slot">Only this slot (1-3) is evaluated and listed; the active tactic comes only when it is this slot.</param>
     /// <param name="includeRoleOptions">False leaves out each lineup position's rating in every other role (about 14 KB for a full squad).</param>
+    /// <param name="includeSetPieces">True adds the captain and vice-captain (one more read).</param>
     [HttpGet]
     public async Task<Results<Ok<TeamTacticsResponse>, ProblemHttpResult>> GetAsync(
         [FromQuery] int? slot = null,
         [FromQuery] bool includeRoleOptions = true,
+        [FromQuery] bool includeSetPieces = false,
         CancellationToken cancellationToken = default)
     {
-        var result = await tacticsService.GetTacticsAsync(slot, includeRoleOptions, cancellationToken);
+        var result = await tacticsService.GetTacticsAsync(slot, includeRoleOptions, includeSetPieces, cancellationToken);
         return result.ToGetResult<TeamTactics, TeamTacticsResponse>(t => t.Adapt<TeamTacticsResponse>());
     }
 

@@ -850,6 +850,51 @@ public class TacticsBridgeClientTests
         return JsonSerializer.Deserialize<BridgeListDto<BridgeSlotPlayerDto>>(Fixture($"slot-{slot}-players"), Web)!;
     }
 
+    [Fact]
+    public async Task The_captain_and_vice_captain_are_read_from_the_team()
+    {
+        var game = new Game();
+
+        var setPieces = await game.Client().GetSetPiecesAsync();
+
+        Assert.Equal(new SetPiecePlayer(2000000001, "Fulano Capitao"), setPieces.Captain);
+        Assert.Equal(new SetPiecePlayer(2000000002, "Beltrano Vice"), setPieces.ViceCaptain);
+        Assert.Contains(game.Routes, route => route.StartsWith("/get root=Human base=Team contexts=true", StringComparison.Ordinal)
+                                              && route.EndsWith("first=Captain.Name", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_team_the_game_names_no_captain_for_reads_as_none_with_a_warning()
+    {
+        var game = new Game();
+        game.Edit("set-pieces-captains", answer => answer["values"] = new JsonObject());
+
+        var setPieces = await game.Client().GetSetPiecesAsync();
+
+        Assert.Null(setPieces.Captain);
+        Assert.Null(setPieces.ViceCaptain);
+        Assert.Equal([TacticsBridgeClient.CaptainsUnavailable], setPieces.Warnings);
+    }
+
+    [Fact]
+    public async Task The_set_pieces_read_is_one_read_of_the_team()
+    {
+        var game = new Game();
+
+        await game.Client().GetSetPiecesAsync();
+
+        Assert.Single(game.Requests);
+    }
+
+    [Fact]
+    public async Task A_game_that_fails_the_set_pieces_read_is_reported_as_unavailable()
+    {
+        var game = new Game();
+        game.Fail("/get", HttpStatusCode.InternalServerError, "System.InvalidOperationException: The game didn't send 'Team' in time.");
+
+        await Assert.ThrowsAsync<GameUnavailableException>(() => game.Client().GetSetPiecesAsync());
+    }
+
     private static string Fixture(string name)
     {
         return File.ReadAllText(Path.Combine(Path.GetDirectoryName(SourcePath())!, "Fixtures", "Tactics", name + ".json"), Encoding.UTF8);
@@ -868,7 +913,7 @@ public class TacticsBridgeClientTests
             "overview", "enums", "instructions", "instruction-values", "team", "formation-in-possession",
             "formation-out-of-possession", "slot-positions", "lineup-in-possession", "lineup-out-of-possession",
             "effectiveness", "effectiveness-27.2.0-unavailable", "slot-0-players", "slot-1-players", "slot-2-players", "role-tables", "names", "role-fit-squad",
-            "key-attributes"
+            "key-attributes", "set-pieces-captains"
         ];
 
         private readonly Dictionary<string, JsonNode> _fixtures = Names.ToDictionary(name => name, name => JsonNode.Parse(Fixture(name))!);
@@ -1041,6 +1086,7 @@ public class TacticsBridgeClientTests
                     HttpStatusCode.InternalServerError,
                     "System.InvalidOperationException: The game didn't send 'Team.Tactic.TacticalEffectivenessForTacticSlot.Players' in time (or it isn't a list)."),
                 _ when props.StartsWith("Player.UniqueId", StringComparison.Ordinal) => Ok($"slot-{contexts["TacticIndex"]}-players"),
+                _ when props.StartsWith("Captain.Name", StringComparison.Ordinal) => Ok("set-pieces-captains"),
                 "KeyAttributesForRole" => KeyAttributes(contexts["RoleMask"]),
                 _ when query["list"] == "Team.Players" && props.Contains("PositionalAbilitiesRoleTable", StringComparison.Ordinal) =>
                     Ok("role-fit-squad"),

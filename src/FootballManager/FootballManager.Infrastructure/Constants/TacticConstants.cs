@@ -33,6 +33,16 @@ internal static class TacticConstants
     public const string Person = "Person";
     public const string HumanTeam = "HumanTeam";
 
+    // Set pieces. The captains are properties of the team (answered with the game on any screen). Research for #38, not read
+    // yet: IsManagerResponsibleForSetPieces, DoesManagerControlSetPieceTakers, SetPieceTakersResponsibilityPerson and the
+    // takers' lists (SetPieceTakerList, SetPiecePenaltyTakersList, ...) were all pending with the Set Pieces screen
+    // closed, on Team, Team.Tactic and Human. Probably they are sent only while Tactics > Set Pieces is open (as in #154),
+    // not verified.
+    public const string CaptainId = "Captain.UniqueId";
+    public const string CaptainName = "Captain.Name";
+    public const string ViceCaptainId = "ViceCaptain.UniqueId";
+    public const string ViceCaptainName = "ViceCaptain.Name";
+
     // The tactic as a whole.
     public const string CurrentSlot = "CurrentTacticSlot";
     public const string Slot1Name = "TacticSlot1Name";
