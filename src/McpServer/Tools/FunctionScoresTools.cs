@@ -9,7 +9,7 @@ namespace McpServer.Tools;
 public static class FunctionScoresTools
 {
     [McpServerTool(Name = "get_function_scores", Title = "Function scores", ReadOnly = true, OpenWorld = false)]
-    [Description("Score players 0-100 for a profile YOU give (the server holds no weights; the skill's presets come as the profile), " +
+    [Description("Score players 0-100 for a profile YOU give (the server holds no weights; the skill's attribute functions and Allan FCL views come as the request), " +
                  "against a pool of players, read live. profile is {component: weight>0}: a metric of the get_player_percentiles catalogue " +
                  "(any per-90 or percentage stat key or composite; new catalogue metrics work with no change), a SUM 'a+b' of metrics as " +
                  "one component (one weight, one ceiling; flipped only if every part is 'less is better', a mix is refused), " +

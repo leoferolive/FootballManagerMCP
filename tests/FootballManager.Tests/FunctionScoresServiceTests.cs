@@ -863,77 +863,6 @@ public class FunctionScoresServiceTests
         Assert.True((await _service.GetScoresAsync(new FunctionScoresQuery(new Dictionary<string, double> { [Tackles] = 1 }, Pool: "squad", ReadLimit: 10))).IsFailed);
     }
 
-    // ---- the skill's presets, as they are (the fixture is the skill's presets.json)
-
-    private static string FixturePath([CallerFilePath] string path = "") =>
-        Path.Combine(Path.GetDirectoryName(path)!, "Fixtures", "function-score-presets.json");
-
-    private static IEnumerable<object[]> PresetIds()
-    {
-        using var document = JsonDocument.Parse(File.ReadAllText(FixturePath()));
-        return document.RootElement.GetProperty("profiles").EnumerateArray().Select(p => new object[] { p.GetProperty("id").GetString()! }).ToList();
-    }
-
-    public static TheoryData<string> AllPresets => new(PresetIds().Select(row => (string)row[0]));
-
-    // profile / caps / floors / invert of a preset go to the tool unchanged (its other fields are the skill's notes). The one preset
-    // without a profile (esforco) gives its per-90 adaptation: the tool takes positive weights only, so the goal mistakes (a stat the
-    // catalogue already flips) go in with weight 1 instead of -1.
-    [Theory]
-    [MemberData(nameof(AllPresets))]
-    public async Task A_preset_of_the_skill_is_accepted_as_it_is(string id)
-    {
-        using var document = JsonDocument.Parse(File.ReadAllText(FixturePath()));
-        var preset = document.RootElement.GetProperty("profiles").EnumerateArray().Single(p => p.GetProperty("id").GetString() == id);
-        var adapted = preset.TryGetProperty("per90Adaptation", out var adaptation);
-        var source = adapted ? adaptation : preset;
-
-        Dictionary<string, double> Numbers(string name) =>
-            source.TryGetProperty(name, out var node) && node.ValueKind == JsonValueKind.Object
-                ? node.EnumerateObject().ToDictionary(p => p.Name, p => Math.Abs(p.Value.GetDouble()))
-                : [];
-
-        var profile = Numbers("profile");
-        var caps = Numbers("caps");
-        var floors = Numbers("floors");
-        var invert = source.TryGetProperty("invert", out var inverted) ? inverted.EnumerateArray().Select(i => i.GetString()!).ToList() : [];
-
-        // Every key of the preset is one the catalogue knows now.
-        var unknown = profile.Keys.Where(k => k != "rating" && k.Split('+').Any(part => PercentileMetrics.Resolve(part) is null)).ToList();
-        Assert.Empty(unknown);
-
-        // A player has every number of the domain (percentages around 50), so the composites resolve too.
-        var stats = PlayerStatKeys.Names.SelectMany(g => g.Value).ToList();
-        var players = Enumerable.Range(1, 6).Select(i => Pl(i, 1500, 5 + i * 0.5, PitchPosition.DC,
-            stats.Select(s => (s, s.EndsWith("Percentage", StringComparison.Ordinal) ? 40.0 + i * 3 : i * 0.7 + 0.1)).ToArray())).ToList();
-        Squad(players);
-
-        var cap = !adapted;
-        var report = await Ok(Q(
-            profile, normalization: cap ? "cap" : "percentile", caps: cap ? caps : null, floors: cap ? floors : null, invert: invert, minMinutes: 900));
-
-        Assert.Equal(6, report.Scored);
-        Assert.All(report.Players, p => Assert.InRange(p.Score!.Value, 0, 100));
-        Assert.Equal(profile.Keys.Order(), report.Profile.Select(e => e.Key).Order());
-
-        if (cap && profile.ContainsKey("rating"))
-        {
-            Assert.Equal(5, report.Profile.Single(e => e.Key == "rating").Floor);
-            Assert.Equal(8, report.Profile.Single(e => e.Key == "rating").Cap);
-        }
-
-        foreach (var (key, floor) in floors)
-        {
-            Assert.Equal(floor, report.Profile.Single(e => e.Key == key).Floor);
-        }
-
-        if (id == "gk")
-        {
-            Assert.Contains(report.Warnings, w => w.Contains("expectedGoalsPreventedPer90") && w.Contains("percentile"));
-            Assert.Contains(report.Profile, e => e.Key == "goalMistakesPer90" && e.LowerIsBetter);
-        }
-    }
-
     // ---- the skill's Allan FCL views (allanFcl of the real presets.json): every view runs as one call
 
     private static string SkillPresetsPath([CallerFilePath] string path = "") =>
@@ -999,13 +928,14 @@ public class FunctionScoresServiceTests
     }
 
     [Fact]
-    public void The_allan_section_keeps_the_users_dashboard_profiles_and_gives_the_sheets_thresholds_and_indices_as_data()
+    public void The_allan_section_has_no_weighted_presets_and_gives_the_sheets_thresholds_and_indices_as_data()
     {
         using var document = JsonDocument.Parse(File.ReadAllText(SkillPresetsPath()));
         var root = document.RootElement;
         var section = root.GetProperty("allanFcl");
 
-        Assert.Equal(9, root.GetProperty("profiles").GetArrayLength());
+        Assert.All(new[] { "profiles", "grades", "layouts" }, name => Assert.False(root.TryGetProperty(name, out _), name));
+        Assert.True(root.TryGetProperty("mustermann", out _));
         Assert.Equal(
             ["am", "b2b", "cb", "dm", "fb", "fw", "gk", "overall", "team"], section.GetProperty("views").EnumerateObject().Select(v => v.Name).Order());
 

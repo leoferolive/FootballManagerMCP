@@ -372,7 +372,7 @@ os de `get_player_percentiles` (a primeira chamada de uma data do jogo lê os cl
   `find_replacements`, abaixo.
 
 **Notas por perfil (`get_function_scores`).** Pontua jogadores para um perfil de função que **você** passa; o servidor não guarda
-nenhum peso (regra do épico #63): os perfis prontos ficam na skill `fm-moneyball-recruitment` (`presets.json`).
+nenhum peso (regra do épico #63): as visões e as funções de atributo prontas ficam na skill `fm-moneyball-recruitment` (`presets.json`).
 
 - **Perfil.** `profile` é `{componente: peso}`, com pesos acima de 0. Um componente é uma métrica do catálogo de
   `get_player_percentiles` (qualquer chave por 90 ou percentual, ou uma composta: toda métrica nova do catálogo vale aqui sem
@@ -412,15 +412,13 @@ nenhum peso (regra do épico #63): os perfis prontos ficam na skill `fm-moneybal
   invertidas; sem valor ou com menos de 2 valores no pool a célula fica vazia). É o equivalente da escala de cores / setas de
   quintil da planilha do Allan FCL: uma chamada devolve valor e lugar no pool por coluna. `invert` pode nomear uma coluna que
   não está no perfil.
-- **Presets.** Os campos `profile`, `caps`, `floors` e `invert` de um preset da skill vão como estão (campos informativos como
-  `presentWeight` ou `recombine` não vão à tool); as somas já vêm no `profile` como `a+b`. Pesos negativos não existem: onde o
-  preset antigo punia com peso negativo, use peso positivo numa métrica de "menos é melhor" (`goalMistakesPer90` já é invertida).
-  Os componentes `byHand` (derivados de totais, fora do catálogo) ficam por sua conta. Composta de equipe
+- **Visões da planilha do Allan FCL (#181).** A seção `allanFcl` do `presets.json` da skill traz as visões da planilha "Moneyball FM27"
+  (Goleiros, Zagueiros, Laterais, Volantes, Box-To-Box, Armadores, Avançados, Time e Overall): as colunas de cada aba, os limiares
+  fixos de cor e os índices (Flair, ICO, IVO/IPO/ER...) como `derived`. A planilha não tem nota ponderada, então elas se chamam com
+  `columnPercentiles: true` e a ordem é a do usuário (veja a skill, seção 13). Composta de equipe
   (`relativeDefensiveActions`, `attackingActionShare`, `defensiveActionShare`) só nos pools `league`, `players` e `squad`; nos
-  de listas é recusada, e `allanEffortScore` traz o aviso de heurística. A seção `allanFcl` do `presets.json` (#181) traz as
-  visões da planilha "Moneyball FM27" (Goleiros, Zagueiros, Laterais, Volantes, Box-To-Box, Armadores, Avançados, Time e Overall):
-  as colunas de cada aba, os limiares fixos de cor e os índices (Flair, ICO, IVO/IPO/ER...) como `derived`; a planilha não tem nota
-  ponderada, então elas se chamam com `columnPercentiles: true` e a ordem é a do usuário (veja a skill, seção 13).
+  de listas é recusada, e `allanEffortScore` traz o aviso de heurística. Pesos negativos só existem dentro de `derived`; no
+  `profile`, use peso positivo numa métrica de "menos é melhor" (`goalMistakesPer90` já é invertida).
 - **Limites.** A primeira leitura de liga de uma data leva dezenas de segundos; o pool `search` lê até 200 jogadores por inteiro.
   `get_player_percentiles` ainda não aceita `pool`.
 
