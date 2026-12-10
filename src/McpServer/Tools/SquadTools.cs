@@ -87,7 +87,8 @@ public static class SquadTools
         bool includeContracts = false,
         [Description("Include the club's players who are on loan at other clubs, as a separate 'loanedOut' list (the game's squad " +
                      "list leaves them out, so they are not in 'players' and playerIds for them only works with this on). Each " +
-                     "has the same fields as a squad player plus loanClub (the club he is on loan at) and loanEndDate (the day the loan ends), and gets the contract, attributes, ability and stats the other options ask for " +
+                     "has the same fields as a squad player plus loanClub (the club he is on loan at) and loanEndDate (the day the loan ends), " +
+                     "and gets the contract, attributes, ability and stats the other options ask for " +
                      "(contract end/wage/value are his contract with the user's club). Use it to evaluate a loaned-out player, " +
                      "e.g. when an offer for him arrives. playerIds and positions narrow it too. About 0.35 KB per loaned player, " +
                      "plus the same extras as a squad player. Reads one more list from the game.")]

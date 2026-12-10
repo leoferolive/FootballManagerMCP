@@ -119,13 +119,33 @@ public class SquadLoanedOutTests
     [Fact]
     public async Task A_loaned_out_row_without_a_name_is_warned_about_as_a_loaned_out_player()
     {
-        var rows = """{"count":2,"items":[{"values":{"UniqueId":7,"LoanClub.Name":"Clube A"}},{"values":{"UniqueId":8,"Name":"Oito"}},{"values":{"UniqueId":9,"Name":"Nove"}}]}""";
+        var rows = """{"count":3,"items":[{"values":{"UniqueId":7,"LoanClub.Name":"Clube A"}},{"values":{"UniqueId":8,"Name":"Oito"}},{"values":{"UniqueId":9,"Name":"Nove"}}]}""";
         var (client, _) = Build(rows);
 
         var loaned = await client.GetLoanedOutAsync([], false, false, [], cancellationToken: CancellationToken.None);
 
         Assert.Equal("player 7", loaned.Players[0].Name);
         Assert.Contains("loaned-out player 7", Assert.Single(loaned.Warnings));
+    }
+
+    [Fact]
+    public async Task A_dropped_row_before_a_kept_one_does_not_shift_the_clubs()
+    {
+        // The first row has neither a name nor an id: it is left out, and the second row keeps its own club.
+        var rows = """
+            {"count":2,"items":[
+            {"values":{"LoanClub.Name":"Clube X","LoanContract.EndDate":"2029-01-01"}},
+            {"values":{"UniqueId":4,"Name":"Quatro","LoanClub.Name":"Clube A","LoanContract.EndDate":"2028-12-31"}},
+            {"values":{"UniqueId":6,"Name":"Seis","LoanClub.Name":"Clube B"}}]}
+            """;
+        var (client, _) = Build(rows);
+
+        var loaned = await client.GetLoanedOutAsync([], false, false, [], cancellationToken: CancellationToken.None);
+
+        Assert.Equal(["Quatro", "Seis"], loaned.Players.Select(p => p.Name));
+        Assert.Equal(["Clube A", "Clube B"], loaned.Players.Select(p => p.LoanClub));
+        Assert.Equal(["2028-12-31", null], loaned.Players.Select(p => p.LoanEndDate));
+        Assert.Contains("1 player(s)", Assert.Single(loaned.Warnings).Replace("loaned-out ", ""));
     }
 
     [Fact]

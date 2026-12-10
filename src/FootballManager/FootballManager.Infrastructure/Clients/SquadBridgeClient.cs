@@ -39,7 +39,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
     }
 
     // The club's players on loan elsewhere are a list of their own ("Club.PlayersOutOnLoan", as the scouting editor reads it),
-    // read with the same paths as the squad's players plus the club the game lists each at.
+    // read with the same paths as the squad's players plus the loan club (LoanClub.Name) and the loan end date (LoanContract.EndDate).
     public async Task<LoanedOut> GetLoanedOutAsync(
         IReadOnlyCollection<AttributeDefinition> attributes,
         bool includeAbility,
