@@ -147,8 +147,13 @@
   "credits": "Allan FCL's 'Moneyball FM27' spreadsheet (tabs Goleiros, Zagueiros, Laterais, Volantes, Box-To-Box, Armadores, Avancados, Time Estatisticas, Overall Analise), read as facts only: column lists, formulas and the few fixed colour thresholds. The file is third-party and not in this repository. Issue #181.",
   "important": "The sheet has NO weighted position score and no ceilings: each tab is a table of per-90 / percentage columns, judged by colour scales relative to the rows (min / median / max) and by quintile arrows. This section reproduces the sheet's VIEWS: the columns of each tab, with the place of each value in the pool (columnPercentiles, the colour scale's equivalent) beside it.",
   "usage": "Per view: call get_function_scores with format 'table' (or 'csv'), columnPercentiles true, positionGroup from 'positionGroups' (one call per group), pool 'league' (or 'search' / 'shortlist' / 'recommendations' / 'squad' / 'players'), the view's rank.profile as the profile (ordering only), columns = the view's 'columns' mapped to keys (key as it is; sum = 'a+b'; derived = its name), and every derived metric the columns and the rank use, from the top-level 'derived' ({name: parts}), as the tool's derived argument. A column with byHand is worked out by you from other columns. A column marked approx is the nearest MCPFM read, not the sheet's (say so). invert: pass only the derived entries marked lowerIsBetter that are columns of THIS call (an invert key that is neither in the profile nor a column fails validation). Keep limit at 50 or less: every derived part is a URL parameter and the request line is limited (Kestrel, 8 KB); the real views are about 2.5 KB. 'extra' columns go in a second call.",
-  "minMinutes": 900,
-  "pool": "The sheet colours a column against the rows pasted in it, so the percentile is only as meaningful as the pool: the league's players of the position (positionGroup) with minMinutes. Name the pool when presenting.",
+  "minMinutes": {
+   "midSeason": 900,
+   "midSeasonMax": 1000,
+   "endOfSeason": 2000,
+   "note": "The user's rule, not the sheet's (the sheet has no minimum). Pick the cut by how far the league season is (get_competitions / get_matches progress, or the game date against the league calendar): from mid-season on use 900-1000; near the end of the season use about 2000. Early in the season (before mid-season) the user set no value: scale down proportionally to the share of the season played and tell the user which cut was used. Always state the cut in the answer."
+  },
+  "pool": "The sheet colours a column against the rows pasted in it, so the percentile is only as meaningful as the pool: the league's players of the position (positionGroup) with the minMinutes cut chosen for the point of the season. Name the pool when presenting.",
   "bands": {
    "note": "The sheet's only fixed thresholds (red / yellow / green; the arrows of the rating column sit at 6.7 and 7.0). Everything else is a relative colour (min / median / max of the rows) = the .pct column of columnPercentiles.",
    "rating": {
@@ -2074,7 +2079,7 @@
    }
   },
   "deviations": [
-   "No weights, ceilings, grades or minimum minutes exist in the sheet; none are invented here. minMinutes 900 is only the pool's cut-off.",
+   "No weights, ceilings, grades or minimum minutes exist in the sheet; none are invented here. the minMinutes cut (see allanFcl.minMinutes) is the user's rule for the pool, not the sheet's.",
    "npxG: the sheet uses xG - 0.76 (or 0.79) x penalties taken; MCPFM reads the game's own non-penalty xG.",
    "Rates come from the totals the game answers (rate = total / minutes x 90); the sheet's /90 use games = minutes/90 the same way.",
    "Headers: 'Cabs' = headers won and 'Cab A' = attempted in every tab (only the order of the two export columns differs between tabs). MCPFM: Cabs won = headersCompletedPer90. IDA: only the Zagueiros tab uses sqrt(headers won per 90); Laterais, Volantes, Avancados and Overall use (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: the per-90 form is used everywhere.",

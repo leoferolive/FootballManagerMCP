@@ -411,11 +411,17 @@ ceilings, no S/A/B/C grades and no minimum minutes**. Its judgement is visual: a
 median / maximum of the rows pasted in it) and quintile arrows, which is a **percentile within the pool**. Only a few
 thresholds are fixed (`bands`; a view's own `bands` override the defaults: rating 6.6 / 6.65 / 7.0 in Zagueiros, Laterais and Volantes, 6.6 / 6.7 / 7.0 in Armadores, Avancados and Time, 6.59 / 6.99 / 7.0 in Goleiros, 6.69 / 6.97 / 7.0 in Box-To-Box, 6.5 / 6.7 / 7.0 in Overall), age 23 / 28 / 30 (Overall 15 / 25 / 32), heights per view in cm (centre-backs 180 / 184), minutes per game 75 / 90 (Overall 60 / 80). So never invent a score for it; say the order is yours (the rank profile of the view) and the sheet has none.
 
+**Minutes cut (the user's rule; the sheet has none).** `allanFcl.minMinutes` holds it: from mid-season on use 900 to 1000
+(`midSeason`, `midSeasonMax`); near the end of the season use about 2000 (`endOfSeason`). Choose by how far the league
+season is: `get_competitions` / `get_matches` progress, or the game date against the league calendar. Early in the season
+the user set no value: scale the cut down in proportion to the share of the season played and say so. Examples: Serie B in
+August (past mid-season) uses 900-1000; the last rounds use about 2000. Always state the cut used in the answer.
+
 **The call** (one per position group; `fw` is run for `ST` and again for `W`, the sheet has one tab for both):
 1. Read `allanFcl.views.<id>` in `presets.json`: `positionGroups`, `rank.profile`, `columns` (and `extra` for a second call),
    and the `derived` entries its columns and rank name (`derived.<name>.parts` is `{metric: weight}`).
 2. `get_function_scores` with `pool: "league"` (the user's league; another `competition` when asked; `search`, `shortlist`,
-   `recommendations` or `squad` also work; `players` for at most 20 ids), `positionGroup`, `minMinutes: 900`,
+   `recommendations` or `squad` also work; `players` for at most 20 ids), `positionGroup`, `minMinutes` (the cut for the point of the season, see "Minutes cut" below),
    `profile` = the view's `rank.profile` (ordering only), `format: "table"` (or `csv`), `columnPercentiles: true`,
    `columns` = the view's column keys (a `key` as it is, a `sum` joined with `+`, a `derived` by its name), `derived` = the
    parts of every derived metric named, and `invert` = only the derived entries marked `lowerIsBetter` that are columns of this call (an invert key that is neither in the profile nor a column fails validation). Keep `limit` at 50 or less: every derived part is a URL parameter and the request line is limited to 8 KB (the real views are about 2.5 KB).
@@ -426,7 +432,7 @@ thresholds are fixed (`bands`; a view's own `bands` override the defaults: ratin
    `chancesCreatedPer90`; the goalkeeper's xGD is not exposed): say so.
 
 Example, "Moneyball Allan FCL Avancados na Serie B": `get_function_scores` with `competition` the Serie B, `positionGroup: "ST"`,
-`minMinutes: 900`, `profile: {"er": 1}`, `derived` = the `er`, `ipo`, `ivo`, `flairFw` and `npGoals` parts from the section,
+`minMinutes: 900` (Serie B in August is past mid-season), `profile: {"er": 1}`, `derived` = the `er`, `ipo`, `ivo`, `flairFw` and `npGoals` parts from the section,
 `format: "table"`, `columnPercentiles: true`, `columns` = the `fw` view's columns, `limit: 30`; then again with `positionGroup: "W"`.
 
 **Presenting.** A table, one row per player: the value, and beside it the percentile (`72 (p88)`), the rating coloured by

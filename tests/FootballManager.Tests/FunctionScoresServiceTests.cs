@@ -939,6 +939,11 @@ public class FunctionScoresServiceTests
         Assert.Equal(
             ["am", "b2b", "cb", "dm", "fb", "fw", "gk", "overall", "team"], section.GetProperty("views").EnumerateObject().Select(v => v.Name).Order());
 
+        var minutes = section.GetProperty("minMinutes");
+        Assert.Equal(900, minutes.GetProperty("midSeason").GetInt32());
+        Assert.Equal(1000, minutes.GetProperty("midSeasonMax").GetInt32());
+        Assert.Equal(2000, minutes.GetProperty("endOfSeason").GetInt32());
+
         var bands = section.GetProperty("bands");
         Assert.Equal(6.6, bands.GetProperty("rating").GetProperty("red").GetDouble());
         Assert.Equal(7.0, bands.GetProperty("rating").GetProperty("green").GetDouble());
