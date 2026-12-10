@@ -943,14 +943,15 @@ public class LiveMatchTests
     private static void Lineup(JsonObject tactic, bool inPossession, int slot, Action<JsonObject> edit) =>
         edit(tactic["lineup"]![inPossession ? "true" : "false"]!.AsArray()[slot]!.AsObject());
 
+    // What the game sends for the slot of a player who left: the position and role as zero (never absent).
     private static void Blank(JsonObject tactic, int slot)
     {
         foreach (var phase in new[] { true, false })
         {
             Lineup(tactic, phase, slot, values =>
             {
-                values.Remove("PositionValue");
-                values.Remove("RoleValue");
+                values["PositionValue"] = 0;
+                values["RoleValue"] = 0;
             });
         }
     }
@@ -1004,38 +1005,67 @@ public class LiveMatchTests
         row["PlayerTeamSelectionIndex"] = -1;
         row["Position"] = 0;
         data["matchplayers"]!.AsArray()[4]!["CameOffMinute"] = 61;
+        data["matchplayers"]!.AsArray()[4]!["RedCardedInMatch"] = true;
 
         var match = await Client(new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4))).GetLiveMatchAsync();
 
+        Assert.Equal(LivePlayerStatus.SentOff, Of(match, "Dorian Mela").Status);
         Assert.Equal(10, match.Tactic!.Lineup.Count);
         Assert.DoesNotContain(match.Tactic.Lineup, slot => slot.Slot == 4 || slot.Player == "Dorian Mela");
     }
 
-    // The slots are read by their own index in each phase, never by their order in the list: after a change of shape (a right
-    // back moving up to wing back in possession, another slot taking his old place) each slot has the player and values of its own.
     [Fact]
-    public async Task After_a_change_of_formation_each_slot_keeps_its_own_player_position_and_role()
+    public async Task A_name_of_a_player_on_the_pitch_in_another_slot_is_kept_with_a_warning()
     {
         var data = Harvest("minute-55");
-        var wingBack = PositionMasks.ToPosition(1 << 22);
-        var rightBack = PositionMasks.ToPosition(data["HomeStats"]!.AsArray()[1]!["Position"]!.GetValue<ulong>());
+        var other = data["HomeStats"]!.AsArray()[2]!["Player.Name"]!.GetValue<string>();
 
-        // Slot 1 goes up to WBR in possession and AMC out of it; slot 8 takes the right back's place in possession.
         var match = await Client(new LiveGame("", data: data, editTactic: tactic =>
-        {
-            Lineup(tactic, true, 1, values => values["PositionValue"] = 1 << 22);
-            Lineup(tactic, false, 1, values => values["PositionValue"] = 1 << 12);
-            Lineup(tactic, true, 8, values => values["PositionValue"] = data["HomeStats"]!.AsArray()[1]!["Position"]!.GetValue<ulong>());
-        })).GetLiveMatchAsync();
-        var lineup = match.Tactic!.Lineup;
+            tactic["lineup"]!["true"]!.AsArray()[4]!["PlayerFromTeamSelectionIndex.Name"] = other)).GetLiveMatchAsync();
 
-        Assert.Equal(Enumerable.Range(0, 11), lineup.Select(slot => slot.Slot));
-        Assert.Equal("Ravel", lineup[1].Player);
-        Assert.Equal(wingBack, lineup[1].InPossession!.Position);
-        Assert.Equal("Zequinha", lineup[8].Player);
-        Assert.Equal(rightBack, lineup[8].InPossession!.Position);
-        Assert.Equal("Tadeu", lineup[0].Player);
-        Assert.Empty(match.Warnings);
+        Assert.Equal(other, match.Tactic!.Lineup[4].Player);
+        Assert.Contains(match.Warnings, warning => warning.Contains("on the pitch in another slot") && warning.Contains("4 (" + other));
+    }
+
+    // The out-of-possession entries come in that formation's own slot order (see LineupPairing): here its slot 1 holds the
+    // entry of the player in slot 8 and the other way round, so slot 1's player (a right back) must not get an attacking
+    // midfielder's position and role. Every other slot has the same position in both phases.
+    [Fact]
+    public async Task Out_of_possession_entries_in_another_slot_order_are_paired_with_the_right_slot()
+    {
+        void Same(JsonObject tactic)
+        {
+            var with = tactic["lineup"]!["true"]!.AsArray();
+            var without = tactic["lineup"]!["false"]!.AsArray();
+
+            for (var i = 0; i < with.Count; i++)
+            {
+                without[i]!["PositionValue"] = with[i]!["PositionValue"]!.GetValue<ulong>();
+            }
+        }
+
+        var straight = await Client(new LiveGame("minute-55", editTactic: Same)).GetLiveMatchAsync();
+        var reordered = await Client(new LiveGame("minute-55", editTactic: tactic =>
+        {
+            Same(tactic);
+            var without = tactic["lineup"]!["false"]!.AsArray();
+            var first = without[1]!.DeepClone();
+            var second = without[8]!.DeepClone();
+            without[1] = second;
+            without[8] = first;
+        })).GetLiveMatchAsync();
+
+        foreach (var slot in new[] { 1, 8 })
+        {
+            var expected = straight.Tactic!.Lineup[slot].OutOfPossession!;
+            var actual = reordered.Tactic!.Lineup[slot].OutOfPossession!;
+
+            Assert.Equal(straight.Tactic.Lineup[slot].InPossession!.Position, actual.Position);
+            Assert.Equal(expected.Position, actual.Position);
+            Assert.Equal(expected.Role, actual.Role);
+        }
+
+        Assert.Empty(reordered.Warnings);
     }
 
     private static JsonObject Raw(string name) =>
