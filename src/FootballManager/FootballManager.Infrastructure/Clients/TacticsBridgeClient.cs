@@ -330,7 +330,7 @@ internal sealed class TacticsBridgeClient(
         }
 
         var effectiveness = bridge.GetListAsync<BridgeSlotEffectivenessDto>(
-            OnTactic().Each(TacticConstants.TacticIndex, first, last).Props(TacticConstants.SlotEffectivenessParts),
+            OnTactic().Context(TacticConstants.ComparisonPeriod, TacticConstants.NoComparison).Each(TacticConstants.TacticIndex, first, last).Props(TacticConstants.SlotEffectivenessParts),
             cancellationToken,
             gapsExpected: true);
 
@@ -404,7 +404,7 @@ internal sealed class TacticsBridgeClient(
     private async Task<List<SlotPosition>> ActiveLabelsAfterEvaluationAsync(int active, CancellationToken cancellationToken)
     {
         await bridge.GetListAsync<BridgeSlotEffectivenessDto>(
-            OnTactic().Each(TacticConstants.TacticIndex, active, active).Props(TacticConstants.SlotEffectivenessParts),
+            OnTactic().Context(TacticConstants.ComparisonPeriod, TacticConstants.NoComparison).Each(TacticConstants.TacticIndex, active, active).Props(TacticConstants.SlotEffectivenessParts),
             cancellationToken,
             gapsExpected: true);
 
@@ -444,6 +444,7 @@ internal sealed class TacticsBridgeClient(
                 .List(TacticConstants.SlotPlayers)
                 .Context(TacticConstants.TacticFlag, true)
                 .Context(TacticConstants.TacticIndex, slot)
+                .Context(TacticConstants.ComparisonPeriod, TacticConstants.NoComparison)
                 .WithHumanAndTeam()
                 .Props([TacticConstants.SlotPlayerId, TacticConstants.SlotPlayerName, TacticConstants.SlotPlayerEffectiveness]),
             cancellationToken);

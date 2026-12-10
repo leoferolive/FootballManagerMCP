@@ -75,7 +75,12 @@ internal static class TacticConstants
     // On the tactic, for a role (contexts RoleMask, InPossession and Person).
     public const string KeyAttributesForRole = "KeyAttributesForRole";
 
-    // A slot's tactical effectiveness (contexts TacticIndex and human), read in parts: as a whole it nests every player's.
+    // Since FM27 27.2.0 the game answers a slot's effectiveness only under the comparison period its Training >
+    // Tactical effectiveness screen binds (0, "no comparison"); without it every read stays pending (#154).
+    public const string ComparisonPeriod = "TacticalEffectivenessComparisonPeriod";
+    public const long NoComparison = 0;
+
+    // A slot's tactical effectiveness (contexts TacticIndex, ComparisonPeriod and human), read in parts: as a whole it nests every player's.
     public const string SlotEffectiveness = "TacticalEffectivenessForTacticSlot";
     public const string SlotOverall = SlotEffectiveness + ".OverallEffectiveness";
     public const string SlotPlayerAbility = SlotEffectiveness + ".PlayerAbility";
