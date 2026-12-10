@@ -30,7 +30,7 @@ public class SquadController(ISquadService squadService) : ControllerBase
     /// other clubs have on him.
     /// </param>
     /// <param name="includeLoanedOut">
-    /// Add a "loanedOut" list: the club's players on loan at other clubs (not in "players"), each with loanClub, plus the contract,
+    /// Add a "loanedOut" list: the club's players on loan at other clubs (not in "players"), each with loanClub and loanEndDate, plus the contract,
     /// attributes and stats the other options ask for.
     /// </param>
     [HttpGet]

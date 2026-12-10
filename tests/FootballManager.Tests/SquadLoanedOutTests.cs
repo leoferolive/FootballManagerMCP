@@ -18,7 +18,7 @@ public class SquadLoanedOutTests
     }
 
     private const string LoanedRow = """
-        {"count":1,"items":[{"values":{"UniqueId":2000100683,"Name":"Gui Miranda","Age":21,"Club.Name":"Atletico Vizinho","FullContract.EndDate":"2029-06-30","FullContract.HasEndDate":true}}]}
+        {"count":1,"items":[{"values":{"UniqueId":2000100683,"Name":"Gui Miranda","Age":21,"Club.Name":"Atletico Vizinho","LoanClub.Name":"Atletico Vizinho","LoanContract.EndDate":"2028-12-31","FullContract.EndDate":"2029-06-30","FullContract.HasEndDate":true}}]}
         """;
 
     private static (SquadBridgeClient Client, RouteHandler Game) Build(string loanedJson = LoanedRow)
@@ -38,17 +38,20 @@ public class SquadLoanedOutTests
     {
         var (client, game) = Build();
 
-        var players = await client.GetLoanedOutAsync([], false, false, [], includeContracts: true, CancellationToken.None);
+        var players = (await client.GetLoanedOutAsync([], false, false, [], includeContracts: true, CancellationToken.None)).Players;
 
         var player = Assert.Single(players);
         Assert.Equal(2000100683, player.Id);
         Assert.Equal("Gui Miranda", player.Name);
         Assert.Equal(21, player.Age);
         Assert.Equal("Atletico Vizinho", player.LoanClub);
+        Assert.Equal("2028-12-31", player.LoanEndDate);
         Assert.Equal("2029-06-30", player.Contract!.EndDate);
         var request = Uri.UnescapeDataString(game.Paths.Single(p => p.Contains("PlayersOutOnLoan")));
         Assert.Contains(ContractConstants.Wage, request);
         Assert.Contains("contexts=true", request);
+        Assert.Contains(TeamConstants.LoanClubName, request);
+        Assert.Contains(TeamConstants.LoanEndDate, request);
     }
 
     [Fact]
@@ -56,7 +59,7 @@ public class SquadLoanedOutTests
     {
         var (client, game) = Build();
 
-        var player = Assert.Single(await client.GetLoanedOutAsync([], false, false, [], cancellationToken: CancellationToken.None));
+        var player = Assert.Single((await client.GetLoanedOutAsync([], false, false, [], cancellationToken: CancellationToken.None)).Players);
 
         Assert.Null(player.Contract);
         Assert.Empty(player.Attributes);
@@ -68,7 +71,7 @@ public class SquadLoanedOutTests
     {
         var game = Substitute.For<ISquadGameClient>();
         game.GetSquadAsync(default!, default, default, default!, default).ReturnsForAnyArgs(new Squad { TeamName = "RV", Players = [new Player { Id = 1, Name = "A" }] });
-        game.GetLoanedOutAsync(default!, default, default, default!, default).ReturnsForAnyArgs([new Player { Id = 2, Name = "Gui", LoanClub = "X" }, new Player { Id = 3, Name = "Other" }]);
+        game.GetLoanedOutAsync(default!, default, default, default!, default).ReturnsForAnyArgs(new LoanedOut([new Player { Id = 2, Name = "Gui", LoanClub = "X" }, new Player { Id = 3, Name = "Other" }], []));
         var service = new SquadService(game);
 
         var without = (await service.GetSquadAsync()).Value;
@@ -80,6 +83,7 @@ public class SquadLoanedOutTests
         Assert.Empty(with.Players);
         var warning = Assert.Single(with.Warnings!);
         Assert.Contains("99", warning);
+        Assert.Contains("or on loan out", warning);
         Assert.DoesNotContain("2,", warning);
     }
 
@@ -88,11 +92,68 @@ public class SquadLoanedOutTests
     {
         var game = Substitute.For<ISquadGameClient>();
         game.GetSquadAsync(default!, default, default, default!, default).ReturnsForAnyArgs(new Squad { TeamName = "RV" });
-        game.GetLoanedOutAsync(default!, default, default, default!, default).ReturnsForAnyArgs([new Player { Id = 2, Name = "Gui", ContractIncomplete = true }]);
+        game.GetLoanedOutAsync(default!, default, default, default!, default).ReturnsForAnyArgs(new LoanedOut([new Player { Id = 2, Name = "Gui", ContractIncomplete = true }], []));
 
         var squad = (await new SquadService(game).GetSquadAsync(includeContracts: true, includeLoanedOut: true)).Value;
 
         Assert.Contains("Gui", Assert.Single(squad.Warnings!));
+    }
+
+    [Fact]
+    public async Task Rows_with_a_missing_or_repeated_id_keep_their_own_club()
+    {
+        var rows = """
+            {"count":3,"items":[
+            {"values":{"UniqueId":5,"Name":"Um","LoanClub.Name":"Clube A","LoanContract.EndDate":"2028-12-31"}},
+            {"values":{"UniqueId":5,"Name":"Dois","LoanClub.Name":"Clube B"}},
+            {"values":{"Name":"Tres","LoanClub.Name":"Clube C"}}]}
+            """;
+        var (client, _) = Build(rows);
+
+        var players = (await client.GetLoanedOutAsync([], false, false, [], cancellationToken: CancellationToken.None)).Players;
+
+        Assert.Equal(["Clube A", "Clube B", "Clube C"], players.Select(p => p.LoanClub));
+        Assert.Equal(["2028-12-31", null, null], players.Select(p => p.LoanEndDate));
+    }
+
+    [Fact]
+    public async Task A_loaned_out_row_without_a_name_is_warned_about_as_a_loaned_out_player()
+    {
+        var rows = """{"count":2,"items":[{"values":{"UniqueId":7,"LoanClub.Name":"Clube A"}},{"values":{"UniqueId":8,"Name":"Oito"}},{"values":{"UniqueId":9,"Name":"Nove"}}]}""";
+        var (client, _) = Build(rows);
+
+        var loaned = await client.GetLoanedOutAsync([], false, false, [], cancellationToken: CancellationToken.None);
+
+        Assert.Equal("player 7", loaned.Players[0].Name);
+        Assert.Contains("loaned-out player 7", Assert.Single(loaned.Warnings));
+    }
+
+    [Fact]
+    public async Task The_services_warnings_include_the_loaned_out_reads()
+    {
+        var game = Substitute.For<ISquadGameClient>();
+        game.GetSquadAsync(default!, default, default, default!, default).ReturnsForAnyArgs(new Squad { TeamName = "RV", Warnings = ["squad one"] });
+        game.GetLoanedOutAsync(default!, default, default, default!, default).ReturnsForAnyArgs(new LoanedOut([], ["loaned one"]));
+
+        var squad = (await new SquadService(game).GetSquadAsync(includeLoanedOut: true)).Value;
+
+        Assert.Equal(["squad one", "loaned one"], squad.Warnings);
+    }
+
+    [Fact]
+    public async Task Positions_narrow_the_loaned_out_too()
+    {
+        var game = Substitute.For<ISquadGameClient>();
+        game.GetSquadAsync(default!, default, default, default!, default).ReturnsForAnyArgs(new Squad { TeamName = "RV" });
+        game.GetLoanedOutAsync(default!, default, default, default!, default).ReturnsForAnyArgs(new LoanedOut(
+        [
+            new Player { Id = 1, Name = "Zagueiro", PositionCodes = [FootballManager.Domain.Tactics.PitchPosition.DC] },
+            new Player { Id = 2, Name = "Atacante", PositionCodes = [FootballManager.Domain.Tactics.PitchPosition.ST] }
+        ], []));
+
+        var squad = (await new SquadService(game).GetSquadAsync(positions: ["ST"], includeLoanedOut: true)).Value;
+
+        Assert.Equal(2, Assert.Single(squad.LoanedOut!).Id);
     }
 
     [Fact]

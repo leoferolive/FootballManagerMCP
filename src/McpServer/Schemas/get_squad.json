@@ -274,6 +274,12 @@
               "null"
             ]
           },
+          "loanEndDate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "attributes": {
             "type": [
               "object",

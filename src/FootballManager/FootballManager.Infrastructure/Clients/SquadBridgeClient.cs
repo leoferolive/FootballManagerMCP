@@ -27,8 +27,8 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         var squad = await bridge.GetSquadAsync<BridgePlayerDto>(
             PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContracts), cancellationToken);
 
-        var (players, warnings) = await ReadPlayersAsync(
-            squad.Items, attributes, includeStats, statGroups, includeContracts, await statusKeys, "players of the squad", cancellationToken);
+        var (players, warnings, _) = await ReadPlayersAsync(
+            squad.Items, attributes, includeStats, statGroups, includeContracts, await statusKeys, "players of the squad", "player", cancellationToken);
 
         return new Squad
         {
@@ -40,7 +40,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
     // The club's players on loan elsewhere are a list of their own ("Club.PlayersOutOnLoan", as the scouting editor reads it),
     // read with the same paths as the squad's players plus the club the game lists each at.
-    public async Task<List<Player>> GetLoanedOutAsync(
+    public async Task<LoanedOut> GetLoanedOutAsync(
         IReadOnlyCollection<AttributeDefinition> attributes,
         bool includeAbility,
         bool includeStats,
@@ -53,30 +53,30 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             BridgeQuery.FromHuman()
                 .List(TeamConstants.OutOnLoan)
                 .WithHumanAndTeam()
-                .Props([.. PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContracts), ScoutingConstants.ClubName]),
+                .Props([.. PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContracts), TeamConstants.LoanClubName, TeamConstants.LoanEndDate]),
             cancellationToken);
 
-        var (players, _) = await ReadPlayersAsync(
-            loaned.Items, attributes, includeStats, statGroups, includeContracts, await statusKeys, "players on loan", cancellationToken);
+        var (players, warnings, rows) = await ReadPlayersAsync(
+            loaned.Items, attributes, includeStats, statGroups, includeContracts, await statusKeys, "players on loan", "loaned-out player", cancellationToken);
 
-        var items = loaned.Items.ToDictionary(item => item.Values.Id ?? 0, item => item.Values);
-
-        foreach (var player in players)
+        // The rows kept and the players made from them are in the same order: no matching by id (which may be missing or repeated).
+        for (var index = 0; index < players.Count; index++)
         {
-            player.LoanClub = items.GetValueOrDefault(player.Id)?.ClubName is { Length: > 0 } club ? club : null;
+            players[index].LoanClub = rows[index].Values.LoanClubName is { Length: > 0 } club ? club : null;
+            players[index].LoanEndDate = rows[index].Values.LoanEndDate is { Length: > 0 } end ? end : null;
         }
 
-        return players;
+        return new LoanedOut(players, warnings);
     }
 
-    private async Task<(List<Player> Players, List<string> Warnings)> ReadPlayersAsync(
+    private async Task<(List<Player> Players, List<string> Warnings, List<BridgeRecordDto<BridgePlayerDto>> Rows)> ReadPlayersAsync(
         IReadOnlyList<BridgeRecordDto<BridgePlayerDto>> rows, IReadOnlyCollection<AttributeDefinition> attributes, bool includeStats,
         IReadOnlyCollection<PlayerStatGroup> statGroups, bool includeContracts, Dictionary<long, string> statusKeys,
-        string what, CancellationToken cancellationToken)
+        string what, string noun, CancellationToken cancellationToken)
     {
         var identity = await ListIdentity.RequireAsync(bridge, rows, what, tolerateSome: true, cancellationToken);
         var items = identity.Kept;
-        var warnings = ListIdentity.Warnings([.. identity.Labelled.Cast<object>()], identity.Dropped, "player");
+        var warnings = ListIdentity.Warnings([.. identity.Labelled.Cast<object>()], identity.Dropped, noun);
 
         var players = items
             .Select(p => p.Values)
@@ -107,7 +107,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             }
         }
 
-        return (players, warnings);
+        return (players, warnings, items);
     }
 
     private static List<string> PlayerPaths(

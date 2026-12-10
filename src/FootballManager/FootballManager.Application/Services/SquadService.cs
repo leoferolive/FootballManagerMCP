@@ -69,7 +69,13 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
 
             if (includeLoanedOut)
             {
-                squad.LoanedOut = await gameClient.GetLoanedOutAsync(attributes, includeHidden, includeStats, groups.Value, includeContracts, cancellationToken);
+                var loaned = await gameClient.GetLoanedOutAsync(attributes, includeHidden, includeStats, groups.Value, includeContracts, cancellationToken);
+                squad.LoanedOut = loaned.Players;
+
+                if (loaned.Warnings.Count > 0)
+                {
+                    squad.Warnings = [.. squad.Warnings ?? [], .. loaned.Warnings];
+                }
             }
         }
         catch (GameUnavailableException exception)

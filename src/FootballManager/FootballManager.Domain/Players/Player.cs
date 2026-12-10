@@ -51,8 +51,11 @@ public class Player
     /// <summary>True when the wage the club pays (not the whole contract's) is pending or was rejected: then "no wage" can't be read as N/D.</summary>
     public bool ClubWageUnanswered { get; set; }
 
-    /// <summary>For a player on loan out: the club the game lists him at. Null when not read.</summary>
+    /// <summary>For a player on loan out: the club he is on loan at. Null when not read.</summary>
     public string? LoanClub { get; set; }
+
+    /// <summary>For a player on loan out: the day the loan ends (yyyy-MM-dd). Null when not read.</summary>
+    public string? LoanEndDate { get; set; }
 
     public List<PlayerAttribute> Attributes { get; set; } = [];
 
