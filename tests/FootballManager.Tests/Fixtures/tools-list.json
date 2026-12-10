@@ -297,6 +297,20 @@
     "hasOutputSchema": true
   },
   {
+    "name": "get_player_promises",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Promises and player concerns"
+    },
+    "properties": {
+      "includeCompleted": "boolean",
+      "includeConcerns": "boolean"
+    },
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_role_fit",
     "annotations": {
       "openWorldHint": false,
