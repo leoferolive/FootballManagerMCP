@@ -1630,7 +1630,7 @@
      }
     ],
     "notes": [
-     "Wingers and strikers share the tab and its formulas; there is no separate winger score. 40 columns: with columnPercentiles the table has twice that; the tool takes at most 40 requested columns (drop two if you add a column).",
+     "Wingers and strikers share the tab and its formulas; there is no separate winger score. 40 columns: with columnPercentiles the table has twice that; the tool takes at most 40 requested columns (drop one to add one).",
      "IPO / IVO / ER are scaled in the sheet by sqrt(minutes/900), a small-sample penalty that is not reproduced (minMinutes does the job); IPO's distance term is left out (author's column slip).",
      "Where the sheet computes xG - 0.76 x penalties, MCPFM reads the game's own non-penalty xG.",
      "IDA: IDA here is the per-90 form (header % x sqrt(headers won per 90)); this tab's sheet formula is (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: same order for similar minutes, other scale.",
