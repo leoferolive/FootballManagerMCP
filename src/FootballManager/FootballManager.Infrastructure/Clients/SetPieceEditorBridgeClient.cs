@@ -17,7 +17,8 @@ internal sealed class SetPieceEditorBridgeClient(GameBridge bridge) : ISetPieceE
     private const string RightFoot = "right";
 
     // A taker row's side in the list the add events carry (the game's "not placed yet"), as the screen sends it.
-    private const int CandidateSide = 2;
+    // (unsigned, as the screen sends it).
+    private const string CandidateSide = "u:2";
     private const string TakerRow = TacticConstants.SetPieceTakerList + "[Index={0}]";
 
     public async Task<Dictionary<int, int>> GetGameIndexesAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)
@@ -36,7 +37,25 @@ internal sealed class SetPieceEditorBridgeClient(GameBridge bridge) : ISetPieceE
         return SendAsync(OnTakers(kind, foot), TacticConstants.TakerRemoveEvent, ("field", $"Data:@{string.Format(TakerRow, position)}"), cancellationToken);
     }
 
+    public Task PrepareAddAsync(string kind, string foot, IReadOnlyList<int> gameIndexes, CancellationToken cancellationToken = default)
+    {
+        return RowsAsync(kind, foot, gameIndexes, cancellationToken);
+    }
+
     public async Task AddTakersAsync(string kind, string foot, IReadOnlyList<int> gameIndexes, CancellationToken cancellationToken = default)
+    {
+        var rows = await RowsAsync(kind, foot, gameIndexes, cancellationToken);
+
+        await SendAsync(
+            OnTakers(kind, foot),
+            foot == LeftFoot ? TacticConstants.TakerAddLeftEvent : TacticConstants.TakerAddRightEvent,
+            ("data", JsonSerializer.Serialize(rows)), cancellationToken);
+    }
+
+    // The candidate rows an add carries, each with the place its person is taken from. Throws when the game doesn't give
+    // the kind's type or a reference to a person: nothing has been sent by then.
+    private async Task<List<Dictionary<string, object>>> RowsAsync(
+        string kind, string foot, IReadOnlyList<int> gameIndexes, CancellationToken cancellationToken)
     {
         // The kind's tactical type, and a place to take each person's reference from: the penalty list, else its candidates.
         var known = (await bridge.GetRecordAsync<BridgeSetPieceAddDto>(
@@ -48,7 +67,7 @@ internal sealed class SetPieceEditorBridgeClient(GameBridge bridge) : ISetPieceE
         var penalty = (known.PenaltyTakers ?? []).Select(taker => taker.Player?.Index).OfType<int>().ToHashSet();
         var candidates = (known.PenaltyCandidates ?? []).Select(person => person.Index).OfType<int>().ToHashSet();
 
-        var rows = gameIndexes.Select(index => new Dictionary<string, object>
+        return gameIndexes.Select(index => new Dictionary<string, object>
         {
             ["SetPieceType"] = type,
             ["SetPieceSide"] = CandidateSide,
@@ -57,11 +76,6 @@ internal sealed class SetPieceEditorBridgeClient(GameBridge bridge) : ISetPieceE
                 : candidates.Contains(index) ? $"@{TacticConstants.SetPiecePenaltyCandidates}[index={index}]"
                 : throw new GameRejectedException($"The game offers no reference to the person with game index {index}.")
         }).ToList();
-
-        await SendAsync(
-            OnTakers(kind, foot),
-            foot == LeftFoot ? TacticConstants.TakerAddLeftEvent : TacticConstants.TakerAddRightEvent,
-            ("data", JsonSerializer.Serialize(rows)), cancellationToken);
     }
 
     public Task MoveTakerAsync(string kind, string foot, int from, int to, CancellationToken cancellationToken = default)

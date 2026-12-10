@@ -69,7 +69,9 @@ internal static class RecordBuilder
         }
     }
 
-    // Main thread only: creates the game's values through its own factories.
+    // Main thread only: creates the game's values through its own factories. The array case (a list of values, built the way
+    // DataQueries.ListOf builds the one-item list of a menu action) has NOT been run in the game yet: it is checked live after
+    // the plugin is deployed (a left- and a right-footed add, against the shape /events records for the add events).
     public static TypedValue Build(JsonElement element, IReadOnlyDictionary<string, TypedValue> resolved)
     {
         switch (element.ValueKind)

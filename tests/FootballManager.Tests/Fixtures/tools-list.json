@@ -619,7 +619,7 @@
     "name": "set_set_pieces",
     "annotations": {
       "destructiveHint": true,
-      "idempotentHint": true,
+      "idempotentHint": false,
       "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Set set pieces"

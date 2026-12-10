@@ -5,7 +5,7 @@
        test keeps equal, because a BepInEx attribute needs a constant) and VersionSuffix is the fork's revision.
        The release workflow overrides all of it with -p:Version=<tag without v>. -->
   <PropertyGroup>
-    <VersionPrefix>0.14.0</VersionPrefix>
+    <VersionPrefix>0.15.0</VersionPrefix>
     <VersionSuffix>br.1</VersionSuffix>
     <!-- .NET 8+ appends +<commit> to the informational version; leave it out so the version shows clean. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

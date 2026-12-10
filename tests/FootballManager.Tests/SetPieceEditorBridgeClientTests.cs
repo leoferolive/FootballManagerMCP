@@ -101,7 +101,7 @@ public class SetPieceEditorBridgeClientTests
         var rows = Data(sent).EnumerateArray().ToList();
         Assert.Equal(2, rows.Count);
         Assert.Equal(5, rows[0].GetProperty("SetPieceType").GetInt32());
-        Assert.Equal(2, rows[0].GetProperty("SetPieceSide").GetInt32());
+        Assert.Equal("u:2", rows[0].GetProperty("SetPieceSide").GetString());
         Assert.Equal(1001, rows[0].GetProperty("Index").GetInt32());
         Assert.Equal("@SetPiecePenaltyTakersList[index=1001].player", rows[0].GetProperty("player").GetString());
         Assert.Equal("@SetPiecePenaltyCandidatesList[index=1002]", rows[1].GetProperty("player").GetString());

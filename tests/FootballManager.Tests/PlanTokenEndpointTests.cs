@@ -463,6 +463,54 @@ public sealed class PlanTokenEndpointTests
     }
 
     [Fact]
+    public async Task Set_set_pieces_with_routine_changes_is_refused_when_the_routine_changed_after_the_dry_run()
+    {
+        await using var rig = new Rig();
+        var instruction = "Attack Near Post";
+        rig.SetPieceReads.GetSetPiecesAsync(Arg.Any<CancellationToken>()).Returns(_ => new FootballManager.Domain.Tactics.SetPieces());
+        rig.SetPieceReads.GetSetPieceRoutinesAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            [
+                new FootballManager.Domain.Tactics.SetPieceRoutines
+                {
+                    Kind = "corners",
+                    Routines =
+                    [
+                        new FootballManager.Domain.Tactics.SetPieceRoutine
+                        {
+                            Categories = [new FootballManager.Domain.Tactics.RoutineCategory
+                            {
+                                Type = 4, Zone = "inTheBox",
+                                Spots = [new FootballManager.Domain.Tactics.RoutineSpot { Slot = 0, Instruction = instruction, InstructionId = 5 }]
+                            }]
+                        }
+                    ]
+                }
+            ]);
+        rig.SetPieces.SetAsync(Arg.Any<FootballManager.Domain.Tactics.Editing.SetPieceChanges>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(call => Result.Ok(new FootballManager.Domain.Tactics.Editing.SetPieceEdit
+            {
+                Applied = call.ArgAt<bool>(1),
+                Steps = [new FootballManager.Domain.Tactics.Editing.TacticEditStep { Action = "Spot instruction", Status = call.ArgAt<bool>(1) ? EditStepStatus.Done : EditStepStatus.Planned }]
+            }));
+
+        var request = new { instructions = new[] { new { kind = "corners", routine = 0, category = 4, slot = 0, instruction = "Go Forward" } } };
+        var (_, dry) = await rig.PostAsync("/api/v1/tactics/set-pieces", request);
+        var url = $"/api/v1/tactics/set-pieces?apply=true&planToken={Uri.EscapeDataString(TokenOf(dry))}";
+
+        instruction = "Attack Far Post";
+
+        var (status, problem) = await rig.PostAsync(url, request);
+
+        Assert.Equal(HttpStatusCode.Conflict, status);
+        Assert.Contains("set pieces", Detail(problem));
+        await rig.SetPieces.DidNotReceive().SetAsync(Arg.Any<FootballManager.Domain.Tactics.Editing.SetPieceChanges>(), true, Arg.Any<CancellationToken>());
+
+        instruction = "Attack Near Post";
+        Assert.Equal(HttpStatusCode.OK, (await rig.PostAsync(url, request)).Status);
+    }
+
+    [Fact]
     public async Task Set_training_notices_a_players_changed_intensity_but_not_a_new_rating()
     {
         await using var rig = new Rig();

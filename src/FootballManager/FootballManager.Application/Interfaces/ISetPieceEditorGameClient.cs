@@ -14,6 +14,12 @@ public interface ISetPieceEditorGameClient
     /// <summary>Takes the taker at <paramref name="position"/> off the list.</summary>
     Task RemoveTakerAsync(string kind, string foot, int position, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Checks what an add needs (the kind's tactical type and a reference to each person) without sending anything; throws
+    /// <see cref="Exceptions.GameRejectedException"/> naming what is missing, so a plan can refuse before any write.
+    /// </summary>
+    Task PrepareAddAsync(string kind, string foot, IReadOnlyList<int> gameIndexes, CancellationToken cancellationToken = default);
+
     /// <summary>Adds the players (by game index) to the end of the list, as the screen's add button does.</summary>
     Task AddTakersAsync(string kind, string foot, IReadOnlyList<int> gameIndexes, CancellationToken cancellationToken = default);
 

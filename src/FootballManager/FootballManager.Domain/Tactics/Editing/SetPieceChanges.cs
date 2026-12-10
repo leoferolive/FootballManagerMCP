@@ -33,7 +33,10 @@ public class InstructionChange
     public string Instruction { get; set; } = string.Empty;
 }
 
-/// <summary>Drags one spot of a routine onto another: the game moves it to the other's category and rank.</summary>
+/// <summary>
+/// Drags one spot of a routine onto another: the spot goes to the other's category and the game picks its rank. Spots are
+/// rank entries (an instruction at a rank) the game fills from the category's ranking of the squad, not players.
+/// </summary>
 public class SpotMove
 {
     public string Kind { get; set; } = string.Empty;

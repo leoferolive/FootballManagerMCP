@@ -191,13 +191,14 @@ public static class TacticsTools
         return await response.ReadWriteReportOrError("get_tactics", cancellationToken);
     }
 
-    [McpServerTool(Name = "set_set_pieces", Title = "Set set pieces", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "set_set_pieces", Title = "Set set pieces", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Change the active tactic's set pieces in the running game, through the Set Pieces screen's own events: the " +
                  "ordered taker lists (takers), asking the set-piece coach or assistant to fill them (assistant), the penalty " +
                  "order (penaltyOrder), and the routines (instructions of a spot, moves of a spot). Read what is there first " +
                  "with get_tactics includeSetPieces=true (and includeSetPieceRoutines=true for the routines): it gives the kinds, " +
                  "the routines' index, each category's type and each spot's slot and options that this takes. Anything left out " +
-                 "stays as it is. Taker lists are by FOOT, not by pitch side: the game keeps a left-footed list and a right-footed " +
+                 "stays as it is. ADDING takers (a list naming a player not in it yet) needs plugin 0.15.0 or newer and is refused, with nothing " +
+                 "changed, on an older one; the right-footed add has never been recorded from the game's own screen and is untested. Taker lists are by FOOT, not by pitch side: the game keeps a left-footed list and a right-footed " +
                  "list per kind, and takers sets one whole list (kind corners|freeKickDirect|freeKickWide|freeKickLong|throwIns, " +
                  "foot left|right, players by FM id with the main taker first): the tool plans the removals, the one add (new takers " +
                  "go to the end) and the moves, and the game takes only players who suit the foot, so a player it refuses shows as " +

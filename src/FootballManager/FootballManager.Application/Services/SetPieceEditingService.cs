@@ -23,8 +23,12 @@ public interface ISetPieceEditingService
 // each: a step is Done only when the game shows it. The first failed step stops the run. Refused when the manager has
 // handed the matching work to someone else (the user takes it back in the game).
 public class SetPieceEditingService(
-    ITacticsGameClient reads, ISetPieceEditorGameClient writes, ILogger<SetPieceEditingService>? logger = null) : ISetPieceEditingService
+    ITacticsGameClient reads, ISetPieceEditorGameClient writes, IStatusGameClient status, ILogger<SetPieceEditingService>? logger = null)
+    : ISetPieceEditingService
 {
+    /// <summary>The first plugin whose generic /native builds lists, which adding takers needs (the add events carry one).</summary>
+    public static readonly Version PluginWithAdds = new(0, 15, 0);
+
     public const string Left = "left";
     public const string Right = "right";
     public const string Both = "both";
@@ -54,6 +58,11 @@ public class SetPieceEditingService(
             var routines = routineKinds.Count == 0 ? [] : await reads.GetSetPieceRoutinesAsync(routineKinds, cancellationToken);
 
             errors = ValidateAgainst(changes, state, indexes, routines);
+
+            if (errors.Count == 0)
+            {
+                errors.AddRange(await CheckAddsAsync(changes, state, indexes, cancellationToken));
+            }
 
             if (errors.Count > 0)
             {
@@ -93,6 +102,48 @@ public class SetPieceEditingService(
         {
             return Result.Fail<SetPieceEdit>(new ValidationError("game", [exception.Message]));
         }
+    }
+
+    // The players a taker list would gain: everything an add needs is checked now, before any step, so a plan that can't
+    // add is refused whole instead of removing first (which would leave the list shorter).
+    private async Task<List<IError>> CheckAddsAsync(
+        SetPieceChanges changes, SetPieces state, Dictionary<int, int> indexes, CancellationToken cancellationToken)
+    {
+        var errors = new List<IError>();
+        var adds = changes.Takers
+            .Select(change => (Change: change, New: change.Players.Select(id => indexes[id])
+                .Where(index => !TakerList(state, change.Kind, change.Foot)!.Any(person => person.GameIndex == index)).ToList()))
+            .Where(item => item.New.Count > 0)
+            .ToList();
+
+        if (adds.Count == 0)
+        {
+            return errors;
+        }
+
+        var version = (await status.ReadAsync(cancellationToken)).Plugin.Version;
+
+        if (!Version.TryParse(version, out var running) || running < PluginWithAdds)
+        {
+            errors.Add(new ValidationError("takers", [
+                $"Adding takers needs plugin {PluginWithAdds} or newer; the game runs {version ?? "an unknown version"}. Rebuild the plugin " +
+                "(game closed). Nothing was changed. Lists that only remove or reorder players don't need it."]));
+            return errors;
+        }
+
+        foreach (var (change, added) in adds)
+        {
+            try
+            {
+                await writes.PrepareAddAsync(change.Kind, change.Foot, added, cancellationToken);
+            }
+            catch (GameRejectedException exception)
+            {
+                errors.Add(new ValidationError("takers", [$"{change.Kind}, {change.Foot} foot can't take new players: {exception.Message} Nothing was changed."]));
+            }
+        }
+
+        return errors;
     }
 
     private static List<IError> ValidateShape(SetPieceChanges changes)
@@ -189,18 +240,18 @@ public class SetPieceEditingService(
 
         var takersWork = changes.Takers.Count > 0 || changes.Assistant.Count > 0 || changes.PenaltyOrder is not null;
 
-        if (takersWork && state.Responsibility?.Takers?.ManagerControls == false)
+        if (takersWork && state.Responsibility?.Takers?.ManagerControls != true)
         {
-            Add("responsibility", $"The takers are delegated ({Who(state.Responsibility.Takers)}): take the responsibility back in the game's Set Pieces screen first. Nothing was changed.");
+            Add("responsibility", Delegation("takers", state.Responsibility?.Takers));
         }
 
         if (changes.Instructions.Count > 0 || changes.Moves.Count > 0)
         {
             foreach (var (name, responsible) in new[] { ("tactic", state.Responsibility?.Tactic), ("personnel", state.Responsibility?.Personnel) })
             {
-                if (responsible?.ManagerControls == false)
+                if (responsible?.ManagerControls != true)
                 {
-                    Add("responsibility", $"The set-piece {name} is delegated ({Who(responsible)}): take the responsibility back in the game first. Nothing was changed.");
+                    Add("responsibility", Delegation($"set-piece {name}", responsible));
                 }
             }
         }
@@ -261,9 +312,12 @@ public class SetPieceEditingService(
         return errors;
     }
 
-    private static string Who(SetPieceResponsible responsible)
+    // Writes need the manager's control confirmed: a game that didn't say who is responsible is refused like a delegation.
+    private static string Delegation(string work, SetPieceResponsible? responsible)
     {
-        return responsible.Person?.Name ?? "someone else";
+        return responsible?.ManagerControls is null
+            ? $"Couldn't confirm who is responsible for the {work}, so nothing was changed. Check get_tactics includeSetPieces."
+            : $"The {work} are delegated ({responsible.Person?.Name ?? "someone else"}): take the responsibility back in the game's Set Pieces screen first. Nothing was changed.";
     }
 
     internal static List<SetPiecePerson>? TakerList(SetPieces state, string kind, string foot)
@@ -365,7 +419,7 @@ public class SetPieceEditingService(
                 return feet.Select(foot => Key(TakerList(now, change.Kind, foot))).SequenceEqual(before)
                     ? "the same takers as before"
                     : null;
-            }, unchangedIsUnknown: true);
+            }, unchangedIsDone: true);
 
             edit.Notes.Add("The assistant fills the list with the players he picks: read it back with get_tactics includeSetPieces.");
         }
@@ -376,23 +430,14 @@ public class SetPieceEditingService(
             var list = TakerList(state, change.Kind, change.Foot)!.Select(person => person.GameIndex).ToList();
             var subject = $"{change.Kind}, {change.Foot} foot";
 
-            // Out first, from the end so the places still to take out hold; then the new ones in one add; then the order.
-            for (var position = list.Count - 1; position >= 0; position--)
+            async Task<List<int>> ReadAsync()
             {
-                if (target.Contains(list[position]))
-                {
-                    continue;
-                }
-
-                var (gone, at) = (list[position], position);
-                list.RemoveAt(position);
-                var expected = list.ToList();
-
-                await DoAsync(Step("Remove taker", subject, $"place {at + 1}", null),
-                    () => writes.RemoveTakerAsync(change.Kind, change.Foot, at, WriteToken),
-                    () => HoldsAsync(change, expected, exact: true));
+                var now = TakerList(await reads.GetSetPiecesAsync(cancellationToken), change.Kind, change.Foot);
+                return now?.Select(person => person.GameIndex).ToList() ?? list;
             }
 
+            // New players first, in one add, so a refusal leaves the list as it was; then the ones to drop, from the end and
+            // by the places the game holds then; then the order.
             var adds = target.Where(index => !list.Contains(index)).ToList();
 
             if (adds.Count > 0)
@@ -406,13 +451,33 @@ public class SetPieceEditingService(
 
                 if (!apply)
                 {
-                    edit.Notes.Add("New takers are added at the end of the list; the moves after the add are planned on that.");
+                    edit.Notes.Add("New takers are added at the end of the list; the removals and moves after the add are planned on that.");
+                }
+                else if (!_stopped)
+                {
+                    list = await ReadAsync();
                 }
             }
 
-            if (apply && !_stopped && adds.Count > 0)
+            for (var position = list.Count - 1; position >= 0 && !_stopped; position--)
             {
-                list = TakerList(await reads.GetSetPiecesAsync(cancellationToken), change.Kind, change.Foot)?.Select(person => person.GameIndex).ToList() ?? list;
+                if (target.Contains(list[position]))
+                {
+                    continue;
+                }
+
+                var at = position;
+                list.RemoveAt(position);
+                var expected = list.ToList();
+
+                await DoAsync(Step("Remove taker", subject, $"place {at + 1}", null),
+                    () => writes.RemoveTakerAsync(change.Kind, change.Foot, at, WriteToken),
+                    () => HoldsAsync(change, expected, exact: true));
+            }
+
+            if (apply && !_stopped)
+            {
+                list = await ReadAsync();
             }
 
             for (var place = 0; place < target.Count && !_stopped; place++)
@@ -542,7 +607,7 @@ public class SetPieceEditingService(
         }
 
         // One write: sent, then the game is read until it shows the change (the step is Done) or it doesn't (Failed).
-        private async Task DoAsync(TacticEditStep step, Func<Task> send, Func<Task<string?>> verify, bool unchangedIsUnknown = false)
+        private async Task DoAsync(TacticEditStep step, Func<Task> send, Func<Task<string?>> verify, bool unchangedIsDone = false)
         {
             edit.Steps.Add(step);
 
@@ -589,11 +654,12 @@ public class SetPieceEditingService(
                     }
                 }
 
-                step.Status = held is null ? EditStepStatus.Done : unchangedIsUnknown ? EditStepStatus.Unknown : EditStepStatus.Failed;
+                step.Status = held is null || unchangedIsDone ? EditStepStatus.Done : EditStepStatus.Failed;
 
                 if (held is not null)
                 {
-                    step.Detail = $"The game holds {held} instead.";
+                    // An assistant's pick can be what the list already held: sent, so not a failure, but worth saying.
+                    step.Detail = unchangedIsDone ? $"Sent; the game holds {held}." : $"The game holds {held} instead.";
                 }
             }
             catch (Exception exception) when (exception is GameRejectedException or GameUnavailableException)

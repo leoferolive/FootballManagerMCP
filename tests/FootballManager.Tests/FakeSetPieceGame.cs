@@ -29,6 +29,8 @@ internal sealed class FakeSetPieceGame : ITacticsGameClient, ISetPieceEditorGame
     public List<int> AssistantPicks { get; set; } = [1015, 1016];
 
     public bool IgnoreWrites { get; set; }
+    public bool NoReferenceForAdds { get; set; }
+    public bool ResponsibilityUnknown { get; set; }
     public Exception? RejectWith { get; set; }
     public Exception? ReadsFailWith { get; set; }
     public List<string> Writes { get; } = [];
@@ -99,7 +101,7 @@ internal sealed class FakeSetPieceGame : ITacticsGameClient, ISetPieceEditorGame
         {
             Responsibility = new SetPieceResponsibility
             {
-                Takers = new SetPieceResponsible { ManagerControls = !TakersDelegated, Person = new SetPiecePerson(2000, null, "Assistant Coach") },
+                Takers = new SetPieceResponsible { ManagerControls = ResponsibilityUnknown ? null : !TakersDelegated, Person = new SetPiecePerson(2000, null, "Assistant Coach") },
                 Tactic = new SetPieceResponsible { ManagerControls = !TacticDelegated, Person = new SetPiecePerson(2000, null, "Assistant Coach") },
                 Personnel = new SetPieceResponsible { ManagerControls = !PersonnelDelegated, Person = new SetPiecePerson(2000, null, "Assistant Coach") }
             },
@@ -167,6 +169,11 @@ internal sealed class FakeSetPieceGame : ITacticsGameClient, ISetPieceEditorGame
 
     public Task RemoveTakerAsync(string kind, string foot, int position, CancellationToken cancellationToken = default)
         => Write($"remove {kind} {foot} {position}", () => Takers[(kind, foot)].RemoveAt(position));
+
+    public Task PrepareAddAsync(string kind, string foot, IReadOnlyList<int> gameIndexes, CancellationToken cancellationToken = default)
+    {
+        return NoReferenceForAdds ? throw new GameRejectedException("The game offers no reference to the person.") : Task.CompletedTask;
+    }
 
     public Task AddTakersAsync(string kind, string foot, IReadOnlyList<int> gameIndexes, CancellationToken cancellationToken = default)
         => Write($"add {kind} {foot} {string.Join(",", gameIndexes)}", () => Takers[(kind, foot)].AddRange(gameIndexes));

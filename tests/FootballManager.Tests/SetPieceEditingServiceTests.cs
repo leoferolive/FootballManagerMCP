@@ -1,3 +1,4 @@
+using NSubstitute;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Services;
 using FootballManager.Application.ResultErrors;
@@ -9,15 +10,22 @@ namespace FootballManager.Tests;
 
 public class SetPieceEditingServiceTests : IDisposable
 {
+    private string? PluginVersion { get; set; } = "0.15.0";
+
     private static long Id(int n) => FakeSetPieceGame.IdBase + n;
 
     private readonly FakeSetPieceGame _game = new();
+    private readonly FootballManager.Application.Interfaces.IStatusGameClient _status = NSubstitute.Substitute.For<FootballManager.Application.Interfaces.IStatusGameClient>();
     private readonly SetPieceEditingService _service;
 
     public SetPieceEditingServiceTests()
     {
         SetPieceEditingService.SettlePoll = TimeSpan.Zero;
-        _service = new SetPieceEditingService(_game, _game);
+        _status.ReadAsync(Arg.Any<CancellationToken>()).Returns(_ => new FootballManager.Domain.Status.GameReadings
+        {
+            Plugin = new FootballManager.Domain.Status.PluginStatus { Reachable = true, Version = PluginVersion }
+        });
+        _service = new SetPieceEditingService(_game, _game, _status);
     }
 
     public void Dispose()
@@ -43,9 +51,9 @@ public class SetPieceEditingServiceTests : IDisposable
 
         Assert.Empty(_game.Writes);
         Assert.False(edit.Applied);
-        Assert.Equal(["Remove taker", "Add takers", "Move taker", "Move taker"], edit.Steps.Select(step => step.Action));
+        Assert.Equal(["Add takers", "Remove taker", "Move taker", "Move taker"], edit.Steps.Select(step => step.Action));
         Assert.All(edit.Steps, step => Assert.Equal(EditStepStatus.Planned, step.Status));
-        Assert.Equal("place 2", edit.Steps[0].From);
+        Assert.Equal("place 2", edit.Steps[1].From);
         Assert.Contains(edit.Notes, note => note.Contains("end of the list", StringComparison.Ordinal));
     }
 
@@ -57,7 +65,7 @@ public class SetPieceEditingServiceTests : IDisposable
         Assert.Equal([1013, 1015, 1011], _game.Takers[(SetPieceKinds.Corners, "left")]);
         Assert.All(edit.Steps, step => Assert.Equal(EditStepStatus.Done, step.Status));
         Assert.Equal("4 Done", edit.Summary);
-        Assert.Equal(["remove corners left 1", "add corners left 1015", "move corners left 1>0", "move corners left 2>1"], _game.Writes);
+        Assert.Equal(["add corners left 1015", "remove corners left 1", "move corners left 1>0", "move corners left 2>1"], _game.Writes);
     }
 
     [Fact]
@@ -77,6 +85,64 @@ public class SetPieceEditingServiceTests : IDisposable
         Assert.Equal(["Add takers"], edit.Steps.Select(step => step.Action));
         Assert.Equal([1012, 1014], _game.Takers[(SetPieceKinds.FreeKickDirect, "left")]);
         Assert.Equal([1015], _game.Takers[(SetPieceKinds.FreeKickDirect, "right")]);
+    }
+
+    [Fact]
+    public async Task An_add_the_game_cant_take_is_refused_in_the_plan_and_the_list_is_left_untouched()
+    {
+        _game.NoReferenceForAdds = true;
+
+        foreach (var apply in new[] { false, true })
+        {
+            var result = await _service.SetAsync(new SetPieceChanges { Takers = [List(SetPieceKinds.Corners, "left", 13, 15, 11)] }, apply);
+
+            Assert.True(result.IsFailed);
+            Assert.Contains("can't take new players", Messages(result));
+        }
+
+        Assert.Empty(_game.Writes);
+        Assert.Equal([1011, 1012, 1013], _game.Takers[(SetPieceKinds.Corners, "left")]);
+    }
+
+    [Fact]
+    public async Task An_add_the_game_ignores_leaves_the_removals_unsent_and_the_list_as_it_was()
+    {
+        _game.IgnoreWrites = true;
+
+        var edit = await Run(new SetPieceChanges { Takers = [List(SetPieceKinds.Corners, "left", 13, 15, 11)] }, apply: true);
+
+        Assert.Equal([EditStepStatus.Failed], edit.Steps.Select(step => step.Status));
+        Assert.Equal(["add corners left 1015"], _game.Writes);
+        Assert.Equal([1011, 1012, 1013], _game.Takers[(SetPieceKinds.Corners, "left")]);
+    }
+
+    [Theory]
+    [InlineData("0.14.0")]
+    [InlineData(null)]
+    [InlineData("nonsense")]
+    public async Task A_plan_with_an_add_is_refused_when_the_plugin_is_older_but_one_without_is_not(string? version)
+    {
+        PluginVersion = version;
+
+        var withAdd = await _service.SetAsync(new SetPieceChanges { Takers = [List(SetPieceKinds.Corners, "left", 11, 12, 13, 15)] }, apply: false);
+        Assert.True(withAdd.IsFailed);
+        Assert.Contains("plugin 0.15.0", Messages(withAdd));
+        Assert.Contains("Nothing was changed", Messages(withAdd));
+
+        var reorder = await _service.SetAsync(new SetPieceChanges { Takers = [List(SetPieceKinds.Corners, "left", 13, 12, 11)] }, apply: false);
+        Assert.True(reorder.IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_game_that_didnt_say_who_is_responsible_is_refused_like_a_delegation()
+    {
+        _game.ResponsibilityUnknown = true;
+
+        var result = await _service.SetAsync(new SetPieceChanges { PenaltyOrder = [(int)Id(12)] }, apply: true);
+
+        Assert.True(result.IsFailed);
+        Assert.Contains("Couldn't confirm who is responsible", Messages(result));
+        Assert.Empty(_game.Writes);
     }
 
     [Fact]
@@ -198,13 +264,19 @@ public class SetPieceEditingServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task An_assistant_whose_pick_changes_nothing_is_unknown_not_failed()
+    public async Task An_assistant_whose_pick_changes_nothing_is_done_with_a_detail_and_doesnt_stop_the_run()
     {
         _game.AssistantPicks = [1011, 1012, 1013];
 
-        var edit = await Run(new SetPieceChanges { Assistant = [new AssistantChange { Kind = SetPieceKinds.Corners, Feet = "left" }] }, apply: true);
+        var edit = await Run(new SetPieceChanges
+        {
+            Assistant = [new AssistantChange { Kind = SetPieceKinds.Corners, Feet = "left" }],
+            PenaltyOrder = [(int)Id(12)]
+        }, apply: true);
 
-        Assert.Equal(EditStepStatus.Unknown, edit.Steps[0].Status);
+        Assert.Equal(EditStepStatus.Done, edit.Steps[0].Status);
+        Assert.Contains("Sent", edit.Steps[0].Detail);
+        Assert.Equal(EditStepStatus.Done, edit.Steps[1].Status);
     }
 
     [Fact]
