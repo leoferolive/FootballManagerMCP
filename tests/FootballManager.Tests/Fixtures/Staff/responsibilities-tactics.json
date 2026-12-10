@@ -1,0 +1,3 @@
+{"count":2,"items":[
+{"source":{"$ref":"TeamSettingsEditSessionIndividualResponsibility"},"values":{"ResponsibilityName":"Aconselhar sobre a selecao (Clube Exemplo)","IsUserInControl":false,"CanHumanChange":true,"StaffMemberInCharge.Name":"Ana Treinadora","StaffMemberInCharge.UniqueId":9001,"StaffMemberInCharge.JobString":"Treinador"}},
+{"source":{"$ref":"TeamSettingsEditSessionIndividualResponsibility"},"values":{"ResponsibilityName":"Instrucoes sobre oponentes (Clube Exemplo)","IsUserInControl":true,"CanHumanChange":true,"StaffMemberInCharge.Name":"Gestor Exemplo","StaffMemberInCharge.UniqueId":9100,"StaffMemberInCharge.JobString":"Treinador"}}]}

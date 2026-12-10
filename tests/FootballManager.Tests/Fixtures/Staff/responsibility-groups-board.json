@@ -1,0 +1,2 @@
+{"count":1,"items":[
+{"source":{"$ref":"TeamSettingsEditSessionResponsibilityGroup"},"values":{"ResponsibilityGroupID":24,"ResponsibilityName":"Direcao","ResponsibilityGroupContextTeam.UniqueId":5000,"ResponsibilityGroupContextTeam.Name":"Clube Exemplo","ResponsibilityGroupTeamType":-1,"IsRecommendedStaffMemberInControl":false}}]}

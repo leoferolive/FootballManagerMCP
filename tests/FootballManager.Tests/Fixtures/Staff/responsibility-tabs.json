@@ -1,0 +1,3 @@
+{"count":2,"items":[
+{"source":{"$ref":"TeamSettingsEditSessionResponsibilityTab","ids":{"#1953711945":0}},"values":{"ResponsibilityTabID":0,"ResponsibilityName":"Direcao"},"pending":["ResponsibilitiesAssignedToStaffCount","ResponsibilitiesAssignedToHumanCount"]},
+{"source":{"$ref":"TeamSettingsEditSessionResponsibilityTab","ids":{"#1953711945":6}},"values":{"ResponsibilityTabID":6,"ResponsibilityName":"Taticas"},"pending":["ResponsibilitiesAssignedToStaffCount","ResponsibilitiesAssignedToHumanCount"]}]}

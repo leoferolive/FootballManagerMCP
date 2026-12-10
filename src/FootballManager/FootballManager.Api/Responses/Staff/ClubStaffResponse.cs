@@ -8,7 +8,7 @@ public class ClubStaffResponse
 
     public List<StaffMemberResponse> Members { get; set; } = [];
 
-    /// <summary>Who handles what: not read yet (available is false).</summary>
+    /// <summary>Who handles what: tabs only with includeResponsibilities (available false otherwise).</summary>
     public StaffResponsibilitiesResponse Responsibilities { get; set; } = new();
 
     /// <summary>What is missing or uncertain, to pass on to the user.</summary>
@@ -55,6 +55,62 @@ public class StaffAttributesResponse
 
 public class StaffResponsibilitiesResponse
 {
-    /// <summary>Always false for now: who handles which responsibility isn't read yet.</summary>
+    /// <summary>True when the matrix was read; false when it wasn't asked for or the game didn't answer (see warnings).</summary>
     public bool Available { get; set; }
+
+    /// <summary>The screen's tabs (ids 0-8); left out unless available.</summary>
+    public List<ResponsibilityTabResponse>? Tabs { get; set; }
+}
+
+public class ResponsibilityTabResponse
+{
+    /// <summary>Stable within a game version; the name is the game's text in its language, not a key.</summary>
+    public int? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public List<ResponsibilityGroupResponse> Groups { get; set; } = [];
+}
+
+public class ResponsibilityGroupResponse
+{
+    public int? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    /// <summary>The team the group is about; the same group repeats per team.</summary>
+    public int? TeamId { get; set; }
+
+    public string? TeamName { get; set; }
+
+    public bool FirstTeam { get; set; }
+
+    /// <summary>Whether the game recommends staff (not the user) to be in control.</summary>
+    public bool? RecommendedStaffInControl { get; set; }
+
+    public List<ResponsibilityResponse> Items { get; set; } = [];
+}
+
+public class ResponsibilityResponse
+{
+    /// <summary>The game's text in its language.</summary>
+    public string? Name { get; set; }
+
+    public bool? UserInControl { get; set; }
+
+    /// <summary>Whether the user may reassign it.</summary>
+    public bool? CanChange { get; set; }
+
+    /// <summary>Who handles it (the user's manager when the user does); left out when the game names nobody.</summary>
+    public ResponsibilityOwnerResponse? InCharge { get; set; }
+}
+
+public class ResponsibilityOwnerResponse
+{
+    public int? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    /// <summary>The job in the game's language: not a stable key.</summary>
+    public string? Job { get; set; }
 }

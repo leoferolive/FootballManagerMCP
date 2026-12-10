@@ -69,10 +69,67 @@ public class StaffAttributes
 }
 
 /// <summary>
-/// Who handles which responsibility. Not read yet: the game's properties for it were never seen answering (probably
-/// only while its responsibilities screen is open, not confirmed), so <see cref="Available"/> is always false.
+/// Who handles which responsibility, as the game's responsibilities screen lists it (read from the screen's edit
+/// session, never changed). <see cref="Available"/> is false when it wasn't asked for or the game didn't answer.
 /// </summary>
 public class StaffResponsibilities
 {
-    public bool Available => false;
+    public bool Available { get; set; }
+
+    public List<ResponsibilityTab> Tabs { get; set; } = [];
+}
+
+/// <summary>One tab of the screen (ids 0-8 in FM27 27.2.0: board, staff, scouting, transfers, media, training, tactics, match day, set pieces).</summary>
+public class ResponsibilityTab
+{
+    /// <summary>The tab's id: stable within a game version. The name is the game's text in its language, not a key.</summary>
+    public int? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public List<ResponsibilityGroup> Groups { get; set; } = [];
+}
+
+/// <summary>A group of responsibilities; the same group repeats per team (first team, under-20, under-17).</summary>
+public class ResponsibilityGroup
+{
+    public int? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public int? TeamId { get; set; }
+
+    public string? TeamName { get; set; }
+
+    public bool FirstTeam { get; set; }
+
+    /// <summary>Whether the game recommends a staff member (not the user) to be in control of this group.</summary>
+    public bool? RecommendedStaffInControl { get; set; }
+
+    public List<Responsibility> Items { get; set; } = [];
+}
+
+public class Responsibility
+{
+    /// <summary>The game's text in its language (names the club or team it applies to).</summary>
+    public string? Name { get; set; }
+
+    public bool? UserInControl { get; set; }
+
+    /// <summary>Whether the user may reassign it.</summary>
+    public bool? CanChange { get; set; }
+
+    /// <summary>Who handles it: null when the game names nobody.</summary>
+    public ResponsibilityOwner? InCharge { get; set; }
+}
+
+/// <summary>The person in charge of a responsibility: the user's manager when the user handles it.</summary>
+public class ResponsibilityOwner
+{
+    public int? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    /// <summary>The job in the game's language: not a stable key.</summary>
+    public string? Job { get; set; }
 }
