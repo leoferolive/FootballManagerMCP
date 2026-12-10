@@ -27,7 +27,54 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         var squad = await bridge.GetSquadAsync<BridgePlayerDto>(
             PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContracts), cancellationToken);
 
-        var identity = await ListIdentity.RequireAsync(bridge, squad.Items, "players of the squad", tolerateSome: true, cancellationToken);
+        var (players, warnings) = await ReadPlayersAsync(
+            squad.Items, attributes, includeStats, statGroups, includeContracts, await statusKeys, "players of the squad", cancellationToken);
+
+        return new Squad
+        {
+            TeamName = human.Values.TeamName ?? string.Empty,
+            Players = players,
+            Warnings = warnings.Count > 0 ? warnings : null
+        };
+    }
+
+    // The club's players on loan elsewhere are a list of their own ("Club.PlayersOutOnLoan", as the scouting editor reads it),
+    // read with the same paths as the squad's players plus the club the game lists each at.
+    public async Task<List<Player>> GetLoanedOutAsync(
+        IReadOnlyCollection<AttributeDefinition> attributes,
+        bool includeAbility,
+        bool includeStats,
+        IReadOnlyCollection<PlayerStatGroup> statGroups,
+        bool includeContracts = false,
+        CancellationToken cancellationToken = default)
+    {
+        var statusKeys = vocabulary.StatusKeysAsync(cancellationToken);
+        var loaned = await bridge.GetListAsync<BridgePlayerDto>(
+            BridgeQuery.FromHuman()
+                .List(TeamConstants.OutOnLoan)
+                .WithHumanAndTeam()
+                .Props([.. PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContracts), ScoutingConstants.ClubName]),
+            cancellationToken);
+
+        var (players, _) = await ReadPlayersAsync(
+            loaned.Items, attributes, includeStats, statGroups, includeContracts, await statusKeys, "players on loan", cancellationToken);
+
+        var items = loaned.Items.ToDictionary(item => item.Values.Id ?? 0, item => item.Values);
+
+        foreach (var player in players)
+        {
+            player.LoanClub = items.GetValueOrDefault(player.Id)?.ClubName is { Length: > 0 } club ? club : null;
+        }
+
+        return players;
+    }
+
+    private async Task<(List<Player> Players, List<string> Warnings)> ReadPlayersAsync(
+        IReadOnlyList<BridgeRecordDto<BridgePlayerDto>> rows, IReadOnlyCollection<AttributeDefinition> attributes, bool includeStats,
+        IReadOnlyCollection<PlayerStatGroup> statGroups, bool includeContracts, Dictionary<long, string> statusKeys,
+        string what, CancellationToken cancellationToken)
+    {
+        var identity = await ListIdentity.RequireAsync(bridge, rows, what, tolerateSome: true, cancellationToken);
         var items = identity.Kept;
         var warnings = ListIdentity.Warnings([.. identity.Labelled.Cast<object>()], identity.Dropped, "player");
 
@@ -35,7 +82,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             .Select(p => p.Values)
             .ToList()
             .BuildAdapter()
-            .AddParameters(MappingConfig.StatusKeysParameter, await statusKeys)
+            .AddParameters(MappingConfig.StatusKeysParameter, statusKeys)
             .AddParameters(MappingConfig.StatGroupsParameter, statGroups)
             .AdaptToType<List<Player>>();
 
@@ -60,12 +107,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             }
         }
 
-        return new Squad
-        {
-            TeamName = human.Values.TeamName ?? string.Empty,
-            Players = players,
-            Warnings = warnings.Count > 0 ? warnings : null
-        };
+        return (players, warnings);
     }
 
     private static List<string> PlayerPaths(

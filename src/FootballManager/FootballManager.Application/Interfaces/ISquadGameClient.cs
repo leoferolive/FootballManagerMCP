@@ -19,4 +19,16 @@ public interface ISquadGameClient
         IReadOnlyCollection<PlayerStatGroup> statGroups,
         bool includeContracts = false,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The players the user's club owns who are on loan at other clubs (the game's squad list leaves them out), read like
+    /// <see cref="GetSquadAsync"/>, each with the club the game lists him at.
+    /// </summary>
+    Task<List<Player>> GetLoanedOutAsync(
+        IReadOnlyCollection<AttributeDefinition> attributes,
+        bool includeAbility,
+        bool includeStats,
+        IReadOnlyCollection<PlayerStatGroup> statGroups,
+        bool includeContracts = false,
+        CancellationToken cancellationToken = default);
 }

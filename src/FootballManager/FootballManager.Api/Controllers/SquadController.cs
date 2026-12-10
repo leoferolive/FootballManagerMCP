@@ -29,6 +29,10 @@ public class SquadController(ISquadService squadService) : ControllerBase
     /// Add each player's contract and transfer situation: its kind and term, end date, wage ({amount, display}), value, asking price ({amount}), transfer status, whether a renewal can be offered and how many offers
     /// other clubs have on him.
     /// </param>
+    /// <param name="includeLoanedOut">
+    /// Add a "loanedOut" list: the club's players on loan at other clubs (not in "players"), each with loanClub, plus the contract,
+    /// attributes and stats the other options ask for.
+    /// </param>
     [HttpGet]
     public async Task<Results<Ok<SquadResponse>, ProblemHttpResult>> GetAsync(
         [FromQuery] bool includeAttributes = false,
@@ -38,10 +42,11 @@ public class SquadController(ISquadService squadService) : ControllerBase
         [FromQuery] List<int>? playerIds = null,
         [FromQuery] List<string>? positions = null,
         [FromQuery] bool includeContracts = false,
+        [FromQuery] bool includeLoanedOut = false,
         CancellationToken cancellationToken = default)
     {
         var result = await squadService.GetSquadAsync(
-            includeAttributes, includeHidden, includeStats, statGroups, playerIds, positions, includeContracts, cancellationToken);
+            includeAttributes, includeHidden, includeStats, statGroups, playerIds, positions, includeContracts, includeLoanedOut, cancellationToken);
         return result.ToGetResult<Squad, SquadResponse>(s => s.Adapt<SquadResponse>());
     }
 }
