@@ -1,0 +1,207 @@
+{
+ "comment": "Two profiles of the skill presets (presets.json), copied as a fixture: the tool takes profile/caps/floors/invert as they are.",
+ "profiles": [
+  {
+   "id": "gk",
+   "label": "GR",
+   "name": "Guarda-redes",
+   "positionGroup": "GK",
+   "components": [
+    {
+     "label": "% Defesas",
+     "metric": "savePercentage",
+     "weight": 0.3,
+     "cap": 75,
+     "fidelity": "same-concept",
+     "dashboard": "(Ds+Dft+Dfa)/(Ds+Dft+Dfa+golos sofridos) em %, /75",
+     "note": "The dashboard's own save %; the game's savePercentage is the same idea."
+    },
+    {
+     "label": "xGP ratio",
+     "metric": "expectedGoalsPreventedPer90",
+     "weight": 0.25,
+     "cap": null,
+     "fidelity": "stand-in",
+     "dashboard": "xGD/(xGD+golos sofridos) em %, /50",
+     "note": "xGD (xG defendido) is not exposed; the stand-in is a different unit, so its cap is not the dashboard's. Normalise it by percentile."
+    },
+    {
+     "label": "Clean sheet %",
+     "metric": "cleanSheets",
+     "weight": 0.2,
+     "cap": 40,
+     "fidelity": "derived",
+     "dashboard": "jogos sem sofrer / (minutos/90) x 100, /40",
+     "derive": "cleanSheets / (usage.minutes / 90) * 100",
+     "note": "Team context: weigh it as the user's choice, not a goalkeeper skill."
+    },
+    {
+     "label": "% Passes",
+     "metric": "passCompletionPercentage",
+     "weight": 0.15,
+     "cap": 90,
+     "floor": 60,
+     "fidelity": "exact",
+     "dashboard": "(%passes - 60)/30"
+    },
+    {
+     "label": "Erros -> golo",
+     "metric": "goalMistakesPer90",
+     "weight": 0.1,
+     "cap": 2.5,
+     "invert": true,
+     "fidelity": "exact",
+     "dashboard": "100 - EPG/90 x 40 (cap = 100/40)"
+    }
+   ],
+   "profile": {
+    "rating": 0.35,
+    "savePercentage": 0.195,
+    "expectedGoalsPreventedPer90": 0.1625,
+    "passCompletionPercentage": 0.0975,
+    "goalMistakesPer90": 0.065
+   },
+   "caps": {
+    "savePercentage": 75,
+    "passCompletionPercentage": 90,
+    "goalMistakesPer90": 2.5
+   },
+   "floors": {
+    "passCompletionPercentage": 60
+   },
+   "invert": [
+    "goalMistakesPer90"
+   ],
+   "byHand": [
+    {
+     "label": "Clean sheet %",
+     "derive": "cleanSheets / (usage.minutes / 90) * 100",
+     "weight": 0.2,
+     "effectiveWeight": 0.13,
+     "cap": 40
+    }
+   ],
+   "rating": {
+    "floor": 5,
+    "cap": 8,
+    "weight": 0.35,
+    "key": "rating"
+   },
+   "formula": "score = 100 x (0.35 x clamp((rating - 5)/3) + 0.65 x sum(weight x s)); s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 when absent); invert: s = clamp(1 - x/cap, 0, 1)."
+  },
+  {
+   "id": "zag",
+   "label": "ZAG",
+   "name": "Zagueiros",
+   "positionGroup": "CB",
+   "components": [
+    {
+     "label": "Cab ganhos/90",
+     "metric": "headersCompletedPer90",
+     "weight": 0.15,
+     "cap": 5,
+     "fidelity": "exact",
+     "dashboard": "Cab A/90, /5",
+     "note": "'Cab A' is read as headers won (see glossary)."
+    },
+    {
+     "label": "% Cabs",
+     "metric": "headerCompletionPercentage",
+     "weight": 0.1,
+     "cap": 65,
+     "fidelity": "exact",
+     "dashboard": "Cab A/Cabs em %, /65"
+    },
+    {
+     "label": "Des C/90",
+     "metric": "tacklesCompletedPer90",
+     "weight": 0.2,
+     "cap": 4,
+     "fidelity": "exact",
+     "dashboard": "Des C/90, /4"
+    },
+    {
+     "label": "Int+Bloq/90",
+     "sum": [
+      "interceptionsPer90",
+      "blocksPer90",
+      "shotsBlockedDefendingPer90"
+     ],
+     "weight": 0.2,
+     "cap": 10,
+     "fidelity": "sum",
+     "dashboard": "(Crt+Blq+Rems Bloq)/90, /10"
+    },
+    {
+     "label": "% Passes",
+     "metric": "passCompletionPercentage",
+     "weight": 0.15,
+     "cap": 95,
+     "floor": 70,
+     "fidelity": "exact",
+     "dashboard": "(%passes - 70)/25"
+    },
+    {
+     "label": "Erros -> golo",
+     "metric": "goalMistakesPer90",
+     "weight": 0.1,
+     "cap": 2,
+     "invert": true,
+     "fidelity": "exact",
+     "dashboard": "100 - EPG/90 x 50 (cap = 100/50)"
+    },
+    {
+     "label": "% Pressao",
+     "metric": "pressureSuccessPercentage",
+     "weight": 0.1,
+     "cap": 35,
+     "fidelity": "exact",
+     "dashboard": "Press. conc./Press. tent. em %, /35"
+    }
+   ],
+   "profile": {
+    "rating": 0.35,
+    "headersCompletedPer90": 0.0975,
+    "headerCompletionPercentage": 0.065,
+    "tacklesCompletedPer90": 0.13,
+    "passCompletionPercentage": 0.0975,
+    "goalMistakesPer90": 0.065,
+    "pressureSuccessPercentage": 0.065
+   },
+   "caps": {
+    "headersCompletedPer90": 5,
+    "headerCompletionPercentage": 65,
+    "tacklesCompletedPer90": 4,
+    "passCompletionPercentage": 95,
+    "goalMistakesPer90": 2,
+    "pressureSuccessPercentage": 35
+   },
+   "floors": {
+    "passCompletionPercentage": 70
+   },
+   "invert": [
+    "goalMistakesPer90"
+   ],
+   "byHand": [
+    {
+     "label": "Int+Bloq/90",
+     "sum": [
+      "interceptionsPer90",
+      "blocksPer90",
+      "shotsBlockedDefendingPer90"
+     ],
+     "weight": 0.2,
+     "effectiveWeight": 0.13,
+     "cap": 10
+    }
+   ],
+   "rating": {
+    "floor": 5,
+    "cap": 8,
+    "weight": 0.35,
+    "key": "rating"
+   },
+   "formula": "score = 100 x (0.35 x clamp((rating - 5)/3) + 0.65 x sum(weight x s)); s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 when absent); invert: s = clamp(1 - x/cap, 0, 1)."
+  }
+ ]
+}

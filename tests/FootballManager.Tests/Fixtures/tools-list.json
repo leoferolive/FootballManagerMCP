@@ -155,6 +155,35 @@
     "hasOutputSchema": false
   },
   {
+    "name": "get_function_scores",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Function scores"
+    },
+    "properties": {
+      "caps": "object|null",
+      "columns": "array|null",
+      "competition": "string|null",
+      "floors": "object|null",
+      "format": "string|null",
+      "invert": "array|null",
+      "limit": "integer|null",
+      "minMinutes": "integer|null",
+      "normalization": "string|null",
+      "players": "array|null",
+      "pool": "string|null",
+      "positionGroup": "string|null",
+      "profile": "object",
+      "refresh": "boolean",
+      "scanLimit": "integer|null"
+    },
+    "required": [
+      "profile"
+    ],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_game_status",
     "annotations": {
       "openWorldHint": false,
@@ -291,7 +320,9 @@
       "title": "Scouted players"
     },
     "properties": {
+      "columns": "array|null",
       "focusId": "integer|null",
+      "format": "string|null",
       "includeAttributes": "boolean",
       "includeHidden": "boolean",
       "includeReport": "boolean",

@@ -19,7 +19,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILiveMatchService, LiveMatchService>();
         services.AddScoped<ITeamsService, TeamsService>();
         services.AddSingleton<PeerPoolCache>();
-        services.AddScoped<IPercentilesService, PercentilesService>();
+        services.AddScoped<PercentilesService>();
+        services.AddScoped<IPercentilesService>(sp => sp.GetRequiredService<PercentilesService>());
+        services.AddScoped<IPeerPoolReader>(sp => sp.GetRequiredService<PercentilesService>());
+        services.AddScoped<IFunctionScoresService, FunctionScoresService>();
         services.AddScoped<ICostBenefitService, CostBenefitService>();
         services.AddScoped<IReplacementsService, ReplacementsService>();
         services.AddScoped<IScoutingService, ScoutingService>();

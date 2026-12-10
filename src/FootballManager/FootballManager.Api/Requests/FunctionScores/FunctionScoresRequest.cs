@@ -1,0 +1,52 @@
+namespace FootballManager.Api.Requests.FunctionScores;
+
+public class FunctionScoresRequest
+{
+    /// <summary>
+    /// The profile: "component:weight" (repeat the parameter). A component is a catalogue metric ("tacklesCompletedPer90", a composite),
+    /// a sum "a+b" (write the plus as %2B) of metrics, "attr.&lt;Attribute&gt;" or "rating". Weights come from the caller; the server has none.
+    /// </summary>
+    public List<string> Profile { get; set; } = [];
+
+    /// <summary>FM ids to score (repeat the parameter), at most 200; left out: every player of the pool. Required for the players pool.</summary>
+    public List<int>? Players { get; set; }
+
+    /// <summary>league (default), search, shortlist, recommendations, squad or players.</summary>
+    public string? Pool { get; set; }
+
+    /// <summary>For the league pool: the competition whose clubs are read, as get_player_percentiles takes it; the user's league when left out.</summary>
+    public string? Competition { get; set; }
+
+    /// <summary>GK, CB, FB, DM, CM, AM, W or ST: only players who can play it are in the pool.</summary>
+    public string? PositionGroup { get; set; }
+
+    /// <summary>Season minutes a player needs, 0-5000; 900 when the profile has a stat or the rating, else 0.</summary>
+    public int? MinMinutes { get; set; }
+
+    /// <summary>percentile (default), minmax, zscore or cap.</summary>
+    public string? Normalization { get; set; }
+
+    /// <summary>For cap: "component:ceiling" (repeat the parameter), the value that scores the full mark.</summary>
+    public List<string>? Caps { get; set; }
+
+    /// <summary>For cap: "component:floor" (repeat the parameter), the value that scores zero.</summary>
+    public List<string>? Floors { get; set; }
+
+    /// <summary>Components where less is better though the catalogue doesn't say so (repeat the parameter).</summary>
+    public List<string>? Invert { get; set; }
+
+    /// <summary>Most players listed when the whole pool is scored, 1-200 (50 by default).</summary>
+    public int? Limit { get; set; }
+
+    /// <summary>For the search pool: how many of its results to rank, 1-1000 (500 by default).</summary>
+    public int? ScanLimit { get; set; }
+
+    /// <summary>For the league pool: read the clubs again even if read on this game date.</summary>
+    public bool Refresh { get; set; }
+
+    /// <summary>json (default), table or csv.</summary>
+    public string? Format { get; set; }
+
+    /// <summary>For table and csv: the keys to write (repeat the parameter).</summary>
+    public List<string>? Columns { get; set; }
+}

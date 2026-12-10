@@ -1,0 +1,784 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using FluentResults;
+using FootballManager.Application.Exceptions;
+using FootballManager.Application.Interfaces;
+using FootballManager.Application.ResultErrors;
+using FootballManager.Application.Services;
+using FootballManager.Domain.FunctionScores;
+using FootballManager.Domain.Players;
+using FootballManager.Domain.Scouting;
+using FootballManager.Domain.Tactics;
+using FootballManager.Domain.Teams;
+using NSubstitute;
+
+namespace FootballManager.Tests;
+
+// get_function_scores: a profile given by the caller scored against a pool. Synthetic players only; the game's clients are fakes.
+public class FunctionScoresServiceTests
+{
+    private const string Tackles = "tacklesCompletedPer90";
+    private const string Lost = "possessionLostPer90";
+    private const string Interceptions = "interceptionsPer90";
+    private const string Blocks = "blocksPer90";
+
+    private readonly ITeamsGameClient _game = Substitute.For<ITeamsGameClient>();
+    private readonly IPlayerLeagueGameClient _leagues = Substitute.For<IPlayerLeagueGameClient>();
+    private readonly ISquadService _squad = Substitute.For<ISquadService>();
+    private readonly IScoutingService _scouting = Substitute.For<IScoutingService>();
+    private readonly Dictionary<int, List<Player>> _clubs = [];
+    private readonly FunctionScoresService _service;
+
+    public FunctionScoresServiceTests()
+    {
+        var percentiles = new PercentilesService(_game, _leagues, new PeerPoolCache());
+        _service = new FunctionScoresService(percentiles, _squad, _scouting);
+        _game.GetCompetitionTeamsAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            new CompetitionTeams("Liga", [new KnownTeam(1, "Alfa", "Liga"), new KnownTeam(2, "Beta", "Liga")]),
+            new CompetitionTeams("Copa", [new KnownTeam(1, "Alfa", "Copa"), new KnownTeam(2, "Beta", "Copa")])
+        ]);
+        _game.GetGameDateAsync(Arg.Any<CancellationToken>()).Returns(new DateOnly(2026, 10, 1));
+        _game.GetSquadAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(call => _clubs.GetValueOrDefault(call.Arg<int>()) ?? []);
+    }
+
+    // ---- fixtures
+
+    private static PlayerSeasonDetail Detail(int minutes, params (string Stat, double Value)[] stats)
+    {
+        var detail = new PlayerSeasonDetail { Usage = new PlayerUsage { Minutes = minutes, Appearances = minutes / 90, Detailed = true } };
+
+        foreach (var (stat, value) in stats)
+        {
+            var group = PlayerStatKeys.Resolve(stat)!.Group!.Value;
+
+            if (!detail.Groups.TryGetValue(group, out var values))
+            {
+                detail.Groups[group] = values = [];
+            }
+
+            values[PlayerStatKeys.Names[group].First(n => n.Equals(stat, StringComparison.OrdinalIgnoreCase))] = value;
+        }
+
+        return detail;
+    }
+
+    private static Player Pl(int id, int minutes = 1500, double? rating = null, PitchPosition position = PitchPosition.DC, params (string Stat, double Value)[] stats)
+    {
+        return new Player { Id = id, Name = $"Player {id}", Age = 20 + id, PositionCodes = [position], StatGroups = Detail(minutes, stats), AverageRating = rating };
+    }
+
+    private static PlayerAttribute Attr(string name, int min, int max)
+    {
+        return new PlayerAttribute { Name = name, Category = AttributeCategory.Technical, Min = min, Max = max };
+    }
+
+    // Five players, tackles 1..5 and possession lost 5..1.
+    private static List<Player> Five()
+    {
+        return Enumerable.Range(1, 5).Select(i => Pl(i, 1500, 5 + i * 0.5, PitchPosition.DC, (Tackles, i), (Lost, 6 - i), (Interceptions, i), (Blocks, 1))).ToList();
+    }
+
+    private void Squad(List<Player> players)
+    {
+        _squad.GetSquadAsync(
+                Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<IReadOnlyCollection<int>?>(),
+                Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Ok(new Squad { TeamName = "Meu Clube", Players = players }));
+    }
+
+    private static FunctionScoresQuery Q(
+        Dictionary<string, double> profile, string? pool = "squad", string? normalization = null, Dictionary<string, double>? caps = null,
+        Dictionary<string, double>? floors = null, List<string>? invert = null, List<int>? players = null, int? minMinutes = null,
+        string? format = null, List<string>? columns = null, string? positionGroup = null, string? competition = null, int? limit = null)
+    {
+        return new FunctionScoresQuery(
+            profile, players, pool, competition, positionGroup, minMinutes, normalization, caps, floors, invert, limit, Format: format, Columns: columns);
+    }
+
+    private async Task<FunctionScoreReport> Ok(FunctionScoresQuery query)
+    {
+        var result = await _service.GetScoresAsync(query);
+        Assert.True(result.IsSuccess, string.Join("; ", result.Errors.Select(e => e.Message)));
+        return result.Value;
+    }
+
+    private static FunctionScorePlayer By(FunctionScoreReport report, int id)
+    {
+        return report.Players.Single(p => p.PlayerId == id);
+    }
+
+    // ---- the four normalisations
+
+    [Fact]
+    public async Task Percentile_scores_the_share_of_the_pool_he_beats_with_ties_counting_half()
+    {
+        Squad(Five());
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }));
+
+        Assert.Equal(["Player 5", "Player 4", "Player 3", "Player 2", "Player 1"], report.Players.Select(p => p.Name));
+        Assert.Equal(90, By(report, 5).Score);
+        Assert.Equal(50, By(report, 3).Score);
+        Assert.Equal(10, By(report, 1).Score);
+        Assert.Equal([1, 2, 3, 4, 5], report.Players.Select(p => p.Rank));
+        Assert.Equal(5, report.PoolSize);
+        Assert.Equal("squad", report.Pool);
+        Assert.Equal("percentile", report.Normalization);
+        Assert.Equal(0.9, By(report, 5).Components.Single().Normalized);
+    }
+
+    [Fact]
+    public async Task Weights_average_the_components_by_their_share()
+    {
+        Squad(Five());
+
+        // Player 5: tackles 0.9 x 3, interceptions 0.9 x 1 -> 90; Player 1 the same flipped.
+        var report = await Ok(Q(new() { [Tackles] = 3, [Interceptions] = 1 }));
+        Assert.Equal(90, By(report, 5).Score);
+
+        // Blocks are equal for everyone: 0.5 each, warned about; player 5 = (0.9 x 3 + 0.5 x 1) / 4.
+        var withBlocks = await Ok(Q(new() { [Tackles] = 3, [Blocks] = 1 }));
+        Assert.Equal(80, By(withBlocks, 5).Score);
+        Assert.Contains(withBlocks.Warnings, w => w.StartsWith(Blocks, StringComparison.Ordinal) && w.Contains("same value"));
+    }
+
+    [Fact]
+    public async Task Minmax_scores_the_place_between_the_lowest_and_the_highest()
+    {
+        Squad(Five());
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, normalization: "minmax"));
+
+        Assert.Equal(100, By(report, 5).Score);
+        Assert.Equal(75, By(report, 4).Score);
+        Assert.Equal(0, By(report, 1).Score);
+        Assert.Equal("minmax", report.Normalization);
+    }
+
+    [Fact]
+    public async Task Zscore_scores_the_normal_cumulative_of_his_deviation_from_the_pool()
+    {
+        Squad(Five());
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, normalization: "zscore"));
+
+        // 1..5: mean 3, deviation sqrt(2); player 5 sits 1.4142 above, which is 0.9214.
+        var top = By(report, 5).Components.Single();
+        Assert.Equal(1.4142, top.Z);
+        Assert.Equal(92.14, By(report, 5).Score!.Value, 1);
+        Assert.Equal(50, By(report, 3).Score);
+        Assert.Equal(7.86, By(report, 1).Score!.Value, 1);
+    }
+
+    [Fact]
+    public async Task Cap_scores_the_value_over_the_ceiling_and_stops_at_one()
+    {
+        Squad(Five());
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, normalization: "cap", caps: new() { [Tackles] = 4 }));
+
+        Assert.Equal(100, By(report, 5).Score);
+        Assert.Equal(100, By(report, 4).Score);
+        Assert.Equal(75, By(report, 3).Score);
+        Assert.Equal(25, By(report, 1).Score);
+        Assert.Equal(4, report.Profile.Single().Cap);
+    }
+
+    [Fact]
+    public async Task Cap_with_a_floor_runs_from_the_floor_to_the_ceiling()
+    {
+        Squad(Five());
+
+        // Between 2 and 4: 1 and 2 score 0, 3 scores 0.5, 4 and 5 score 1.
+        var report = await Ok(Q(new() { [Tackles] = 1 }, normalization: "cap", caps: new() { [Tackles] = 4 }, floors: new() { [Tackles] = 2 }));
+
+        Assert.Equal([0, 0, 50, 100, 100], Enumerable.Range(1, 5).Select(id => By(report, id).Score));
+        Assert.Equal(2, report.Profile.Single().Floor);
+    }
+
+    [Fact]
+    public async Task Rating_in_cap_mode_runs_from_five_to_eight_without_a_ceiling_given()
+    {
+        var players = new List<Player> { Pl(1, rating: 5.0), Pl(2, rating: 6.5), Pl(3, rating: 8.0), Pl(4, rating: 9.0) };
+        Squad(players);
+
+        var report = await Ok(Q(new() { ["rating"] = 1 }, normalization: "cap"));
+
+        Assert.Equal([0, 50, 100, 100], Enumerable.Range(1, 4).Select(id => By(report, id).Score));
+        Assert.Equal(8, report.Profile.Single().Cap);
+        Assert.Equal(5, report.Profile.Single().Floor);
+    }
+
+    // ---- less is better, invert
+
+    [Theory]
+    [InlineData("percentile")]
+    [InlineData("minmax")]
+    [InlineData("zscore")]
+    public async Task Stats_where_less_is_better_are_flipped_in_every_normalisation(string normalization)
+    {
+        Squad(Five());
+
+        // Possession lost 5..1 for players 1..5: the one who loses it least (player 5) scores best.
+        var report = await Ok(Q(new() { [Lost] = 1 }, normalization: normalization));
+
+        Assert.Equal(5, report.Players[0].PlayerId);
+        Assert.True(report.Profile.Single().LowerIsBetter);
+    }
+
+    [Fact]
+    public async Task Cap_flips_a_stat_where_less_is_better_and_invert_flips_one_that_is_not_flipped_by_default()
+    {
+        Squad(Five());
+
+        var flipped = await Ok(Q(new() { [Lost] = 1 }, normalization: "cap", caps: new() { [Lost] = 5 }));
+        // Player 5 lost it once: 1 - 1/5 = 0.8; player 1 five times: 0.
+        Assert.Equal(80, By(flipped, 5).Score);
+        Assert.Equal(0, By(flipped, 1).Score);
+
+        var explicitInvert = await Ok(Q(new() { [Tackles] = 1 }, normalization: "cap", caps: new() { [Tackles] = 5 }, invert: [Tackles]));
+        Assert.Equal(0, By(explicitInvert, 5).Score);
+        Assert.Equal(80, By(explicitInvert, 1).Score);
+
+        // Naming one that is flipped already doesn't flip it back.
+        var twice = await Ok(Q(new() { [Lost] = 1 }, invert: [Lost]));
+        Assert.Equal(5, twice.Players[0].PlayerId);
+    }
+
+    // ---- sums
+
+    [Fact]
+    public async Task A_sum_of_metrics_is_one_component_with_one_ceiling()
+    {
+        Squad(Five());
+
+        // Interceptions (1..5) + blocks (1): 2..6, cap 4.
+        var report = await Ok(Q(new() { [$"{Interceptions}+{Blocks}"] = 1 }, normalization: "cap", caps: new() { [$"{Interceptions}+{Blocks}"] = 4 }));
+
+        Assert.Equal($"{Interceptions}+{Blocks}", report.Profile.Single().Key);
+        Assert.Equal(6, By(report, 5).Components.Single().Raw);
+        Assert.Equal(100, By(report, 5).Score);
+        Assert.Equal(50, By(report, 1).Score);
+    }
+
+    [Fact]
+    public async Task A_player_missing_one_part_of_a_sum_has_no_value_for_it()
+    {
+        var withoutBlocks = Pl(6, 1500, 6, PitchPosition.DC, (Interceptions, 3));
+        Squad([.. Five(), withoutBlocks]);
+
+        var report = await Ok(Q(new() { [$"{Interceptions}+{Blocks}"] = 1, [Tackles] = 1 }, normalization: "cap",
+            caps: new() { [$"{Interceptions}+{Blocks}"] = 4, [Tackles] = 5 }));
+
+        // The tackles are missing too for him, so nothing at all: not scored.
+        Assert.Null(By(report, 6).Score);
+        Assert.NotNull(By(report, 6).Excluded);
+    }
+
+    // ---- missing
+
+    [Fact]
+    public async Task A_missing_component_is_left_out_and_the_weights_present_are_renormalised()
+    {
+        var noTackles = Pl(6, 1500, 6, PitchPosition.DC, (Interceptions, 5));
+        Squad([.. Five(), noTackles]);
+
+        var report = await Ok(Q(new() { [Tackles] = 3, [Interceptions] = 1 }));
+        var partial = By(report, 6);
+
+        // Interceptions only: he is the best of the six (tied with player 5 at 5): (4 + 0.5 + 0.5) / 6 = 5/6... of the weight present.
+        Assert.Equal([Tackles], partial.Missing);
+        Assert.Equal(0.25, partial.Coverage);
+        Assert.Equal(Math.Round((4 + 1.0) / 6 * 100, 2), partial.Score);
+        Assert.Null(partial.Components.Single(c => c.Key == Tackles).Normalized);
+        Assert.Contains(report.Warnings, w => w.Contains("don't count as zero"));
+        Assert.Equal(1.0, By(report, 5).Coverage);
+    }
+
+    [Fact]
+    public async Task A_player_with_none_of_the_components_is_listed_last_without_a_score()
+    {
+        Squad([.. Five(), Pl(6, 1500, 6)]);
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }));
+
+        Assert.Equal(6, report.Players.Last().PlayerId);
+        Assert.Null(report.Players.Last().Score);
+        Assert.Null(report.Players.Last().Rank);
+        Assert.Equal(5, report.Scored);
+    }
+
+    [Fact]
+    public async Task Under_the_minutes_a_player_is_excluded_and_does_not_count_in_the_pool()
+    {
+        Squad([.. Five(), Pl(6, 300, 6, PitchPosition.DC, (Tackles, 99))]);
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, players: [5, 6]));
+
+        Assert.Equal(5, report.PoolSize);
+        Assert.Equal(90, By(report, 5).Score);
+        Assert.Contains("300 minutes", By(report, 6).Excluded);
+        Assert.Null(By(report, 6).Score);
+    }
+
+    // ---- attributes
+
+    [Fact]
+    public async Task Attributes_count_by_the_middle_of_a_range_and_say_so()
+    {
+        var players = new List<Player>
+        {
+            Pl(1, 1500), Pl(2, 1500), Pl(3, 1500)
+        };
+        players[0].Attributes = [Attr("Passing", 10, 10)];
+        players[1].Attributes = [Attr("Passing", 12, 15)];
+        players[2].Attributes = [new PlayerAttribute { Name = "Passing", Category = AttributeCategory.Technical }];
+        Squad(players);
+
+        var report = await Ok(Q(new() { ["attr.Passing"] = 1 }, normalization: "cap"));
+
+        Assert.Equal(50, By(report, 1).Score);
+        Assert.False(By(report, 1).Estimated);
+        Assert.Equal(13.5, By(report, 2).Components.Single().Raw);
+        Assert.True(By(report, 2).Estimated);
+        Assert.True(By(report, 2).Components.Single().Estimated);
+        Assert.Equal(67.5, By(report, 2).Score);
+        Assert.Null(By(report, 3).Score);
+        Assert.Contains(report.Warnings, w => w.Contains("estimated"));
+        Assert.Equal(0, report.MinMinutes);
+        Assert.Equal(20, report.Profile.Single().Cap);
+    }
+
+    [Fact]
+    public async Task The_read_asks_for_the_groups_and_attributes_the_profile_needs()
+    {
+        Squad(Five());
+
+        await Ok(Q(new() { [Tackles] = 1, ["attr.Passing"] = 1 }));
+
+        await _squad.Received().GetSquadAsync(
+            true, false, true, Arg.Is<IReadOnlyCollection<string>?>(g => g!.SequenceEqual(new[] { "defending" })), null, null, false,
+            Arg.Any<CancellationToken>());
+    }
+
+    // ---- composites and the catalogue
+
+    [Fact]
+    public async Task A_composite_of_the_catalogue_works_as_a_profile_key()
+    {
+        Squad(Five());
+
+        var report = await Ok(Q(new() { ["defensiveActionsPer90"] = 1 }, normalization: "minmax"));
+
+        // Tackles + interceptions + blocks + clearances: the clearances aren't tracked, so nobody has it.
+        Assert.All(report.Players, p => Assert.Null(p.Score));
+        Assert.Contains(PercentileMetrics.DefensiveActionsPer90, report.Profile.Select(e => e.Key));
+    }
+
+    // ---- pools
+
+    [Fact]
+    public async Task The_league_pool_normalises_against_the_competitions_clubs_and_names_the_players_it_lacks()
+    {
+        _clubs[1] = Five().Take(3).ToList();
+        _clubs[2] = Five().Skip(3).Select(p => { p.Id += 10; return p; }).ToList();
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, pool: "league", competition: "Liga", players: [15, 999]));
+
+        Assert.Equal("Liga", report.Competition);
+        Assert.Equal(5, report.PoolSize);
+        Assert.Equal([999], report.NotFound);
+        Assert.Equal(5, report.PoolRead);
+        Assert.Contains(report.Warnings, w => w.Contains("Not in the pool"));
+        Assert.Single(report.Players);
+    }
+
+    [Fact]
+    public async Task The_league_pool_without_players_scores_all_and_lists_the_best_limit()
+    {
+        _clubs[1] = Five();
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, pool: "league", limit: 2));
+
+        Assert.Equal([5, 4], report.Players.Select(p => p.PlayerId));
+        Assert.Equal(5, report.Scored);
+        Assert.Contains(report.Warnings, w => w.Contains("2 of 5 players are listed"));
+        Assert.Equal(90, report.Players[0].Score);
+    }
+
+    [Fact]
+    public async Task The_league_pool_reads_the_rating_and_warns_that_other_clubs_have_no_attributes()
+    {
+        _clubs[1] = Five();
+
+        var report = await Ok(Q(new() { ["rating"] = 1, ["attr.Passing"] = 1 }, pool: "league"));
+
+        Assert.Equal(5, report.Players[0].PlayerId);
+        Assert.Equal(["attr.Passing"], report.Players[0].Missing);
+        Assert.Equal(0.5, report.Players[0].Coverage);
+        Assert.Contains(report.Warnings, w => w.Contains("attributes only for the user's squad"));
+    }
+
+    [Fact]
+    public async Task The_position_group_keeps_the_pool_and_the_players_to_those_who_can_play_it()
+    {
+        var players = Five();
+        players.Add(Pl(6, 1500, 6, PitchPosition.ST, (Tackles, 50)));
+        Squad(players);
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, positionGroup: "CB", players: [5, 6]));
+
+        Assert.Equal(5, report.PoolSize);
+        Assert.Equal(90, By(report, 5).Score);
+        Assert.Contains("can't play CB", By(report, 6).Excluded);
+    }
+
+    [Fact]
+    public async Task The_players_pool_is_only_the_players_given_read_from_their_own_leagues()
+    {
+        _clubs[1] = Five();
+        _leagues.GetLeagueOfPlayerAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new CompetitionTeams("Liga", [new KnownTeam(1, "Alfa", "Liga"), new KnownTeam(2, "Beta", "Liga")]));
+
+        // Of the five in the league, only 1, 3 and 5 are the pool: tackles 1, 3, 5.
+        var report = await Ok(Q(new() { [Tackles] = 1 }, pool: "players", players: [1, 3, 5]));
+
+        Assert.Equal(3, report.PoolSize);
+        Assert.Equal(3, report.PoolRead);
+        Assert.Equal([5, 3, 1], report.Players.Select(p => p.PlayerId));
+        Assert.Equal(Math.Round(2.5 / 3 * 100, 2), By(report, 5).Score);
+        Assert.Contains(report.Warnings, w => w.Contains("pool are rough") || w.Contains("rough"));
+    }
+
+    [Fact]
+    public async Task The_players_pool_needs_ids()
+    {
+        var result = await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }, pool: "players"));
+
+        Assert.True(result.HasError<ValidationError>());
+    }
+
+    [Theory]
+    [InlineData("shortlist", ScoutingSource.Shortlist)]
+    [InlineData("recommendations", ScoutingSource.Recommendations)]
+    [InlineData("search", ScoutingSource.Search)]
+    public async Task The_scouting_pools_read_the_list_with_the_groups_and_scout_it_for_players(string pool, ScoutingSource source)
+    {
+        var list = new ScoutedPlayerList
+        {
+            Source = source,
+            Total = 7,
+            Scanned = source == ScoutingSource.Search ? 500 : null,
+            Players = Enumerable.Range(1, 5).Select(i => new ScoutedPlayer
+            {
+                Id = 100 + i,
+                Name = $"Scout {i}",
+                Age = 20,
+                Club = "Gama",
+                StatGroups = Detail(1000, (Tackles, i)),
+                BestPosition = new TacticalPosition(PitchPosition.DC)
+            }).ToList()
+        };
+        _scouting.GetPlayersAsync(
+                Arg.Any<ScoutingSource>(), Arg.Any<int?>(), Arg.Any<FocusPool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int?>(),
+                Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<int?>(), Arg.Any<string?>(), Arg.Any<int?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Ok(list));
+
+        var report = await Ok(new FunctionScoresQuery(new Dictionary<string, double> { [Tackles] = 1 }, null, pool, ScanLimit: source == ScoutingSource.Search ? 300 : null));
+
+        Assert.Equal(pool, report.Pool);
+        Assert.Equal(90, report.Players[0].Score);
+        Assert.Equal("Gama", report.Players[0].Club);
+        Assert.Contains(report.Warnings, w => w.Contains("5 of the 7 players"));
+
+        var search = source == ScoutingSource.Search;
+        await _scouting.Received().GetPlayersAsync(
+            source, null, Arg.Any<FocusPool>(), false, false, false, search ? 200 : null,
+            Arg.Is<IReadOnlyCollection<string>?>(g => g!.SequenceEqual(new[] { "defending" })), search ? 900 : null, null, search ? 300 : null, false,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_game_not_answering_is_an_error()
+    {
+        _squad.GetSquadAsync(
+                Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<IReadOnlyCollection<int>?>(),
+                Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Fail<Squad>(new GameUnavailableError("busy")));
+
+        var result = await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }));
+
+        Assert.True(result.HasError<GameUnavailableError>());
+    }
+
+    // ---- formats
+
+    [Fact]
+    public async Task Table_gives_a_header_and_rows_of_the_columns_asked_for()
+    {
+        var players = Five();
+        players[4].Attributes = [Attr("Passing", 12, 15)];
+        Squad(players);
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, format: "table", columns: ["rank", "name", "score", Tackles, "attr.Passing", "age"], limit: 2));
+
+        Assert.Empty(report.Players);
+        Assert.Equal(["rank", "name", "score", Tackles, "attr.Passing", "age"], report.Table!.Columns);
+        Assert.Equal(2, report.Table.Rows.Count);
+        Assert.Equal([1, "Player 5", 90.0, 5.0, 13.5, 25], report.Table.Rows[0]);
+        Assert.Equal(2, report.Table.Rows[1][0]);
+        Assert.Contains(report.Warnings, w => w.Contains("middle of the range"));
+    }
+
+    [Fact]
+    public async Task Table_without_columns_has_the_default_ones_and_the_profile_raw()
+    {
+        Squad(Five());
+
+        var report = await Ok(Q(new() { [Tackles] = 1, ["rating"] = 1 }, format: "table"));
+
+        Assert.Equal(["rank", "name", "age", "club", "minutes", "score", Tackles, "rating"], report.Table!.Columns);
+        Assert.Equal(5, report.Table.Rows.Count);
+    }
+
+    [Fact]
+    public async Task Csv_text_uses_semicolons_dots_and_quotes_what_needs_them()
+    {
+        var table = new PlayerTable
+        {
+            Columns = ["name", "score", "ok", "note"],
+            Rows = [["A; B", 12.5, true, null], ["Say \"hi\"", 3.0, false, "x\ny"]]
+        };
+
+        var csv = PlayerTableCsv.Write(table);
+
+        Assert.Equal("name;score;ok;note\n\"A; B\";12.5;true;\n\"Say \"\"hi\"\"\";3;false;\"x\ny\"\n", csv);
+    }
+
+    [Fact]
+    public async Task Csv_is_written_with_the_invariant_culture()
+    {
+        var previous = Thread.CurrentThread.CurrentCulture;
+
+        try
+        {
+            Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("pt-BR");
+            var csv = PlayerTableCsv.Write(new PlayerTable { Columns = ["x"], Rows = [[1234.5678]] });
+
+            Assert.Equal("x\n1234.5678\n", csv);
+        }
+        finally
+        {
+            Thread.CurrentThread.CurrentCulture = previous;
+        }
+
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task Formats_and_columns_are_validated()
+    {
+        Squad(Five());
+
+        Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }, format: "xml"))).HasError<ValidationError>());
+        Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }, format: "table", columns: ["nope"]))).HasError<ValidationError>());
+        Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }, columns: ["name"]))).HasError<ValidationError>());
+        Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }, format: "csv", columns: ["attr.Hidden"]))).HasError<ValidationError>());
+    }
+
+    // ---- the profile's validation
+
+    [Fact]
+    public async Task A_bad_profile_is_refused_with_what_was_wrong()
+    {
+        var empty = await _service.GetScoresAsync(Q(new()));
+        var unknown = await _service.GetScoresAsync(Q(new() { ["nope"] = 1 }));
+        var total = await _service.GetScoresAsync(Q(new() { ["saves"] = 1 }));
+        var hidden = await _service.GetScoresAsync(Q(new() { ["attr.Ambition"] = 1 }));
+        var zero = await _service.GetScoresAsync(Q(new() { [Tackles] = 0 }));
+        var negative = await _service.GetScoresAsync(Q(new() { [Tackles] = -1 }));
+        var duplicate = await _service.GetScoresAsync(Q(new() { [Tackles] = 1, ["defending." + Tackles] = 1 }));
+        var sumTwice = await _service.GetScoresAsync(Q(new() { [$"{Tackles}+{Tackles}"] = 1 }));
+
+        foreach (var result in new[] { empty, unknown, total, hidden, zero, negative, duplicate, sumTwice })
+        {
+            Assert.True(result.HasError<ValidationError>());
+        }
+
+        Assert.Contains("hidden attribute", string.Join(' ', hidden.Errors.OfType<ValidationError>().SelectMany(e => e.ErrorMessages)));
+        Assert.Contains("season total", string.Join(' ', total.Errors.OfType<ValidationError>().SelectMany(e => e.ErrorMessages)));
+    }
+
+    [Fact]
+    public async Task Caps_floors_and_the_other_options_are_checked()
+    {
+        Squad(Five());
+        var profile = new Dictionary<string, double> { [Tackles] = 1 };
+
+        var results = new[]
+        {
+            Q(profile, caps: new() { [Tackles] = 4 }),
+            Q(profile, floors: new() { [Tackles] = 1 }),
+            Q(profile, normalization: "cap", caps: new() { [Tackles] = 0 }),
+            Q(profile, normalization: "cap", caps: new() { ["rating"] = 4 }),
+            Q(profile, normalization: "cap", caps: new() { [Tackles] = 2 }, floors: new() { [Tackles] = 2 }),
+            Q(profile, normalization: "cap", floors: new() { [Tackles] = 2 }),
+            Q(profile, invert: ["rating"]),
+            Q(profile, normalization: "magic"),
+            Q(profile, pool: "moon"),
+            Q(profile, pool: "squad", competition: "Liga"),
+            Q(profile, positionGroup: "XX"),
+            Q(profile, minMinutes: 99999),
+            Q(profile, limit: 0)
+        };
+
+        foreach (var query in results)
+        {
+            Assert.True((await _service.GetScoresAsync(query)).HasError<ValidationError>(), JsonSerializer.Serialize(query));
+        }
+    }
+
+    [Fact]
+    public async Task A_metric_without_a_ceiling_in_cap_mode_falls_back_to_the_percentile_and_says_so()
+    {
+        Squad(Five());
+
+        var report = await Ok(Q(new() { [Tackles] = 1, [Interceptions] = 1 }, normalization: "cap", caps: new() { [Tackles] = 5 }));
+
+        // Tackles: 5/5 = 1; interceptions: percentile 0.9 -> (1 + 0.9) / 2.
+        Assert.Equal(95, By(report, 5).Score);
+        Assert.Contains(report.Warnings, w => w.Contains("normalised by percentile"));
+    }
+
+    // ---- the skill's presets, as they are
+
+    private static string FixturePath([CallerFilePath] string path = "") =>
+        Path.Combine(Path.GetDirectoryName(path)!, "Fixtures", "function-score-presets.json");
+
+    // profile / caps / floors / invert of a preset go to the tool unchanged; a hand sum (byHand) is the "a+b" key with its effective
+    // weight and ceiling. Metrics the catalogue doesn't have yet (the extra reads of #163 A/C) are the only ones that may be absent.
+    [Theory]
+    [InlineData("gk")]
+    [InlineData("zag")]
+    public async Task A_preset_of_the_skill_is_accepted_as_it_is(string id)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(FixturePath()));
+        var preset = document.RootElement.GetProperty("profiles").EnumerateArray().Single(p => p.GetProperty("id").GetString() == id);
+
+        Dictionary<string, double> Numbers(string name) =>
+            preset.TryGetProperty(name, out var node) && node.ValueKind == JsonValueKind.Object
+                ? node.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetDouble())
+                : [];
+
+        var profile = Numbers("profile");
+        var caps = Numbers("caps");
+        var floors = Numbers("floors");
+        var invert = preset.GetProperty("invert").EnumerateArray().Select(i => i.GetString()!).ToList();
+
+        foreach (var hand in preset.GetProperty("byHand").EnumerateArray().Where(h => h.TryGetProperty("sum", out _)))
+        {
+            var key = string.Join('+', hand.GetProperty("sum").EnumerateArray().Select(s => s.GetString()));
+            profile[key] = hand.GetProperty("effectiveWeight").GetDouble();
+            caps[key] = hand.GetProperty("cap").GetDouble();
+        }
+
+        // The rating's own floor and ceiling are the tool's defaults for rating (5 and 8).
+        var rating = preset.GetProperty("rating");
+        Assert.Equal(5, DefaultFloor(rating, "floor"));
+        Assert.Equal(8, DefaultFloor(rating, "cap"));
+
+        var notYet = new[] { "passCompletionPercentage" };
+        var unknown = profile.Keys.Where(k => k != "rating" && k.Split('+').Any(part => PercentileMetrics.Resolve(part) is null)).ToList();
+        Assert.All(unknown, key => Assert.Contains(key, notYet));
+
+        foreach (var key in unknown)
+        {
+            profile.Remove(key);
+            caps.Remove(key);
+            floors.Remove(key);
+        }
+
+        invert = invert.Where(profile.ContainsKey).ToList();
+
+        var players = Enumerable.Range(1, 6).Select(i => Pl(i, 1500, 5 + i * 0.5, id == "gk" ? PitchPosition.GK : PitchPosition.DC,
+            profile.Keys.Where(k => k != "rating").SelectMany(k => k.Split('+')).Distinct()
+                .Select(k => (k, PlayerStatKeys.Resolve(k)!.Name.EndsWith("Percentage", StringComparison.Ordinal) ? 50.0 + i : (double)i)).ToArray())).ToList();
+        Squad(players);
+
+        var report = await Ok(Q(profile, normalization: "cap", caps: caps, floors: floors, invert: invert, minMinutes: 900));
+
+        Assert.Equal(6, report.Scored);
+        Assert.All(report.Players, p => Assert.InRange(p.Score!.Value, 0, 100));
+        Assert.Equal(profile.Count, report.Profile.Count);
+        Assert.Equal(profile.Keys.Order(), report.Profile.Select(e => e.Key).Order());
+        Assert.Contains(report.Profile, e => e.Key == "goalMistakesPer90" && e.LowerIsBetter);
+        Assert.Equal(5, report.Profile.Single(e => e.Key == "rating").Floor);
+        Assert.Equal(8, report.Profile.Single(e => e.Key == "rating").Cap);
+
+        // gk's expected goals prevented has no ceiling in the preset: percentile, warned about.
+        if (id == "gk")
+        {
+            Assert.Contains(report.Warnings, w => w.Contains("expectedGoalsPreventedPer90") && w.Contains("percentile"));
+        }
+    }
+
+    private static double DefaultFloor(JsonElement rating, string name) => rating.GetProperty(name).GetDouble();
+
+    // ---- the scouted list's table
+
+    [Fact]
+    public void The_scouted_list_is_written_as_a_table_of_the_columns_with_the_groups_they_need()
+    {
+        var plan = ScoutedPlayerTables.Plan("csv", ["name", "age", "wage", Tackles, "attr.Passing", "defensiveActionsPer90"]).Value!;
+
+        Assert.Equal(OutputFormat.Csv, plan.Format);
+        Assert.True(plan.IncludeAttributes);
+        Assert.Contains("Defending", plan.StatGroups);
+        Assert.Equal(Enum.GetNames<PlayerStatGroup>().Order(), plan.StatGroups.Order());
+
+        var list = new ScoutedPlayerList
+        {
+            Players =
+            [
+                new ScoutedPlayer
+                {
+                    Id = 7, Name = "Alvo, Um", Age = 19, Wage = "10K p/m", StatGroups = Detail(1000, (Tackles, 2.5)),
+                    Attributes = [Attr("Passing", 11, 14)]
+                },
+                new ScoutedPlayer { Id = 8, Name = "Sem dados" }
+            ]
+        };
+
+        var table = plan.Build(list);
+
+        Assert.Equal(["name", "age", "wage", Tackles, "attr.Passing", "defensiveActionsPer90"], table.Columns);
+        Assert.Equal(["Alvo, Um", 19, "10K p/m", 2.5, 12.5, null], table.Rows[0]);
+        Assert.Equal(["Sem dados", null, null, null, null, null], table.Rows[1]);
+    }
+
+    [Fact]
+    public void The_scouted_plan_defaults_validates_and_leaves_json_alone()
+    {
+        Assert.Null(ScoutedPlayerTables.Plan(null, null).Value);
+        Assert.Null(ScoutedPlayerTables.Plan("json", null).Value);
+        Assert.True(ScoutedPlayerTables.Plan("json", ["name"]).IsFailed);
+        Assert.True(ScoutedPlayerTables.Plan("html", null).IsFailed);
+        Assert.True(ScoutedPlayerTables.Plan("table", ["nope"]).IsFailed);
+
+        var plan = ScoutedPlayerTables.Plan("table", null).Value!;
+        Assert.Equal(["id", "name", "age", "club", "positions", "grade", "wage", "value"], plan.Columns.Select(c => c.Key));
+        Assert.Empty(plan.StatGroups);
+    }
+
+    [Fact]
+    public void A_stat_added_to_the_catalogue_is_a_column_and_a_profile_key_without_a_list()
+    {
+        // Every per-90 or percentage stat of the domain resolves as a column.
+        var keys = PlayerStatKeys.Names.SelectMany(g => g.Value).Where(n => PlayerStatKeys.Resolve(n)!.IsRate).ToList();
+
+        Assert.NotEmpty(keys);
+        Assert.True(PlayerColumns.Resolve(keys.Take(PlayerColumns.MaxColumns).ToList(), withScores: false).IsSuccess);
+        Assert.All(keys, key => Assert.NotNull(PercentileMetrics.Resolve(key)));
+    }
+}

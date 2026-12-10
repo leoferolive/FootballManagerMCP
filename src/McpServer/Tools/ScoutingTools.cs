@@ -120,6 +120,16 @@ public static class ScoutingTools
                      "(500 by default). A search holding more than that is ranked on its first results only: narrow it " +
                      "with run_player_search or raise this.")]
         int? scanLimit = null,
+        [Description("'json' (default), 'table' (a lean {columns, rows} with the columns asked for, no nested objects) or 'csv' (the " +
+                     "text itself: header line, ';' between fields, '.' as the decimal separator, LF line ends, fields with ; or quotes in " +
+                     "double quotes; warnings follow as '# ' lines; no file is written).")]
+        string? format = null,
+        [Description("For table and csv: the keys to write, default id, name, age, club, positions, grade, wage, value. Basic fields (id, name, age, " +
+                     "club, nation, positions, bestPosition, bestRole, grade, gradeLabel, minutes, appearances, wage, wageRaw, value), " +
+                     "'attr.<Attribute>' (1-20, the middle of a range) or any stat key or composite ('pressuresCompletedPer90', " +
+                     "'defensiveActionsPer90'; relativeDefensiveActions needs a team and is empty here). The stat groups and attributes the " +
+                     "columns need are read without asking for them. wage is what the scouts say he'd ask the user's club.")]
+        List<string>? columns = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -140,8 +150,11 @@ public static class ScoutingTools
             query += $"&statGroups={group.ToString().ToLowerInvariant()}";
         }
 
+        query += (string.IsNullOrWhiteSpace(format) ? string.Empty : $"&format={Uri.EscapeDataString(format)}")
+                 + string.Concat((columns ?? []).Select(column => $"&columns={Uri.EscapeDataString(column)}"));
+
         var response = await http.GetAsync($"/api/v1/scouting/players?{query}", cancellationToken);
-        return await response.ReadContentOrError(cancellationToken);
+        return CsvText.Unwrap(await response.ReadContentOrError(cancellationToken));
     }
 
     [McpServerTool(Name = "run_player_search", Title = "Run player search", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]

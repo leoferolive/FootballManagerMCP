@@ -2,9 +2,12 @@ using Asp.Versioning;
 using FootballManager.Api.Extensions;
 using FootballManager.Api.PlanTokens;
 using FootballManager.Api.Requests.Scouting;
+using FootballManager.Api.Responses.FunctionScores;
 using FootballManager.Api.Responses.Scouting;
 using FootballManager.Application.Services;
+using FootballManager.Domain.FunctionScores;
 using FootballManager.Domain.Scouting;
+using FluentResults;
 using Mapster;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -54,8 +57,13 @@ public class ScoutingController(
     /// results, then reads the best "limit" in full.
     /// </param>
     /// <param name="scanLimit">For a ranked search, how many of its results to rank (1-1000, 500 by default).</param>
+    /// <param name="format">json (default), table (a header and rows of the columns) or csv (the same as text, ';' between fields, '.' as the decimal separator).</param>
+    /// <param name="columns">
+    /// For table and csv (repeat the parameter): name, age, club, wage, ..., 'attr.&lt;Attribute&gt;' or any stat key or composite; the stat groups and
+    /// attributes the columns need are read without asking for them.
+    /// </param>
     [HttpGet("players")]
-    public async Task<Results<Ok<ScoutedPlayerListResponse>, ProblemHttpResult>> GetPlayersAsync(
+    public async Task<Results<Ok<ScoutedPlayerListResponse>, Ok<PlayerTableResponse>, ProblemHttpResult>> GetPlayersAsync(
         [FromQuery] ScoutingSource source = ScoutingSource.Recommendations,
         [FromQuery] int? focusId = null,
         [FromQuery] FocusPool pool = FocusPool.Recommended,
@@ -67,12 +75,43 @@ public class ScoutingController(
         [FromQuery] int? minMinutes = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] int? scanLimit = null,
+        [FromQuery] string? format = null,
+        [FromQuery] List<string>? columns = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await scoutingService.GetPlayersAsync(
-            source, focusId, pool, includeAttributes, includeHidden, includeReport, limit, statGroups, minMinutes, sortBy, scanLimit, cancellationToken: cancellationToken);
+        var plan = ScoutedPlayerTables.Plan(format, columns);
 
-        return result.ToGetResult<ScoutedPlayerList, ScoutedPlayerListResponse>(l => l.Adapt<ScoutedPlayerListResponse>());
+        if (plan.IsFailed)
+        {
+            var failed = plan.ToResult<ScoutedPlayerList>().ToGetResult<ScoutedPlayerList, ScoutedPlayerListResponse>(_ => throw new InvalidOperationException());
+            return (ProblemHttpResult)failed.Result;
+        }
+
+        var table = plan.Value;
+        var result = await scoutingService.GetPlayersAsync(
+            source, focusId, pool, includeAttributes || table?.IncludeAttributes == true, includeHidden, includeReport, limit,
+            table is null ? statGroups : [.. statGroups ?? [], .. table.StatGroups], minMinutes, sortBy, scanLimit, cancellationToken: cancellationToken);
+
+        if (table is not null && result.IsSuccess)
+        {
+            var built = table.Build(result.Value);
+            var csv = table.Format == OutputFormat.Csv;
+            var warnings = result.Value.Warnings is { Count: > 0 } found ? found : null;
+
+            return TypedResults.Ok(new PlayerTableResponse
+            {
+                Format = csv ? "csv" : "table",
+                Count = built.Rows.Count,
+                Total = result.Value.Total > built.Rows.Count ? result.Value.Total : null,
+                Columns = csv ? null : built.Columns,
+                Rows = csv ? null : built.Rows,
+                Csv = csv ? PlayerTableCsv.Write(built) : null,
+                Warnings = warnings
+            });
+        }
+
+        var mapped = result.ToGetResult<ScoutedPlayerList, ScoutedPlayerListResponse>(l => l.Adapt<ScoutedPlayerListResponse>());
+        return mapped.Result is Ok<ScoutedPlayerListResponse> ok ? ok : (ProblemHttpResult)mapped.Result;
     }
 
     /// <summary>
