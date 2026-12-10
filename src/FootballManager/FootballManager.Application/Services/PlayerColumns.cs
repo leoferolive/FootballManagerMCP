@@ -12,7 +12,7 @@ internal sealed record PlayerRowContext(ScorePlayer Player, PeerPool Pool, Funct
 
 /// <param name="Groups">The stat groups a read must bring for the column.</param>
 internal sealed record PlayerColumn(
-    string Key, Func<PlayerRowContext, object?> Value, IReadOnlyCollection<PlayerStatGroup> Groups, bool NeedsAttributes = false, bool NeedsContract = false);
+    string Key, Func<PlayerRowContext, object?> Value, IReadOnlyCollection<PlayerStatGroup> Groups, bool NeedsAttributes = false, bool NeedsContract = false, bool NeedsUsage = false);
 
 /// <summary>
 /// The columns a table can have: basic fields (name, age, club, wage, ...), any stat or composite the percentile catalogue knows (so a
@@ -25,24 +25,24 @@ internal static class PlayerColumns
 
     private static readonly PlayerStatGroup[] AllGroups = Enum.GetValues<PlayerStatGroup>();
 
-    private static readonly Dictionary<string, (Func<PlayerRowContext, object?> Value, bool Contract)> Basic = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, (Func<PlayerRowContext, object?> Value, bool Contract, bool Usage)> Basic = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["id"] = (c => c.Player.Id, false),
-        ["name"] = (c => c.Player.Name, false),
-        ["age"] = (c => c.Player.Age, false),
-        ["club"] = (c => c.Player.Club, false),
-        ["nation"] = (c => c.Player.Nation, false),
-        ["positions"] = (c => c.Player.Positions, false),
-        ["bestPosition"] = (c => c.Player.BestPosition, false),
-        ["bestRole"] = (c => c.Player.BestRole, false),
-        ["grade"] = (c => c.Player.Grade, false),
-        ["gradeLabel"] = (c => c.Player.GradeLabel, false),
-        ["minutes"] = (c => c.Player.Minutes > 0 || c.Player.Peer.Detail is not null ? c.Player.Minutes : null, false),
-        ["appearances"] = (c => c.Player.Peer.Detail?.Usage.Appearances, false),
-        ["rating"] = (c => Round(c.Player.Rating), false),
-        ["wage"] = (c => c.Player.WageText, true),
-        ["wageRaw"] = (c => c.Player.WageRaw is { } wage ? (double)wage : null, true),
-        ["value"] = (c => c.Player.ValueText, true)
+        ["id"] = (c => c.Player.Id, false, false),
+        ["name"] = (c => c.Player.Name, false, false),
+        ["age"] = (c => c.Player.Age, false, false),
+        ["club"] = (c => c.Player.Club, false, false),
+        ["nation"] = (c => c.Player.Nation, false, false),
+        ["positions"] = (c => c.Player.Positions, false, false),
+        ["bestPosition"] = (c => c.Player.BestPosition, false, false),
+        ["bestRole"] = (c => c.Player.BestRole, false, false),
+        ["grade"] = (c => c.Player.Grade, false, false),
+        ["gradeLabel"] = (c => c.Player.GradeLabel, false, false),
+        ["minutes"] = (c => c.Player.Minutes > 0 || c.Player.Peer.Detail is not null ? c.Player.Minutes : null, false, true),
+        ["appearances"] = (c => c.Player.Peer.Detail?.Usage.Appearances, false, true),
+        ["rating"] = (c => Round(c.Player.Rating), false, true),
+        ["wage"] = (c => c.Player.WageText, true, false),
+        ["wageRaw"] = (c => c.Player.WageRaw is { } wage ? (double)wage : null, true, false),
+        ["value"] = (c => c.Player.ValueText, true, false)
     };
 
     private static readonly Dictionary<string, Func<PlayerRowContext, object?>> Scores = new(StringComparer.OrdinalIgnoreCase)
@@ -105,7 +105,7 @@ internal static class PlayerColumns
     {
         if (Basic.TryGetValue(key, out var basic))
         {
-            return new PlayerColumn(Canonical(Basic.Keys, key), basic.Value, [], NeedsContract: basic.Contract);
+            return new PlayerColumn(Canonical(Basic.Keys, key), basic.Value, [], NeedsContract: basic.Contract, NeedsUsage: basic.Usage);
         }
 
         if (withScores && Scores.TryGetValue(key, out var score))
@@ -145,7 +145,7 @@ internal static class PlayerColumns
         if (PlayerStatKeys.Resolve(key) is { } stat)
         {
             return new PlayerColumn(
-                key, c => Round(stat.ValueOf(c.Player.Peer.Detail)), stat.Group is { } group ? [group] : []);
+                key, c => Round(stat.ValueOf(c.Player.Peer.Detail)), stat.Group is { } group ? [group] : [], NeedsUsage: true);
         }
 
         return null;

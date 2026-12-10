@@ -905,6 +905,13 @@ public class FunctionScoresServiceTests
     }
 
     [Fact]
+    public void A_table_of_usage_columns_alone_still_reads_a_stat_group_so_the_season_numbers_come()
+    {
+        Assert.NotEmpty(ScoutedPlayerTables.Plan("table", ["name", "minutes", "appearances", "rating"]).Value!.StatGroups);
+        Assert.Empty(ScoutedPlayerTables.Plan("table", ["name", "age"]).Value!.StatGroups);
+    }
+
+    [Fact]
     public void The_scouted_plan_defaults_validates_and_leaves_json_alone()
     {
         Assert.Null(ScoutedPlayerTables.Plan(null, null).Value);

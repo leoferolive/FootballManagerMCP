@@ -14,6 +14,13 @@ public sealed class ScoutedTablePlan
         Format = format;
         Columns = columns;
         StatGroups = columns.SelectMany(c => c.Groups).Distinct().Select(g => g.ToString()).ToList();
+
+        // Minutes, appearances and rating come with any stat group (the game gives usage with each), so a table of only those still reads one.
+        if (StatGroups.Count == 0 && columns.Any(c => c.NeedsUsage))
+        {
+            StatGroups = [nameof(PlayerStatGroup.Discipline)];
+        }
+
         IncludeAttributes = columns.Any(c => c.NeedsAttributes);
     }
 
