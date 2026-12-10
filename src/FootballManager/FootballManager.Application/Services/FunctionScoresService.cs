@@ -761,7 +761,8 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
 
         report.Warnings.AddRange(loaded.Warnings);
 
-        if (PercentileMetrics.AsksForAllanEffort(request.Entries.SelectMany(e => e.Metrics ?? [])))
+        if (PercentileMetrics.AsksForAllanEffort(request.Entries.SelectMany(e => e.Metrics ?? []))
+            || request.Columns?.Any(c => c.Key == PercentileMetrics.AllanEffortScore) == true)
         {
             report.Warnings.Add(PercentileMetrics.AllanEffortWarning);
         }

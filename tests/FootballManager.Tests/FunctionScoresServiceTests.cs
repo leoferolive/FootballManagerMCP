@@ -1086,6 +1086,16 @@ public class FunctionScoresServiceTests
     // ---- derived: a weighted sum of metrics, defined by the request (the server holds no index)
 
     [Fact]
+    public async Task The_allan_effort_heuristic_warns_when_it_is_only_a_column()
+    {
+        Squad(Five());
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, format: "table", columns: ["name", "allanEffortScore"]));
+
+        Assert.Contains(PercentileMetrics.AllanEffortWarning, report.Warnings);
+    }
+
+    [Fact]
     public async Task A_derived_metric_is_the_weighted_sum_the_request_defines_and_scores_like_any_component()
     {
         Squad(Five());

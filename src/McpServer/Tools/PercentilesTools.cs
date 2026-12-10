@@ -49,7 +49,7 @@ public static class PercentilesTools
                  "minutes, read effortPer90 for a per-90 view); aerialDominanceIndex = the sheet's IDA, header percentage x sqrt(headers won " +
                  "per 90); tackleSuccessWithFouls = tackles won / (tackles attempted + fouls made) in %, the sheet's '% Des'. " +
                  "New per-90 stats rank too: keyHeadersPer90, savesHeldPer90, savesTippedPer90, savesParriedPer90, goalsOutsideBoxPer90, " +
-                 "penaltiesTakenPer90, penaltiesScoredPer90,  tacklesAttemptedPer90, " +
+                 "penaltiesTakenPer90, penaltiesScoredPer90, tacklesAttemptedPer90, " +
                  "shotsOnTargetPercentage, passesAttemptedPer90, passesCompletedPer90, passCompletionPercentage, " +
                  "openPlayCrossesAttemptedPer90, openPlayCrossesCompletedPer90, yellowCardsPer90, redCardsPer90, offsidesPer90 " +
                  "(the cards and offsides: lower is better). Stats the game didn't track for a player (detailed false: pressing, passing, " +

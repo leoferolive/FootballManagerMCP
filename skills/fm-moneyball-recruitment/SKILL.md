@@ -343,7 +343,7 @@ a way to look, never as a verdict.
 `tacklesCompletedPer90`, `interceptionsPer90`, `sprintsPer90`). Pressures and sprints dwarf tackles and
 interceptions, so show the parts. Rank the midfield; a creative role (mezzala, advanced playmaker) with a holding
 player's defensive numbers is a bonus; a defensive role below the team's mean is a flag (`relativeDefensiveActions`
-below 1 is the team comparison). The dashboard's own effort score is the composite `allanEffortScore` (requer #163 C).
+below 1 is the team comparison). `allanEffortScore` (requer #163 C) is the FM27 spreadsheet's "Placar de Esforco" (season totals; values around 1000+), NOT the FM26 dashboard's `esforco` score: convert by hand with games = minutes / 90, E_dashboard = allanEffortScore - 10 x (89/90) x tacklesCompletedPer90 x games - 100 x keyTacklesPer90 x (games - 1), then score = clamp(round(E/2), 0, 100).
 
 **Entertainment index** = (`dribblesMadePer90` + `shotsOnTargetPer90` + `openPlayKeyPassesPer90` +
 `foulsAgainstPer90`), all per 90 (the user's version: dribbles, shots on target, key passes, fouls won). Compute it
@@ -441,8 +441,7 @@ user's own dashboard scores and a different thing.
 **What the sheet is, and is not.** Each tab is a table of per-90 and percentage columns; it has **no weighted score, no
 ceilings, no S/A/B/C grades and no minimum minutes**. Its judgement is visual: a three-colour scale per column (minimum /
 median / maximum of the rows pasted in it) and quintile arrows, which is a **percentile within the pool**. Only a few
-thresholds are fixed (`bands`): rating 6.6 / 6.65 / 7.0, age 23 / 28 / 30, a centre-back's height 180 / 184 cm, minutes per
-game 75 / 90. So never invent a score for it; say the order is yours (the rank profile of the view) and the sheet has none.
+thresholds are fixed (`bands`; a view's own `bands` override the defaults: rating 6.6 / 6.65 / 7.0 in Zagueiros, Laterais and Volantes, 6.6 / 6.7 / 7.0 in Armadores, Avancados and Time, 6.59 / 6.99 / 7.0 in Goleiros, 6.69 / 6.97 / 7.0 in Box-To-Box, 6.5 / 6.7 / 7.0 in Overall), age 23 / 28 / 30 (Overall 15 / 25 / 32), heights per view in cm (centre-backs 180 / 184), minutes per game 75 / 90 (Overall 60 / 80). So never invent a score for it; say the order is yours (the rank profile of the view) and the sheet has none.
 
 **The call** (one per position group; `fw` is run for `ST` and again for `W`, the sheet has one tab for both):
 1. Read `allanFcl.views.<id>` in `presets.json`: `positionGroups`, `rank.profile`, `columns` (and `extra` for a second call),
@@ -451,7 +450,7 @@ game 75 / 90. So never invent a score for it; say the order is yours (the rank p
    `recommendations` or `squad` also work; `players` for at most 20 ids), `positionGroup`, `minMinutes: 900`,
    `profile` = the view's `rank.profile` (ordering only), `format: "table"` (or `csv`), `columnPercentiles: true`,
    `columns` = the view's column keys (a `key` as it is, a `sum` joined with `+`, a `derived` by its name), `derived` = the
-   parts of every derived metric named, and `invert` = the derived entries marked `lowerIsBetter`. `limit` up to 200.
+   parts of every derived metric named, and `invert` = only the derived entries marked `lowerIsBetter` that are columns of this call (an invert key that is neither in the profile nor a column fails validation). Keep `limit` at 50 or less: every derived part is a URL parameter and the request line is limited to 8 KB (the real views are about 2.5 KB).
    The table has, after each numeric column, `<key>.pct`: where he stands among the scored players (0-100, higher is
    better, less-is-better stats flipped), the sheet's colour scale as a number.
 3. Columns marked `byHand` (e.g. goalkeeper "% jogos sem sofrer", EB = DX / DV) are worked out by you from other columns of

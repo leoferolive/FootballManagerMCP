@@ -741,8 +741,8 @@
    "name": "Placar de Esforco",
    "positionGroup": "any outfield",
    "legacyFormula": "score = clamp(round(E/2), 0, 100); E = (distance_km/100)x10 + (distance_km_per90/12)x10 + (pressuresAttempted/100)x10 + (pressuresCompleted/50)x10 + (tacklesCompleted/90min)x10 + (keyTacklesPer90/0.1)x10 - goalMistakes x10",
-   "warning": "The dashboard mixes season TOTALS (distance, pressures, goal mistakes) with per-90 rates, so it favours who played more and is only fair between players of similar minutes. #163 C's allanEffortScore reproduces it and is flagged as a heuristic.",
-   "tool": "allanEffortScore (composite, a heuristic)",
+   "warning": "The dashboard mixes season TOTALS (distance, pressures, goal mistakes) with per-90 rates, so it favours who played more and is only fair between players of similar minutes. Since #181 the composite allanEffortScore follows the FM27 spreadsheet (tackles won and key tackles as season TOTALS), NOT this FM26 dashboard formula: its value is about 1000+ and clamp(round(E/2),0,100) would give everyone 100. To get this dashboard's E from it, by hand: E_dashboard = allanEffortScore - 10 x (89/90) x tacklesCompletedPer90 x games - 100 x keyTacklesPer90 x (games - 1), games = minutes / 90; then score = clamp(round(E/2), 0, 100).",
+   "tool": "allanEffortScore (composite, a heuristic) is the FM27 sheet's version; convert by hand to this formula (see warning), or use per90Adaptation",
    "per90Adaptation": {
     "origin": "adaptation, NOT in the dashboard: the same ingredients, all per 90, equal weight, percentile normalisation. goalMistakesPer90 has weight +1: the catalogue already flips it (less is better).",
     "profile": {
@@ -1293,7 +1293,7 @@
  "allanFcl": {
   "credits": "Allan FCL's 'Moneyball FM27' spreadsheet (tabs Goleiros, Zagueiros, Laterais, Volantes, Box-To-Box, Armadores, Avancados, Time Estatisticas, Overall Analise), read as facts only: column lists, formulas and the few fixed colour thresholds. The file is third-party and not in this repository. Issue #181.",
   "important": "The sheet has NO weighted position score and no ceilings: each tab is a table of per-90 / percentage columns, judged by colour scales relative to the rows (min / median / max) and by quintile arrows. The 'profiles' of this file are the user's own dashboard scores and are NOT the sheet's. This section reproduces the sheet's VIEWS: the columns of each tab, with the place of each value in the pool (columnPercentiles, the colour scale's equivalent) beside it.",
-  "usage": "Per view: call get_function_scores with format 'table' (or 'csv'), columnPercentiles true, positionGroup from 'positionGroups' (one call per group), pool 'league' (or 'search' / 'shortlist' / 'recommendations' / 'squad' / 'players'), the view's rank.profile as the profile (ordering only), columns = the view's 'columns' mapped to keys (key as it is; sum = 'a+b'; derived = its name), and every derived metric the columns and the rank use, from the top-level 'derived' ({name: parts}), as the tool's derived argument. A column with byHand is worked out by you from other columns. A column marked approx is the nearest MCPFM read, not the sheet's (say so). invert: pass the names of the derived entries marked lowerIsBetter. 'extra' columns go in a second call.",
+  "usage": "Per view: call get_function_scores with format 'table' (or 'csv'), columnPercentiles true, positionGroup from 'positionGroups' (one call per group), pool 'league' (or 'search' / 'shortlist' / 'recommendations' / 'squad' / 'players'), the view's rank.profile as the profile (ordering only), columns = the view's 'columns' mapped to keys (key as it is; sum = 'a+b'; derived = its name), and every derived metric the columns and the rank use, from the top-level 'derived' ({name: parts}), as the tool's derived argument. A column with byHand is worked out by you from other columns. A column marked approx is the nearest MCPFM read, not the sheet's (say so). invert: pass only the derived entries marked lowerIsBetter that are columns of THIS call (an invert key that is neither in the profile nor a column fails validation). Keep limit at 50 or less: every derived part is a URL parameter and the request line is limited (Kestrel, 8 KB); the real views are about 2.5 KB. 'extra' columns go in a second call.",
   "minMinutes": 900,
   "pool": "The sheet colours a column against the rows pasted in it, so the percentile is only as meaningful as the pool: the league's players of the position (positionGroup) with minMinutes. Name the pool when presenting.",
   "bands": {
@@ -1316,37 +1316,14 @@
     "red": 30,
     "higherIsBetter": false
    },
-   "heightCb": {
-    "label": "Altura (zagueiros), cm",
-    "red": 0,
-    "yellow": 180,
-    "green": 184,
-    "higherIsBetter": true
-   },
-   "heightGk": {
-    "label": "Altura (goleiros), cm",
-    "from": 178,
-    "to": 185
-   },
-   "heightTeam": {
-    "label": "Altura (time), cm",
-    "red": 169,
-    "yellow": 175,
-    "green": 183
-   },
-   "teamAge": {
-    "label": "Media de idade do time",
-    "from": 0,
-    "yellow": 28,
-    "red": 30.1
-   },
    "minutesPerGame": {
     "label": "Minutos por jogo",
     "yellow": 75,
     "green": 90,
     "derive": "minutes / appearances",
     "note": "Scale min / 75 / 90."
-   }
+   },
+   "viewOverrides": "A view's own 'bands' (rating, age, height in cm, minutesPerGame) replaces the defaults above for its tab; a column's 'band' names which one applies."
   },
   "derived": {
    "flair": {
@@ -1373,7 +1350,6 @@
      "tacklesAttemptedPer90": 0.05,
      "shotsPer90": 0.125,
      "shotsOnTargetPer90": 0.3,
-     "shotsOnTargetPercentage": 0.006,
      "expectedGoalsPer90": 0.15,
      "goalsPer90": 0.1,
      "penaltiesScoredPer90": -0.1
@@ -1516,6 +1492,24 @@
      },
      "why": "The sheet has no score: any order is the user's. Default: the match rating (percentile among the pool); say so when presenting."
     },
+    "bands": {
+     "rating": {
+      "label": "Nota media",
+      "red": 6.59,
+      "yellow": 6.99,
+      "green": 7.0,
+      "arrowAt": [
+       6.7,
+       7.0
+      ],
+      "higherIsBetter": true
+     },
+     "height": {
+      "label": "Altura (goleiros), cm",
+      "from": 178,
+      "to": 185
+     }
+    },
     "columns": [
      {
       "label": "Jogador",
@@ -1538,6 +1532,11 @@
       "label": "Nota media",
       "key": "rating",
       "band": "rating"
+     },
+     {
+      "label": "Altura (cm)",
+      "key": "usage.heightCm",
+      "band": "height"
      },
      {
       "label": "Def Total/90",
@@ -1634,7 +1633,7 @@
     "notes": [
      "The tab has no score; the Indice de Impacto (BD) adds a raw xGD total to ratios and is not reproduced. xGP (BS) and xG defendido need the game's xGD, which MCPFM does not read (follow-up).",
      "Clean-sheet share is team context; keep it beside, not inside, a goalkeeper rank.",
-     "Height colours: heightGk (usage.heightCm as an extra column)."
+     "Height: scale 178 to 185 cm."
     ]
    },
    "cb": {
@@ -1649,6 +1648,15 @@
       "rating": 1
      },
      "why": "The sheet has no score: any order is the user's. Default: the match rating (percentile among the pool); say so when presenting."
+    },
+    "bands": {
+     "height": {
+      "label": "Altura (zagueiros), cm",
+      "red": 0,
+      "yellow": 180,
+      "green": 184,
+      "higherIsBetter": true
+     }
     },
     "columns": [
      {
@@ -1676,7 +1684,7 @@
      {
       "label": "Altura (cm)",
       "key": "usage.heightCm",
-      "band": "heightCb"
+      "band": "height"
      },
      {
       "label": "Cab Disputados/90",
@@ -1852,6 +1860,15 @@
      },
      "why": "The sheet has no score: any order is the user's. Default: the match rating (percentile among the pool); say so when presenting."
     },
+    "bands": {
+     "height": {
+      "label": "Altura (laterais), cm",
+      "red": 0,
+      "yellow": 175,
+      "green": 184,
+      "higherIsBetter": true
+     }
+    },
     "columns": [
      {
       "label": "Jogador",
@@ -1874,6 +1891,11 @@
       "label": "Nota media",
       "key": "rating",
       "band": "rating"
+     },
+     {
+      "label": "Altura (cm)",
+      "key": "usage.heightCm",
+      "band": "height"
      },
      {
       "label": "Des Tentados/90",
@@ -1991,7 +2013,9 @@
     ],
     "notes": [
      "The tab has no score. Its crosses are the open-play pair (CT-JA / CC-JA); the total pair is the 'Cruz Total' column.",
-     "Sheet bugs not copied: desarmes tentados add the fouls; 'passes errados' add the failed crosses; xG without penalties uses 0.76 per penalty (the game's own npxG is read instead)."
+     "Tackles: the sheet's attempts column adds the fouls; 'Des Tentados' here is the game's attempts, and '% Des (c/ faltas)' keeps the sheet's definition (fouls in the denominator) on purpose.",
+     "Sheet bugs not copied: 'passes errados' add the failed crosses; xG without penalties uses 0.76 per penalty (the game's own npxG is read instead).",
+     "IDA: IDA here is the per-90 form (header % x sqrt(headers won per 90)); this tab's sheet formula is (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: same order for similar minutes, other scale."
     ],
     "extra": [
      {
@@ -2025,6 +2049,7 @@
      },
      "why": "The sheet has no score: any order is the user's. Default: the match rating (percentile among the pool); say so when presenting."
     },
+    "bands": {},
     "columns": [
      {
       "label": "Jogador",
@@ -2167,7 +2192,8 @@
     "notes": [
      "The tab has no score. CF 'Interceptacao + Recuperacao' (cortes + blq + rems bloq + Crt D + posse ganha) can be built as a derived metric by the user; CJ and the dashboard's Int+Rec are shown as sums.",
      "Not reproduced: Indice de Cobertura / Dominancia Fisica (ratios of season totals) and the lances defensivos tallies CQ / CS / CU (weights chosen by the author, EPG x3 etc.).",
-     "Sheet bugs not copied: desarmes tentados add the fouls; the 'faltas sofridas' import is never used."
+     "Tackles: the sheet's attempts column adds the fouls; 'Des Tentados' here is the game's attempts, and '% Des (c/ faltas)' keeps the sheet's definition (fouls in the denominator) on purpose. The 'faltas sofridas' import is never used by the sheet.",
+     "IDA: IDA here is the per-90 form (header % x sqrt(headers won per 90)); this tab's sheet formula is (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: same order for similar minutes, other scale."
     ],
     "extra": [
      {
@@ -2200,6 +2226,19 @@
       "rating": 1
      },
      "why": "The sheet has no score: any order is the user's. Default: the match rating (percentile among the pool); say so when presenting."
+    },
+    "bands": {
+     "rating": {
+      "label": "Nota media",
+      "red": 6.69,
+      "yellow": 6.97,
+      "green": 7.0,
+      "arrowAt": [
+       6.7,
+       7.0
+      ],
+      "higherIsBetter": true
+     }
     },
     "columns": [
      {
@@ -2333,7 +2372,7 @@
     ],
     "notes": [
      "The tab has no score; the Placar de Esforco (DN) is the author's heuristic 'for hard-working players, not necessarily the best'.",
-     "Sheet bugs not copied: Titular % always 100% (reads the wrong column); desarmes tentados add the fouls; Lances Tentados use xA instead of assists; DH = DI; 'Rem %' is a count of shots on target."
+     "Tackles: the sheet's attempts column adds the fouls; '% Des (c/ faltas)' keeps that definition on purpose. Sheet bugs not copied: Titular % always 100% (reads the wrong column); Lances Tentados use xA instead of assists; DH = DI; 'Rem %' is a count of shots on target."
     ],
     "extra": [
      {
@@ -2369,6 +2408,19 @@
      "needsDerived": [
       "ico"
      ]
+    },
+    "bands": {
+     "rating": {
+      "label": "Nota media",
+      "red": 6.6,
+      "yellow": 6.7,
+      "green": 7.0,
+      "arrowAt": [
+       6.7,
+       7.0
+      ],
+      "higherIsBetter": true
+     }
     },
     "columns": [
      {
@@ -2535,6 +2587,26 @@
       "er"
      ]
     },
+    "bands": {
+     "rating": {
+      "label": "Nota media",
+      "red": 6.6,
+      "yellow": 6.7,
+      "green": 7.0,
+      "arrowAt": [
+       6.7,
+       7.0
+      ],
+      "higherIsBetter": true
+     },
+     "height": {
+      "label": "Altura (avancados), cm",
+      "red": 0,
+      "yellow": 170,
+      "green": 183,
+      "higherIsBetter": true
+     }
+    },
     "columns": [
      {
       "label": "Jogador",
@@ -2557,6 +2629,11 @@
       "label": "Nota media",
       "key": "rating",
       "band": "rating"
+     },
+     {
+      "label": "Altura (cm)",
+      "key": "usage.heightCm",
+      "band": "height"
      },
      {
       "label": "Gols/90",
@@ -2700,9 +2777,10 @@
      }
     ],
     "notes": [
-     "Wingers and strikers share the tab and its formulas; there is no separate winger score. 39 columns: with columnPercentiles the table has twice that; the tool takes at most 40 requested columns (drop two if you add a column).",
+     "Wingers and strikers share the tab and its formulas; there is no separate winger score. 40 columns: with columnPercentiles the table has twice that; the tool takes at most 40 requested columns (drop two if you add a column).",
      "IPO / IVO / ER are scaled in the sheet by sqrt(minutes/900), a small-sample penalty that is not reproduced (minMinutes does the job); IPO's distance term is left out (author's column slip).",
      "Where the sheet computes xG - 0.76 x penalties, MCPFM reads the game's own non-penalty xG.",
+     "IDA: IDA here is the per-90 form (header % x sqrt(headers won per 90)); this tab's sheet formula is (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: same order for similar minutes, other scale.",
      "Not readable yet: clear-cut chances (OCG proper), career goals (FS/FT), cost per goal (wage / goals: by hand from get_squad)."
     ],
     "extra": [
@@ -2738,6 +2816,32 @@
       "rating": 1
      },
      "why": "The sheet has no score: any order is the user's. Default: the match rating (percentile among the pool); say so when presenting."
+    },
+    "bands": {
+     "rating": {
+      "label": "Nota media",
+      "red": 6.5,
+      "yellow": 6.7,
+      "green": 7.0,
+      "arrowAt": [
+       6.7,
+       7.0
+      ],
+      "higherIsBetter": true
+     },
+     "age": {
+      "label": "Idade",
+      "green": 15,
+      "yellow": 25,
+      "red": 32,
+      "higherIsBetter": false
+     },
+     "minutesPerGame": {
+      "label": "Minutos por jogo",
+      "yellow": 60,
+      "green": 80,
+      "derive": "minutes / appearances"
+     }
     },
     "columns": [
      {
@@ -2889,6 +2993,7 @@
      }
     ],
     "notes": [
+     "IDA: IDA here is the per-90 form (header % x sqrt(headers won per 90)); this tab's sheet formula is (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: same order for similar minutes, other scale.",
      "One table for any position: leave positionGroup out, or pass the group the user names. The tab has no score and no position logic; the percentile is within whatever pool you call, so a mixed pool compares a centre-back's goals with a striker's: prefer one positionGroup per call.",
      "Sheet columns that mix actions with ad hoc weights (lances disputados / ganhos, bolas interceptadas / roubadas, participacoes, acoes no ultimo terco) are not reproduced."
     ]
@@ -2903,6 +3008,32 @@
       "rating": 1
      },
      "why": "Order by rating; the tab is a table of the XI, not a ranking."
+    },
+    "bands": {
+     "rating": {
+      "label": "Nota media",
+      "red": 6.6,
+      "yellow": 6.7,
+      "green": 7.0,
+      "arrowAt": [
+       6.7,
+       7.0
+      ],
+      "higherIsBetter": true
+     },
+     "height": {
+      "label": "Altura (time), cm",
+      "red": 169,
+      "yellow": 175,
+      "green": 183,
+      "higherIsBetter": true
+     },
+     "teamAge": {
+      "label": "Media de idade do time",
+      "from": 0,
+      "yellow": 28,
+      "red": 30.1
+     }
     },
     "columns": [
      {
@@ -3034,7 +3165,7 @@
      {
       "label": "Altura (cm)",
       "key": "usage.heightCm",
-      "band": "heightTeam"
+      "band": "height"
      }
     ],
     "teamBlock": {
@@ -3073,7 +3204,7 @@
     },
     "notes": [
      "The tab is per player, not per team: there is no team-stats tool, and none is claimed.",
-     "Sheet bugs not copied: 'Acoes com bola' adds the minutes played; 'Acoes que geraram finalizacoes' mixes xA with counts; the finalizacoes certas per 90 divide by (games - penalties); desarmes ganhos / tentados add 'Crt D' and fouls."
+     "Sheet bugs not copied: 'Acoes com bola' adds the minutes played; 'Acoes que geraram finalizacoes' mixes xA with counts; the finalizacoes certas per 90 divide by (games - penalties); its desarmes ganhos / tentados add 'Crt D' and fouls (here the game's tackles are read, and '% Des (c/ faltas)' keeps the fouls-in-the-denominator definition on purpose)."
     ]
    }
   },
@@ -3081,7 +3212,7 @@
    "No weights, ceilings, grades or minimum minutes exist in the sheet; none are invented here. minMinutes 900 is the file's, for the pool only.",
    "npxG: the sheet uses xG - 0.76 (or 0.79) x penalties taken; MCPFM reads the game's own non-penalty xG.",
    "Rates come from the totals the game answers (rate = total / minutes x 90); the sheet's /90 use games = minutes/90 the same way.",
-   "Headers: the sheet's position tabs read 'Cabs' as won and 'Cab A' as attempted (Zagueiros, Time, Overall); its Avancados tab reads them the other way round. MCPFM: Cabs won = headersCompletedPer90.",
+   "Headers: 'Cabs' = headers won and 'Cab A' = attempted in every tab (only the order of the two export columns differs between tabs). MCPFM: Cabs won = headersCompletedPer90. IDA: only the Zagueiros tab uses sqrt(headers won per 90); Laterais, Volantes, Avancados and Overall use (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: the per-90 form is used everywhere.",
    "'Rem %' in the sheet's export is a count of shots on target, not a percentage; MCPFM's shotsOnTargetPer90 / shotsOnTargetPercentage are the real reads.",
    "OCG: ClearCutChances is not answered per player by the game; chancesCreatedPer90 is the nearest (marked approx). Passes Ch is the open-play key passes.",
    "Not readable: xGD (goalkeeper), career goals (Golos DS / Jogos DS), the 'Inf' column, man-of-the-match per 90 (only the total in usage), Titular % (usage.startingAppearances / usage.appearances by hand)."
