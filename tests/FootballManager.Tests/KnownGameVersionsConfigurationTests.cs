@@ -14,7 +14,7 @@ public class KnownGameVersionsConfigurationTests
     {
         var table = Read([]);
 
-        Assert.Equal(3, table.All.Count);
+        Assert.Equal(4, table.All.Count);
         Assert.Empty(table.Problems);
     }
 

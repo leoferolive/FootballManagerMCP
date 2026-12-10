@@ -12,9 +12,13 @@ public class KnownGameVersionsTests
     {
         var versions = KnownGameVersions.Create(null);
 
-        Assert.Equal(3, versions.All.Count);
+        Assert.Equal(4, versions.All.Count);
         Assert.True(versions.Find("27.0.0.2493426")!.WritesTested);
         Assert.False(versions.Find("27.1.1.2511875")!.WritesTested);
+        var current = versions.Find("27.2.0.2531741")!;
+        Assert.True(current.ReadsTested);
+        Assert.True(current.WritesTested);
+        Assert.Contains("#154", current.Note);
         Assert.Null(versions.Find("27.2.0.1"));
         Assert.Null(versions.Find(null));
         Assert.Equal(versions.All.Count, KnownGameVersions.BuiltIn.All.Count);
@@ -25,7 +29,7 @@ public class KnownGameVersionsTests
     {
         var versions = KnownGameVersions.Create([Entry("27.2.0.1", reads: true, writes: true, note: "  Mine.  ")]);
 
-        Assert.Equal(4, versions.All.Count);
+        Assert.Equal(5, versions.All.Count);
         var known = versions.Find("27.2.0.1")!;
         Assert.True(known.ReadsTested);
         Assert.True(known.WritesTested);
@@ -38,7 +42,7 @@ public class KnownGameVersionsTests
     {
         var versions = KnownGameVersions.Create([Entry("27.1.1.2511875", reads: true, writes: true)]);
 
-        Assert.Equal(3, versions.All.Count);
+        Assert.Equal(4, versions.All.Count);
         Assert.True(versions.Find("27.1.1.2511875")!.WritesTested);
         Assert.Equal("Marked as tested in the configuration.", versions.Find("27.1.1.2511875")!.Note);
     }
@@ -67,7 +71,7 @@ public class KnownGameVersionsTests
     {
         var versions = KnownGameVersions.Create([Entry(version)]);
 
-        Assert.Equal(3, versions.All.Count);
+        Assert.Equal(4, versions.All.Count);
         var problem = Assert.Single(versions.Problems);
         Assert.Contains("KnownGameVersions[0]", problem);
         Assert.Contains("Version is required", problem);
@@ -78,7 +82,7 @@ public class KnownGameVersionsTests
     {
         var versions = KnownGameVersions.Create([Entry("27.2 0.1")]);
 
-        Assert.Equal(3, versions.All.Count);
+        Assert.Equal(4, versions.All.Count);
         Assert.Contains("whitespace", Assert.Single(versions.Problems));
     }
 

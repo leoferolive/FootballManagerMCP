@@ -12,7 +12,9 @@ public sealed class KnownGameVersions
     [
         new("27.0.0.2493426", ReadsTested: true, WritesTested: true, "Reads and changes verified (the original project's version)."),
         new("27.0.1.2494769", ReadsTested: true, WritesTested: false, "Reads verified; changes not tested yet."),
-        new("27.1.1.2511875", ReadsTested: true, WritesTested: false, "Reads verified; changes not tested yet.")
+        new("27.1.1.2511875", ReadsTested: true, WritesTested: false, "Reads verified; changes not tested yet."),
+        new("27.2.0.2531741", ReadsTested: true, WritesTested: true,
+            "Reads verified; set_tactic and continue_game verified. Tactical effectiveness needs the period context (#154).")
     ];
 
     private readonly Dictionary<string, KnownGameVersion> _byVersion;

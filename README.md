@@ -55,6 +55,11 @@ ocultos continuam ocultos, a menos que você peça por eles.
 - **Testado no FM27 27.1.1.2511875** (Steam, Unity 6000.3.18f1), com o jogo em Português (Portugal): o plugin carrega
   e as leituras funcionam (elenco, táticas, partidas, detalhe de partida com a análise pós-jogo, caixa de entrada,
   observação). As alterações (`set_tactic`, `scout_player` etc.) ainda não foram testadas na 27.1.1.
+- **Testado também no FM27 27.2.0.2531741** (plugin recompilado contra o interop novo), em 09/12/2026: leituras
+  (`get_game_status`, `get_squad`, `get_team`, `get_matches`, `get_inbox`, `get_player_history`,
+  `get_player_percentiles`, `get_live_match`, `get_tactics`) e alterações (`set_tactic` com escalação, banco e
+  instruções de time e de jogador; `continue_game` em várias paradas). `compatibility.ids` veio `ok`. A efetividade
+  tática precisa do contexto de período (#154). O `reply_to_message` foi validado na 27.1.1, não na 27.2.0.
 - **`numericRatings`, uma adição só deste fork à API.** Opt-in (`numericRatings=true`): notas e atributos como número, faixa `{min, max}` ou `null`, com o padrão da API inalterado (texto, como no upstream). O MCP liga o flag sozinho. Ainda depende de discussão com o upstream, já que muda o contrato; ver "Notas e atributos numéricos" na seção Ferramentas.
 - **Notas de instalação e solução de problemas** que surgiram nesses testes: configuração do Claude Desktop (inclusive
   a versão da Microsoft Store), fonte do NuGet, conflito com plugins de tradução e acentos no terminal.
@@ -439,7 +444,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
 
 - **`get_game_status` diz se a IA deve mexer.** As instruções dela mandam chamá-lo no início da conversa e antes de
   qualquer alteração: `writes.allowed: false` (partida ao vivo, jogo processando, jogo fechado, sem save, ou outra
-  requisição em andamento no jogo) significa não propor alterações, e `compatibility.writesTested: false` (hoje, a 27.1.1.2511875) significa avisar você antes. A lista de
+  requisição em andamento no jogo) significa não propor alterações, e `compatibility.writesTested: false` (hoje, a 27.1.1.2511875; a 27.2.0.2531741 já tem as alterações testadas) significa avisar você antes. A lista de
   versões testadas embutida fica em `KnownGameVersions` (`src/FootballManager/FootballManager.Application/Status`) e deve ser
   atualizada junto com as notas de teste deste README; você também pode marcar a sua versão como testada sem recompilar
   (veja `KnownGameVersions` em [Configuração](#configuração)). Se `plugin.reachable` vier `null`, o jogo estava ocupado com
@@ -580,7 +585,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
 - **Windows 10 ou 11**, com o **Football Manager 27 na Steam**. Desenvolvido e testado originalmente na versão
   27.0.0.2493426; na 27.0.1.2494769 o plugin carrega e as ferramentas leem o jogo, mas as alterações ainda não foram
   testadas. Neste fork, testado na **27.1.1.2511875** (Unity 6000.3.18f1): leituras funcionando, alterações ainda não
-  testadas.
+  testadas; na **27.2.0.2531741**, leituras e alterações (`set_tactic`, `continue_game`) testadas.
 - **[BepInEx 6](https://builds.bepinex.dev/projects/bepinex_be), build IL2CPP.** Testado com a 6.0.0-be.791 (a
   instalação abaixo aponta para essa build) e, neste fork, com a 6.0.0-be.785. Se você já tem um BepInEx 6 IL2CPP
   funcionando no jogo, não precisa trocá-lo pela be.791.
