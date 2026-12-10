@@ -12,6 +12,7 @@ using FootballManager.Api.Responses.Matches;
 using FootballManager.Api.Responses.Messages;
 using FootballManager.Api.Responses.Percentiles;
 using FootballManager.Api.Responses.Players;
+using FootballManager.Api.Responses.Staff;
 using FootballManager.Api.Responses.Replacements;
 using FootballManager.Api.Responses.Scouting;
 using FootballManager.Api.Responses.Status;
@@ -32,6 +33,7 @@ using FootballManager.Domain.Matches;
 using FootballManager.Domain.Percentiles;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
+using FootballManager.Domain.Staff;
 using FootballManager.Domain.Replacements;
 using FootballManager.Domain.Scouting;
 using FootballManager.Domain.Status;
@@ -129,6 +131,7 @@ public class MappingConfig
         RegisterCompetitions(config);
         RegisterStatus(config);
         RegisterFinances(config);
+        RegisterStaff(config);
         RegisterTransfers(config);
         RegisterHistory(config);
 
@@ -211,6 +214,14 @@ public class MappingConfig
     {
         config.NewConfig<ClubFinances, ClubFinancesResponse>()
             .Map(dest => dest.RawUnit, src => ClubFinances.RawUnit);
+    }
+
+    // The staff's count is the list's size; warnings are left out when empty.
+    private static void RegisterStaff(TypeAdapterConfig config)
+    {
+        config.NewConfig<ClubStaff, ClubStaffResponse>()
+            .Map(dest => dest.Count, src => src.Members.Count)
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
     }
 
     // The raw numbers' unit isn't confirmed: the response says so next to them. Warnings are left out when empty.

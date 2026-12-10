@@ -387,6 +387,17 @@
     "hasOutputSchema": false
   },
   {
+    "name": "get_staff",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Club staff"
+    },
+    "properties": {},
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_tactic_options",
     "annotations": {
       "openWorldHint": false,
