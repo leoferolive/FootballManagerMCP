@@ -13,6 +13,9 @@ public class TransferOffer
 
     public const string TransferActivitySource = "transferActivity";
 
+    /// <summary>The game's id of the offer (the activity screen's UniqueId); null when only the player's list had it.</summary>
+    public int? OfferId { get; set; }
+
     /// <summary>The FM id of the player the offer is about (UniqueId).</summary>
     public int? PlayerId { get; set; }
 
@@ -21,7 +24,10 @@ public class TransferOffer
     /// <summary>The other club: the one offering for one of the user's players, or the one the user offered to.</summary>
     public TransferClub? Club { get; set; }
 
-    /// <summary>yyyy-MM-dd. Only the squad's list dates an offer (for a contract-end approach, when the contract ends); null otherwise.</summary>
+    /// <summary>
+    /// yyyy-MM-dd, only from the player's offer list: the day a transfer or loan offer was made (seen live in 27.2.0), and for a
+    /// contract-end approach the day the contract ends.
+    /// </summary>
     public string? Date { get; set; }
 
     /// <summary>The offer's type as the game writes it, in the game's language (e.g. "Transferência" in Portuguese).</summary>
@@ -51,6 +57,45 @@ public class TransferOffer
     /// <summary>Whether the game lets the user reject, cancel or withdraw it now. Only from the activity screen.</summary>
     public bool? CanRejectCancelWithdraw { get; set; }
 
-    /// <summary><see cref="SquadListSource"/> or <see cref="TransferActivitySource"/>.</summary>
+    /// <summary>Whether the game lets the user accept it now (its "Accept offer" button). Only from the activity screen.</summary>
+    public bool? CanAccept { get; set; }
+
+    /// <summary>Whether the game lets the user stall it (keep it waiting) now. Only from the activity screen.</summary>
+    public bool? CanStall { get; set; }
+
+    /// <summary>The terms the activity screen's table shows (text); null when it shows none.</summary>
+    public TransferOfferTerms? Terms { get; set; }
+
+    /// <summary>
+    /// <see cref="SquadListSource"/> or <see cref="TransferActivitySource"/>. An offer in the player's list that the activity
+    /// screen also has keeps <see cref="SquadListSource"/>, with the screen's numbers, stage, answers and terms filled in.
+    /// </summary>
     public string Source { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// An offer's terms as the transfer activity screen's table writes them, in the game's language. For a loan the clauses
+/// columns hold its duration and the squad role promised (seen live: "Final de Época", "Jogador Importante"), the options
+/// what was agreed ("Não pode ser cancelado", "Pode disputar jogos da Taça"), and the fee note the share of the wage paid
+/// ("Ordenados: 80% (90%)"). The screen may hide some clauses (<see cref="MoreClauses"/>).
+/// </summary>
+public class TransferOfferTerms
+{
+    /// <summary>The fee column's second line, e.g. the share of the wage for a loan.</summary>
+    public string? FeeNote { get; set; }
+
+    /// <summary>The clauses column, empty entries left out.</summary>
+    public List<string> Clauses { get; set; } = [];
+
+    /// <summary>The options column, empty entries left out.</summary>
+    public List<string> Options { get; set; } = [];
+
+    /// <summary>The duration column (loans).</summary>
+    public string? Duration { get; set; }
+
+    /// <summary>The game's count line, e.g. "1 cláusula, 2 opções".</summary>
+    public string? Summary { get; set; }
+
+    /// <summary>How many clauses the table doesn't show; null when 0 or not sent.</summary>
+    public int? MoreClauses { get; set; }
 }

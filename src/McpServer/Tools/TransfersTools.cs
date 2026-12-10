@@ -12,17 +12,24 @@ public static class TransfersTools
                  "make an offer for my player?', 'what did the club I offered to say?', 'who is on the transfer list?' and 'whose contract " +
                  "ends soon?'. Sections: incomingOffers (formal proposals other clubs have on the user's players: playerId, playerName, " +
                  "club {id, name}, type in the game's words, fee, and date when the game gives one; an offer of type 'end of contract' is " +
-                 "a club approaching a player whose contract is ending, dated when it ends, with fee 0), interests (clubs that only show " +
+                 "a club approaching a player whose contract is ending, dated when it ends, with fee 0; when the club's transfer activity " +
+                 "screen has the offer too it also carries offerId, status/statusId, requiresResponse, canAccept, canStall, " +
+                 "canRejectCancelWithdraw and terms), interests (clubs that only show " +
                  "interest in a player, no offer yet, with the game's word for it, e.g. 'active interest'), listed (players listed for " +
                  "transfer and/or loan: listedForTransfer, listedForLoan, with the game's status text and hint), expiringContracts " +
                  "(contracts ending within expiringWithinMonths, soonest first: endDate, monthsLeft, canBeOfferedContract = whether a " +
-                 "renewal can be offered now, activeTransferOffersCount) and outgoingOffers (the offers the user made: club, type and " +
+                 "renewal can be offered now, activeTransferOffersCount, and what a renewal starts from: wage, squadStatus = the squad " +
+                 "role agreed, renewalAdvice = the staff's advice, bonuses and clauses [{name, value, info}] as the contract screen lists " +
+                 "them, release clauses among the clauses; about 0.3-1 KB per expiring contract) and outgoingOffers (the offers the user made: club, type and " +
                  "typeId, status in the game's words and statusId (the negotiation stage, e.g. 'Contract' = talks with the player), fee, " +
-                 "wage offered as text, requiresResponse, canRejectCancelWithdraw; omitted when the activity screen couldn't be read, and " +
+                 "wage offered as text, requiresResponse, canRejectCancelWithdraw, canAccept, canStall, offerId, terms; omitted when the activity screen couldn't be read, and " +
                  "then a warning says so; an empty list means none). Every fee is { amount, display }: display is the game's own text in " +
                  "the user's currency (quote it); amount is the game's raw number when it sends one (the squad's offer list sends text " +
-                 "only, so amount is absent there) and is in pounds sterling ASSUMED, not verified for fees (only wages were: see rawUnit): " +
-                 "never show it as money in the user's currency. Text (types, statuses, interest kinds, hints) is in the game's display language. " +
+                 "only, so amount is absent there) and is in pounds sterling (checked live against offers: 95m R$ = 15282, the save's rate; " +
+                 "a loan's amount is its fee per week while display is per month): never show it as money in the user's currency. " +
+                 "terms is the activity screen's table in the game's words: feeNote (for a loan, the share of the wage paid), clauses " +
+                 "(for a loan, its duration and the squad role promised), options, duration, summary, moreClauses (clauses the table " +
+                 "hides); the offer's deadline and full fee breakdown (instalments, add-ons, sell-on) aren't readable here. Text (types, statuses, interest kinds, hints) is in the game's display language. " +
                  "typeId, statusId and the status categories are the game's numbers; only the ones in the field docs were seen live, the " +
                  "others are unverified, so rely on the text. Offers an AI club makes to a squad player come from his offer list; offers the " +
                  "user made and offers on the transfer activity screen are told apart by which club buys. This tool only reads: to act on a " +

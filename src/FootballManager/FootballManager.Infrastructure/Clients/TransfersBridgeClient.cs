@@ -264,10 +264,17 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
                     {
                         offer.Club = new TransferClub { Id = dto.BuyingClubId, Name = dto.BuyingClubName };
 
-                        // The player's own list may already hold this offer.
-                        if (!situation.IncomingOffers.Any(o => o.PlayerId == offer.PlayerId && o.Club?.Id == offer.Club.Id))
+                        // The player's own list may already hold this offer: the screen's record then fills in what the list lacks.
+                        var listed = situation.IncomingOffers.FirstOrDefault(o =>
+                            o.Source == TransferOffer.SquadListSource && o.PlayerId == offer.PlayerId && o.Club?.Id == offer.Club.Id);
+
+                        if (listed is null)
                         {
                             situation.IncomingOffers.Add(offer);
+                        }
+                        else
+                        {
+                            FillIn(listed, offer);
                         }
                     }
                     else
@@ -304,5 +311,23 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
         {
             situation.Warnings.Add($"The transfer activity screen's answer wasn't understood, so the offers the user made are unknown: {exception.Message}{incomplete}");
         }
+    }
+
+    // The player's list gives the date and text only; the activity screen's record of the same offer has the game's numbers, the
+    // stage, the answers allowed and the terms. Its type and fee replace the list's text, which says the same without numbers.
+    private static void FillIn(TransferOffer listed, TransferOffer screen)
+    {
+        listed.OfferId = screen.OfferId;
+        listed.Type = screen.Type ?? listed.Type;
+        listed.TypeId = screen.TypeId;
+        listed.Fee = screen.Fee?.Amount is null ? listed.Fee : screen.Fee;
+        listed.Wage = screen.Wage ?? listed.Wage;
+        listed.Status = screen.Status;
+        listed.StatusId = screen.StatusId;
+        listed.RequiresResponse = screen.RequiresResponse;
+        listed.CanRejectCancelWithdraw = screen.CanRejectCancelWithdraw;
+        listed.CanAccept = screen.CanAccept;
+        listed.CanStall = screen.CanStall;
+        listed.Terms = screen.Terms;
     }
 }

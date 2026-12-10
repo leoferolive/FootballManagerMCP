@@ -25,6 +25,19 @@ internal static class ContractConstants
     public const string CanBeOffered = "CanBeOfferedContract";
     public const string ActiveOffersCount = "ActiveTransferOffersCount";
 
+    // What a renewal needs, read live in FM27 27.2.0 for the 40 players of a squad in one /squad read (issue #23): the squad role
+    // agreed ({DisplayValue "Jogador Importante", SortValue 23}), the bonuses and the clauses as the contract screen lists
+    // them ({List: [{AddOnNameString, AddOnValueString, AddOnAdditionalInfoString, IsDisabled}], EmptyAddOnListReason}: text
+    // only, in the game's language; a release clause is one of the clauses) and the staff's advice on renewing ("Adiar decisão",
+    // "Propor Contrato", "Não oferecer contrato"). The player's wage demands (EstimatedWageDemands and the like) stay pending
+    // outside a negotiation.
+    public const string SquadStatus = "FullContract.AgreedPlayingTime";
+    public const string Bonuses = "FullContract.ContractBonuses";
+    public const string Clauses = "FullContract.ContractClauses";
+    public const string RenewalAdvice = "ContractRenewalDecisionStaffAdviceString";
+
+    public static readonly string[] RenewalProperties = [FullWage, SquadStatus, Bonuses, Clauses, RenewalAdvice];
+
     public static readonly string[] Properties =
     [
         EndDate, HasEndDate, Type, Status, Wage, FullWage, TransferValue, TransferStatus

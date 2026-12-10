@@ -56,4 +56,12 @@ public class ExpiringContract
     public bool? CanBeOfferedContract { get; set; }
 
     public int? ActiveTransferOffersCount { get; set; }
+
+    /// <summary>What a renewal starts from: the contract's wage, squad role, bonuses and clauses, and the staff's advice.</summary>
+    public MoneyValue? Wage { get; set; }
+
+    public string? SquadStatus { get; set; }
+    public string? RenewalAdvice { get; set; }
+    public List<ContractAddOn>? Bonuses { get; set; }
+    public List<ContractAddOn>? Clauses { get; set; }
 }

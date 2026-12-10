@@ -356,6 +356,183 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Null(offer.Status);
     }
 
+    // FM27 27.2.0 records (Fixtures/Transfers/terms-27.2.json, anonymised): a loan offer with its terms, a transfer offer and a
+    // contract's renewal fields.
+    private static JsonObject Terms(string key) => JsonNode.Parse(Fixture("terms-27.2"))![key]!.DeepClone().AsObject();
+
+    private static int AbelId() =>
+        JsonNode.Parse(Fixture("squad"))!["items"]!.AsArray().Select(i => i!["values"]!)
+            .Single(v => v["Name"]!.GetValue<string>() == "Abel")["UniqueId"]!.GetValue<int>();
+
+    [Fact]
+    public async Task A_loan_offer_on_the_activity_screen_carries_its_id_answers_and_terms_as_the_table_writes_them()
+    {
+        var game = new FakeGame();
+        game.Reads[OfferBase] = Terms("loanOffer");
+
+        var situation = await Client(game).GetSituationAsync();
+
+        var offer = situation.IncomingOffers.Single(o => o.Source == TransferOffer.TransferActivitySource);
+        Assert.Equal(700001, offer.OfferId);
+        Assert.Equal("Club B", offer.Club!.Name);
+        Assert.Equal(3, offer.TypeId);
+        Assert.Equal("Empréstimo", offer.Type);
+        Assert.Equal(88, offer.Fee!.Amount);
+        Assert.Equal("2,4m R$ (2,7m R$) p/m", offer.Fee.Display);
+        Assert.False(offer.CanAccept);
+        Assert.False(offer.CanStall);
+        Assert.True(offer.CanRejectCancelWithdraw);
+        Assert.Equal("Ordenados: 80% (90%)", offer.Terms!.FeeNote);
+        Assert.Equal(["Final de Época", "Jogador Importante"], offer.Terms.Clauses);
+        Assert.Equal(["Não pode ser cancelado", "Pode disputar jogos da Taça"], offer.Terms.Options);
+        Assert.Equal("Final de Época", offer.Terms.Duration);
+        Assert.Equal("1 cláusula, 2 opções", offer.Terms.Summary);
+        Assert.Null(offer.Terms.MoreClauses);
+        Assert.Empty(situation.OutgoingOffers!);
+    }
+
+    [Fact]
+    public async Task The_activity_screens_record_of_an_offer_already_in_the_players_list_fills_in_its_numbers_and_answers()
+    {
+        var game = new FakeGame();
+        var record = Terms("transferOffer");
+        record["values"]!["Person.UniqueId"] = AbelId();
+        game.Reads[OfferBase] = record;
+
+        var situation = await Client(game).GetSituationAsync();
+
+        var offer = Assert.Single(situation.IncomingOffers);
+        Assert.Equal(TransferOffer.SquadListSource, offer.Source);
+        Assert.Equal("Cartaginés", offer.Club!.Name);
+        Assert.Equal("2029-01-01", offer.Date);
+        Assert.Equal(700002, offer.OfferId);
+        Assert.Equal(1, offer.TypeId);
+        Assert.Equal(8, offer.StatusId);
+        Assert.Equal("Contrato", offer.Status);
+        Assert.Equal(15282, offer.Fee!.Amount);
+        Assert.Equal("95m R$", offer.Fee.Display);
+        Assert.False(offer.RequiresResponse);
+        Assert.True(offer.CanRejectCancelWithdraw);
+        Assert.False(offer.CanAccept);
+        Assert.Null(offer.Terms);
+    }
+
+    [Fact]
+    public void Empty_dash_and_tagged_terms_are_cleaned_and_no_terms_at_all_is_null()
+    {
+        var dto = new FootballManager.Infrastructure.Dtos.Transfers.BridgeActivityOfferDto
+        {
+            FeeNote = "",
+            Clauses1 = "-",
+            Clauses2 = " ",
+            Options1 = "",
+            Duration = "",
+            TermsSummary = "-",
+            HiddenClauses = 0
+        };
+
+        Assert.Null(dto.Adapt<TransferOffer>().Terms);
+
+        dto.Clauses2 = "<b>Opção de compra</b>";
+        dto.HiddenClauses = 2;
+        var terms = dto.Adapt<TransferOffer>().Terms!;
+
+        Assert.Equal(["Opção de compra"], terms.Clauses);
+        Assert.Empty(terms.Options);
+        Assert.Equal(2, terms.MoreClauses);
+        Assert.Null(terms.FeeNote);
+    }
+
+    [Fact]
+    public async Task The_squad_read_brings_what_a_renewal_needs_and_expiring_contracts_carry_it()
+    {
+        var contract = Terms("contract");
+        var game = new FakeGame
+        {
+            EditSquad = squad =>
+            {
+                var abel = squad["items"]!.AsArray().Select(i => i!.AsObject()).Single(i => i["values"]!["Name"]!.GetValue<string>() == "Abel");
+                foreach (var (key, value) in contract)
+                {
+                    abel["values"]![key] = value!.DeepClone();
+                }
+            }
+        };
+        var client = Client(game);
+
+        var situation = await client.GetSituationAsync();
+
+        var abel = situation.Players.Single(p => p.Name == "Abel");
+        Assert.Equal(1502, abel.Wage!.Amount);
+        Assert.Equal("40m\u00A0R$ p/m", abel.Wage.Display);
+        Assert.Equal("Jogador Excedentário", abel.SquadStatus);
+        Assert.Equal("Adiar decisão", abel.RenewalAdvice);
+        Assert.Equal(["Restantes Prémios de Lealdade", "Bónus por Presença"], abel.Bonuses!.Select(b => b.Name));
+        Assert.Equal("250 R$", abel.Bonuses![1].Value);
+        Assert.Null(abel.Bonuses[1].Info);
+        Assert.Null(abel.Bonuses[1].Disabled);
+        var release = abel.Clauses!.Single(c => c.Name.StartsWith("Cláusula de Rescisão", StringComparison.Ordinal));
+        Assert.Equal("165m R$", release.Value);
+        Assert.Equal("30.000 R$ após 10 assistências para o campeonato na época em curso", abel.Clauses![0].Info);
+        Assert.Contains(game.Handler.Paths, p => HttpUtility.UrlDecode(p).StartsWith("/squad", StringComparison.Ordinal)
+            && HttpUtility.UrlDecode(p).Contains("FullContract.ContractClauses", StringComparison.Ordinal));
+
+        var report = (await new TransferStatusService(Client(game)).GetTransferStatusAsync(6)).Value;
+        var expiring = report.ExpiringContracts.Single(c => c.Name == "Abel");
+        Assert.Equal("Jogador Excedentário", expiring.SquadStatus);
+        Assert.Equal("Adiar decisão", expiring.RenewalAdvice);
+        Assert.Equal(1502, expiring.Wage!.Amount);
+        Assert.Equal(2, expiring.Clauses!.Count);
+        Assert.Equal(2, expiring.Bonuses!.Count);
+    }
+
+    [Fact]
+    public async Task A_player_without_the_renewal_fields_has_them_absent_not_empty()
+    {
+        var situation = await Client(new FakeGame()).GetSituationAsync();
+
+        var abel = situation.Players.Single(p => p.Name == "Abel");
+        Assert.Null(abel.Bonuses);
+        Assert.Null(abel.Clauses);
+        Assert.Null(abel.SquadStatus);
+        Assert.Null(abel.Wage);
+    }
+
+    [Fact]
+    public void The_response_carries_the_offer_id_answers_terms_and_the_renewal_fields()
+    {
+        var report = new TransferStatusReport
+        {
+            IncomingOffers =
+            [
+                new TransferOffer
+                {
+                    Source = "transferActivity", OfferId = 7, CanAccept = true, CanStall = false,
+                    Terms = new TransferOfferTerms { Clauses = ["Final de Época"], Summary = "1 cláusula" }
+                }
+            ],
+            ExpiringContracts =
+            [
+                new ExpiringContract
+                {
+                    PlayerId = 1, Name = "A", EndDate = "2029-01-01", SquadStatus = "Titular Regular", RenewalAdvice = "Propor Contrato",
+                    Clauses = [new ContractAddOn { Name = "Cláusula", Value = "1m R$" }]
+                }
+            ]
+        };
+
+        var response = report.Adapt<FootballManager.Api.Responses.Transfers.TransferStatusResponse>();
+
+        var offer = response.IncomingOffers.Single();
+        Assert.Equal(7, offer.OfferId);
+        Assert.True(offer.CanAccept);
+        Assert.Equal(["Final de Época"], offer.Terms!.Clauses);
+        var expiring = response.ExpiringContracts.Single();
+        Assert.Equal("Titular Regular", expiring.SquadStatus);
+        Assert.Equal("Propor Contrato", expiring.RenewalAdvice);
+        Assert.Equal("1m R$", expiring.Clauses!.Single().Value);
+    }
+
     private static TransferSquadPlayer Player(string name, string? end, TransferStatusInfo? status = null, TransferStatusInfo? loan = null) =>
         new() { Id = name.Length, Name = name, ContractEndDate = end, CanBeOfferedContract = true, TransferStatus = status, LoanStatus = loan };
 

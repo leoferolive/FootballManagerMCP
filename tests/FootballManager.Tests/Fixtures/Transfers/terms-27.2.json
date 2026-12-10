@@ -1,0 +1,113 @@
+{
+  "loanOffer": {
+    "source": {
+      "$ref": "TransferActivityTransferOffer"
+    },
+    "values": {
+      "UniqueId": 700001,
+      "TransferOfferType": 3,
+      "TransferOfferTypeString": "Empréstimo",
+      "TransferOfferStatus": 8,
+      "TransferOfferStatusString": "Contrato",
+      "TotalTransferCost": 88,
+      "TransferActivityTableFeeString1": "<b>2,4m R$ (2,7m R$) p/m</b>",
+      "TransferActivityTableFeeString2": "Ordenados: <b>80% (90%)</b>",
+      "TransferActivityTableClausesString1": "Final de Época",
+      "TransferActivityTableClausesString2": "Jogador Importante",
+      "TransferActivityTableClausesAndOptionsString": "1 cláusula, 2 opções",
+      "TransferActivityTableNumHiddenClauses": 0,
+      "TransferActivityTableOptionsString1": "Não pode ser cancelado",
+      "TransferActivityTableOptionsString2": "Pode disputar jogos da Taça",
+      "TransferActivityTableDurationString": "Final de Época",
+      "Wage": "N/D",
+      "OfferRequiresResponse": false,
+      "CanRejectCancelWithdrawOffer": true,
+      "CanAcceptOffer": false,
+      "CanStallOffer": false,
+      "BuyingClub.UniqueId": 700101,
+      "BuyingClub.Name": "Club B",
+      "SellingClub.UniqueId": 610404,
+      "SellingClub.Name": "User FC",
+      "Person.UniqueId": 700201,
+      "Person.Name": "Player L"
+    }
+  },
+  "transferOffer": {
+    "source": {
+      "$ref": "TransferActivityTransferOffer"
+    },
+    "values": {
+      "UniqueId": 700002,
+      "TransferOfferType": 1,
+      "TransferOfferTypeString": "Transferência",
+      "TransferOfferStatus": 8,
+      "TransferOfferStatusString": "Contrato",
+      "TotalTransferCost": 15282,
+      "TransferActivityTableFeeString1": "<b>95m R$</b>",
+      "TransferActivityTableFeeString2": "",
+      "TransferActivityTableClausesString1": "-",
+      "TransferActivityTableClausesString2": "",
+      "TransferActivityTableClausesAndOptionsString": "-",
+      "TransferActivityTableNumHiddenClauses": 0,
+      "TransferActivityTableOptionsString1": "",
+      "TransferActivityTableOptionsString2": "",
+      "TransferActivityTableDurationString": "",
+      "Wage": "N/D",
+      "OfferRequiresResponse": false,
+      "CanRejectCancelWithdrawOffer": true,
+      "CanAcceptOffer": false,
+      "CanStallOffer": false,
+      "BuyingClub.UniqueId": 610365,
+      "BuyingClub.Name": "Club C",
+      "SellingClub.UniqueId": 610404,
+      "SellingClub.Name": "User FC",
+      "Person.UniqueId": null,
+      "Person.Name": "Player M"
+    }
+  },
+  "contract": {
+    "FullContract.Wage": {
+      "DisplayValue": "40m R$ p/m",
+      "SortValue": 1502
+    },
+    "FullContract.AgreedPlayingTime": {
+      "DisplayValue": "Jogador Excedentário",
+      "SortValue": 3
+    },
+    "FullContract.ContractBonuses": {
+      "List": [
+        {
+          "AddOnNameString": "Restantes Prémios de Lealdade",
+          "AddOnValueString": "44m R$",
+          "IsDisabled": false,
+          "AddOnAdditionalInfoString": ""
+        },
+        {
+          "AddOnNameString": "Bónus por Presença",
+          "AddOnValueString": "250 R$",
+          "IsDisabled": false,
+          "AddOnAdditionalInfoString": ""
+        }
+      ],
+      "EmptyAddOnListReason": 0
+    },
+    "FullContract.ContractClauses": {
+      "List": [
+        {
+          "AddOnNameString": "Bónus de Época Por Assistências",
+          "AddOnValueString": "30m R$",
+          "IsDisabled": false,
+          "AddOnAdditionalInfoString": "30.000 R$ após 10 assistências para o campeonato na época em curso"
+        },
+        {
+          "AddOnNameString": "Cláusula de Rescisão (Clubes Estrangeiros)",
+          "AddOnValueString": "165m R$",
+          "IsDisabled": false,
+          "AddOnAdditionalInfoString": ""
+        }
+      ],
+      "EmptyAddOnListReason": 0
+    },
+    "ContractRenewalDecisionStaffAdviceString": "Adiar decisão"
+  }
+}

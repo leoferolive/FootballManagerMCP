@@ -40,3 +40,21 @@ against a running game (read only), using the same parameters the client sends.
 fields): the payloads (`ActionData`) and record ids are left out. Top entry 0 is the game's own panel (event 0); 1 is the
 transfer status (Listed, Not set), 2 the loan status (Available, Not set, Unavailable), 3 the 13 offer options. After a change
 `TransferStatusDetails`/`LoanStatusDetails` read `TransferStatusCategory` 0 (listed), 2 (not set), and 1 for a loan marked unavailable.
+
+## Offer terms and renewal fields (issues #22-#24)
+
+`terms-27.2.json`: records read live on 2026-12-10 (FM27 27.2.0, pt-PT, game date 2028-08-16) with plain GETs, **anonymised**:
+player and club names replaced ("Player L", "Club B", "User FC"), ids replaced by test ids (the user's club is the 610404 of
+`reads.json`, the transfer offer's buyer the 610365 of Abel's offer, and its person is set by the test). Values and texts are the game's.
+
+- `loanOffer`: `/get?root=Human&base=Team.Club.TransferActivity.TransferActivityPlayerListAll[0].TransferOffers[0]&props=...` for a
+  loan offer received (type 3 "Empréstimo", stage 8 "Contrato"), with the table's terms columns (`TransferActivityTable*`) and
+  `CanAcceptOffer`/`CanStallOffer`. Its `TotalTransferCost` 88 is the fee per week in pounds (display "2,4m R$ ... p/m").
+- `transferOffer`: the same for a transfer offer received (95m R$ = 15282, no add-ons: "-" and "").
+- `contract`: a squad player's `FullContract.Wage`, `FullContract.AgreedPlayingTime`, `FullContract.ContractBonuses`,
+  `FullContract.ContractClauses` and `ContractRenewalDecisionStaffAdviceString`, as `/squad?props=...` answers them (all 40 players
+  answered, about 0.15 s).
+
+Pending on the activity records (not on them): `OfferDate`, `DeadlineDate`, `Fee`, `GuaranteedFee`, `SellingOnFeePercentage`,
+`OfferMeetsReleaseClause`, `CanViewOffer`, `CanMakeChangesToOffer`. On a squad player: `ContextTransferOfferDetails`,
+`EstimatedWageDemands`, `HasRenewalOffer`, `ContractEditSession` (they need the offer's or the negotiation's own screen).
