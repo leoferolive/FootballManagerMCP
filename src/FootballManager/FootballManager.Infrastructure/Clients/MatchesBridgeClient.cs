@@ -117,13 +117,25 @@ internal sealed class MatchesBridgeClient(GameBridge bridge, GameVocabulary voca
             cancellationToken,
             gapsExpected: true);
 
+        var anomalous = ListIdentity.FixtureAnomaly(fixtures.Items);
+        var missing = ListIdentity.FixtureMissing(fixtures.Items);
+
         var identity = await ListIdentity.RequireRowsAsync(
-            bridge, fixtures.Items, "fixtures", tolerateSome: true, ListIdentity.FixtureAnomaly(fixtures.Items), _ => null, cancellationToken,
-            missing: "a date, a competition or teams");
+            bridge, fixtures.Items, "fixtures", tolerateSome: true, anomalous, _ => null, cancellationToken, missing);
 
-        ListIdentity.Log(bridge, identity, "fixture", "a date, a competition or teams");
+        ListIdentity.Log(bridge, identity, "fixture", missing);
 
-        return (fixtures, ListIdentity.Warnings(identity, "fixture", "a date, a competition or teams"));
+        var warnings = ListIdentity.Warnings(identity, "fixture", missing);
+
+        // Undated rows that aren't anomalies are left out of the answer too: say so, as a season may be short of them.
+        var undated = fixtures.Items.Count(item => !item.Values.HasDate && !anomalous(item));
+
+        if (undated > 0)
+        {
+            warnings.Add($"{undated} fixture(s) without a date (still to be arranged, or not sent yet) are not in the answer.");
+        }
+
+        return (fixtures, warnings);
     }
 
     // Each dated fixture (one still to be arranged has no date to show) with its place in the fixture list.

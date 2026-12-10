@@ -17,12 +17,16 @@ public class MatchRecord
     public double? ExpectedGoalsFor { get; set; }
     public double? ExpectedGoalsAgainst { get; set; }
 
-    /// <summary>Played matches without xG for one side or both (not in the xG sums above).</summary>
-    public int WithoutExpectedGoals { get; set; }
+    /// <summary>
+    /// How many played matches the xG sums cover: those with xG for both sides (both are summed over the same matches).
+    /// Less than Played when the game sent no xG for some.
+    /// </summary>
+    public int MatchesWithExpectedGoals { get; set; }
 
     public static MatchRecord Of(IEnumerable<MatchSummary> matches)
     {
         var played = matches.Where(m => m.Outcome is not null).ToList();
+        var withXg = played.Where(m => m.Us.ExpectedGoals is not null && m.Them.ExpectedGoals is not null).ToList();
 
         return new MatchRecord
         {
@@ -32,15 +36,10 @@ public class MatchRecord
             Lost = played.Count(m => m.Outcome == MatchOutcome.Loss),
             GoalsFor = played.Sum(m => m.Us.Goals ?? 0),
             GoalsAgainst = played.Sum(m => m.Them.Goals ?? 0),
-            ExpectedGoalsFor = SumOrNull(played.Select(m => m.Us.ExpectedGoals)),
-            ExpectedGoalsAgainst = SumOrNull(played.Select(m => m.Them.ExpectedGoals)),
-            WithoutExpectedGoals = played.Count(m => m.Us.ExpectedGoals is null || m.Them.ExpectedGoals is null)
+            ExpectedGoalsFor = withXg.Count == 0 ? null : withXg.Sum(m => m.Us.ExpectedGoals!.Value),
+            ExpectedGoalsAgainst = withXg.Count == 0 ? null : withXg.Sum(m => m.Them.ExpectedGoals!.Value),
+            MatchesWithExpectedGoals = withXg.Count
         };
     }
 
-    private static double? SumOrNull(IEnumerable<double?> values)
-    {
-        var known = values.OfType<double>().ToList();
-        return known.Count == 0 ? null : known.Sum();
-    }
 }

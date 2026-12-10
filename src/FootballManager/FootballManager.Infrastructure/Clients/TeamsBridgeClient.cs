@@ -302,9 +302,9 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         // below); the read fails when the game is busy, and what was left out is logged.
         var fixtureIdentity = await ListIdentity.RequireRowsAsync(
             bridge, (await fixtures).Items, $"fixtures of {name}", tolerateSome: true, ListIdentity.FixtureAnomaly((await fixtures).Items), _ => null,
-            cancellationToken, missing: "a date, a competition or teams");
+            cancellationToken, missing: ListIdentity.FixtureMissing((await fixtures).Items));
 
-        ListIdentity.Log(bridge, fixtureIdentity, "fixture", "a date, a competition or teams");
+        ListIdentity.Log(bridge, fixtureIdentity, "fixture", ListIdentity.FixtureMissing((await fixtures).Items));
 
         // A match names its players by their place in the game's database, which the squad's rows give.
         var players = squadIdentity.Kept

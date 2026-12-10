@@ -36,6 +36,9 @@
             "number",
             "null"
           ]
+        },
+        "matchesWithExpectedGoals": {
+          "type": "integer"
         }
       }
     },
@@ -71,6 +74,9 @@
             "number",
             "null"
           ]
+        },
+        "matchesWithExpectedGoals": {
+          "type": "integer"
         }
       }
     },
@@ -106,6 +112,9 @@
             "number",
             "null"
           ]
+        },
+        "matchesWithExpectedGoals": {
+          "type": "integer"
         }
       }
     },
@@ -144,6 +153,9 @@
             "number",
             "null"
           ]
+        },
+        "matchesWithExpectedGoals": {
+          "type": "integer"
         }
       }
     },

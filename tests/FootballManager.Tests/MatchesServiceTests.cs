@@ -76,7 +76,8 @@ public class MatchesServiceTests
         Assert.Equal(2, matches.Overall.Played);
         Assert.Equal(2, matches.Overall.ExpectedGoalsFor);
         Assert.Equal(1, matches.Overall.ExpectedGoalsAgainst);
-        Assert.Contains("no xG for 1 of the 2", Assert.Single(matches.Warnings));
+        Assert.Equal(1, matches.Overall.MatchesWithExpectedGoals);
+        Assert.Contains("didn't send xG for 1 of 2 matches", Assert.Single(matches.Warnings));
     }
 
     [Fact]

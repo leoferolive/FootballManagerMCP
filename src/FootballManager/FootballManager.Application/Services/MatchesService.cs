@@ -95,11 +95,11 @@ public class MatchesService(IMatchesGameClient gameClient) : IMatchesService
         var overall = MatchRecord.Of(competitive);
         var warnings = new List<string>(fixtures.Warnings);
 
-        if (overall.WithoutExpectedGoals > 0)
+        if (overall.MatchesWithExpectedGoals < overall.Played)
         {
             warnings.Add(
-                $"The game sent no xG for {overall.WithoutExpectedGoals} of the {overall.Played} competitive matches played, so the " +
-                "xG of the record covers only the others (absent when none has it). It may be busy: ask again in a moment.");
+                $"The game didn't send xG for {overall.Played - overall.MatchesWithExpectedGoals} of {overall.Played} matches, so the " +
+                "xG of the record covers only the others (absent when none has it; if the game was just busy, ask again).");
         }
 
         return Result.Ok(new SeasonMatches
