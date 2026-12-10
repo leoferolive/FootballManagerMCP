@@ -36,6 +36,22 @@ public static class ContinueRules
         "CanContinue", "Messages", "NextUnreadMessage", "Fixtures", "Results"
     };
 
+    /// <summary>
+    /// Press states whose button label opens a screen first (seen live in Fixtures: "Jogos de Hoje"): the first click only
+    /// navigates, with no change in state, date or messages, and the next one processes. One click without a visible effect
+    /// there counts as "screen opened", once in a row.
+    /// </summary>
+    public static readonly IReadOnlySet<string> NavigationStates = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Fixtures", "Results"
+    };
+
+    /// <summary>A click without a visible effect in this state may have opened a screen, if the one before it didn't.</summary>
+    public static bool MayOpenScreen(string? state, bool openedScreenJustBefore)
+    {
+        return !openedScreenJustBefore && state is not null && NavigationStates.Contains(state);
+    }
+
     /// <summary>The game works or saves: the tool waits for them to end and never presses in them.</summary>
     public static readonly IReadOnlySet<string> BusyStates = new HashSet<string>(StringComparer.Ordinal)
     {

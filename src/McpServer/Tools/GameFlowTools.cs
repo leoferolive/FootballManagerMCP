@@ -30,7 +30,8 @@ public static class GameFlowTools
                  "meanwhile. By default a dry run: it presses nothing and says whether it would press and where it would " +
                  "stop; show the user that plan, and say that advancing can't be undone. If the game is busy or in the " +
                  "match flow it says so and returns no planToken. Refused when no save is loaded or a match is being " +
-                 "played; applying needs the planToken always. A click that shows no effect or a game still processing at the deadline stops the run without " +
+                 "played; applying needs the planToken always. In Fixtures and Results the first click may only open the day's screen (no change shown): that counts as " +
+                 "opening it and one more click follows, once in a row, both counted in presses and maxPresses. Any other click that shows no effect, a second silent one there, or a game still processing at the deadline stops the run without " +
                  "pressing again: check get_game_status before calling again. " +
                  WriteReports.ResultNote + PlanTokenQuery.ApplyNote)]
     public static async Task<string> ContinueGame(

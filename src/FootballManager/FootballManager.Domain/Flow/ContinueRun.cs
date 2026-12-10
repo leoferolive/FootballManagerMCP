@@ -31,6 +31,9 @@ public class ContinueRun
     /// <summary>Clicks sent whose effect wasn't seen to settle (no effect shown, or still processing at the deadline).</summary>
     public int NotConfirmed { get; set; }
 
+    /// <summary>A navigation click (Fixtures/Results) showed no change and no later click settled the run: whether it opened the screen is unknown.</summary>
+    public bool NavigationUnconfirmed { get; set; }
+
     /// <summary>Why it stopped, or for a dry run that would press: None.</summary>
     public ContinueStop StoppedBecause { get; set; }
 

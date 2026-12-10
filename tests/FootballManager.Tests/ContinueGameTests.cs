@@ -499,6 +499,66 @@ public class ContinueGameTests
         Assert.Equal("1 Unknown", run.Summary);
     }
 
+    [Theory]
+    [InlineData("Fixtures")]
+    [InlineData("Results")]
+    public async Task A_silent_click_in_a_navigation_state_opens_the_screen_and_one_more_click_follows(string state)
+    {
+        var flow = new FakeFlow(_clock, S("2028-07-11", state), S("2028-07-11", state), S("2028-07-11", "CanContinue"));
+
+        var run = await RunAsync(Service(flow), until: "next_event", max: 2);
+
+        Assert.Equal(2, flow.Presses);
+        Assert.Equal(2, run.Presses);
+        Assert.Equal(["2028-07-11", "2028-07-11"], flow.ExpectDates);
+        Assert.Equal([state, state], flow.ExpectStates);
+        Assert.Equal("CanContinue", run.After.State);
+        Assert.Equal(1, run.Settled);
+        Assert.Equal(0, run.NotConfirmed);
+        Assert.Equal(ContinueStop.MaxPresses, run.StoppedBecause);
+    }
+
+    [Theory]
+    [InlineData("Fixtures")]
+    [InlineData("Results")]
+    public async Task Two_silent_clicks_in_a_navigation_state_stop_as_no_effect(string state)
+    {
+        var flow = new FakeFlow(_clock, S("2028-07-11", state), S("2028-07-12", "CanContinue")) { IgnoresClicks = true };
+
+        var run = await RunAsync(Service(flow));
+
+        Assert.Equal(ContinueStop.NoEffect, run.StoppedBecause);
+        Assert.Equal(2, flow.Presses);
+        Assert.Equal(2, run.Presses);
+        // Both clicks are in doubt: the navigation click (screen unconfirmed) and the second one (no effect).
+        Assert.Equal(2, run.NotConfirmed);
+    }
+
+    [Fact]
+    public async Task The_navigation_click_counts_in_the_cap()
+    {
+        var flow = new FakeFlow(_clock, S("2028-07-11", "Fixtures"), S("2028-07-11", "Fixtures"), S("2028-07-11", "CanContinue"));
+
+        var run = await RunAsync(Service(flow), max: 1);
+
+        Assert.Equal(1, flow.Presses);
+        Assert.Equal(ContinueStop.MaxPresses, run.StoppedBecause);
+        // The one click sent is counted, not left out of the outcome counts.
+        Assert.Equal(1, run.NotConfirmed);
+        Assert.Equal("1 Unknown", run.Summary);
+    }
+
+    [Fact]
+    public async Task A_silent_click_in_can_continue_stops_at_once_as_no_effect()
+    {
+        var flow = new FakeFlow(_clock, S("2028-07-11"), S("2028-07-12")) { IgnoresClicks = true };
+
+        var run = await RunAsync(Service(flow));
+
+        Assert.Equal(ContinueStop.NoEffect, run.StoppedBecause);
+        Assert.Equal(1, flow.Presses);
+    }
+
     [Fact]
     public async Task A_game_that_keeps_processing_is_waited_for_with_a_deadline_and_not_clicked_again()
     {
