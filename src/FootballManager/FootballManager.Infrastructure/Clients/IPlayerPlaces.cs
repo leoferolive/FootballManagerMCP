@@ -10,4 +10,13 @@ internal interface IPlayerPlaces
     /// through the write guard), so a read through it changes screen state; an older plugin's guard may refuse that retype.
     /// </summary>
     Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Where the game's search box (search_database) holds this player, looked for there only, for a caller whose read under
+    /// the place found first failed; null when it doesn't hold him (or this source can't look).
+    /// </summary>
+    Task<PlayerPlace?> PlaceInDatabaseSearchAsync(int playerId, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<PlayerPlace?>(null);
+    }
 }

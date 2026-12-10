@@ -223,6 +223,21 @@ internal sealed class ScoutingEditorBridgeClient(
         return found.Keys.ToDictionary(id => id, id => _players[id]);
     }
 
+    public async Task<PlayerPlace?> PlaceInDatabaseSearchAsync(int playerId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await FindInDatabaseSearchAsync(playerId, cancellationToken) is not null ? _players[playerId] : null;
+        }
+        catch (Exception exception) when (exception is GameRejectedException
+            || exception is GameUnavailableException && exception.Message.StartsWith("The game couldn't answer (", StringComparison.Ordinal))
+        {
+            // Not found there, or an older plugin's write guard refused the retype, or a plain read error: the caller reports its
+            // own first cause. A busy, closed or slow game propagates, so it is told as such.
+            return null;
+        }
+    }
+
     private static List<int> Missing(IReadOnlyCollection<int> playerIds, Dictionary<int, ScoutedPlayer> found)
     {
         return playerIds.Where(id => !found.ContainsKey(id)).ToList();

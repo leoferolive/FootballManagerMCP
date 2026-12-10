@@ -353,14 +353,32 @@ public class ListIdentityClientsTests
         Assert.Equal(2, game.ReadsOf("PersonList[UniqueId=2000100207]"));
     }
 
-    private static ScoutingEditorBridgeClient Editor(GameBridge bridge)
+    // The #171 fallback is reached through the interface: a signature drift would fall back to its default (null).
+    [Fact]
+    public async Task A_player_the_game_search_box_holds_has_a_place_there_through_the_places_interface()
     {
-        var teams = new TeamsBridgeClient(bridge, new GameVocabulary(bridge), new DatabaseSearchBridgeClient(bridge, new SearchedRecords()));
+        var game = new Game("CanContinue").Record("Results[0].RowData", """{"values":{"UniqueId":55,"Name":"Ewerthon"}}""");
+        var bridge = game.Bridge();
+        var searched = new SearchedRecords();
+        searched.Remember(FootballManager.Domain.Database.DatabaseRecordKind.Player, 55, new SearchedPlace("ewerthon", 0, "RowData"));
+        var editor = Editor(bridge, searched);
+
+        var place = await ((IPlayerPlaces)editor).PlaceInDatabaseSearchAsync(55);
+
+        Assert.NotNull(place);
+        Assert.Contains("RowData", place.Path, StringComparison.Ordinal);
+        Assert.Null(await ((IPlayerPlaces)editor).PlaceInDatabaseSearchAsync(56));
+    }
+
+    private static ScoutingEditorBridgeClient Editor(GameBridge bridge, SearchedRecords? searched = null)
+    {
+        searched ??= new SearchedRecords();
+        var teams = new TeamsBridgeClient(bridge, new GameVocabulary(bridge), new DatabaseSearchBridgeClient(bridge, searched));
         var scouting = Substitute.For<FootballManager.Application.Interfaces.IScoutingGameClient>();
         scouting.GetFocusesAsync(Arg.Any<CancellationToken>()).Returns([]);
         return new ScoutingEditorBridgeClient(
             bridge, scouting, new RemovedFocusLog(), new SearchPositions(),
-            new DatabaseSearchBridgeClient(bridge, new SearchedRecords()), teams, new CompetitionPlaces(),
+            new DatabaseSearchBridgeClient(bridge, searched), teams, new CompetitionPlaces(),
             new GameIds(bridge, new ResolvedIdsCache(), NullLogger<GameIds>.Instance, TimeProvider.System));
     }
 

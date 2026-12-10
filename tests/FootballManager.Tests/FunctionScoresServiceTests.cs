@@ -403,7 +403,7 @@ public class FunctionScoresServiceTests
 
         Assert.Equal([5, 4], report.Players.Select(p => p.PlayerId));
         Assert.Equal(5, report.Scored);
-        Assert.Contains(report.Warnings, w => w.Contains("2 of 5 players are listed"));
+        Assert.Contains(report.Warnings, w => w.Contains("2 of 5 scored players are listed"));
         Assert.Equal(90, report.Players[0].Score);
     }
 
@@ -449,6 +449,66 @@ public class FunctionScoresServiceTests
         Assert.Equal([5, 3, 1], report.Players.Select(p => p.PlayerId));
         Assert.Equal(Math.Round(2.5 / 3 * 100, 2), By(report, 5).Score);
         Assert.Contains(report.Warnings, w => w.Contains("pool are rough") || w.Contains("rough"));
+    }
+
+    // #163 live checks: one player of a percentile-mode pool has nothing to be normalised against; his null score said "rough".
+    [Fact]
+    public async Task A_one_player_pool_says_why_his_score_is_null()
+    {
+        _clubs[1] = Five();
+        _leagues.GetLeagueOfPlayerAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new CompetitionTeams("Liga", [new KnownTeam(1, "Alfa", "Liga"), new KnownTeam(2, "Beta", "Liga")]));
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, pool: "players", players: [3]));
+
+        Assert.Null(report.Players.Single().Score);
+        Assert.Contains(report.Warnings, w => w.Contains("no score", StringComparison.Ordinal) && w.Contains("cap", StringComparison.Ordinal));
+        Assert.DoesNotContain(report.Warnings, w => w.Contains("rough", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_one_player_pool_in_cap_mode_with_a_capped_component_still_gets_a_score()
+    {
+        _clubs[1] = Five();
+        _leagues.GetLeagueOfPlayerAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new CompetitionTeams("Liga", [new KnownTeam(1, "Alfa", "Liga"), new KnownTeam(2, "Beta", "Liga")]));
+
+        var report = await Ok(Q(new() { [Tackles] = 1, [Interceptions] = 1 }, pool: "players", players: [3], normalization: "cap", caps: new() { [Tackles] = 6 }));
+
+        Assert.NotNull(report.Players.Single().Score);
+        Assert.DoesNotContain(report.Warnings, w => w.Contains("he gets no score", StringComparison.Ordinal));
+    }
+
+    // #163 live checks: "3 of 34 listed" while 25 were scored: the 9 with no score are not counted as listed players.
+    [Fact]
+    public async Task The_limit_warning_counts_scored_players_as_the_total_does()
+    {
+        var players = Five();
+        players.Add(Pl(6, 0));
+        _clubs[1] = players;
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, pool: "league", limit: 2, minMinutes: 0));
+
+        Assert.Equal(5, report.Scored);
+        Assert.Contains(report.Warnings, w => w.Contains("2 of 5 scored players are listed", StringComparison.Ordinal));
+    }
+
+    // #171: the cause of a player the game couldn't place is in the warnings; the "not in the pool" line points at it.
+    [Fact]
+    public async Task A_player_the_game_failed_to_place_is_not_blamed_on_the_league_being_unfound()
+    {
+        _clubs[1] = Five();
+        _leagues.GetLeagueOfPlayerAsync(1, Arg.Any<CancellationToken>())
+            .Returns(new CompetitionTeams("Liga", [new KnownTeam(1, "Alfa", "Liga")]));
+        _leagues.GetLeagueOfPlayerAsync(77, Arg.Any<CancellationToken>())
+            .Returns<Task<CompetitionTeams?>>(_ => throw new FootballManager.Application.Exceptions.PlayerNotLocatedException("the game couldn't read his club's division in the player search"));
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, pool: "players", players: [1, 77]));
+
+        Assert.Equal([77], report.NotFound);
+        Assert.Contains(report.Warnings, w => w.Contains("Player 77 isn't ranked: the game couldn't read his club's division", StringComparison.Ordinal));
+        Assert.Contains(report.Warnings, w => w.StartsWith("Not in the pool: 77.", StringComparison.Ordinal) && w.Contains("warning(s) above", StringComparison.Ordinal));
+        Assert.DoesNotContain(report.Warnings, w => w.Contains("couldn't be found or read", StringComparison.Ordinal));
     }
 
     [Fact]
