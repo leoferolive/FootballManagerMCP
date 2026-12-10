@@ -120,7 +120,6 @@ internal static class LiveMatches
         var taken = new HashSet<int>();
         var entries = new List<(LiveMatchPlayer Player, int Slot)>();
         var unmatched = new List<string>();
-        var noPosition = new List<string>();
 
         for (var index = 0; index < rows.Count; index++)
         {
@@ -144,19 +143,19 @@ internal static class LiveMatches
 
             var entry = Player(row.Values, found is { } hit ? stats[hit].Values : null);
 
-            // One who left should keep his slot's position (seen live in the 55' capture, #142). With his numbers row found
-            // and no position in it, say so rather than leave it out in silence (an unmatched row has its own warning below).
-            if (found is not null && entry.Player.Status is LivePlayerStatus.SubbedOff or LivePlayerStatus.SentOff && entry.Player.Position is null)
-            {
-                noPosition.Add(entry.Player.Name);
-            }
-
             entries.Add(entry);
         }
 
+        // One who left should keep his slot's position, but the user's side zeroes the mask of a player substituted off (live
+        // capture, #142), while the AI's keeps it. Where it is gone it is deduced from the slot he held (DeduceFromSlot); one
+        // that can't be deduced, or a sent-off one without it (with his numbers row found), is said in a warning.
+        var noPosition = DeduceFromSlot(entries);
+
         if (noPosition.Count > 0)
         {
-            warnings.Add($"Position not sent by the game for {string.Join(", ", noPosition)} ({side} side), who left the pitch, so it is left out.");
+            warnings.Add(
+                $"Position not sent by the game for {string.Join(", ", noPosition)} ({side} side), who left the pitch, "
+                + "and it could not be deduced from the slot (marked uncertain or left out).");
         }
 
         if (unmatched.Count > 0)
@@ -174,14 +173,55 @@ internal static class LiveMatches
             .ToList();
     }
 
+    // The user's side: the game zeroes the position mask of a player substituted off (his PlayerTeamSelectionIndex is -1 too),
+    // and the substitute inherits the slot. So his last position is the position the slot has now: that of the substitute who
+    // came on at the minute he went off. This is only a deduction: a substitute whose position changed afterwards (a tactical
+    // change, a swap with a team-mate) gives a wrong answer; it is marked PositionFrom = slotOfSubstitute for that reason.
+    // When the slot can't be told (more than one change in that minute, or the substitute is gone, has no slot or no position)
+    // nothing is guessed: the position stays empty and is marked uncertain. Returns the names of those left without a
+    // position (substituted off ones are included only when they were found with their numbers row).
+    private static List<string> DeduceFromSlot(List<(LiveMatchPlayer Player, int Slot)> entries)
+    {
+        var left = new List<string>();
+
+        foreach (var (player, _) in entries)
+        {
+            var gone = player.Status is LivePlayerStatus.SubbedOff or LivePlayerStatus.SentOff;
+
+            if (!gone || player.Position is not null || player.Stats is null)
+            {
+                continue;
+            }
+
+            if (player.Status == LivePlayerStatus.SubbedOff && player.MinuteOff is { } minute)
+            {
+                var leavers = entries.Count(other => other.Player.MinuteOff == minute
+                    && other.Player.Status is LivePlayerStatus.SubbedOff or LivePlayerStatus.SentOff);
+                var entrants = entries.Where(other => other.Player.MinuteOn == minute).ToList();
+
+                if (leavers == 1 && entrants.Count == 1
+                    && entrants[0] is { Slot: not int.MaxValue, Player: { Status: LivePlayerStatus.OnPitch, Position: { } position } })
+                {
+                    player.Position = position;
+                    player.PositionFrom = PositionSources.SlotOfSubstitute;
+                    continue;
+                }
+
+                player.PositionFrom = PositionSources.Uncertain;
+            }
+
+            left.Add(player.Name);
+        }
+
+        return left;
+    }
+
     // The numbers row of the player at a place: see Side. Null when none answers for him.
     // Checked for #142 (a player who left, seen without a position): a substitution doesn't move rows. In the 55' capture the
     // numbers lists keep the same order as at half time (bench players stay at their place with slot -1, the leaver keeps his
     // row and mask), so the match by place agrees for him, and a wrong row can't be told apart by name or number (squad numbers
-    // repeat only across sides, names are compared too). So no pairing bug was found. Still open: whether the game clears the
-    // mask of a player substituted at the interval. To settle it, capture live right after an interval substitution:
-    // /get?root=Match&list=MatchHomeTeamPlayers (and MatchAwayTeamPlayers) with props=Player.Name,SquadNumber,Position,
-    // PlayerTeamSelectionIndex,MatchTime, and compare the leaver's Position with the same read before the change.
+    // repeat only across sides, names are compared too). So no pairing bug was found. Settled by the live capture at 82' (#142):
+    // the user's side zeroes the mask of a player substituted off, the AI's keeps it (see DeduceFromSlot).
     private static int? Find(BridgeRowValues player, int place, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> stats, HashSet<int> taken)
     {
         var name = player.Text(LiveMatchConstants.PlayerName);

@@ -12,7 +12,10 @@ public static class LiveMatchTools
                  "period (FirstHalf, HalfTime, SecondHalf...), the context (which side the user plays, opponent, " +
                  "competition, stadium, attendance, kick-off, weather, the competition's substitution rules in the " +
                  "game's words), and both sides' players: for each, 'OnPitch' (with the slot's position), 'Bench' " +
-                 "(not on yet), 'SubbedOff' or 'SentOff', condition and sharpness, match rating so far, goals, " +
+                 "(not on yet), 'SubbedOff' or 'SentOff' (his last position when known; on the user's own side the game " +
+                 "erases it, so it is deduced from the slot of the substitute who came on in his minute and marked " +
+                 "positionFrom 'slotOfSubstitute' - wrong if that substitute changed position since - or, when several " +
+                 "changes share the minute, left out and marked 'uncertain', with a warning), condition and sharpness, match rating so far, goals, " +
                  "assists, cards, the minute he came on or off, and his numbers (shots, shots on target, xG, passes " +
                  "attempted/completed, key passes, fouls, tackles, interceptions, possession won/lost, corners, " +
                  "distance, saves). Each team also has its numbers summed from its players' (the game keeps no team " +

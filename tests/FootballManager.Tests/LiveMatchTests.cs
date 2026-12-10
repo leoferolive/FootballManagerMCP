@@ -113,21 +113,134 @@ public class LiveMatchTests
     }
 
     [Fact]
-    public async Task A_player_who_left_keeps_his_position_and_one_the_game_sent_none_for_is_named_in_a_warning()
+    public async Task A_player_who_left_keeps_his_position_and_one_without_it_gets_the_slot_of_his_substitute_marked_as_deduced()
     {
         var kept = await Client(new LiveGame("minute-55")).GetLiveMatchAsync();
         Assert.Equal("AMR", kept.Away!.Players.Single(player => player.Name == "Juninho").Position!.Code);
+        Assert.Null(kept.Away.Players.Single(player => player.Name == "Juninho").PositionFrom);
         Assert.DoesNotContain(kept.Warnings, warning => warning.Contains("Position not sent"));
 
-        // #142: a leaver whose numbers row has no position.
+        // #142: a leaver whose numbers row has no position (the user's side): Nando Berto came on at his minute, in his slot.
         var data = Harvest("minute-55");
         data["AwayStats"]!.AsArray().Single(row => row!["Player.Name"]!.GetValue<string>() == "Juninho")!["Position"] = 0;
 
         var match = await Client(new LiveGame("minute-55", data: data)).GetLiveMatchAsync();
+        var off = match.Away!.Players.Single(player => player.Name == "Juninho");
 
-        Assert.Null(match.Away!.Players.Single(player => player.Name == "Juninho").Position);
-        Assert.Contains(match.Warnings, warning => warning.Contains("Position not sent by the game for Juninho"));
-        Assert.NotNull(match.Away.Players.Single(player => player.Name == "Juninho").Stats);
+        Assert.Equal("AMR", off.Position!.Code);
+        Assert.Equal(PositionSources.SlotOfSubstitute, off.PositionFrom);
+        Assert.DoesNotContain(match.Warnings, warning => warning.Contains("Position not sent"));
+        Assert.NotNull(off.Stats);
+    }
+
+    // #142: a simple change on the user's side (zeroed mask), two in the same minute, and the AI side keeping its mask.
+    private const int Dc = 16, Mr = 256, Amr = 2048, St = 16384;
+
+    // Player i of a side goes off at a minute and player j comes on in his slot with a mask; the leaver's mask is zeroed
+    // (the user's side) or kept (the AI's), and his index is -1 either way.
+    private static void Change(JsonObject data, string side, int off, int on, int minute, int onMask, bool zeroed)
+    {
+        var rows = data[side == "H" ? "HomeStats" : "AwayStats"]!.AsArray();
+        var players = data["matchplayers"]!.AsArray();
+        var offset = side == "H" ? 0 : rows.Count;
+        var leaver = rows[off]!.AsObject();
+        var entrant = rows[on]!.AsObject();
+
+        entrant["PlayerTeamSelectionIndex"] = leaver["PlayerTeamSelectionIndex"]!.GetValue<int>();
+        entrant["Position"] = onMask;
+        leaver["PlayerTeamSelectionIndex"] = -1;
+
+        if (zeroed)
+        {
+            leaver["Position"] = 0;
+        }
+
+        players[offset + off]!["CameOffMinute"] = minute;
+        players[offset + on]!["CameOnMinute"] = minute;
+        players[offset + on]!["IsSub"] = false;
+    }
+
+    private static JsonObject UserSide()
+    {
+        var data = Synthetic(23, 23);
+
+        foreach (var row in data["HomeStats"]!.AsArray().Concat(data["AwayStats"]!.AsArray()))
+        {
+            row!["Position"] = Dc;
+        }
+
+        return data;
+    }
+
+    private static LiveMatchPlayer Of(LiveMatch match, string name) =>
+        match.Home!.Players.Concat(match.Away!.Players).Single(player => player.Name == name);
+
+    [Fact]
+    public async Task A_simple_change_on_the_user_side_deduces_the_position_from_the_slot_of_the_substitute()
+    {
+        var data = UserSide();
+        Change(data, "H", off: 4, on: 14, minute: 63, onMask: Mr, zeroed: true);
+
+        var match = await Client(new LiveGame("", data: data)).GetLiveMatchAsync();
+        var off = Of(match, "Fulano H4");
+
+        Assert.Equal(LivePlayerStatus.SubbedOff, off.Status);
+        Assert.Equal("MR", off.Position!.Code);
+        Assert.Equal("slotOfSubstitute", off.PositionFrom);
+        Assert.DoesNotContain(match.Warnings, warning => warning.Contains("Position not sent"));
+        Assert.Equal("MR", Of(match, "Fulano H14").Position!.Code);
+        Assert.Null(Of(match, "Fulano H14").PositionFrom);
+        Assert.Contains("\"positionFrom\":\"slotOfSubstitute\"", Json(match));
+    }
+
+    [Fact]
+    public async Task Two_changes_in_the_same_minute_cannot_be_told_apart_so_nothing_is_guessed_and_it_is_marked_uncertain()
+    {
+        var data = UserSide();
+        Change(data, "H", off: 4, on: 14, minute: 70, onMask: Mr, zeroed: true);
+        Change(data, "H", off: 5, on: 15, minute: 70, onMask: St, zeroed: true);
+
+        var match = await Client(new LiveGame("", data: data)).GetLiveMatchAsync();
+
+        foreach (var name in new[] { "Fulano H4", "Fulano H5" })
+        {
+            Assert.Null(Of(match, name).Position);
+            Assert.Equal("uncertain", Of(match, name).PositionFrom);
+        }
+
+        Assert.Contains(match.Warnings, warning => warning.Contains("Position not sent by the game for Fulano H4, Fulano H5"));
+    }
+
+    [Fact]
+    public async Task A_substitute_who_is_gone_too_leaves_the_slot_unknown_and_changes_in_different_minutes_are_each_deduced()
+    {
+        var data = UserSide();
+        Change(data, "H", off: 4, on: 14, minute: 60, onMask: Mr, zeroed: true);
+        Change(data, "H", off: 5, on: 15, minute: 75, onMask: St, zeroed: true);
+        Change(data, "H", off: 14, on: 16, minute: 80, onMask: Amr, zeroed: true);
+
+        var match = await Client(new LiveGame("", data: data)).GetLiveMatchAsync();
+
+        // 4's substitute (14) left at 80' and has no slot or position now; 5 and 14 are told apart by their minutes.
+        Assert.Equal("uncertain", Of(match, "Fulano H4").PositionFrom);
+        Assert.Null(Of(match, "Fulano H4").Position);
+        Assert.Equal("ST", Of(match, "Fulano H5").Position!.Code);
+        Assert.Equal("AMR", Of(match, "Fulano H14").Position!.Code);
+        Assert.Equal("slotOfSubstitute", Of(match, "Fulano H14").PositionFrom);
+    }
+
+    [Fact]
+    public async Task The_ai_side_keeps_the_mask_of_a_player_who_left_and_it_is_not_deduced()
+    {
+        var data = UserSide();
+        Change(data, "A", off: 4, on: 14, minute: 51, onMask: Mr, zeroed: false);
+
+        var match = await Client(new LiveGame("", data: data)).GetLiveMatchAsync();
+        var off = Of(match, "Fulano A4");
+
+        Assert.Equal("DC", off.Position!.Code);
+        Assert.Null(off.PositionFrom);
+        Assert.DoesNotContain(match.Warnings, warning => warning.Contains("Position not sent"));
     }
 
     [Fact]

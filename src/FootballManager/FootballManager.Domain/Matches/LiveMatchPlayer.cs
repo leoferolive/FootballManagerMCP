@@ -12,6 +12,12 @@ public class LiveMatchPlayer
     /// <summary>The slot he holds (or last held), from his match numbers' position mask; null on the bench.</summary>
     public TacticalPosition? Position { get; set; }
 
+    /// <summary>
+    /// Where <see cref="Position"/> comes from when it isn't the game's own mask: <see cref="PositionSources.SlotOfSubstitute"/> (deduced,
+    /// #142) or <see cref="PositionSources.Uncertain"/> (none, and it could not be deduced). Null when the game sent it.
+    /// </summary>
+    public string? PositionFrom { get; set; }
+
     public bool IsCaptain { get; set; }
 
     /// <summary>0-100, falling as the match goes on.</summary>
@@ -35,4 +41,17 @@ public class LiveMatchPlayer
 
     /// <summary>Null for a substitute still on the bench.</summary>
     public LiveMatchStats? Stats { get; set; }
+}
+
+/// <summary>The values of <see cref="LiveMatchPlayer.PositionFrom"/>.</summary>
+public static class PositionSources
+{
+    /// <summary>
+    /// A substituted-off player of the user's side comes without a position (the game zeroes it): this is the position the slot he
+    /// held has now, from the substitute who came on in his minute. Wrong if that substitute changed position since.
+    /// </summary>
+    public const string SlotOfSubstitute = "slotOfSubstitute";
+
+    /// <summary>No position, and the slot couldn't be told (several changes in the same minute, or the substitute is gone).</summary>
+    public const string Uncertain = "uncertain";
 }
