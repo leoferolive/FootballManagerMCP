@@ -1,8 +1,13 @@
+using FootballManager.Api.Responses.Common;
+
 namespace FootballManager.Api.Responses.History;
 
 public class PlayerHistoryReportResponse
 {
     public List<PlayerHistoryResponse> Players { get; set; } = [];
+
+    /// <summary>What the raw transferFee amounts are (only given with a fee in the answer).</summary>
+    public string? RawUnit { get; set; }
 
     /// <summary>Ids asked for that the plugin can't reach: not in the squad, the scouting lists, a search the user ran or a competition's stats read.</summary>
     public List<int>? NotFound { get; set; }
@@ -46,6 +51,9 @@ public class PlayerSeasonEntryResponse
 
     /// <summary>The game's text for how the player came or went: a loan, a fee, "Descon." (unknown).</summary>
     public string? Transfer { get; set; }
+
+    /// <summary>The fee as a number: amount (raw, see rawUnit; 0 for a free transfer) and the game's own text. Absent when the game has no fee for the entry.</summary>
+    public MoneyResponse? TransferFee { get; set; }
 
     public PlayerSeasonLineResponse League { get; set; } = new();
 

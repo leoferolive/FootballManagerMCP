@@ -1,0 +1,93 @@
+{
+  "count": 4,
+  "items": [
+    {
+      "values": {
+        "SeasonYear": "2028",
+        "Team.Name": "Guarani FC",
+        "Division.Name": "Brasileirão Série C",
+        "SeasonTransferInfo": "Empréstimo - 33m R$",
+        "Fee": 5330,
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 31,
+        "SeasonStatLeagueOnly.Goals": 6,
+        "SeasonStatLeagueOnly.Assists": 1,
+        "SeasonStatLeagueOnly.AverageRating": 6.776666641235352,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 89.45868682861328,
+        "SeasonStatLeagueOnly.TacklesWonPer90": 0.18206338584423065,
+        "SeasonStatLeagueOnly.DribblesMadePer90": 1.0923802852630615,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 1,
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2027",
+        "Team.Name": "Real Vilanova",
+        "Division.Name": "Brasileirão Série C",
+        "SeasonTransferInfo": "",
+        "Fee": -1,
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 21,
+        "SeasonStatLeagueOnly.Goals": 7,
+        "SeasonStatLeagueOnly.Assists": 3,
+        "SeasonStatLeagueOnly.AverageRating": 7.0411763191223145,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 86.7298583984375,
+        "SeasonStatLeagueOnly.TacklesWonPer90": 0.07943512499332428,
+        "SeasonStatLeagueOnly.DribblesMadePer90": 0.5560458898544312,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 1,
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2026",
+        "Team.Name": "Cruzeiro",
+        "Division.Name": "Brasileirão",
+        "SeasonTransferInfo": "Empréstimo",
+        "Fee": 0,
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 1,
+        "SeasonStatLeagueOnly.Goals": 0,
+        "SeasonStatLeagueOnly.Assists": 0,
+        "SeasonStatLeagueOnly.AverageRating": 7,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 80,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 0,
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2025",
+        "Team.Name": "Real Vilanova",
+        "Division.Name": "Brasileirão Série C",
+        "SeasonTransferInfo": "",
+        "Fee": -1,
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 0,
+        "SeasonStatLeagueOnly.Goals": "-",
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": "-",
+        "SeasonStatLeagueOnly.RedCards": "-",
+        "SeasonStatLeagueOnly.CleanSheets": "-",
+        "SeasonStatLeagueOnly.Conceded": "-"
+      }
+    }
+  ]
+}

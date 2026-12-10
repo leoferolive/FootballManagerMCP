@@ -21,4 +21,13 @@ Answers of the MCPFM plugin that `PlayerHistoryBridgeClientTests` replays: the r
 | `hugo-entry2-competitions.json` | the same for `[2]` (a loan at another club with no matches: every figure `"-"`) |
 | `other-career.json`, `other-league-seasons.json` | the same two reads for a player of another club of the league (`Club.MainTeam.Division.TeamList[1].Players[UniqueId=19360960]`), 16 entries over 12 years, two of them across two calendar years (`"26-27"`) |
 
-Not captured live: a player whose career the game hides (`CanViewCareerStats` false); its test builds the answer by hand.
+Added on 2026-12-09 (FM27 27.2.0, same save, only GETs; names anonymised like the rest, the `Fee` field is new in `EntryProperties`):
+
+| Fixture | Read |
+|---|---|
+| `duda-career.json`, `duda-league-seasons.json` | a player of the user's squad with a paid transfer: `Fee` 17695 beside "110m R$" (2027), 0 beside "Livre", -1 with no transfer. First 8 entries of 26 |
+| `edgar-career.json`, `edgar-league-seasons.json` | a player of the user's club on loan at another club (`Club.PlayersOutOnLoan[UniqueId=...]`): `Fee` 5330 beside "Empréstimo - 33m R$", 0 beside a plain "Empréstimo", -1 with none |
+| `hidden-career.json` | a player of another club with `ScoutingKnowledgeLevel` 0 and `CanViewCareerStats` false: null totals and `"-"`, and an empty season list |
+
+Unit of `Fee`: 17695 raw against 110 000 R$ and 5330 against 33 000 R$ give 6.22 and 6.19 R$ per unit, the same rate as the wages (27 / 4.33 = 6.2), so the raw
+number is pounds sterling. The "m" of the game text is "mil" (thousand) in pt-PT. `GuaranteedFee` and `PotentialFee` equal `Fee` in a paid transfer and are -1 elsewhere; their meaning is not established, so they are not read.

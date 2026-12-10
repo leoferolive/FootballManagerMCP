@@ -172,6 +172,7 @@ public class PlayerHistoryServiceTests(ApiFactory api) : IClassFixture<ApiFactor
                             new PlayerSeasonEntry
                             {
                                 Year = "2027", Club = "Maringá", Division = "Série C", Transfer = "Empréstimo - 8,5m R$",
+                                TransferFee = new FootballManager.Domain.Common.MoneyValue { Amount = 1370, Display = "Empréstimo - 8,5m R$" },
                                 League = new PlayerSeasonLine { Type = "Liga", Appearances = 0 }
                             },
                             new PlayerSeasonEntry
@@ -198,6 +199,10 @@ public class PlayerHistoryServiceTests(ApiFactory api) : IClassFixture<ApiFactor
         Assert.Equal(7.24, player["seasons"]![1]!["league"]!["averageRating"]!.GetValue<double>());
         Assert.Equal(0, player["seasons"]![0]!["league"]!["appearances"]!.GetValue<int>());
         Assert.Null(player["seasons"]![0]!["league"]!["goals"]);
+        Assert.Equal(1370m, player["seasons"]![0]!["transferFee"]!["amount"]!.GetValue<decimal>());
+        Assert.Equal("Empréstimo - 8,5m R$", player["seasons"]![0]!["transferFee"]!["display"]!.GetValue<string>());
+        Assert.Null(player["seasons"]![1]!["transferFee"]);
+        Assert.Contains("pounds sterling", body["rawUnit"]!.GetValue<string>());
         Assert.Null(player["seasons"]![0]!["competitions"]);
         Assert.Null(player["hidden"]);
         Assert.Equal(9, body["notFound"]![0]!.GetValue<int>());

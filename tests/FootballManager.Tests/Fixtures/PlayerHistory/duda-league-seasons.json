@@ -1,0 +1,185 @@
+{
+  "count": 8,
+  "items": [
+    {
+      "values": {
+        "SeasonYear": "2028",
+        "Team.Name": "Real Vilanova",
+        "Division.Name": "Brasileirão Série B",
+        "SeasonTransferInfo": "",
+        "Fee": -1,
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 10,
+        "SeasonStatLeagueOnly.Goals": 1,
+        "SeasonStatLeagueOnly.Assists": 1,
+        "SeasonStatLeagueOnly.AverageRating": 6.785714149475098,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 84.18079376220703,
+        "SeasonStatLeagueOnly.TacklesWonPer90": 0.6537530422210693,
+        "SeasonStatLeagueOnly.DribblesMadePer90": 4.794188976287842,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 0,
+        "SeasonStatLeagueOnly.YellowCards": 2,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2027",
+        "Team.Name": "Real Vilanova",
+        "Division.Name": "Brasileirão Série C",
+        "SeasonTransferInfo": "110m R$",
+        "Fee": 17695,
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 37,
+        "SeasonStatLeagueOnly.Goals": 15,
+        "SeasonStatLeagueOnly.Assists": 7,
+        "SeasonStatLeagueOnly.AverageRating": 7.242424011230469,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 86.81897735595703,
+        "SeasonStatLeagueOnly.TacklesWonPer90": 1.1363636255264282,
+        "SeasonStatLeagueOnly.DribblesMadePer90": 4.35606050491333,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 3,
+        "SeasonStatLeagueOnly.YellowCards": 3,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2026",
+        "Team.Name": "Ypiranga",
+        "Division.Name": "Brasileirão Série C",
+        "SeasonTransferInfo": "Livre",
+        "Fee": 0,
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 32,
+        "SeasonStatLeagueOnly.Goals": 1,
+        "SeasonStatLeagueOnly.Assists": 5,
+        "SeasonStatLeagueOnly.AverageRating": 6.732142925262451,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": 88.41607666015625,
+        "SeasonStatLeagueOnly.TacklesWonPer90": 1.4433523416519165,
+        "SeasonStatLeagueOnly.DribblesMadePer90": 3.072943687438965,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": 0,
+        "SeasonStatLeagueOnly.YellowCards": 1,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2025",
+        "Team.Name": "CSA",
+        "Division.Name": "Brasileirão Série C",
+        "SeasonTransferInfo": "",
+        "Fee": -1,
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 9,
+        "SeasonStatLeagueOnly.Goals": 1,
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2025",
+        "Team.Name": "Aymorés (MG)",
+        "SeasonTransferInfo": "Livre",
+        "Fee": 0,
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 0,
+        "SeasonStatLeagueOnly.Goals": "-",
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": "-",
+        "SeasonStatLeagueOnly.RedCards": "-",
+        "SeasonStatLeagueOnly.CleanSheets": "-",
+        "SeasonStatLeagueOnly.Conceded": "-"
+      },
+      "pending": [
+        "Division.Name"
+      ]
+    },
+    {
+      "values": {
+        "SeasonYear": "2024",
+        "Team.Name": "Guarani FC",
+        "Division.Name": "Brasileirão Série B",
+        "SeasonTransferInfo": "Livre",
+        "Fee": 0,
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 3,
+        "SeasonStatLeagueOnly.Goals": 0,
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2024",
+        "Team.Name": "Ferroviário (CE)",
+        "Division.Name": "Brasileirão Série C",
+        "SeasonTransferInfo": "Livre",
+        "Fee": 0,
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 19,
+        "SeasonStatLeagueOnly.Goals": 5,
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": 0,
+        "SeasonStatLeagueOnly.RedCards": 0,
+        "SeasonStatLeagueOnly.CleanSheets": 0,
+        "SeasonStatLeagueOnly.Conceded": 0
+      }
+    },
+    {
+      "values": {
+        "SeasonYear": "2024",
+        "Team.Name": "Galo Maringá",
+        "SeasonTransferInfo": "Livre",
+        "Fee": 0,
+        "SeasonStatLeagueOnly.Type": "Liga",
+        "SeasonStatLeagueOnly.Appearances": 0,
+        "SeasonStatLeagueOnly.Goals": "-",
+        "SeasonStatLeagueOnly.Assists": "-",
+        "SeasonStatLeagueOnly.AverageRating": null,
+        "SeasonStatLeagueOnly.PassCompletionPercentage": null,
+        "SeasonStatLeagueOnly.TacklesWonPer90": null,
+        "SeasonStatLeagueOnly.DribblesMadePer90": null,
+        "SeasonStatLeagueOnly.PlayerOfTheMatchAwards": "-",
+        "SeasonStatLeagueOnly.YellowCards": "-",
+        "SeasonStatLeagueOnly.RedCards": "-",
+        "SeasonStatLeagueOnly.CleanSheets": "-",
+        "SeasonStatLeagueOnly.Conceded": "-"
+      },
+      "pending": [
+        "Division.Name"
+      ]
+    }
+  ]
+}

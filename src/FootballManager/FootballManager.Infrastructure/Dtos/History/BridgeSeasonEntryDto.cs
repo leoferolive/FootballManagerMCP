@@ -19,6 +19,9 @@ internal sealed class BridgeSeasonEntryDto
     [JsonPropertyName(HistoryConstants.Transfer)]
     public string? Transfer { get; set; }
 
+    [JsonPropertyName(HistoryConstants.Fee), JsonConverter(typeof(LenientNumberJsonConverter))]
+    public double? Fee { get; set; }
+
     [JsonPropertyName(HistoryConstants.LeaguePrefix + HistoryConstants.Type)]
     public string? LeagueType { get; set; }
 

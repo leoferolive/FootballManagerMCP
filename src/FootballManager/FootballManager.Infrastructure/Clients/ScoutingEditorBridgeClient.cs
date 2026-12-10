@@ -183,7 +183,7 @@ internal sealed class ScoutingEditorBridgeClient(
         // The club's own squad (trialists are in it) and the scouting lists first: they reach a player by his id, where
         // the player search reaches him by his place in its results, which moves as the game updates them.
         List<(string Path, int? SearchType)> lists =
-            [($"{TeamConstants.OwnTeam}.{TeamConstants.Players}", null), .. await ScoutingListsAsync(cancellationToken)];
+            [($"{TeamConstants.OwnTeam}.{TeamConstants.Players}", null), (TeamConstants.OutOnLoan, null), .. await ScoutingListsAsync(cancellationToken)];
 
         var found = await FindInAsync(playerIds, lists, cancellationToken);
 
