@@ -500,7 +500,12 @@ public class MappingConfig
                 Appearances = detail.Usage.Appearances,
                 Minutes = detail.Usage.Minutes,
                 Detailed = detail.Usage.Detailed,
-                DistanceKmPer90 = detail.Usage.DistanceKmPer90 is { } km ? Math.Round(km, 2) : null
+                DistanceKmPer90 = detail.Usage.DistanceKmPer90 is { } km ? Math.Round(km, 2) : null,
+                StartingAppearances = detail.Usage.StartingAppearances,
+                SubAppearances = detail.Usage.SubAppearances,
+                PlayerOfTheMatchAwards = detail.Usage.PlayerOfTheMatchAwards,
+                AverageRating = detail.Usage.AverageRating is { } rating ? Math.Round(rating, 2) : null,
+                HeightCm = detail.Usage.HeightCm
             }
         };
 

@@ -36,7 +36,17 @@ internal static class PlayerStatGroupsMapper
             return null;
         }
 
-        var usage = new PlayerUsage { Appearances = raw(GameConstants.Appearances) is { } games ? (int)games : null, Minutes = (int)minutes };
+        var usage = new PlayerUsage
+        {
+            Appearances = raw(GameConstants.Appearances) is { } games ? (int)games : null,
+            Minutes = (int)minutes,
+            StartingAppearances = Whole(raw(PlayerStatConstants.StartingAppearances)),
+            SubAppearances = Whole(raw(PlayerStatConstants.SubAppearances)),
+            PlayerOfTheMatchAwards = Whole(raw(PlayerStatConstants.ManOfMatch)),
+            // The game answers 0 for a player with no rated match.
+            AverageRating = raw(PlayerStatConstants.OverallAverageRating) is > 0 and var rating ? rating : null,
+            HeightCm = Whole(raw(PlayerStatConstants.Height))
+        };
         var detail = new PlayerSeasonDetail { Usage = usage };
 
         if (minutes < MinimumMinutes)
@@ -83,6 +93,27 @@ internal static class PlayerStatGroupsMapper
             stats[PlayerStatConstants.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90] = Per90(npxg + xa, minutes);
         }
 
+        // The shots as the game counted them: the rate does not always give the same total back.
+        if (group == PlayerStatGroup.Shooting && raw(PlayerStatConstants.ShotAttempts) is { } attempts)
+        {
+            stats[PlayerStatKeys.Shooting.ShotAttempts] = attempts;
+        }
+
+        // No shot, no share: a 0 would rank him last among players who simply never shot.
+        if (group == PlayerStatGroup.Shooting
+            && raw(PlayerStatConstants.ShotAttempts) is > 0 and var shots
+            && raw(GameConstants.ShotsOnTarget) is { } onTarget)
+        {
+            stats[PlayerStatConstants.ShotsOnTargetPercentage] = onTarget / shots * 100;
+        }
+
+        if (group == PlayerStatGroup.Passing
+            && raw(PlayerStatConstants.PassAttempts) is > 0 and var passes
+            && raw(PlayerStatConstants.PassCompleted) is { } passed)
+        {
+            stats[PlayerStatConstants.PassCompletionPercentage] = passed / passes * 100;
+        }
+
         if (group == PlayerStatGroup.Pressing
             && raw(PlayerStatConstants.PressuresAttempted) is > 0 and var attempted
             && raw(PlayerStatConstants.PressuresCompleted) is { } completed)
@@ -97,6 +128,11 @@ internal static class PlayerStatGroupsMapper
         return raw(PlayerStatConstants.TotalSaves) > 0
             || raw(PlayerStatConstants.Conceded) > 0
             || raw(PlayerStatConstants.CleanSheets) > 0;
+    }
+
+    private static int? Whole(double? value)
+    {
+        return value is { } number ? (int)number : null;
     }
 
     private static double Per90(double total, double minutes)

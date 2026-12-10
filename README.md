@@ -135,8 +135,8 @@ da busca) e em `get_competition_stats`: `{ "preferred": "LeftOnly", "label": "S�
 são a força de cada pé, de 1 a 20; o que o jogo não informa fica de fora, e o `foot` inteiro some se ele não responde.
 
 **Estatísticas por 90 minutos (Moneyball).** `get_squad` e `get_team` aceitam `statGroups`, uma lista de grupos
-(`shooting`, `creating`, `passing`, `defending`, `pressing`, `aerial`, `physical`, `goalkeeping`; qualquer outro valor,
-inclusive `usage` ou um número, dá 400 com a lista dos oito) que acrescenta, em cada jogador, o bloco `statGroups` com os
+(`shooting`, `creating`, `passing`, `defending`, `pressing`, `aerial`, `physical`, `goalkeeping`, `discipline`; qualquer
+outro valor, inclusive `usage` ou um número, dá 400 com a lista dos nove) que acrescenta, em cada jogador, o bloco `statGroups` com os
 números da temporada atual (todas as competições oficiais do clube juntas), em chaves inglesas:
 `{ "usage": { "appearances": 32, "minutes": 2098, "detailed": true, "distanceKmPer90": 13.38 },
 "defending": { "tacklesCompletedPer90": 1.33, "interceptionsPer90": 4.075, "possessionWonPer90": 10.724, ... },
@@ -163,8 +163,22 @@ o corte de minutos e a comparação com os pares.
   Atlético Serrano, 46 jogadores, vai de 42 KB para 60 KB com `defending`, `pressing` e `goalkeeping`, e para 84 KB com os oito;
   o `get_squad` de 38 jogadores, de 18 KB para 36 KB e 59 KB), então peça só os grupos de que a pergunta precisa.
   `includeStats` continua dando os totais da temporada (gols, xG, xA, passes-chave), sem repetição aqui.
-- **Fora.** Os números que a tela de estatísticas tem mas o jogo não entrega por jogador (`TacklesWonPer90`,
-  `ClearCutChances`, `FinalThirdPasses`, `PlayerOfTheMatchAwards`).
+- **Leituras complementares (#163).** `passing`: `passesAttempted`/`passesCompleted` (totais) e `...Per90`, e
+  `passCompletionPercentage` calculado dos totais (o jogo só dá o inteiro arredondado). `creating`:
+  `openPlayCrossesAttempted`/`openPlayCrossesCompleted` (totais e por 90, só jogo aberto; `crossAttemptsPer90` e
+  `crossesCompletedPer90` seguem contando todos). `shooting`: `shotsOnTargetPercentage` (no alvo / chutes, dos totais; some sem chutes), `penaltiesTaken`,
+  `penaltiesScored`, `goalsOutsideBox`, `goalsFromDirectFreeKicks`, `freeKickShots` (totais). `defending`:
+  `tacklesAttemptedPer90` (o jogo dá as tentativas; `tackleCompletionPercentage` = certos / tentados). `goalkeeping`:
+  `penaltiesFaced`, `penaltiesSaved`. Grupo novo `discipline`: `yellowCards`, `redCards`, `offsides`, cada um em total e
+  `...Per90` (todas as competições da temporada; mais é pior no ranking). O `usage` ganhou `startingAppearances` e
+  `subAppearances` (o "23 (4)" do jogo), `playerOfTheMatchAwards`, `averageRating` (some sem partida avaliada) e
+  `heightCm`: valem para o elenco, outros clubes, busca e listas. Os totais não entram nos percentis; as taxas sim.
+  Tradução das vistas pt-PT: `Cabs` = cabeceamentos ganhos (`headersCompletedPer90`) e `Cab A` = tentados;
+  `CT-JA`/`CC-JA` (jogo aberto) = `openPlayCrosses...`; `Crt` = interceptações (`interceptionsPer90`) e `Crt D` provavelmente
+  as de `keyTacklesPer90` (a única estatística "decisiva" de defesa sem coluna própria; não confirmado no jogo).
+- **Fora.** O jogo não entrega por jogador `TacklesWonPer90`, `ClearCutChances`, `FinalThirdPasses`, nem gols de
+  cruzamento, interceptações decisivas ou gols de falta *indireta*; `goalsFromDirectFreeKicks` e `freeKickShots` existem
+  mas contam só faltas diretas.
 
 **Contratos do elenco.** `get_squad` aceita `includeContracts=true` (padrão `false`; a resposta padrão não muda) e traz, em
 `contract` por jogador: `status` (tipo do contrato) e `type` (prazo), `endDate` (some quando não há término), `wage`
@@ -281,6 +295,28 @@ grupos) e têm `minMinutes` de temporada (0 a 5000, padrão 900). Vale a liga in
   (uns 5 a 20 por 90) pesam mais que desarmes e interceptações (1 a 3): leia também as estatísticas separadas;
   `goalsMinusExpectedGoalsPer90` = gols - xG por 90 (pênaltis entram nos dois). `nonPenaltyExpectedGoalsPlusExpectedAssistsPer90`
   e `pressureSuccessPercentage` já são estatísticas dos grupos `shooting` e `pressing`.
+  Compostas de ação (#163, planilha do Mustermann): `combinedAttackingActionsPer90` = passes tentados + cruzamentos
+  tentados + chutes; `combinedDefensiveActionsPer90` = desarmes tentados + bloqueios + alívios + interceptações (os dois
+  por 90). As taxas são frações dos ataques combinados (0,1 = 10%): `progressionRate` (passes progressivos),
+  `keyPassRate` (passes-chave de jogo aberto), `crossCompletedRate`, `shotRate`, `boringPassRate` = (passes certos -
+  progressivos - passes-chave) / ataques combinados (estilo, não qualidade) e `badPassRate` = (passes e cruzamentos
+  errados) / ataques combinados (menos é melhor). `attackingActionShare` e `defensiveActionShare` = as ações combinadas
+  por 90 do jogador / o total do time em uma partida (soma das ações da temporada de todo o elenco lido, dividida pelas
+  partidas = minutos de todos / 990); só em leitura da liga, como `relativeDefensiveActions`. `nonPenaltyConversion` =
+  (gols - pênaltis convertidos) / (chutes - pênaltis batidos), supondo que o jogo conte o pênalti como chute.
+  `allanEffortScore` é uma **heurística** da planilha do Allan FCL, não uma taxa: mistura **totais** da temporada
+  (distância em km /100 x 10, pressões tentadas /100 x 10, pressões certas /50 x 10, desarmes certos /90 x 10) com
+  **taxas** (km por 90 /12 x 10, desarmes decisivos por 90 /0,1 x 10) e subtrai 10 por erro que deu gol; os termos de total
+  crescem com os minutos, então compare jogadores com minutagem parecida e leia `effortPer90` para a visão por 90; pedida em
+  `metrics`, a resposta traz um aviso em `warnings` dizendo isso. **Cruzamentos:** `combinedAttackingActionsPer90` e
+  `badPassRate` somam os cruzamentos aos passes como na planilha do Mustermann, e **não foi verificado no jogo** se
+  `PassAttempts` já inclui os cruzamentos (se incluir, contam em dobro). **Sem rastreamento:** passes, desarmes e
+  bloqueios dependem do rastreamento detalhado do jogo; em ligas sem ele (`usage.detailed` falso) os grupos `passing` e
+  `defending` somem, e todas as compostas que dependem deles (ações combinadas e suas taxas, shares, `allanEffortScore`)
+  ficam em `unavailable`, nunca como zero. Estas
+  também valem em `find_replacements` (as de time, só com a fonte `league`). Estatísticas novas ranqueáveis:
+  `tacklesAttemptedPer90`, `shotsOnTargetPercentage`, `passesAttemptedPer90`, `passCompletionPercentage`,
+  `openPlayCrossesCompletedPer90`, `yellowCardsPer90`, `offsidesPer90`.
 - **Custo e cache.** A primeira chamada de uma data do jogo lê o elenco de cada clube da competição (uma leitura por time,
   4 de cada vez, com todos os grupos; uns 20 times, algumas dezenas de segundos). Cada elenco fica guardado por (clube, data
   do jogo): uma nova data descarta tudo, uma competição que divide clubes com outra reaproveita os elencos, e `fromCache` diz

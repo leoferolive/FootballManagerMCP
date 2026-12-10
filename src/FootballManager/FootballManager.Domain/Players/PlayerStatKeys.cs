@@ -4,16 +4,23 @@ namespace FootballManager.Domain.Players;
 /// The stats a player's season can be read in, by group, under the names the game's answer gives them (PascalCase;
 /// the API writes them camelCase). A key names one of them: "pressing.pressuresAttemptedPer90", or just
 /// "pressuresAttemptedPer90" (the names are unique across groups), or one of the usage numbers
-/// ("usage.minutes", "usage.appearances", "usage.distanceKmPer90", or flat "minutes", "appearances", "distanceKmPer90").
+/// ("usage.minutes", "usage.appearances", "usage.distanceKmPer90", "usage.startingAppearances", "usage.subAppearances",
+/// "usage.playerOfTheMatchAwards", "usage.averageRating", "usage.heightCm", or flat "minutes", "appearances", ...).
 /// </summary>
 public static class PlayerStatKeys
 {
     public const string Minutes = "Minutes";
     public const string Appearances = "Appearances";
     public const string DistanceKmPer90 = "DistanceKmPer90";
+    public const string StartingAppearances = "StartingAppearances";
+    public const string SubAppearances = "SubAppearances";
+    public const string PlayerOfTheMatchAwards = "PlayerOfTheMatchAwards";
+    public const string AverageRating = "AverageRating";
+    public const string HeightCm = "HeightCm";
     private const string UsagePrefix = "usage";
 
-    public static IReadOnlyList<string> UsageNames { get; } = [Minutes, Appearances, DistanceKmPer90];
+    public static IReadOnlyList<string> UsageNames { get; } =
+        [Minutes, Appearances, DistanceKmPer90, StartingAppearances, SubAppearances, PlayerOfTheMatchAwards, AverageRating, HeightCm];
 
     /// <summary>The stats of each group, named once here: the infrastructure maps them to the game's paths with these constants.</summary>
     public static class Shooting
@@ -25,6 +32,13 @@ public static class PlayerStatKeys
         public const string ShotsOnTargetPer90 = "ShotsOnTargetPer90";
         public const string ShotsOutsideBoxPer90 = "ShotsOutsideBoxPer90";
         public const string NonPenaltyExpectedGoalsPlusExpectedAssistsPer90 = "NonPenaltyExpectedGoalsPlusExpectedAssistsPer90";
+        public const string ShotsOnTargetPercentage = "ShotsOnTargetPercentage";
+        public const string ShotAttempts = "ShotAttempts";
+        public const string PenaltiesTaken = "PenaltiesTaken";
+        public const string PenaltiesScored = "PenaltiesScored";
+        public const string GoalsOutsideBox = "GoalsOutsideBox";
+        public const string GoalsFromDirectFreeKicks = "GoalsFromDirectFreeKicks";
+        public const string FreeKickShots = "FreeKickShots";
     }
 
     public static class Creating
@@ -38,16 +52,26 @@ public static class PlayerStatKeys
         public const string CrossesCompletedPer90 = "CrossesCompletedPer90";
         public const string OpenPlayCrossCompletionPercentage = "OpenPlayCrossCompletionPercentage";
         public const string FoulsAgainstPer90 = "FoulsAgainstPer90";
+        public const string OpenPlayCrossesAttempted = "OpenPlayCrossesAttempted";
+        public const string OpenPlayCrossesAttemptedPer90 = "OpenPlayCrossesAttemptedPer90";
+        public const string OpenPlayCrossesCompleted = "OpenPlayCrossesCompleted";
+        public const string OpenPlayCrossesCompletedPer90 = "OpenPlayCrossesCompletedPer90";
     }
 
     public static class Passing
     {
         public const string ProgressivePassesPer90 = "ProgressivePassesPer90";
+        public const string PassesAttempted = "PassesAttempted";
+        public const string PassesAttemptedPer90 = "PassesAttemptedPer90";
+        public const string PassesCompleted = "PassesCompleted";
+        public const string PassesCompletedPer90 = "PassesCompletedPer90";
+        public const string PassCompletionPercentage = "PassCompletionPercentage";
     }
 
     public static class Defending
     {
         public const string TacklesCompletedPer90 = "TacklesCompletedPer90";
+        public const string TacklesAttemptedPer90 = "TacklesAttemptedPer90";
         public const string TackleCompletionPercentage = "TackleCompletionPercentage";
         public const string KeyTacklesPer90 = "KeyTacklesPer90";
         public const string InterceptionsPer90 = "InterceptionsPer90";
@@ -95,12 +119,25 @@ public static class PlayerStatKeys
         public const string ExpectedGoalsPreventedPer90 = "ExpectedGoalsPreventedPer90";
         public const string CleanSheets = "CleanSheets";
         public const string ConcededPer90 = "ConcededPer90";
+        public const string PenaltiesFaced = "PenaltiesFaced";
+        public const string PenaltiesSaved = "PenaltiesSaved";
+    }
+
+    public static class Discipline
+    {
+        public const string YellowCards = "YellowCards";
+        public const string YellowCardsPer90 = "YellowCardsPer90";
+        public const string RedCards = "RedCards";
+        public const string RedCardsPer90 = "RedCardsPer90";
+        public const string Offsides = "Offsides";
+        public const string OffsidesPer90 = "OffsidesPer90";
     }
 
     /// <summary>The stats where a lower number is the better one: percentiles flip them so a high one is always good.</summary>
     public static IReadOnlySet<string> LowerIsBetter { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        Defending.PossessionLostPer90, Defending.FoulsPer90, Defending.GoalMistakesPer90, Goalkeeping.ConcededPer90
+        Defending.PossessionLostPer90, Defending.FoulsPer90, Defending.GoalMistakesPer90, Goalkeeping.ConcededPer90,
+        Discipline.YellowCardsPer90, Discipline.RedCardsPer90, Discipline.OffsidesPer90
     };
 
     /// <summary>Group to its stats; the infrastructure's catalogue is checked against this in the tests (Every_stat_name_of_the_domain_is_mapped_to_a_path_or_worked_out_from_totals).</summary>
@@ -109,18 +146,25 @@ public static class PlayerStatKeys
         [PlayerStatGroup.Shooting] =
         [
             Shooting.GoalsPer90, Shooting.ExpectedGoalsPer90, Shooting.NonPenaltyExpectedGoalsPer90, Shooting.ShotsPer90,
-            Shooting.ShotsOnTargetPer90, Shooting.ShotsOutsideBoxPer90, Shooting.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90
+            Shooting.ShotsOnTargetPer90, Shooting.ShotsOutsideBoxPer90, Shooting.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90,
+            Shooting.ShotsOnTargetPercentage, Shooting.ShotAttempts, Shooting.PenaltiesTaken, Shooting.PenaltiesScored, Shooting.GoalsOutsideBox,
+            Shooting.GoalsFromDirectFreeKicks, Shooting.FreeKickShots
         ],
         [PlayerStatGroup.Creating] =
         [
             Creating.AssistsPer90, Creating.ExpectedAssistsPer90, Creating.OpenPlayKeyPassesPer90, Creating.ChancesCreatedPer90,
             Creating.DribblesMadePer90, Creating.CrossAttemptsPer90, Creating.CrossesCompletedPer90,
-            Creating.OpenPlayCrossCompletionPercentage, Creating.FoulsAgainstPer90
+            Creating.OpenPlayCrossCompletionPercentage, Creating.FoulsAgainstPer90, Creating.OpenPlayCrossesAttempted,
+            Creating.OpenPlayCrossesAttemptedPer90, Creating.OpenPlayCrossesCompleted, Creating.OpenPlayCrossesCompletedPer90
         ],
-        [PlayerStatGroup.Passing] = [Passing.ProgressivePassesPer90],
+        [PlayerStatGroup.Passing] =
+        [
+            Passing.ProgressivePassesPer90, Passing.PassesAttempted, Passing.PassesAttemptedPer90, Passing.PassesCompleted,
+            Passing.PassesCompletedPer90, Passing.PassCompletionPercentage
+        ],
         [PlayerStatGroup.Defending] =
         [
-            Defending.TacklesCompletedPer90, Defending.TackleCompletionPercentage, Defending.KeyTacklesPer90,
+            Defending.TacklesCompletedPer90, Defending.TacklesAttemptedPer90, Defending.TackleCompletionPercentage, Defending.KeyTacklesPer90,
             Defending.InterceptionsPer90, Defending.BlocksPer90, Defending.ShotsBlockedDefendingPer90, Defending.ClearancesPer90,
             Defending.PossessionWonPer90, Defending.PossessionLostPer90, Defending.GoalMistakes, Defending.GoalMistakesPer90,
             Defending.FoulsPer90
@@ -132,7 +176,13 @@ public static class PlayerStatKeys
         [
             Goalkeeping.Saves, Goalkeeping.SavesPer90, Goalkeeping.SavesHeld, Goalkeeping.SavesParried, Goalkeeping.SavesTipped,
             Goalkeeping.SavePercentage, Goalkeeping.ExpectedSavePercentage, Goalkeeping.ExpectedGoalsPrevented,
-            Goalkeeping.ExpectedGoalsPreventedPer90, Goalkeeping.CleanSheets, Goalkeeping.ConcededPer90
+            Goalkeeping.ExpectedGoalsPreventedPer90, Goalkeeping.CleanSheets, Goalkeeping.ConcededPer90,
+            Goalkeeping.PenaltiesFaced, Goalkeeping.PenaltiesSaved
+        ],
+        [PlayerStatGroup.Discipline] =
+        [
+            Discipline.YellowCards, Discipline.YellowCardsPer90, Discipline.RedCards, Discipline.RedCardsPer90,
+            Discipline.Offsides, Discipline.OffsidesPer90
         ]
     };
 
@@ -204,6 +254,11 @@ public sealed record PlayerStatKey(PlayerStatGroup? Group, string Name)
             {
                 PlayerStatKeys.Minutes => detail.Usage.Minutes,
                 PlayerStatKeys.Appearances => detail.Usage.Appearances,
+                PlayerStatKeys.StartingAppearances => detail.Usage.StartingAppearances,
+                PlayerStatKeys.SubAppearances => detail.Usage.SubAppearances,
+                PlayerStatKeys.PlayerOfTheMatchAwards => detail.Usage.PlayerOfTheMatchAwards,
+                PlayerStatKeys.AverageRating => detail.Usage.AverageRating,
+                PlayerStatKeys.HeightCm => detail.Usage.HeightCm,
                 _ => detail.Usage.DistanceKmPer90
             };
         }

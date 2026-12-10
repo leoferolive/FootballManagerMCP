@@ -268,6 +268,12 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
 
         audit.Candidates = ordered;
         warnings.AddRange(Notes(audit, source, cost?.Basis));
+
+        if (PercentileMetrics.AsksForAllanEffort(specs))
+        {
+            warnings.Add(PercentileMetrics.AllanEffortWarning);
+        }
+
         audit.Warnings = warnings;
         return Result.Ok(audit);
     }
@@ -396,11 +402,11 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
                      $"{string.Join(", ", PercentileMetrics.CompositeNames)}."]));
             }
             else if ((query.Source ?? ReplacementSource.League) != ReplacementSource.League
-                     && keys.Any(key => PercentileMetrics.Resolve(key)?.Key == PercentileMetrics.RelativeDefensiveActions))
+                     && keys.Any(PercentileMetrics.NeedsTeam))
             {
                 errors.Add(new ValidationError(
                     "metrics",
-                    [$"{PercentileMetrics.RelativeDefensiveActions} needs the player's whole team as context, which only source league reads: use defensiveActionsPer90 or another source."]));
+                    [$"{string.Join(", ", PercentileMetrics.TeamContextNames)} need the player's whole team as context, which only source league reads: use defensiveActionsPer90, combinedAttackingActionsPer90 or another source."]));
             }
             else
             {

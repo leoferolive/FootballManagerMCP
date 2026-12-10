@@ -356,6 +356,18 @@ public class PercentilesServiceTests
     }
 
     [Fact]
+    public async Task Asking_for_the_allan_effort_score_adds_a_warning_that_it_is_a_heuristic()
+    {
+        _squads[1] = [Peer(1, PitchPosition.ST, 1500, true, ("GoalsPer90", 0.6))];
+
+        var asked = await _service.GetPercentilesAsync(new PercentilesQuery([1], Metrics: ["allanEffortScore"]));
+        var other = await _service.GetPercentilesAsync(new PercentilesQuery([1], Metrics: ["goalsPer90"]));
+
+        Assert.Contains(asked.Value.Warnings, w => w.Contains("heuristic", StringComparison.Ordinal));
+        Assert.DoesNotContain(other.Value.Warnings, w => w.Contains("heuristic", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Goals_minus_xg_and_effort_use_the_per_90_numbers()
     {
         _squads[1] =

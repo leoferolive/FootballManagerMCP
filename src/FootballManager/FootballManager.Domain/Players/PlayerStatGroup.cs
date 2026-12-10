@@ -13,5 +13,6 @@ public enum PlayerStatGroup
     Pressing,
     Aerial,
     Physical,
-    Goalkeeping
+    Goalkeeping,
+    Discipline
 }

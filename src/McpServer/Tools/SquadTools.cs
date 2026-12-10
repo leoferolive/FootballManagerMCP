@@ -41,23 +41,26 @@ public static class SquadTools
                      "defensive, pressing and goalkeeper numbers per 90, use statGroups.")]
         bool includeStats = false,
         [Description("Per-90 stat groups to add for every player, any of: shooting, creating, passing, defending, " +
-                     "pressing, aerial, physical, goalkeeping (several allowed). " +
+                     "pressing, aerial, physical, goalkeeping, discipline (several allowed). " +
                      "shooting (goals, xG, non-penalty xG, shots, shots on target and shots from outside the box per 90, plus " +
                      "npxG+xA per 90), creating (assists, xA, key passes, chances created, dribbles, crosses attempted and " +
-                     "completed per 90, cross completion %, fouls won), passing (progressive passes per 90), defending " +
-                     "(tackles completed per 90 and tackle %, key tackles, interceptions, blocks, shots blocked, clearances, " +
+                     "completed per 90, cross completion %, fouls won, open-play crosses attempted and completed in total and per 90), passing " +
+                     "(progressive passes, passes attempted and completed in total and per 90, pass completion % from the totals), defending " +
+                     "(tackles completed and attempted per 90, tackle %, key tackles, interceptions, blocks, shots blocked, clearances, " +
                      "possession won and lost, fouls made, goal mistakes), pressing (pressures attempted and completed per " +
                      "90 and the success %), aerial (header attempts and headers won per 90, header %, key headers), physical " +
                      "(km run and sprints per 90) and goalkeeping (saves and saves per 90, held, parried and tipped, save % and " +
                      "the save % the shots faced were worth, xG prevented in total and per 90, clean sheets, goals conceded " +
-                     "per 90; only for players who faced shots). " +
-                     "Each player gets a statGroups block: 'usage' first (appearances, minutes, detailed: whether the game tracked " +
+                     "per 90, penalties faced and saved; only for players who faced shots) and discipline (yellow and red cards, " +
+                     "offsides, in total and per 90, all competitions of the season). shooting also has shots on target %, " +
+                     "penalties taken and scored, goals from outside the box and from direct free kicks, and free-kick shots (totals). " +
+                     "Each player gets a statGroups block: 'usage' first (appearances, startingAppearances, subAppearances, playerOfTheMatchAwards, averageRating, heightCm, minutes, detailed: whether the game tracked " +
                      "his running and possession, and distanceKmPer90: an outfield player under about 9 has only partial " +
                      "tracking), then each group. Season numbers, all competitive matches for the club together; rates are " +
                      "exact (total / minutes x 90) and percentages run 0-100. A zero is a real zero. A group that's missing " +
                      "means the game didn't track it for that player (detailed false drops pressing, passing, physical and " +
                      "defending) or wasn't asked for. Under 90 minutes only 'usage' comes, and below ~900 minutes a rate " +
-                     "still misleads. Adds about 0.15 KB per player per group (all eight: about 40 KB for a squad of " +
+                     "still misleads. Adds about 0.15 KB per player per group (all nine: about 45 KB for a squad of " +
                      "40-46), so ask only for the groups the question needs. Leave empty for none.")]
         List<StatGroup>? statGroups = null,
         [Description("Only these players, by FM id (the ids get_squad gives). Ids that aren't in the squad are left out " +
