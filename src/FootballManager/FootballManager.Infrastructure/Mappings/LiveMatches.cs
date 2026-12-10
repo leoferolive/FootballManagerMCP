@@ -84,6 +84,74 @@ internal static class LiveMatches
         };
     }
 
+    /// <summary>
+    /// Puts the player who holds each slot now in the tactic's lineup (#143). The game names a slot's player through the selection
+    /// the tactic still has from before a substitution, so after one it names the player who LEFT, with no position or role (his mask
+    /// is zeroed). The match players' list is right: it has the player on the pitch with the slot (team selection index) he holds.
+    /// So, for the user's side, each slot shows that occupant. Assumption (not yet checked live on a changed shape): the numbers
+    /// rows' slot index and the tactic's TeamSelectionIndex are the same numbering (true in the 2028-08-12 captures, where the
+    /// players run in slot order). A slot nobody holds (a sent-off player not replaced) is left out; a slot with no occupant to
+    /// tell (players not read, or no slot) is kept as the game said it, unless it names a player who is gone.
+    /// A position and role the game did send for the slot are kept; without them the position is the occupant's (in possession
+    /// only, the out-of-possession one isn't known) and the role is missing, said in a warning.
+    /// </summary>
+    public static void AlignLineup(LiveMatch match, List<string> warnings)
+    {
+        var tactic = match.Tactic;
+        var side = match.HumanSide switch { Venue.Home => match.Home, Venue.Away => match.Away, _ => null };
+
+        if (tactic is null || side is null || side.Players.Count == 0)
+        {
+            return;
+        }
+
+        var holders = side.Players
+            .Where(player => player.Status == LivePlayerStatus.OnPitch && player.Slot is not null)
+            .ToLookup(player => player.Slot!.Value);
+        var gone = side.Players
+            .Where(player => player.Status is LivePlayerStatus.SubbedOff or LivePlayerStatus.SentOff)
+            .Select(player => player.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var lineup = new List<LiveMatchLineupSlot>();
+        var withoutRole = new List<string>();
+
+        foreach (var slot in tactic.Lineup)
+        {
+            var holder = holders[slot.Slot].Take(2).ToList() is [var only] ? only : null;
+
+            if (holder is null)
+            {
+                if (slot.Player is not null && gone.Contains(slot.Player))
+                {
+                    continue;
+                }
+
+                lineup.Add(slot);
+                continue;
+            }
+
+            var changed = !string.Equals(slot.Player, holder.Name, StringComparison.OrdinalIgnoreCase);
+            slot.Player = holder.Name;
+
+            if (changed && slot.InPossession is null && slot.OutOfPossession is null)
+            {
+                slot.InPossession = holder.Position is { } position ? new LiveMatchRole { Position = position } : null;
+                withoutRole.Add($"{slot.Slot} ({holder.Name})");
+            }
+
+            lineup.Add(slot);
+        }
+
+        tactic.Lineup = lineup;
+
+        if (withoutRole.Count > 0)
+        {
+            warnings.Add(
+                $"The game sent no position or role for the lineup slot(s) {string.Join(", ", withoutRole)}, held by a substitute. "
+                + "The player is the one on the pitch there now; the position shown is his in possession and the role is missing.");
+        }
+    }
+
     /// <summary>The whole minutes of a "mm:ss" clock.</summary>
     public static int? Minute(string? clock)
     {
@@ -314,7 +382,14 @@ internal static class LiveMatches
             Stats = status == LivePlayerStatus.Bench || stats is null ? null : Stats(stats)
         };
 
-        return (player, stats?.Int(LiveMatchConstants.SlotIndex) is >= 0 and var slot ? slot : int.MaxValue);
+        var heldSlot = stats?.Int(LiveMatchConstants.SlotIndex) is >= 0 and var slot ? slot : (int?)null;
+
+        if (status == LivePlayerStatus.OnPitch)
+        {
+            player.Slot = heldSlot;
+        }
+
+        return (player, heldSlot ?? int.MaxValue);
     }
 
     private static LiveMatchStats Stats(BridgeRowValues row)

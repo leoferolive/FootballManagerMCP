@@ -19,17 +19,17 @@
  "lineup": {
   "true": [
    {
-    "PlayerFromTeamSelectionIndex.Name": "Lauro",
+    "PlayerFromTeamSelectionIndex.Name": "Tadeu",
     "PositionValue": 1,
     "RoleValue": 1
    },
    {
-    "PlayerFromTeamSelectionIndex.Name": "Rafael Montoya",
+    "PlayerFromTeamSelectionIndex.Name": "Ravel",
     "PositionValue": 4,
     "RoleValue": 4
    },
    {
-    "PlayerFromTeamSelectionIndex.Name": "Eder Campos",
+    "PlayerFromTeamSelectionIndex.Name": "Nilton",
     "PositionValue": 2097168,
     "RoleValue": 2
    },
@@ -54,7 +54,7 @@
     "RoleValue": 72057594037927936
    },
    {
-    "PlayerFromTeamSelectionIndex.Name": "Artur Valim",
+    "PlayerFromTeamSelectionIndex.Name": "Kelvin",
     "PositionValue": 1049600,
     "RoleValue": 512
    },
@@ -64,7 +64,7 @@
     "RoleValue": 35184372088832
    },
    {
-    "PlayerFromTeamSelectionIndex.Name": "Marcos Alvarenga",
+    "PlayerFromTeamSelectionIndex.Name": "Gilsinho",
     "PositionValue": 2048,
     "RoleValue": 134217728
    },
@@ -76,17 +76,17 @@
   ],
   "false": [
    {
-    "PlayerFromTeamSelectionIndex.Name": "Lauro",
+    "PlayerFromTeamSelectionIndex.Name": "Tadeu",
     "PositionValue": 1,
     "RoleValue": 1
    },
    {
-    "PlayerFromTeamSelectionIndex.Name": "Rafael Montoya",
+    "PlayerFromTeamSelectionIndex.Name": "Ravel",
     "PositionValue": 4,
     "RoleValue": 2048
    },
    {
-    "PlayerFromTeamSelectionIndex.Name": "Eder Campos",
+    "PlayerFromTeamSelectionIndex.Name": "Nilton",
     "PositionValue": 1048592,
     "RoleValue": 8
    },
@@ -111,7 +111,7 @@
     "RoleValue": 536870912
    },
    {
-    "PlayerFromTeamSelectionIndex.Name": "Artur Valim",
+    "PlayerFromTeamSelectionIndex.Name": "Kelvin",
     "PositionValue": 1049600,
     "RoleValue": 536870912
    },
@@ -121,7 +121,7 @@
     "RoleValue": 1073741824
    },
    {
-    "PlayerFromTeamSelectionIndex.Name": "Marcos Alvarenga",
+    "PlayerFromTeamSelectionIndex.Name": "Gilsinho",
     "PositionValue": 2113536,
     "RoleValue": 35184372088832
    },

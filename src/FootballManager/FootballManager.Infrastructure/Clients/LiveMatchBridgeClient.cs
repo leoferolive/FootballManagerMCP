@@ -115,6 +115,7 @@ internal sealed class LiveMatchBridgeClient(
 
         var built = LiveMatches.Build(match.Values, matchPlayers.All, homeStats, awayStats, warnings);
         built.Tactic = liveTactic;
+        LiveMatches.AlignLineup(built, warnings);
         return built;
     }
 
