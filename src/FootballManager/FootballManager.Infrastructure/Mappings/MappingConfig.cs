@@ -129,7 +129,12 @@ public partial class MappingConfig
             .Map(dest => dest.CanBeOfferedContract, src => src.CanBeOfferedContract)
             .Map(dest => dest.ActiveTransferOffersCount, src => src.ActiveTransferOffersCount)
             .Map(dest => dest.TransferStatus, src => StatusInfo(src.ContractTransferStatus))
-            .Map(dest => dest.LoanStatus, src => StatusInfo(src.LoanStatus));
+            .Map(dest => dest.LoanStatus, src => StatusInfo(src.LoanStatus))
+            .Map(dest => dest.Wage, src => Money.FullWage(src.ContractFullWage))
+            .Map(dest => dest.SquadStatus, src => src.ContractSquadStatus == null ? null : Dash(src.ContractSquadStatus.DisplayValue))
+            .Map(dest => dest.RenewalAdvice, src => Dash(src.RenewalAdvice))
+            .Map(dest => dest.Bonuses, src => AddOns(src.ContractBonuses))
+            .Map(dest => dest.Clauses, src => AddOns(src.ContractClauses));
 
         config.NewConfig<BridgeOfferEntryDto, TransferOffer>()
             .Map(dest => dest.Date, src => IsoDate(src.Date))
@@ -145,7 +150,40 @@ public partial class MappingConfig
             .Map(dest => dest.Status, src => Dash(src.StatusText))
             .Map(dest => dest.StatusId, src => src.Status)
             .Map(dest => dest.Fee, src => Money.Of(src.Cost, StripTags(src.FeeText)))
-            .Map(dest => dest.Wage, src => Money.Of(null, Dash(src.Wage)));
+            .Map(dest => dest.Wage, src => Money.Of(null, Dash(src.Wage)))
+            .Map(dest => dest.OfferId, src => src.Id)
+            .Map(dest => dest.Terms, src => OfferTerms(src));
+    }
+
+    // The activity table's terms columns; null when every one is empty.
+    private static TransferOfferTerms? OfferTerms(BridgeActivityOfferDto offer)
+    {
+        var terms = new TransferOfferTerms
+        {
+            FeeNote = StripTags(offer.FeeNote),
+            Clauses = new[] { offer.Clauses1, offer.Clauses2 }.Select(StripTags).OfType<string>().ToList(),
+            Options = new[] { offer.Options1, offer.Options2 }.Select(StripTags).OfType<string>().ToList(),
+            Duration = StripTags(offer.Duration),
+            Summary = StripTags(offer.TermsSummary),
+            MoreClauses = offer.HiddenClauses > 0 ? offer.HiddenClauses : null
+        };
+
+        return terms is { FeeNote: null, Clauses.Count: 0, Options.Count: 0, Duration: null, Summary: null, MoreClauses: null } ? null : terms;
+    }
+
+    // A contract's bonuses or clauses as its screen lists them; null when the game didn't send the list, entries without a name left out.
+    private static List<ContractAddOn>? AddOns(BridgeAddOnListDto? list)
+    {
+        return list?.List?
+            .Where(entry => Dash(entry.AddOnNameString) is not null)
+            .Select(entry => new ContractAddOn
+            {
+                Name = Dash(entry.AddOnNameString)!,
+                Value = Dash(entry.AddOnValueString),
+                Info = Dash(entry.AddOnAdditionalInfoString),
+                Disabled = entry.IsDisabled == true ? true : null
+            })
+            .ToList();
     }
 
     private static TransferStatusInfo? StatusInfo(BridgeTransferStatusDto? status)

@@ -10,11 +10,14 @@ public class MoneyValue
     /// <summary>
     /// What the raw numbers are. The wages were verified live against the game's own display (38 raw/display pairs in a R$ save), and so
     /// were the fees of the season history (get_player_history: 17695 raw = "110m R$" (m = mil), 5330 raw = "33m R$", about 6.2 R$ per pound,
-    /// the same rate as the wages); asking price, balance and budgets are assumed to be in the same unit (pounds), not verified.
+    /// the same rate as the wages), and so were the fees of transfer offers (FM27 27.2.0: 15282 raw = "95m R$", 26542 raw = a release clause of
+    /// "165.000 R$"; a loan offer's amount is its fee per week while its display is per month); asking price, balance and budgets are assumed
+    /// to be in the same unit (pounds), not verified.
     /// </summary>
     public const string RawUnit =
-        "Raw amounts are pounds sterling (GBP): wages per week; transfer fees in a player's history were checked too (in a save in R$, display = raw x about 6.2, "
-        + "the exchange rate); asking price, balance and budgets are assumed to be in pounds as well (not verified). In a save in R$ the wage display "
+        "Raw amounts are pounds sterling (GBP): wages per week; transfer fees in a player's history and in transfer offers were checked too (in a save in R$, "
+        + "display = raw x about 6.2, the exchange rate; \"m\" in a pt-PT display is mil, thousand: 15282 raw = \"95m R$\" = 95,000 R$); a loan offer's "
+        + "amount is its fee per week while its display is per month; asking price, balance and budgets are assumed to be in pounds as well (not verified). In a save in R$ the wage display "
         + "is about 27 times the raw wage (the exchange rate times the 4.33 weeks per month the game shows), so the factor depends on the save's currency. "
         + "Quote display (the user's currency and period); convert the raw amount only with care, and don't compare it with figures of another unit.";
 

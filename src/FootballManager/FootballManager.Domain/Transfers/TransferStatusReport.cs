@@ -5,7 +5,7 @@ namespace FootballManager.Domain.Transfers;
 /// <summary>The user's club's negotiations and the players whose situation calls for attention. Read only.</summary>
 public class TransferStatusReport
 {
-    /// <summary>What the raw amounts are (pounds sterling, assumed for fees); see <see cref="MoneyValue.RawUnit"/>.</summary>
+    /// <summary>What the raw amounts are (pounds sterling, checked for wages and offer fees); see <see cref="MoneyValue.RawUnit"/>.</summary>
     public const string RawUnit = MoneyValue.RawUnit;
 
     /// <summary>The game's date, yyyy-MM-dd; null when it wasn't read (then expiringContracts is empty).</summary>
@@ -56,4 +56,12 @@ public class ExpiringContract
     public bool? CanBeOfferedContract { get; set; }
 
     public int? ActiveTransferOffersCount { get; set; }
+
+    /// <summary>What a renewal starts from: the contract's wage, squad role, bonuses and clauses, and the staff's advice.</summary>
+    public MoneyValue? Wage { get; set; }
+
+    public string? SquadStatus { get; set; }
+    public string? RenewalAdvice { get; set; }
+    public List<ContractAddOn>? Bonuses { get; set; }
+    public List<ContractAddOn>? Clauses { get; set; }
 }
