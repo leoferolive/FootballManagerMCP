@@ -656,7 +656,7 @@
      "label": "Conversao %",
      "metric": "nonPenaltyConversion",
      "weight": 0.15,
-     "cap": 15,
+     "cap": 0.15,
      "fidelity": "exact",
      "dashboard": "(Golos - Pens M)/(Remates - Pens) em %, /15",
      "note": "Composite: (goals - penaltiesScored) / (shots - penaltiesTaken), as the dashboard."
@@ -709,7 +709,7 @@
    "caps": {
     "goalsPer90": 0.5,
     "nonPenaltyExpectedGoalsPer90": 0.4,
-    "nonPenaltyConversion": 15,
+    "nonPenaltyConversion": 0.15,
     "expectedAssistsPer90": 0.15,
     "shotsOnTargetPercentage": 40,
     "pressuresAttemptedPer90": 5
@@ -720,6 +720,7 @@
      "derive": "seasonStats.expectedGoalsOverperformance (includeStats), a season total; the catalogue has no such key",
      "weight": 0.1,
      "effectiveWeight": 0.065,
+     "floor": -3,
      "cap": 3
     }
    ],
