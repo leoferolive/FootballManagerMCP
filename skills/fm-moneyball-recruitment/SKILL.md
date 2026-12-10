@@ -161,7 +161,7 @@ side has no equivalent.
 | Pressures | `pressuresAttemptedPer90`, `pressuresCompletedPer90`, `pressureSuccessPercentage` (pressing) | totals only: `PressuresAttempted`, `PressuresCompleted` |
 | Progressive passes | `progressivePassesPer90` (passing) | `ProgressivePassesPer90` |
 | Pass completion % | not in a group: `passCompletionPercentage` (includeStats / `seasonStats`) | `PassCompletionPercentage` |
-| xA, key passes, chances | `expectedAssistsPer90`, `openPlayKeyPassesPer90`, `chancesCreatedPer90` (creating) | `ExpectedAssistsPer90`, `OpenPlayKeyPassesPer90`, `ChancesCreatedPer90` |
+| xA, key passes, chances | `expectedAssistsPer90`, `keyPassesPer90` (total, set pieces included), `openPlayKeyPassesPer90` (open play only, ~7% lower), `chancesCreatedPer90` (= the game's OCG, "Oportunidades Claras de Golo criadas") (creating) | `ExpectedAssistsPer90`, `KeyPassesPer90`, `OpenPlayKeyPassesPer90`, `ChancesCreatedPer90` |
 | Dribbles | `dribblesMadePer90` (creating) | `DribblesPer90` |
 | Crosses | `crossesCompletedPer90`, `openPlayCrossCompletionPercentage` (creating) | `CrossesCompletedPer90`, `CrossCompletionPercentage` |
 | Fouls won | `foulsAgainstPer90` (creating) | `FoulsWonPer90` |
@@ -361,8 +361,8 @@ Keys marked "(#163 A)" or "(#163 C)" come with those changes (the stat groups `d
 | Fj | offsides | `offsides`, `offsidesPer90` (discipline, #163 A) |
 | Pas A, Ps C | passes attempted, completed | `passesAttempted`, `passesCompleted` and `...Per90` (passing, #163 A); `passCompletionPercentage` (worked out from the totals) |
 | PeP | progressive passes | `progressivePassesPer90` |
-| Passes Ch (Pass D) | key passes | `openPlayKeyPassesPer90` |
-| OCG | chances created | `chancesCreatedPer90` (the nearest read; OCG proper is not answered per player) |
+| Passes Ch (Pass D, Passes Decisivos) | key passes, total (validated against the game's export) | `keyPassesPer90` (`openPlayKeyPassesPer90` is the open-play subset, ~7% lower) |
+| OCG | clear-cut chances created | `chancesCreatedPer90` (exactly OCG: equal on 65/65 players of the game's export; `ClearCutChances` itself is never answered, and is not needed) |
 | Fnt | dribbles ("fintas") | `dribblesMadePer90` |
 | Cr T, Cr C | crosses attempted, completed | `crossAttemptsPer90`, `crossesCompletedPer90` |
 | CT-JA, CC-JA | open-play crosses attempted, completed (inferred, not confirmed in game; "JA" is jogo aberto) | `openPlayCrossesAttempted`, `openPlayCrossesCompleted` and `...Per90`, `openPlayCrossCompletionPercentage` (creating, #163 A) |
@@ -428,8 +428,7 @@ August (past mid-season) uses 900-1000; the last rounds use about 2000. Always s
    The table has, after each numeric column, `<key>.pct`: where he stands among the scored players (0-100, higher is
    better, less-is-better stats flipped), the sheet's colour scale as a number.
 3. Columns marked `byHand` (e.g. goalkeeper "% jogos sem sofrer", EB = DX / DV) are worked out by you from other columns of
-   the table; show the arithmetic once. Columns marked `approx` are the nearest read, not the sheet's (OCG is
-   `chancesCreatedPer90`; the goalkeeper's xGD is not exposed): say so.
+   the table; show the arithmetic once. Columns marked `approx` are the nearest read, not the sheet's (the goalkeeper's xGD is not exposed): say so.
 
 Example, "Moneyball Allan FCL Avancados na Serie B": `get_function_scores` with `competition` the Serie B, `positionGroup: "ST"`,
 `minMinutes: 900` (Serie B in August is past mid-season), `profile: {"er": 1}`, `derived` = the `er`, `ipo`, `ivo`, `flairFw` and `npGoals` parts from the section,
@@ -447,7 +446,7 @@ non-penalty xG instead of xG - 0.76 x penalties; fouls are not added to tackles 
 (c/ faltas)", which is the sheet's `tackleSuccessWithFouls`; the sheet's slips are not copied (Faltas sofridas reading
 possession lost, Titular % reading the wrong column, the penalty xG subtracted twice, `AP` of Goleiros dividing by passes,
 IPO's distance term, the minutes added to "acoes com bola" in Time); IPO / IVO lack the sheet's `sqrt(minutes / 900)` factor
-(the minimum minutes does that job). **Not readable yet** (follow-ups in #181): OCG proper, the goalkeeper's xGD, career goals,
+(the minimum minutes does that job). **Not readable yet** (follow-ups in #181): the goalkeeper's xGD, career goals,
 man-of-the-match per 90.
 
 **Time Estatisticas** is a per-player table of the XI plus a block that adds the XI's columns up: use `pool: "squad"` with

@@ -155,6 +155,7 @@ internal static class PlayerStatGroupsMapper
             GameConstants.ShotsPer90 => player.ShotsPer90,
             GameConstants.ShotsOnTarget => player.ShotsOnTarget,
             GameConstants.ChancesCreated => player.ChancesCreated,
+            GameConstants.KeyPasses => player.KeyPasses,
             _ => player.ExtraPaths.TryGetValue(path, out var value) ? StatValueJsonConverter.ValueOf(value) : null
         };
     }
