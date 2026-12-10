@@ -180,7 +180,7 @@ public class ScoutedPlayerStatsTests
     {
         Assert.Empty(PlayerStatConstants.PathsFor([]));
         Assert.Equal(
-            ["Appearances", "Minutes", "DistanceRan", "PossessionLost"],
+            ["Appearances", "Minutes", "DistanceRan", "PossessionLost", "StartingAppearances", "SubAppearances", "ManOfMatch", "OverallAverageRating", "Height"],
             PlayerStatConstants.PathsFor([], withUsage: true));
     }
 

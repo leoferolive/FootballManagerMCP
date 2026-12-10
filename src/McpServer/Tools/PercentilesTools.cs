@@ -31,7 +31,23 @@ public static class PercentilesTools
                  "only says how he compares with his team-mates, 1.2 = 20% more); effortPer90 = pressures attempted + tackles " +
                  "won + interceptions + sprints, a plain sum in which pressures and sprints (about 5-20 per 90) outweigh " +
                  "tackles and interceptions (1-3), so read the single stats too; goalsMinusExpectedGoalsPer90 = goals - xG per " +
-                 "90 (penalties are in both). Stats the game didn't track for a player (detailed false: pressing, passing, " +
+                 "90 (penalties are in both); combinedAttackingActionsPer90 = passes attempted + crosses attempted + shots; " +
+                 "combinedDefensiveActionsPer90 = tackles attempted + blocks + clearances + interceptions; " +
+                 "progressionRate, keyPassRate (open-play key passes), crossCompletedRate and shotRate = progressive passes, key " +
+                 "passes, crosses completed or shots per 90 over combinedAttackingActionsPer90 (fractions, 0.1 = 10%); " +
+                 "boringPassRate = (passes completed - progressive - key) / it (style, not quality); badPassRate = (passes " +
+                 "attempted - completed + crosses attempted - completed) / it (lower is better); attackingActionShare and " +
+                 "defensiveActionShare = his combined actions per 90 over the team's total in a match (the squad's season " +
+                 "totals over its matches, matches = all minutes / 990), so 0.1 = a tenth of what the team does, league " +
+                 "reads only, like relativeDefensiveActions; nonPenaltyConversion = (goals - penalties scored) / (shots - " +
+                 "penalties taken), assuming the game counts penalties as shots; allanEffortScore = a HEURISTIC from the Allan FCL " +
+                 "spreadsheet that mixes season TOTALS and per-90 RATES: distance km / 100 x 10 + (km per 90) / 12 x 10 + " +
+                 "pressures attempted / 100 x 10 + pressures completed / 50 x 10 + tackles won / 90 x 10 + (key tackles per " +
+                 "90) / 0.1 x 10 - goal mistakes x 10, so the total terms grow with minutes (compare players with similar " +
+                 "minutes, read effortPer90 for a per-90 view). New per-90 stats rank too: tacklesAttemptedPer90, " +
+                 "shotsOnTargetPercentage, passesAttemptedPer90, passesCompletedPer90, passCompletionPercentage, " +
+                 "openPlayCrossesAttemptedPer90, openPlayCrossesCompletedPer90, yellowCardsPer90, redCardsPer90, offsidesPer90 " +
+                 "(the cards and offsides: lower is better). Stats the game didn't track for a player (detailed false: pressing, passing, " +
                  "physical, defending) are listed in unavailable, never as zeros, and the peers without them are left out of " +
                  "that stat's ranking. Without competition each player is ranked against the league of HIS OWN club (his club's " +
                  "division, at most 40 teams): a scouted player of another league is found where the server finds players (a " +
@@ -64,7 +80,10 @@ public static class PercentilesTools
         [Description("Season minutes the player and his peers need, 0-5000; default 900.")]
         int? minMinutes = null,
         [Description("Stats to rank, up to 30: keys like 'expectedAssistsPer90' or 'creating.expectedAssistsPer90', or composites " +
-                     "(defensiveActionsPer90, relativeDefensiveActions, effortPer90, goalsMinusExpectedGoalsPer90). Left out: the " +
+                     "(defensiveActionsPer90, relativeDefensiveActions, effortPer90, goalsMinusExpectedGoalsPer90, " +
+                     "combinedAttackingActionsPer90, combinedDefensiveActionsPer90, progressionRate, keyPassRate, crossCompletedRate, " +
+                     "shotRate, boringPassRate, badPassRate, attackingActionShare, defensiveActionShare, nonPenaltyConversion, " +
+                     "allanEffortScore). Left out: the " +
                      "group's default set.")]
         List<string>? metrics = null,
         [Description("Add the position group's composites to the default stats (ignored when metrics is given).")]

@@ -21,7 +21,7 @@ public class TeamsController(ITeamsService teamsService) : ControllerBase
     /// <param name="team">The team's name as the game writes it (any case, accents optional), or its FM id.</param>
     /// <param name="statGroups">
     /// Add each squad player's numbers for these groups (repeat the parameter): shooting, creating, passing, defending,
-    /// pressing, aerial, physical, goalkeeping. Per 90 minutes, with "usage" (appearances, minutes, whether the game
+    /// pressing, aerial, physical, goalkeeping, discipline. Per 90 minutes, with "usage" (appearances, minutes, whether the game
     /// tracked him in detail) always added; under 90 minutes there's only "usage".
     /// </param>
     [HttpGet("{team}")]

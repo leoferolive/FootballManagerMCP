@@ -4,7 +4,12 @@
       "Appearances": 32,
       "Minutes": 2098,
       "Detailed": true,
-      "DistanceKmPer90": 13.38
+      "DistanceKmPer90": 13.38,
+      "StartingAppearances": 27,
+      "SubAppearances": 5,
+      "PlayerOfTheMatchAwards": 2,
+      "AverageRating": 7.1,
+      "HeightCm": 178
     },
     "shooting": {
       "goalsPer90": 0.257,
@@ -13,6 +18,12 @@
       "shotsPer90": 1.93,
       "shotsOnTargetPer90": 0.987,
       "shotsOutsideBoxPer90": 0.686,
+      "shotsOnTargetPercentage": 52,
+      "penaltiesTaken": 0,
+      "penaltiesScored": 0,
+      "goalsOutsideBox": 1,
+      "goalsFromDirectFreeKicks": 0,
+      "freeKickShots": 2,
       "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90": 0.59
     },
     "creating": {
@@ -24,13 +35,23 @@
       "crossAttemptsPer90": 10.51,
       "crossesCompletedPer90": 2.574,
       "openPlayCrossCompletionPercentage": 27,
-      "foulsAgainstPer90": 0.944
+      "foulsAgainstPer90": 0.944,
+      "openPlayCrossesAttempted": 209,
+      "openPlayCrossesAttemptedPer90": 8.966,
+      "openPlayCrossesCompleted": 56,
+      "openPlayCrossesCompletedPer90": 2.402
     },
     "passing": {
-      "progressivePassesPer90": 9.952
+      "progressivePassesPer90": 9.952,
+      "passesAttempted": 1468,
+      "passesAttemptedPer90": 62.974,
+      "passesCompleted": 1301,
+      "passesCompletedPer90": 55.81,
+      "passCompletionPercentage": 88.62
     },
     "defending": {
       "tacklesCompletedPer90": 1.33,
+      "tacklesAttemptedPer90": 1.673,
       "tackleCompletionPercentage": 79,
       "keyTacklesPer90": 0.043,
       "interceptionsPer90": 4.075,
@@ -56,6 +77,14 @@
     "physical": {
       "distanceRanPer90": 13.384,
       "sprintsPer90": 23.551
+    },
+    "discipline": {
+      "yellowCards": 4,
+      "yellowCardsPer90": 0.172,
+      "redCards": 0,
+      "redCardsPer90": 0,
+      "offsides": 3,
+      "offsidesPer90": 0.129
     }
   },
   "goalkeeper": {
@@ -63,7 +92,12 @@
       "Appearances": 15,
       "Minutes": 1350,
       "Detailed": true,
-      "DistanceKmPer90": 5.81
+      "DistanceKmPer90": 5.81,
+      "StartingAppearances": 15,
+      "SubAppearances": 0,
+      "PlayerOfTheMatchAwards": 0,
+      "AverageRating": 6.8,
+      "HeightCm": 188
     },
     "shooting": {
       "goalsPer90": 0,
@@ -72,6 +106,12 @@
       "shotsPer90": 0,
       "shotsOnTargetPer90": 0,
       "shotsOutsideBoxPer90": 0,
+      "shotsOnTargetPercentage": 0,
+      "penaltiesTaken": 0,
+      "penaltiesScored": 0,
+      "goalsOutsideBox": 0,
+      "goalsFromDirectFreeKicks": 0,
+      "freeKickShots": 0,
       "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90": 0
     },
     "creating": {
@@ -83,13 +123,23 @@
       "crossAttemptsPer90": 0,
       "crossesCompletedPer90": 0,
       "openPlayCrossCompletionPercentage": 0,
-      "foulsAgainstPer90": 0
+      "foulsAgainstPer90": 0,
+      "openPlayCrossesAttempted": 0,
+      "openPlayCrossesAttemptedPer90": 0,
+      "openPlayCrossesCompleted": 0,
+      "openPlayCrossesCompletedPer90": 0
     },
     "passing": {
-      "progressivePassesPer90": 0.267
+      "progressivePassesPer90": 0.267,
+      "passesAttempted": 551,
+      "passesAttemptedPer90": 36.733,
+      "passesCompleted": 512,
+      "passesCompletedPer90": 34.133,
+      "passCompletionPercentage": 92.92
     },
     "defending": {
       "tacklesCompletedPer90": 0,
+      "tacklesAttemptedPer90": 0.067,
       "tackleCompletionPercentage": 0,
       "keyTacklesPer90": 0,
       "interceptionsPer90": 0.667,
@@ -126,7 +176,17 @@
       "expectedGoalsPrevented": -0.22,
       "expectedGoalsPreventedPer90": -0.015,
       "cleanSheets": 6,
-      "concededPer90": 0.867
+      "concededPer90": 0.867,
+      "penaltiesFaced": 2,
+      "penaltiesSaved": 1
+    },
+    "discipline": {
+      "yellowCards": 1,
+      "yellowCardsPer90": 0.067,
+      "redCards": 0,
+      "redCardsPer90": 0,
+      "offsides": 0,
+      "offsidesPer90": 0
     }
   },
   "reserve": {
@@ -134,7 +194,12 @@
       "Appearances": 1,
       "Minutes": 60,
       "Detailed": null,
-      "DistanceKmPer90": null
+      "DistanceKmPer90": null,
+      "StartingAppearances": 0,
+      "SubAppearances": 1,
+      "PlayerOfTheMatchAwards": 0,
+      "AverageRating": 6.4,
+      "HeightCm": 181
     }
   },
   "secondGoalkeeper": {
@@ -142,7 +207,12 @@
       "Appearances": 25,
       "Minutes": 2250,
       "Detailed": true,
-      "DistanceKmPer90": 6.54
+      "DistanceKmPer90": 6.54,
+      "StartingAppearances": null,
+      "SubAppearances": null,
+      "PlayerOfTheMatchAwards": null,
+      "AverageRating": null,
+      "HeightCm": null
     },
     "shooting": {},
     "creating": {},
@@ -160,6 +230,7 @@
       "saves": 64,
       "savesPer90": 2.56,
       "concededPer90": 1.2
-    }
+    },
+    "discipline": {}
   }
 }

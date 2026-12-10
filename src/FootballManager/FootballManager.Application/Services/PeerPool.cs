@@ -17,6 +17,8 @@ internal sealed class PeerPool
         Teams = teams;
         Players = players;
         TeamDefensiveActions = TeamRates(players);
+        TeamAttackingActionsPerGame = TeamPerGame(players, PercentileMetrics.CombinedAttackingActions);
+        TeamCombinedDefensiveActionsPerGame = TeamPerGame(players, PercentileMetrics.CombinedDefensiveActions);
     }
 
     public string Competition { get; }
@@ -29,6 +31,28 @@ internal sealed class PeerPool
     /// weighted by minutes: what a team's typical outfield player does, which sets the style the player's own is read against.
     /// </summary>
     public Dictionary<int, double> TeamDefensiveActions { get; }
+
+    /// <summary>
+    /// Each team's combined attacking actions in a match (passes + crosses + shots by all its players), the whole team's
+    /// total over its matches: what the player's own per-90 figure is a share of.
+    /// </summary>
+    public Dictionary<int, double> TeamAttackingActionsPerGame { get; }
+
+    /// <summary>Each team's combined defensive actions (tackles attempted + blocks + clearances + interceptions) in a match.</summary>
+    public Dictionary<int, double> TeamCombinedDefensiveActionsPerGame { get; }
+
+    // The season total of an action is its per-90 rate x minutes / 90; the team's matches are all its players' minutes
+    // over the 11 x 90 a match gives them (a match of extra time or a red card is rounded to that). Only players with
+    // the number count, in both sums, so a player the game didn't track leaves his share out of both.
+    private static Dictionary<int, double> TeamPerGame(List<PeerPlayer> players, Func<PeerPlayer, double?> rate)
+    {
+        return players
+            .Where(p => p.Minutes > 0 && rate(p) is not null)
+            .GroupBy(p => p.TeamId)
+            .ToDictionary(
+                team => team.Key,
+                team => team.Sum(p => rate(p)!.Value * p.Minutes / 90) / (team.Sum(p => p.Minutes) / 990.0));
+    }
 
     private static Dictionary<int, double> TeamRates(List<PeerPlayer> players)
     {

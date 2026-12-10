@@ -17,9 +17,34 @@ internal static class PercentileMetrics
     public const string RelativeDefensiveActions = "relativeDefensiveActions";
     public const string EffortPer90 = "effortPer90";
     public const string GoalsMinusExpectedGoalsPer90 = "goalsMinusExpectedGoalsPer90";
+    public const string CombinedAttackingActionsPer90 = "combinedAttackingActionsPer90";
+    public const string CombinedDefensiveActionsPer90 = "combinedDefensiveActionsPer90";
+    public const string ProgressionRate = "progressionRate";
+    public const string KeyPassRate = "keyPassRate";
+    public const string CrossCompletedRate = "crossCompletedRate";
+    public const string ShotRate = "shotRate";
+    public const string BoringPassRate = "boringPassRate";
+    public const string BadPassRate = "badPassRate";
+    public const string AttackingActionShare = "attackingActionShare";
+    public const string DefensiveActionShare = "defensiveActionShare";
+    public const string AllanEffortScore = "allanEffortScore";
+    public const string NonPenaltyConversion = "nonPenaltyConversion";
 
     public static IReadOnlyList<string> CompositeNames { get; } =
-        [DefensiveActionsPer90, RelativeDefensiveActions, EffortPer90, GoalsMinusExpectedGoalsPer90];
+    [
+        DefensiveActionsPer90, RelativeDefensiveActions, EffortPer90, GoalsMinusExpectedGoalsPer90,
+        CombinedAttackingActionsPer90, CombinedDefensiveActionsPer90, ProgressionRate, KeyPassRate, CrossCompletedRate, ShotRate,
+        BoringPassRate, BadPassRate, AttackingActionShare, DefensiveActionShare, AllanEffortScore, NonPenaltyConversion
+    ];
+
+    /// <summary>The composites that need the player's whole team as context (its squad), which only a league read has.</summary>
+    public static IReadOnlyList<string> TeamContextNames { get; } = [RelativeDefensiveActions, AttackingActionShare, DefensiveActionShare];
+
+    /// <summary>Whether a key names a composite that is read against the player's team.</summary>
+    public static bool NeedsTeam(string key)
+    {
+        return Resolve(key) is { } spec && TeamContextNames.Contains(spec.Key);
+    }
 
     // Goals conceded and saves per 90 say as much about the defence in front of him as about him, so they are only asked
     // for by name; the save percentage is read against what the shots were worth.
@@ -142,8 +167,105 @@ internal static class PercentileMetrics
             EffortPer90 => new(name, CompositeGroup, false, (player, _) => Sum(
                 player, PlayerStatKeys.Pressing.PressuresAttemptedPer90, PlayerStatKeys.Defending.TacklesCompletedPer90,
                 PlayerStatKeys.Defending.InterceptionsPer90, PlayerStatKeys.Physical.SprintsPer90)),
+            CombinedAttackingActionsPer90 => new(name, CompositeGroup, false, (player, _) => CombinedAttackingActions(player)),
+            CombinedDefensiveActionsPer90 => new(name, CompositeGroup, false, (player, _) => CombinedDefensiveActions(player)),
+            ProgressionRate => new(name, CompositeGroup, false, (player, _) => Rate(player, Value(player, PlayerStatKeys.Passing.ProgressivePassesPer90))),
+            KeyPassRate => new(name, CompositeGroup, false, (player, _) => Rate(player, Value(player, PlayerStatKeys.Creating.OpenPlayKeyPassesPer90))),
+            CrossCompletedRate => new(name, CompositeGroup, false, (player, _) => Rate(player, Value(player, PlayerStatKeys.Creating.CrossesCompletedPer90))),
+            ShotRate => new(name, CompositeGroup, false, (player, _) => Rate(player, Value(player, PlayerStatKeys.Shooting.ShotsPer90))),
+            BoringPassRate => new(name, CompositeGroup, false, (player, _) => Rate(
+                player,
+                Value(player, PlayerStatKeys.Passing.PassesCompletedPer90) - Value(player, PlayerStatKeys.Passing.ProgressivePassesPer90)
+                    - Value(player, PlayerStatKeys.Creating.OpenPlayKeyPassesPer90))),
+            BadPassRate => new(name, CompositeGroup, true, (player, _) => Rate(
+                player,
+                Value(player, PlayerStatKeys.Passing.PassesAttemptedPer90) - Value(player, PlayerStatKeys.Passing.PassesCompletedPer90)
+                    + Value(player, PlayerStatKeys.Creating.CrossAttemptsPer90) - Value(player, PlayerStatKeys.Creating.CrossesCompletedPer90))),
+            AttackingActionShare => new(name, CompositeGroup, false, (player, pool) =>
+                CombinedAttackingActions(player) is { } own
+                && pool.TeamAttackingActionsPerGame.TryGetValue(player.TeamId, out var team) && team > 0
+                    ? own / team
+                    : null),
+            DefensiveActionShare => new(name, CompositeGroup, false, (player, pool) =>
+                CombinedDefensiveActions(player) is { } own
+                && pool.TeamCombinedDefensiveActionsPerGame.TryGetValue(player.TeamId, out var team) && team > 0
+                    ? own / team
+                    : null),
+            AllanEffortScore => new(name, CompositeGroup, false, (player, _) => AllanEffort(player)),
+            NonPenaltyConversion => new(name, CompositeGroup, false, (player, _) => NonPenaltyConversionOf(player)),
             _ => new(name, CompositeGroup, false, (player, _) => Value(player, PlayerStatKeys.Shooting.GoalsPer90) - Value(player, PlayerStatKeys.Shooting.ExpectedGoalsPer90))
         };
+    }
+
+    /// <summary>
+    /// Goals without penalties / shots without penalties, as a fraction. The shots are the game's shots (a penalty is taken
+    /// to be one of them); none when he took no shot besides penalties.
+    /// </summary>
+    public static double? NonPenaltyConversionOf(PeerPlayer player)
+    {
+        if (player.Detail is not { } detail || Value(player, PlayerStatKeys.Shooting.GoalsPer90) is not { } goals
+            || Value(player, PlayerStatKeys.Shooting.ShotsPer90) is not { } shots
+            || Value(player, PlayerStatKeys.Shooting.PenaltiesTaken) is not { } taken
+            || Value(player, PlayerStatKeys.Shooting.PenaltiesScored) is not { } scored)
+        {
+            return null;
+        }
+
+        var games = detail.Usage.Minutes / 90.0;
+        var shotsWithoutPenalties = (shots * games) - taken;
+
+        return shotsWithoutPenalties > 0 ? Math.Max(0, (goals * games) - scored) / shotsWithoutPenalties : null;
+    }
+
+    /// <summary>Passes attempted + crosses attempted + shots, per 90 (Mustermann's combined attacking actions).</summary>
+    public static double? CombinedAttackingActions(PeerPlayer player)
+    {
+        return Sum(
+            player, PlayerStatKeys.Passing.PassesAttemptedPer90, PlayerStatKeys.Creating.CrossAttemptsPer90, PlayerStatKeys.Shooting.ShotsPer90);
+    }
+
+    /// <summary>Tackles attempted + blocks + clearances + interceptions, per 90 (Mustermann's combined defensive actions).</summary>
+    public static double? CombinedDefensiveActions(PeerPlayer player)
+    {
+        return Sum(
+            player, PlayerStatKeys.Defending.TacklesAttemptedPer90, PlayerStatKeys.Defending.BlocksPer90,
+            PlayerStatKeys.Defending.ClearancesPer90, PlayerStatKeys.Defending.InterceptionsPer90);
+    }
+
+    // A part of the combined attacking actions: a fraction (0.25 = a quarter of them), none without them.
+    private static double? Rate(PeerPlayer player, double? part)
+    {
+        return part is { } value && CombinedAttackingActions(player) is > 0 and var actions ? value / actions : null;
+    }
+
+    /// <summary>
+    /// The Allan FCL spreadsheet's effort score, a heuristic and not a rate: distance run / 100 x 10 and pressures
+    /// attempted / 100 x 10, pressures completed / 50 x 10 and tackles won / 90 x 10 are on SEASON TOTALS (so they grow
+    /// with the minutes and a 900-minute cut-off matters), while (distance per 90) / 12 x 10 and (key tackles per 90) /
+    /// 0.1 x 10 are rates, minus 10 per goal-costing mistake (also a total).
+    /// </summary>
+    public static double? AllanEffort(PeerPlayer player)
+    {
+        if (player.Detail is not { } detail || detail.Usage.DistanceKmPer90 is not { } distancePer90
+            || Value(player, PlayerStatKeys.Pressing.PressuresAttemptedPer90) is not { } pressuresAttempted
+            || Value(player, PlayerStatKeys.Pressing.PressuresCompletedPer90) is not { } pressuresCompleted
+            || Value(player, PlayerStatKeys.Defending.TacklesCompletedPer90) is not { } tackles
+            || Value(player, PlayerStatKeys.Defending.KeyTacklesPer90) is not { } keyTackles
+            || Value(player, PlayerStatKeys.Defending.GoalMistakes) is not { } mistakes)
+        {
+            return null;
+        }
+
+        // The per-90 figures are the season's totals over the minutes, so a total is the rate back over 90 minutes.
+        var games = detail.Usage.Minutes / 90.0;
+
+        return (distancePer90 * games / 100 * 10)
+            + (distancePer90 / 12 * 10)
+            + (pressuresAttempted * games / 100 * 10)
+            + (pressuresCompleted * games / 50 * 10)
+            + (tackles * games / 90 * 10)
+            + (keyTackles / 0.1 * 10)
+            - (mistakes * 10);
     }
 
     /// <summary>Tackles won + interceptions + blocks + clearances per 90.</summary>

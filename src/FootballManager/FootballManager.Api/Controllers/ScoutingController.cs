@@ -39,7 +39,7 @@ public class ScoutingController(
     /// <param name="limit">At most this many players (1-200); the search reads 50 by default, in its own order.</param>
     /// <param name="statGroups">
     /// Add each player's season numbers for these groups (repeat the parameter): shooting, creating, passing, defending,
-    /// pressing, aerial, physical, goalkeeping. Per 90 minutes, with "usage" (appearances, minutes, whether the game
+    /// pressing, aerial, physical, goalkeeping, discipline. Per 90 minutes, with "usage" (appearances, minutes, whether the game
     /// tracked him in detail) always added; under 90 minutes there's only "usage". Stats aren't masked by scouting.
     /// </param>
     /// <param name="minMinutes">

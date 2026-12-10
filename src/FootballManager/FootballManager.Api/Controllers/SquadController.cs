@@ -20,7 +20,7 @@ public class SquadController(ISquadService squadService) : ControllerBase
     /// <param name="includeStats">Add each player's numbers this season (goals, xG, key passes, ...).</param>
     /// <param name="statGroups">
     /// Add each player's numbers for these groups (repeat the parameter): shooting, creating, passing, defending,
-    /// pressing, aerial, physical, goalkeeping. Per 90 minutes, with "usage" (appearances, minutes, whether the game
+    /// pressing, aerial, physical, goalkeeping, discipline. Per 90 minutes, with "usage" (appearances, minutes, whether the game
     /// tracked him in detail) always added; under 90 minutes there's only "usage".
     /// </param>
     /// <param name="playerIds">Only these players, by FM id (repeat the parameter); ids not in the squad come back as a warning.</param>

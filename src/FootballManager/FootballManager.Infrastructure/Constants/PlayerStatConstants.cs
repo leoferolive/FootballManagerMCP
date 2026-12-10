@@ -18,7 +18,9 @@ namespace FootballManager.Infrastructure.Constants;
 //
 // Names the stats screens use that the player never answers in FM27 27.1.1 (pending, even in the user's own squad):
 // TacklesWonPer90 (TackleCompleted is the same count), ClearCutChances, SavesPercentage (the player's is
-// TotalSavePercentage), PlayerOfTheMatchAwards, FinalThirdPasses, FoulsPer90 (FoulsMade is its total).
+// TotalSavePercentage), PlayerOfTheMatchAwards (ManOfMatch is the count), FinalThirdPasses, FoulsPer90 (FoulsMade is
+// its total). Not in the game at all: goals scored from open-play crosses, key interceptions, shots on target from
+// free kicks (FreeKickShots counts the shots, GoalsFromDfks the goals).
 internal static class PlayerStatConstants
 {
     public const string DistanceRan = "DistanceRan";
@@ -28,10 +30,20 @@ internal static class PlayerStatConstants
     public const string CleanSheets = "CleanSheets";
     public const string PressuresAttempted = "PressuresAttempted";
     public const string PressuresCompleted = "PressuresCompleted";
+    public const string PassAttempts = "PassAttempts";
+    public const string PassCompleted = "PassCompleted";
+
+    // The usage numbers every stat read also asks for: the starts and the bench, the awards and the rating, the height.
+    public const string StartingAppearances = "StartingAppearances";
+    public const string SubAppearances = "SubAppearances";
+    public const string ManOfMatch = "ManOfMatch";
+    public const string OverallAverageRating = "OverallAverageRating";
+    public const string Height = "Height";
 
     // Worked out from two totals, so they're not in the per-group lists. Their names are the Domain's, as every stat's is.
     public const string NonPenaltyExpectedGoalsPlusExpectedAssistsPer90 = PlayerStatKeys.Shooting.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90;
     public const string PressureSuccessPercentage = PlayerStatKeys.Pressing.PressureSuccessPercentage;
+    public const string PassCompletionPercentage = PlayerStatKeys.Passing.PassCompletionPercentage;
 
     /// <summary>
     /// The groups whose numbers come from the game's possession and running tracking, which it doesn't do for every
@@ -51,7 +63,13 @@ internal static class PlayerStatConstants
             new(PlayerStatKeys.Shooting.NonPenaltyExpectedGoalsPer90, "NonPenaltyExpectedGoals", PerNinety: true),
             new(PlayerStatKeys.Shooting.ShotsPer90, GameConstants.ShotsPer90),
             new(PlayerStatKeys.Shooting.ShotsOnTargetPer90, "ShotsOnTarget", PerNinety: true),
-            new(PlayerStatKeys.Shooting.ShotsOutsideBoxPer90, "ShotsOutsideBoxPer90")
+            new(PlayerStatKeys.Shooting.ShotsOutsideBoxPer90, "ShotsOutsideBoxPer90"),
+            new(PlayerStatKeys.Shooting.ShotsOnTargetPercentage, "ShotsOnTargetPercentage"),
+            new(PlayerStatKeys.Shooting.PenaltiesTaken, "PenaltiesTaken"),
+            new(PlayerStatKeys.Shooting.PenaltiesScored, "PenaltiesScored"),
+            new(PlayerStatKeys.Shooting.GoalsOutsideBox, "GoalsOutsideBox"),
+            new(PlayerStatKeys.Shooting.GoalsFromDirectFreeKicks, "GoalsFromDfks"),
+            new(PlayerStatKeys.Shooting.FreeKickShots, "FreeKickShots")
         ],
         [PlayerStatGroup.Creating] =
         [
@@ -63,12 +81,24 @@ internal static class PlayerStatConstants
             new(PlayerStatKeys.Creating.CrossAttemptsPer90, "CrossAttempts", PerNinety: true),
             new(PlayerStatKeys.Creating.CrossesCompletedPer90, "CrossesCompleted", PerNinety: true),
             new(PlayerStatKeys.Creating.OpenPlayCrossCompletionPercentage, "OpenPlayCrossCompletionPercentage"),
-            new(PlayerStatKeys.Creating.FoulsAgainstPer90, "FoulsAgainst", PerNinety: true)
+            new(PlayerStatKeys.Creating.FoulsAgainstPer90, "FoulsAgainst", PerNinety: true),
+            new(PlayerStatKeys.Creating.OpenPlayCrossesAttempted, "OpenPlayCrossesAttempted"),
+            new(PlayerStatKeys.Creating.OpenPlayCrossesAttemptedPer90, "OpenPlayCrossesAttempted", PerNinety: true),
+            new(PlayerStatKeys.Creating.OpenPlayCrossesCompleted, "OpenPlayCrossesCompleted"),
+            new(PlayerStatKeys.Creating.OpenPlayCrossesCompletedPer90, "OpenPlayCrossesCompleted", PerNinety: true)
         ],
-        [PlayerStatGroup.Passing] = [new(PlayerStatKeys.Passing.ProgressivePassesPer90, "ProgressivePasses", PerNinety: true)],
+        [PlayerStatGroup.Passing] =
+        [
+            new(PlayerStatKeys.Passing.ProgressivePassesPer90, "ProgressivePasses", PerNinety: true),
+            new(PlayerStatKeys.Passing.PassesAttempted, PassAttempts),
+            new(PlayerStatKeys.Passing.PassesAttemptedPer90, PassAttempts, PerNinety: true),
+            new(PlayerStatKeys.Passing.PassesCompleted, PassCompleted),
+            new(PlayerStatKeys.Passing.PassesCompletedPer90, PassCompleted, PerNinety: true)
+        ],
         [PlayerStatGroup.Defending] =
         [
             new(PlayerStatKeys.Defending.TacklesCompletedPer90, "TackleCompleted", PerNinety: true),
+            new(PlayerStatKeys.Defending.TacklesAttemptedPer90, "TackleAttempts", PerNinety: true),
             new(PlayerStatKeys.Defending.TackleCompletionPercentage, "TackleCompletionPercentage"),
             new(PlayerStatKeys.Defending.KeyTacklesPer90, "KeyTackles", PerNinety: true),
             new(PlayerStatKeys.Defending.InterceptionsPer90, "Interceptions", PerNinety: true),
@@ -110,7 +140,18 @@ internal static class PlayerStatConstants
             new(PlayerStatKeys.Goalkeeping.ExpectedGoalsPrevented, "ExpectedGoalsPrevented"),
             new(PlayerStatKeys.Goalkeeping.ExpectedGoalsPreventedPer90, "ExpectedGoalsPrevented", PerNinety: true),
             new(PlayerStatKeys.Goalkeeping.CleanSheets, CleanSheets),
-            new(PlayerStatKeys.Goalkeeping.ConcededPer90, Conceded, PerNinety: true)
+            new(PlayerStatKeys.Goalkeeping.ConcededPer90, Conceded, PerNinety: true),
+            new(PlayerStatKeys.Goalkeeping.PenaltiesFaced, "PenaltiesFaced"),
+            new(PlayerStatKeys.Goalkeeping.PenaltiesSaved, "PenaltiesSaved")
+        ],
+        [PlayerStatGroup.Discipline] =
+        [
+            new(PlayerStatKeys.Discipline.YellowCards, "YellowCards"),
+            new(PlayerStatKeys.Discipline.YellowCardsPer90, "YellowCards", PerNinety: true),
+            new(PlayerStatKeys.Discipline.RedCards, "RedCards"),
+            new(PlayerStatKeys.Discipline.RedCardsPer90, "RedCards", PerNinety: true),
+            new(PlayerStatKeys.Discipline.Offsides, "Offsides"),
+            new(PlayerStatKeys.Discipline.OffsidesPer90, "Offsides", PerNinety: true)
         ]
     };
 
@@ -131,6 +172,7 @@ internal static class PlayerStatConstants
         return wanted
             .SelectMany(group => Groups[group].Select(stat => stat.Path))
             .Concat([GameConstants.Appearances, GameConstants.Minutes, DistanceRan, PossessionLost])
+            .Concat([StartingAppearances, SubAppearances, ManOfMatch, OverallAverageRating, Height])
             .Concat(wanted.Contains(PlayerStatGroup.Shooting) ? [GameConstants.NonPenaltyExpectedGoals, GameConstants.ExpectedAssists] : [])
             .Distinct();
     }

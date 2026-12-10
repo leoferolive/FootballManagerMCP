@@ -90,8 +90,8 @@ public static class ScoutingTools
                      "per 30 players); the other lists are short and come whole unless this is set.")]
         int? limit = null,
         [Description("Per-90 stat groups to add to every player, any of: shooting, creating, passing, defending, " +
-                     "pressing, aerial, physical, goalkeeping (several allowed; the same ones get_squad takes). Each " +
-                     "player gets a statGroups block: 'usage' (appearances, minutes, detailed: whether the game tracked " +
+                     "pressing, aerial, physical, goalkeeping, discipline (several allowed; the same ones get_squad takes). Each " +
+                     "player gets a statGroups block: 'usage' (appearances, starts and bench appearances, player-of-the-match awards, average rating, height, minutes, detailed: whether the game tracked " +
                      "his running and possession, distanceKmPer90) then each group by name, with exact rates (total / " +
                      "minutes x 90, 3 decimals; percentages run 0-100). A zero is a real zero; a group that's missing means " +
                      "the game didn't track it (usage.detailed false drops pressing, passing, physical and defending) or " +

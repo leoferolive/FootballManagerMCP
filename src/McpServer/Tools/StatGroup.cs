@@ -28,5 +28,8 @@ public enum StatGroup
     Physical,
 
     [JsonStringEnumMemberName("goalkeeping")]
-    Goalkeeping
+    Goalkeeping,
+
+    [JsonStringEnumMemberName("discipline")]
+    Discipline
 }
