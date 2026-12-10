@@ -723,8 +723,9 @@ public class LiveMatchTests
 
         Assert.Contains("can't be trusted", exception.Message);
 
-        // Only the reads of the first turns started: the 6 at once, all blocked until the deadline, and then no freed turn started another (the other 34 items weren't even tried).
-        Assert.Equal(6, game.Paths.Count(path => Uri.UnescapeDataString(path).Contains("base=Match") && Uri.UnescapeDataString(path).Contains('[')));
+        // Only the reads of the first turns started: the 6 at once, all blocked until the deadline, and then no freed turn started another (the rest of the items weren't even tried).
+        var itemReads = game.Paths.Select(Uri.UnescapeDataString).Count(path => path.Contains("base=Match") && path.Contains('['));
+        Assert.Equal(6, itemReads);
     }
 
     [Fact]

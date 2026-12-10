@@ -337,7 +337,7 @@ internal sealed class LiveMatchBridgeClient(
                 try
                 {
                     // Past the deadline a freed turn must not start a read: the turn is handed to a waiter before the waiter's own
-                    // cancellation runs, so without this check each cancelled read would let the next one start (and fail) at once.
+                    // cancellation runs, so without this check each cancelled read would let the next one start (wasted reads that fail at once).
                     token.ThrowIfCancellationRequested();
 
                     return await bridge.GetRecordAsync<BridgeRowValues>(
