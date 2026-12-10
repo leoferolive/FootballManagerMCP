@@ -8,19 +8,19 @@ namespace FootballManager.Application.Services;
 
 public interface IStaffService
 {
-    /// <summary>The user's club's staff and what the game says about who handles which responsibilities. Reads only.</summary>
-    Task<Result<ClubStaff>> GetStaffAsync(CancellationToken cancellationToken = default);
+    /// <summary>The user's club's staff and who handles which responsibility when asked for. Reads only.</summary>
+    Task<Result<ClubStaff>> GetStaffAsync(bool includeResponsibilities, bool allTeams, CancellationToken cancellationToken = default);
 }
 
 public class StaffService(IStaffGameClient gameClient) : IStaffService
 {
-    public async Task<Result<ClubStaff>> GetStaffAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<ClubStaff>> GetStaffAsync(bool includeResponsibilities, bool allTeams, CancellationToken cancellationToken = default)
     {
         ClubStaff staff;
 
         try
         {
-            staff = await gameClient.GetStaffAsync(cancellationToken);
+            staff = await gameClient.GetStaffAsync(includeResponsibilities, allTeams, cancellationToken);
         }
         catch (GameUnavailableException exception)
         {
@@ -32,8 +32,16 @@ public class StaffService(IStaffGameClient gameClient) : IStaffService
             staff.Warnings.Add("The game listed no staff: it may be busy or have no club loaded; ask again in a moment.");
         }
 
-        staff.Warnings.Add("Who handles which responsibility (training, tactics, set pieces, scouting, contracts, media...) isn't read yet; "
-                           + "don't infer it from job titles.");
+        if (allTeams && !includeResponsibilities)
+        {
+            staff.Warnings.Add("allTeams only widens the responsibilities read and was ignored: ask with includeResponsibilities=true as well.");
+        }
+
+        if (!includeResponsibilities)
+        {
+            staff.Warnings.Add("Who handles which responsibility (training, tactics, set pieces, scouting, contracts, media...) wasn't asked for "
+                               + "(includeResponsibilities=true reads it); don't infer it from job titles.");
+        }
 
         return Result.Ok(staff);
     }

@@ -393,7 +393,10 @@
       "readOnlyHint": true,
       "title": "Club staff"
     },
-    "properties": {},
+    "properties": {
+      "allTeams": "boolean",
+      "includeResponsibilities": "boolean"
+    },
     "required": [],
     "hasOutputSchema": false
   },

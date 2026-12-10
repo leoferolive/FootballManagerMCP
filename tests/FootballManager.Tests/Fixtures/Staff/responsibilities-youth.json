@@ -1,0 +1,2 @@
+{"count":1,"items":[
+{"source":{"$ref":"TeamSettingsEditSessionIndividualResponsibility"},"values":{"ResponsibilityName":"Aconselhar sobre a selecao (Clube Exemplo Sub-20)","IsUserInControl":false,"CanHumanChange":false},"pending":["StaffMemberInCharge.Name","StaffMemberInCharge.UniqueId","StaffMemberInCharge.JobString"]}]}

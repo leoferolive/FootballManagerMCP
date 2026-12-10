@@ -8,5 +8,7 @@ namespace FootballManager.Application.Interfaces;
 /// </summary>
 public interface IStaffGameClient
 {
-    Task<ClubStaff> GetStaffAsync(CancellationToken cancellationToken = default);
+    /// <param name="includeResponsibilities">Also read who handles which responsibility (dozens of reads, seconds).</param>
+    /// <param name="allTeams">With responsibilities: also the youth teams' groups, not only the first team's.</param>
+    Task<ClubStaff> GetStaffAsync(bool includeResponsibilities, bool allTeams, CancellationToken cancellationToken = default);
 }

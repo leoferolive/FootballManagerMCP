@@ -222,6 +222,9 @@ public class MappingConfig
         config.NewConfig<ClubStaff, ClubStaffResponse>()
             .Map(dest => dest.Count, src => src.Members.Count)
             .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
+        config.NewConfig<StaffResponsibilities, StaffResponsibilitiesResponse>()
+            .Map(dest => dest.Tabs, src => src.Available ? src.Tabs : null);
     }
 
     // The raw numbers' unit isn't confirmed: the response says so next to them. Warnings are left out when empty.

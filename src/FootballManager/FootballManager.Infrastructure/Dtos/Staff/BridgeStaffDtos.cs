@@ -79,3 +79,57 @@ internal sealed class BridgeStaffMemberDto
     [JsonPropertyName(StaffConstants.JudgingStaffAbility)]
     public BridgeStaffAttributeDto? JudgingStaffAbility { get; set; }
 }
+
+/// <summary>One tab of the responsibilities screen.</summary>
+internal sealed class BridgeResponsibilityTabDto
+{
+    [JsonPropertyName(StaffConstants.TabId)]
+    public int? Id { get; set; }
+
+    [JsonPropertyName(StaffConstants.TabName)]
+    public string? Name { get; set; }
+}
+
+/// <summary>One group of a tab, for one team.</summary>
+internal sealed class BridgeResponsibilityGroupDto
+{
+    [JsonPropertyName(StaffConstants.GroupId)]
+    public int? Id { get; set; }
+
+    [JsonPropertyName(StaffConstants.GroupName)]
+    public string? Name { get; set; }
+
+    [JsonPropertyName(StaffConstants.GroupTeamId)]
+    public int? TeamId { get; set; }
+
+    [JsonPropertyName(StaffConstants.GroupTeamName)]
+    public string? TeamName { get; set; }
+
+    [JsonPropertyName(StaffConstants.GroupTeamType)]
+    public int? TeamType { get; set; }
+
+    [JsonPropertyName(StaffConstants.GroupRecommended)]
+    public bool? Recommended { get; set; }
+}
+
+/// <summary>One individual responsibility and who is in charge of it.</summary>
+internal sealed class BridgeResponsibilityDto
+{
+    [JsonPropertyName(StaffConstants.ItemName)]
+    public string? Name { get; set; }
+
+    [JsonPropertyName(StaffConstants.UserInControl)]
+    public bool? UserInControl { get; set; }
+
+    [JsonPropertyName(StaffConstants.CanHumanChange)]
+    public bool? CanChange { get; set; }
+
+    [JsonPropertyName(StaffConstants.InChargeId)]
+    public int? InChargeId { get; set; }
+
+    [JsonPropertyName(StaffConstants.InChargeName)]
+    public string? InChargeName { get; set; }
+
+    [JsonPropertyName(StaffConstants.InChargeJob)]
+    public string? InChargeJob { get; set; }
+}

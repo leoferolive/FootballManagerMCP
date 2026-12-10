@@ -1,0 +1,2 @@
+{"count":1,"items":[
+{"source":{"$ref":"TeamSettingsEditSessionIndividualResponsibility"},"values":{"ResponsibilityName":"Gerir o orcamento (Clube Exemplo)","IsUserInControl":false,"CanHumanChange":true,"StaffMemberInCharge.Name":"Paulo Presidente","StaffMemberInCharge.UniqueId":9004,"StaffMemberInCharge.JobString":"Presidente"}}]}
