@@ -97,6 +97,6 @@ public sealed class ResponseFilterEndpointTests(ApiFactory api) : IClassFixture<
             false, false, false, Arg.Any<IReadOnlyCollection<string>?>(),
             Arg.Is<IReadOnlyCollection<int>?>(ids => ids!.SequenceEqual(new[] { 1, 2 })),
             Arg.Is<IReadOnlyCollection<string>?>(p => p!.SequenceEqual(new[] { "DL", "WBL" })),
-            false, Arg.Any<CancellationToken>());
+            false, false, Arg.Any<CancellationToken>());
     }
 }

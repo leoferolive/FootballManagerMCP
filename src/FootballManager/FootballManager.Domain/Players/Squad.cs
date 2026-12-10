@@ -6,6 +6,9 @@ public class Squad
     public required string TeamName { get; set; }
     public List<Player> Players { get; set; } = [];
 
+    /// <summary>The club's players on loan at other clubs; null unless asked for (includeLoanedOut).</summary>
+    public List<Player>? LoanedOut { get; set; }
+
     /// <summary>True when hidden data was asked for but the game masked all of it (no In-Game Editor).</summary>
     public bool HiddenDataMasked { get; set; }
 

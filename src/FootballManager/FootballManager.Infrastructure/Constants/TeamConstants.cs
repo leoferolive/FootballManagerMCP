@@ -11,6 +11,11 @@ internal static class TeamConstants
 
     // The club's players on loan elsewhere: they are not in the squad list but the game lets the user read them.
     public const string OutOnLoan = "Club.PlayersOutOnLoan";
+
+    // On such a player, verified live (FM27 27.2.0): the club he is on loan at, and the day the loan ends. "Club.Name" answers the
+    // same club here, but LoanClub is the one that says what it means.
+    public const string LoanClubName = "LoanClub.Name";
+    public const string LoanEndDate = "LoanContract.EndDate";
     public const string LeagueTeams = OwnTeam + ".Division.TeamList";
     public const string LeagueName = OwnTeam + ".Division.Name";
     public const string OwnFixtures = OwnTeam + "." + FixtureList;

@@ -36,6 +36,12 @@ public class PlayerResponse
     /// </summary>
     public PlayerContractResponse? Contract { get; set; }
 
+    /// <summary>Only for a player the club has on loan out: the club he is on loan at.</summary>
+    public string? LoanClub { get; set; }
+
+    /// <summary>Only for a player the club has on loan out: the day the loan ends (yyyy-MM-dd).</summary>
+    public string? LoanEndDate { get; set; }
+
     /// <summary>Category ("technical", "mental", ...) to attribute name to value: "12", "11-14" or null if masked.</summary>
     public Dictionary<string, Dictionary<string, RatingResponse?>>? Attributes { get; set; }
 
