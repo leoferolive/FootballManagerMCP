@@ -14,9 +14,9 @@ expired or was used: dry-run again and show the user the new plan; the token is 
 
 A step marked **(requer #163 A/B)** (or A, B, C, D, E alone) needs a tool or a stat that issue #163 adds (A: more
 reads; B: `get_function_scores`; C: composites; D: other normalisation pools; E: table output). Check that the tool or
-key exists in the tool list or in the answer before relying on it; if it does not, do the step by hand as written
-next to the mark, from the columns the older tools return, and show the arithmetic. Key names marked provisional must
-be checked against the answer.
+key exists in the tool list or in the answer before relying on it (a server without #163 refuses an unknown key and
+lists the valid ones); if it does not, do the step by hand as written next to the mark, from the columns the older
+tools return, and show the arithmetic.
 
 For the tactical side (does a role fit the system, who plays where) use the `fm-tactical-analysis` skill; this one
 decides who to look at, that one decides where he plays.
@@ -258,14 +258,19 @@ The score is `0.35 x` the FM rating normalised, `(rating - 5) / 3` clamped to 0-
 used for pass % with floors of 60 to 70) and an **inverted** metric (`1 - x / cap`, goal mistakes). The `profile`
 weights already carry the 0.65, so they sum to 1 with the rating's 0.35.
 
-Run it with `get_function_scores` (requer #163 B): `pool` for who is scored and against what (`league`, `search`,
-`shortlist`, `recommendations`, `squad` or `players`, requer #163 D), `profile` and `caps` from the preset,
-`normalization: "cap"`, `minMinutes: 900`. Without the tool: pull the profile's keys with `statGroups` (and
+Run it with `get_function_scores` (requer #163 B): pass the preset's `profile`, `caps`, `floors` and `invert` as they
+are, with `normalization: "cap"` and `minMinutes: 900`; `pool` says who is scored and against what (`league`, `search`,
+`shortlist`, `recommendations`, `squad` or `players` with ids, requer #163 D). A profile key `a+b` is one component made
+of the sum of those metrics (one weight, one ceiling). Attribute profiles are read only for the user's squad and the
+scouting lists (players of other clubs have none). Without the tool: pull the profile's keys with `statGroups` (and
 `includeStats` for pass %), compute `min(x / cap, 1)` per component, add the `byHand` ones, and show the table of
 components so the user can check the arithmetic. Say which components were approximate:
 - `fidelity: "same-concept"`: the game's key for the same idea (save %, open-play crosses, key passes, dribbles).
 - `"stand-in"` (GR's xG ratio): a different unit, no dashboard cap; normalise it by percentile and say so.
-- `needs: "#163 A"` or `"#163 C"`: the stat doesn't exist yet; leave it out and rescale the others, saying so.
+- `byHand` (GR's clean sheet %, ATA's goals minus xG): not in the catalogue, so not passable; compute
+  `effectiveWeight x clamp((x - floor) / (cap - floor))` yourself, show it beside the tool's components and add it to
+  the score, saying the tool's score lacks it.
+- A key with no cap in `caps` (the stand-in) is normalised by percentile, with a warning from the tool.
 - **Esforco** reproduces the dashboard's effort score, which mixes season totals with per-90 rates (it favours who
   played more); `allanEffortScore` (requer #163 C) is that heuristic, distinct from `effortPer90`. Use it only between
   players of similar minutes, or use the per-90 adaptation in the preset.
@@ -283,17 +288,19 @@ Seven functions, each the plain mean of its attributes on the 1-20 scale (equal 
 - Out of possession: **Engaged** (aggression, bravery, decisions, teamwork), **Disengaged** (marking, concentration,
   decisions), **Tracking** (tackling, aggression, positioning, work rate, acceleration, stamina).
 
-"Off The Ball" is `movement` in this game's attribute list and "Team Work" is `teamwork`; confirm the keys in an
-answer with `includeAttributes: true`. The NotebookLM prompt lists acceleration for Stretching where the sheet has
+"Off The Ball" is `Movement` in this game's attribute list and "Team Work" is `Teamwork`. The NotebookLM prompt lists acceleration for Stretching where the sheet has
 work rate: the sheet is the reference. Compute with `get_function_scores` and `attr.<key>` weights, equal
-(requer #163 B), or by hand from `get_squad` / `get_scouted_players` with `includeAttributes: true`. An attribute
+(requer #163 B; keys are `attr.<Name>` in PascalCase, e.g. `attr.FirstTouch`), or by hand from `get_squad` /
+`get_scouted_players` with `includeAttributes: true`. An attribute
 that comes as `{min, max}` is incomplete scouting: show the range or skip the player, don't average it.
 
 Mustermann's metrics sheet has its own rates, for the same functions: combined attacking actions (CAA = passes
 attempted + crosses attempted + shots, per 90) with the progression, key-pass, cross and shot rates and the "boring"
 and "bad" pass shares of CAA, and combined defensive actions (CDA = tackles attempted + blocks + clearances +
-interceptions) with their rates and the player's share of his team's. They come as composites (requer #163 A/C;
-`combinedDefensiveActionsPer90` is the announced name, the rest provisional).
+interceptions) with their rates and the player's share of his team's. They are composites of
+`get_player_percentiles` and `get_function_scores` (requer #163 C): `combinedAttackingActionsPer90`,
+`combinedDefensiveActionsPer90`, `progressionRate`, `keyPassRate`, `crossCompletedRate`, `shotRate`, `boringPassRate`,
+`badPassRate`, `attackingActionShare`, `defensiveActionShare` (the shares only from a league read).
 
 ## 10. Workflows
 
@@ -324,7 +331,7 @@ a way to look, never as a verdict.
 `tacklesCompletedPer90`, `interceptionsPer90`, `sprintsPer90`). Pressures and sprints dwarf tackles and
 interceptions, so show the parts. Rank the midfield; a creative role (mezzala, advanced playmaker) with a holding
 player's defensive numbers is a bonus; a defensive role below the team's mean is a flag (`relativeDefensiveActions`
-below 1 is the team comparison). The dashboard's own effort score is `allanEffortScore` (requer #163 C).
+below 1 is the team comparison). The dashboard's own effort score is the composite `allanEffortScore` (requer #163 C).
 
 **Entertainment index** = (`dribblesMadePer90` + `shotsOnTargetPer90` + `openPlayKeyPassesPer90` +
 `foulsAgainstPer90`), all per 90 (the user's version: dribbles, shots on target, key passes, fouls won). Compute it
@@ -352,48 +359,49 @@ recommendation for the user to decide, with the counts and ages that led to it.
 
 The user's views (Allan FCL's pack and the PlayerExport columns) use the game's pt-PT column names. Rates are per 90
 in MCPFM keys; the views mostly give totals, so a view column `X` and `X/90` are the same stat in different units.
-Keys marked "(#163 A)" or "(#163 C)" arrive with those changes and are provisional.
+Keys marked "(#163 A)" or "(#163 C)" come with those changes (the stat groups `discipline`, `passing`, `creating`,
+`shooting`, `defending`, `goalkeeping` and `usage` hold them); a server without them refuses the key.
 
 | View | Meaning | MCPFM key |
 |---|---|---|
-| Minutos, Presencas | minutes, appearances (starts and subs: "23 (4)") | `usage.minutes`, `usage.appearances` (starts vs subs: #163 A) |
-| HdJ | player-of-the-match awards | `playerOfTheMatchAwards` (#163 A; `get_player_history` has them per season) |
-| Classificacao | average rating | `averageRating` (`includeStats` / `seasonStats`) |
+| Minutos, Presencas | minutes, appearances (starts and subs: "23 (4)") | `usage.minutes`, `usage.appearances`; `usage.startingAppearances`, `usage.subAppearances` (#163 A) |
+| HdJ | player-of-the-match awards | `usage.playerOfTheMatchAwards` (#163 A; `get_player_history` has them per season) |
+| Classificacao | average rating | `usage.averageRating` (#163 A; absent without a rated match) |
 | Golos, Assist. | goals, assists | `goalsPer90`, `assistsPer90`; totals in `seasonStats` |
 | xG, xA | expected goals, assists | `expectedGoalsPer90`, `expectedAssistsPer90`; npxG: `nonPenaltyExpectedGoalsPer90` |
-| Pens, Pens M | penalties taken, scored | #163 A (npxG already excludes them) |
-| Remates, Rem % | shots, shots on target % | `shotsPer90`, `shotsOnTargetPer90`; `shotsOnTargetPercentage` (#163 C) |
-| Remates de fora da area | shots from outside the box | `shotsOutsideBoxPer90`; goals from outside: #163 A |
-| Remates em livres | free-kick shots | #163 A |
-| Fj | offsides | #163 A |
-| Pas A, Ps C | passes attempted, completed | `passesAttemptedPer90` and completed (#163 A); `passCompletionPercentage` |
+| Pens, Pens M | penalties taken, scored | `penaltiesTaken`, `penaltiesScored` (shooting, totals; #163 A) |
+| Remates, Rem % | shots, shots on target % | `shotsPer90`, `shotsOnTargetPer90`; `shotsOnTargetPercentage` (shooting, a stat read, #163 A) |
+| Remates de fora da area | shots from outside the box | `shotsOutsideBoxPer90`; goals from outside: `goalsOutsideBox` (total, #163 A) |
+| Remates em livres | free-kick shots | `freeKickShots` (total, direct free kicks only; `goalsFromDirectFreeKicks` too; #163 A) |
+| Fj | offsides | `offsides`, `offsidesPer90` (discipline, #163 A) |
+| Pas A, Ps C | passes attempted, completed | `passesAttempted`, `passesCompleted` and `...Per90` (passing, #163 A); `passCompletionPercentage` (worked out from the totals) |
 | PeP | progressive passes | `progressivePassesPer90` |
 | Passes Ch (Pass D) | key passes | `openPlayKeyPassesPer90` |
 | OCG | chances created | `chancesCreatedPer90` (the dashboard adds it to Passes Ch for "chances created") |
 | Fnt | dribbles ("fintas") | `dribblesMadePer90` |
 | Cr T, Cr C | crosses attempted, completed | `crossAttemptsPer90`, `crossesCompletedPer90` |
-| CT-JA, CC-JA | open-play crosses attempted, completed | `openPlayCrossCompletionPercentage`; counts: #163 A (the dashboard calls them "BP" but "JA" is jogo aberto: confirm in game) |
-| Cabs, Cab A | headers attempted, won | `headerAttemptsPer90`, `headersCompletedPer90`, `headerCompletionPercentage` (the dashboard's position tabs read Cab A as won and its Time and Overall tabs the other way round: confirm in game) |
+| CT-JA, CC-JA | open-play crosses attempted, completed (inferred, not confirmed in game; the dashboard calls them "BP" but "JA" is jogo aberto) | `openPlayCrossesAttempted`, `openPlayCrossesCompleted` and `...Per90`, `openPlayCrossCompletionPercentage` (creating, #163 A) |
+| Cabs, Cab A | **Cabs = headers won, Cab A = headers attempted** (the dashboard's position tabs read them the other way round, its Time and Overall tabs this way) | `headersCompletedPer90` (Cabs), `headerAttemptsPer90` (Cab A), `headerCompletionPercentage` |
 | Cab Dec | key headers (probable) | `keyHeaders` (total) |
-| T Desa | tackles attempted | `tacklesAttemptedPer90` (#163 C) |
+| T Desa | tackles attempted | `tacklesAttemptedPer90` (defending, a stat read, #163 A) |
 | Des C | tackles completed | `tacklesCompletedPer90`, `tackleCompletionPercentage` |
-| Des Dec | key tackles | `keyTacklesPer90` (probable) |
+| Des Dec | key tackles (probable) | `keyTacklesPer90` |
 | Crt | interceptions | `interceptionsPer90` |
-| Crt D | not confirmed | read in game before using; left out of sums |
+| Crt D | probably the key tackles (not confirmed in game) | `keyTacklesPer90`; left out of the dashboard's sums |
 | Blq, Rems Bloq | blocks, shots blocked | `blocksPer90`, `shotsBlockedDefendingPer90` (probable) |
 | Alivios | clearances | `clearancesPer90` |
 | Poss Con, Poss Perd | possession won, lost per 90 | `possessionWonPer90`, `possessionLostPer90` |
 | Press. tent., Press. conc. | pressures attempted, completed | `pressuresAttemptedPer90`, `pressuresCompletedPer90`, `pressureSuccessPercentage` |
 | Faltas Cometidas, Faltas Contra | fouls committed, suffered | `foulsPer90`, `foulsAgainstPer90` |
-| Amr, Cartoes vermelhos | yellow, red cards | #163 A (history has them per season) |
+| Amr, Cartoes vermelhos | yellow, red cards (all competitions) | `yellowCards`, `redCards` and `...Per90` (group `discipline`, #163 A; history has them per season) |
 | EPG | errors leading to a goal | `goalMistakes`, `goalMistakesPer90` |
 | Sprints/90, Distancia | sprints per 90, distance (km, total) | `sprintsPer90`; `distanceRanPer90`, `usage.distanceKmPer90` |
 | Ds, Dft, Dfa | saves held, tipped (fingertip), parried | `savesHeld`, `savesTipped`, `savesParried`; all: `savesPer90`, `savePercentage` |
 | xGD | xG of the shots saved (goalkeeper) | not exposed; `expectedGoalsPreventedPer90` is the closest, a different quantity |
 | Golos Sofridos, Sem golos sofridos | goals conceded, clean sheets | `concededPer90`, `cleanSheets` (team context) |
-| Pen. Enfrentados, Pen. Defendidos | penalties faced, saved (GK) | #163 A |
+| Pen. Enfrentados, Pen. Defendidos | penalties faced, saved (GK) | `penaltiesFaced`, `penaltiesSaved` (goalkeeping, #163 A) |
 | Golos DS, Jogos DS | probably national-team goals, caps | not used by the dashboard |
-| Altura, Pe Preferido | height, foot | `height` (#163 A), `foot` |
+| Altura, Pe Preferido | height, foot | `usage.heightCm` (#163 A), `foot` |
 | Valor Estimado, Salario, Expira | value, wage, contract end | in `get_competition_stats`, `get_scouted_players` and `get_squad` rows |
 
 Rates in the view that use "/90" (Poss Con/90, Cab Dec/90, Sprints/90) are already per 90. Distance is a season
