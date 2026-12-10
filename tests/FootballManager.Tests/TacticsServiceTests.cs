@@ -52,6 +52,32 @@ public class TacticsServiceTests
     }
 
     [Fact]
+    public async Task Set_pieces_are_read_only_when_asked_for()
+    {
+        _game.GetTacticsAsync(default).ReturnsForAnyArgs(new TeamTactics { TeamName = "Real Vilanova" });
+        _game.GetSetPiecesAsync(default).ReturnsForAnyArgs(new SetPieces { Captain = new SetPiecePlayer(1, "Fulano") });
+
+        Assert.Null((await _service.GetTacticsAsync()).Value.SetPieces);
+        await _game.DidNotReceiveWithAnyArgs().GetSetPiecesAsync(default);
+
+        var tactics = (await _service.GetTacticsAsync(includeSetPieces: true)).Value;
+
+        Assert.Equal("Fulano", tactics.SetPieces!.Captain!.Name);
+    }
+
+    [Fact]
+    public async Task A_set_pieces_read_the_game_fails_leaves_the_tactics_with_a_warning()
+    {
+        _game.GetTacticsAsync(default).ReturnsForAnyArgs(new TeamTactics { TeamName = "Real Vilanova" });
+        _game.GetSetPiecesAsync(default).ThrowsAsyncForAnyArgs(new GameUnavailableException("busy"));
+
+        var tactics = (await _service.GetTacticsAsync(includeSetPieces: true)).Value;
+
+        Assert.Null(tactics.SetPieces);
+        Assert.Contains("set pieces unavailable: busy", tactics.Warnings);
+    }
+
+    [Fact]
     public async Task A_game_that_is_down_is_reported_as_unavailable_for_the_tactics()
     {
         _game.GetTacticsAsync(default).ThrowsAsyncForAnyArgs(new GameUnavailableException("down"));

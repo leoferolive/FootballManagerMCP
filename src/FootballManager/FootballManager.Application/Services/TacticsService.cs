@@ -9,7 +9,7 @@ namespace FootballManager.Application.Services;
 public interface ITacticsService
 {
     Task<Result<TeamTactics>> GetTacticsAsync(
-        int? slot = null, bool includeRoleOptions = true, CancellationToken cancellationToken = default);
+        int? slot = null, bool includeRoleOptions = true, bool includeSetPieces = false, CancellationToken cancellationToken = default);
 
     Task<Result<RoleFit>> GetRoleFitAsync(
         string position, bool inPossession, int top = TacticsService.DefaultPlayersPerRole, CancellationToken cancellationToken = default);
@@ -22,7 +22,7 @@ public class TacticsService(ITacticsGameClient gameClient) : ITacticsService
     public const int SlotCount = 3;
 
     public async Task<Result<TeamTactics>> GetTacticsAsync(
-        int? slot = null, bool includeRoleOptions = true, CancellationToken cancellationToken = default)
+        int? slot = null, bool includeRoleOptions = true, bool includeSetPieces = false, CancellationToken cancellationToken = default)
     {
         if (slot is < 1 or > SlotCount)
         {
@@ -49,6 +49,18 @@ public class TacticsService(ITacticsGameClient gameClient) : ITacticsService
         foreach (var assignment in (tactics.Active?.Lineup ?? []).SelectMany(p => new[] { p.InPossession, p.OutOfPossession }))
         {
             assignment.RoleOptions = includeRoleOptions ? BestFirst(assignment.RoleOptions, r => r.Rating).ToList() : [];
+        }
+
+        if (includeSetPieces)
+        {
+            try
+            {
+                tactics.SetPieces = await gameClient.GetSetPiecesAsync(cancellationToken);
+            }
+            catch (GameUnavailableException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                tactics.Warnings.Add($"set pieces unavailable: {exception.Message}");
+            }
         }
 
         return Result.Ok(tactics);

@@ -51,6 +51,14 @@ public class ResponseFilterToolTests
     }
 
     [Fact]
+    public async Task Tactics_set_pieces_are_asked_for_only_when_wanted()
+    {
+        await TacticsTools.GetTactics(_factory, includeSetPieces: true);
+
+        Assert.Equal("/api/v1/tactics?includeSetPieces=true", Sent);
+    }
+
+    [Fact]
     public async Task Squad_filters_repeat_the_parameter()
     {
         await SquadTools.GetSquad(_factory, playerIds: [10, 20], positions: ["DL", "WBL"]);

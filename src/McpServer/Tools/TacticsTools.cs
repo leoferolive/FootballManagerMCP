@@ -30,7 +30,11 @@ public static class TacticsTools
                  "screen has been opened, team instructions come as the game's property names (and only the main ones), " +
                  "which set_tactic may not accept. Returns an error when the game " +
                  "isn't running or no save is loaded. The whole answer is about 23 KB and takes a couple of seconds: slot " +
-                 "and includeRoleOptions narrow it, the second by about 14 KB.")]
+                 "and includeRoleOptions narrow it, the second by about 14 KB. includeSetPieces adds the captain and vice-captain " +
+                 "(id and name) and who is responsible for set pieces (managerResponsible, managerControlsTakers, " +
+                 "responsiblePerson); the game sends the responsibility only while its set pieces screen is open, " +
+                 "otherwise it is left out with a warning. The set-piece takers themselves (penalties, free kicks, " +
+                 "corners, long throws) are not read yet, nor written by set_tactic.")]
     public static async Task<string> GetTactics(
         IHttpClientFactory httpFactory,
         [Description("Only this tactic slot (1-3): it alone is evaluated and listed (about 3 KB, and the game rates only " +
@@ -41,6 +45,9 @@ public static class TacticsTools
                      "(roleOptions comes back empty; about 800 bytes per player, 14 KB for the eleven). The position's " +
                      "own role and rating stay. To compare roles use get_role_fit.")]
         bool includeRoleOptions = true,
+        [Description("True adds 'setPieces': the captain and vice-captain, and who is responsible for set pieces " +
+                     "(the manager or a staff member). One more read; false (the default) leaves it out.")]
+        bool includeSetPieces = false,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -55,6 +62,11 @@ public static class TacticsTools
         if (!includeRoleOptions)
         {
             query.Add("includeRoleOptions=false");
+        }
+
+        if (includeSetPieces)
+        {
+            query.Add("includeSetPieces=true");
         }
 
         var response = await http.GetAsync(query.Count == 0 ? "/api/v1/tactics" : $"/api/v1/tactics?{string.Join('&', query)}", cancellationToken);

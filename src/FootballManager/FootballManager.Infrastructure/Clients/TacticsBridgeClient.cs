@@ -87,6 +87,49 @@ internal sealed class TacticsBridgeClient(
         };
     }
 
+    public async Task<SetPieces> GetSetPiecesAsync(CancellationToken cancellationToken = default)
+    {
+        var captains = bridge.GetRecordAsync<BridgeCaptainsDto>(
+            BridgeQuery.FromHuman()
+                .Base(TacticConstants.TeamPath)
+                .WithHumanAndTeam()
+                .Props([TacticConstants.CaptainName, TacticConstants.CaptainId, TacticConstants.ViceCaptainName, TacticConstants.ViceCaptainId]),
+            cancellationToken);
+        var responsibility = bridge.GetRecordAsync<BridgeSetPieceResponsibilityDto>(
+            OnTactic().Props([
+                TacticConstants.ManagerResponsibleForSetPieces, TacticConstants.ManagerControlsSetPieceTakers,
+                TacticConstants.SetPieceTakersResponsibleName
+            ]),
+            cancellationToken);
+
+        await Task.WhenAll(captains, responsibility);
+
+        var team = (await captains).Values;
+        var staff = (await responsibility).Values;
+
+        // The game sends the responsibility only while its set pieces screen is open: all three are then null.
+        var unanswered = staff.ManagerResponsible is null && staff.ManagerControlsTakers is null;
+
+        return new SetPieces
+        {
+            Captain = Player(team.CaptainId, team.CaptainName),
+            ViceCaptain = Player(team.ViceCaptainId, team.ViceCaptainName),
+            ManagerResponsible = staff.ManagerResponsible,
+            ManagerControlsTakers = staff.ManagerControlsTakers,
+            ResponsiblePerson = staff.ResponsiblePerson,
+            Warnings = unanswered ? [SetPiecesUnavailable] : []
+        };
+    }
+
+    public const string SetPiecesUnavailable =
+        "set piece responsibility unavailable: the game sends who is responsible for set pieces only while its set pieces " +
+        "screen is open (Tactics > Set Pieces), and it wasn't. Open it and ask again; the captains don't need it.";
+
+    private static SetPiecePlayer? Player(int? id, string? name)
+    {
+        return id is { } value && name is not null ? new SetPiecePlayer(value, name) : null;
+    }
+
     public async Task<RoleFit> GetRoleFitAsync(PitchPosition position, bool inPossession, CancellationToken cancellationToken = default)
     {
         var squad = await bridge.GetListAsync<BridgeRoleFitPlayerDto>(

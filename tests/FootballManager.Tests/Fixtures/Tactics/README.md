@@ -59,3 +59,13 @@ effectiveness screen open. From 27.2.0 a slot's effectiveness is answered only u
 
 - `effectiveness-27.2.0.json`: `http://localhost:5121/get?root=Human&base=Team.Tactic&ctx=Boolean%3Atrue&ctx=TacticalEffectivenessComparisonPeriod%3A0&contexts=true&each=TacticIndex%3A0%3A2&props=...` with the same props as `effectiveness.json`; trimmed to `OverallEffectiveness`, `PlayerAbility`, `PlayerBuyIn` and `StatusFlags` (the others carry names of the save's opponent and scout), `source.ids` removed. Every rating has the new `HasRecentChange` and `RecentChange` fields.
 - `effectiveness-27.2.0-unavailable.json`: the same read without that context: nothing but `pending`.
+
+## Set pieces (issue #38, read)
+
+Captured 2026-12-10 on FM27 27.2.0.2531741, with the fixtures' players and names **replaced by synthetic ones** (ids are
+made up). Shapes are as the game answered.
+
+| Fixture | GET on :5121 | Notes |
+|---|---|---|
+| `set-pieces-captains.json` | `http://localhost:5121/get?root=Human&base=Team&contexts=true&props=Captain.Name%2CCaptain.UniqueId%2CViceCaptain.Name%2CViceCaptain.UniqueId` | answered |
+| `set-pieces-responsibility-pending.json` | `http://localhost:5121/get?root=Human&base=Team.Tactic&ctx=Boolean%3Atrue&contexts=true&props=IsManagerResponsibleForSetPieces%2C...` | **all pending**: the game sends the set pieces properties only while its set pieces screen is open (not open when captured). The takers lists (`SetPieceTakerList`, `SetPiecePenaltyTakersList`, ...) were also pending on `Team`, `Team.Tactic` and `Human`. |

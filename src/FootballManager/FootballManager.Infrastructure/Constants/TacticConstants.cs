@@ -33,6 +33,16 @@ internal static class TacticConstants
     public const string Person = "Person";
     public const string HumanTeam = "HumanTeam";
 
+    // Set pieces. The captains are properties of the team (answered with the game on any screen). The responsibility
+    // is the set pieces screen's, which the game sends only while that screen is open (#38).
+    public const string CaptainId = "Captain.UniqueId";
+    public const string CaptainName = "Captain.Name";
+    public const string ViceCaptainId = "ViceCaptain.UniqueId";
+    public const string ViceCaptainName = "ViceCaptain.Name";
+    public const string ManagerResponsibleForSetPieces = "IsManagerResponsibleForSetPieces";
+    public const string ManagerControlsSetPieceTakers = "DoesManagerControlSetPieceTakers";
+    public const string SetPieceTakersResponsibleName = "SetPieceTakersResponsibilityPerson.Name";
+
     // The tactic as a whole.
     public const string CurrentSlot = "CurrentTacticSlot";
     public const string Slot1Name = "TacticSlot1Name";

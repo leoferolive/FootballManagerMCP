@@ -405,6 +405,7 @@
     },
     "properties": {
       "includeRoleOptions": "boolean",
+      "includeSetPieces": "boolean",
       "slot": "integer|null"
     },
     "required": [],
