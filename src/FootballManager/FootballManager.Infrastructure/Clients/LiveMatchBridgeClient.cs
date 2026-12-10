@@ -115,6 +115,7 @@ internal sealed class LiveMatchBridgeClient(
 
         var built = LiveMatches.Build(match.Values, matchPlayers.All, homeStats, awayStats, warnings);
         built.Tactic = liveTactic;
+        LiveMatches.AlignLineup(built, warnings);
         return built;
     }
 
@@ -144,6 +145,7 @@ internal sealed class LiveMatchBridgeClient(
 
             var ball = (await withBall).Items;
             var noBall = (await withoutBall).Items;
+            var outOfPossessionAt = OutOfPossessionSlots(ball, noBall);
             var (teamInstructions, instructionWarnings) = await instructions;
 
             return (new LiveMatchTactic
@@ -161,7 +163,7 @@ internal sealed class LiveMatchBridgeClient(
                     Slot = slot,
                     Player = (slot < ball.Count ? ball[slot].Values : null)?.PlayerName ?? (slot < noBall.Count ? noBall[slot].Values.PlayerName : null),
                     InPossession = Role(slot < ball.Count ? ball[slot].Values : null, keys.InPossessionRoles),
-                    OutOfPossession = Role(slot < noBall.Count ? noBall[slot].Values : null, keys.OutOfPossessionRoles)
+                    OutOfPossession = Role(outOfPossessionAt.GetValueOrDefault(slot) is { } at && at < noBall.Count ? noBall[at].Values : null, keys.OutOfPossessionRoles)
                 }).ToList()
             }, instructionWarnings);
         }
@@ -220,14 +222,34 @@ internal sealed class LiveMatchBridgeClient(
             : new LiveMatchFormation { Name = formation.Name, Key = formation.Id is { } id ? keys.Formations.GetValueOrDefault(id) : null };
     }
 
+    // Which of the out-of-possession list's entries is each slot's: that phase's entries come in its own formation's slot order,
+    // not each player's slot (see LineupPairing, used for the past matches' lineups too), so the entry is paired with the slot
+    // by position. Slots with no position in either phase (a player who left: the game sends zero) are not paired, and keep
+    // their own place. The result maps a slot to the index in the out-of-possession list.
+    private static Dictionary<int, int> OutOfPossessionSlots(
+        IReadOnlyList<BridgeRecordDto<BridgeLiveLineupSlotDto>> withBall, IReadOnlyList<BridgeRecordDto<BridgeLiveLineupSlotDto>> withoutBall)
+    {
+        static List<BridgeLineupEntryDto> Entries(IReadOnlyList<BridgeRecordDto<BridgeLiveLineupSlotDto>> items) =>
+            items.Select((item, slot) => new BridgeLineupEntryDto
+            {
+                TeamSelectionIndex = slot,
+                Position = item.Values.Position is > 0 ? item.Values.Position : null
+            }).ToList();
+
+        var paired = LineupPairing.OutOfPossessionBySlot(Entries(withBall), Entries(withoutBall));
+
+        return paired.ToDictionary(pair => pair.Key, pair => pair.Value.TeamSelectionIndex!.Value);
+    }
+
     private static LiveMatchRole? Role(BridgeLiveLineupSlotDto? slot, IReadOnlyDictionary<ulong, string> roles)
     {
-        return slot is null || slot.Position is null && slot.Role is null
+        // The game sends zero, not nothing, for the position and role of a slot whose player left: that is nothing sent.
+        return slot is null || slot.Position is null or 0 && slot.Role is null or 0
             ? null
             : new LiveMatchRole
             {
-                Position = slot.Position is { } mask ? PositionMasks.ToPosition(mask) : null,
-                Role = slot.Role is { } role ? roles.GetValueOrDefault(role) : null
+                Position = slot.Position is > 0 and var mask ? PositionMasks.ToPosition(mask) : null,
+                Role = slot.Role is > 0 and var role ? roles.GetValueOrDefault(role) : null
             };
     }
 

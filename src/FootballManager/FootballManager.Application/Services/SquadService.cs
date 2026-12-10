@@ -17,6 +17,7 @@ public interface ISquadService
         IReadOnlyCollection<int>? playerIds = null,
         IReadOnlyCollection<string>? positions = null,
         bool includeContracts = false,
+        bool includeLoanedOut = false,
         CancellationToken cancellationToken = default);
 }
 
@@ -30,6 +31,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         IReadOnlyCollection<int>? playerIds = null,
         IReadOnlyCollection<string>? positions = null,
         bool includeContracts = false,
+        bool includeLoanedOut = false,
         CancellationToken cancellationToken = default)
     {
         // Hidden values are never fetched unless asked for, so they can't leak into an answer by accident.
@@ -64,6 +66,17 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         try
         {
             squad = await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, groups.Value, includeContracts, cancellationToken);
+
+            if (includeLoanedOut)
+            {
+                var loaned = await gameClient.GetLoanedOutAsync(attributes, includeHidden, includeStats, groups.Value, includeContracts, cancellationToken);
+                squad.LoanedOut = loaned.Players;
+
+                if (loaned.Warnings.Count > 0)
+                {
+                    squad.Warnings = [.. squad.Warnings ?? [], .. loaned.Warnings];
+                }
+            }
         }
         catch (GameUnavailableException exception)
         {
@@ -71,27 +84,29 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         }
 
         // Hidden values are judged on the whole squad: a few players picked out must not look like a masked game.
-        squad.HiddenDataMasked = includeHidden && !squad.Players.Any(p => p.HasHiddenValues);
+        squad.HiddenDataMasked = includeHidden && !squad.Players.Concat(squad.LoanedOut ?? []).Any(p => p.HasHiddenValues);
 
         // The game's squad list has no filter of its own, so these narrow what is returned, not what is read.
         if (playerIds is { Count: > 0 })
         {
-            var known = squad.Players.Select(p => p.Id).ToHashSet();
+            var known = squad.Players.Concat(squad.LoanedOut ?? []).Select(p => p.Id).ToHashSet();
             var unknown = playerIds.Distinct().Where(id => !known.Contains(id)).ToList();
 
             squad.Players = squad.Players.Where(p => playerIds.Contains(p.Id)).ToList();
+            squad.LoanedOut = squad.LoanedOut?.Where(p => playerIds.Contains(p.Id)).ToList();
 
             if (unknown.Count > 0)
             {
-                squad.Warnings = [.. squad.Warnings ?? [], $"No player with id {string.Join(", ", unknown)} is in the squad, so they're left out. Ids come from get_squad."];
+                squad.Warnings = [.. squad.Warnings ?? [], $"No player with id {string.Join(", ", unknown)} is in the squad{(includeLoanedOut ? " or on loan out" : " (loaned-out players need includeLoanedOut)")}, so they're left out. Ids come from get_squad."];
             }
         }
 
         if (wanted.Value.Count > 0)
         {
-            var unread = squad.Players.Where(p => p.PositionCodes is null).Select(Label).ToList();
+            var unread = squad.Players.Concat(squad.LoanedOut ?? []).Where(p => p.PositionCodes is null).Select(Label).ToList();
 
             squad.Players = squad.Players.Where(p => p.PositionCodes?.Intersect(wanted.Value).Any() == true).ToList();
+            squad.LoanedOut = squad.LoanedOut?.Where(p => p.PositionCodes?.Intersect(wanted.Value).Any() == true).ToList();
 
             if (unread.Count > 0)
             {
@@ -100,7 +115,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         }
 
         // Said after the filters, so it only names the players in the answer.
-        var incomplete = squad.Players.Where(p => p.ContractIncomplete).Select(Label).ToList();
+        var incomplete = squad.Players.Concat(squad.LoanedOut ?? []).Where(p => p.ContractIncomplete).Select(Label).ToList();
 
         if (includeContracts && incomplete.Count > 0)
         {

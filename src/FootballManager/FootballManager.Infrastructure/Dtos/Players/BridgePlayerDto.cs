@@ -75,6 +75,13 @@ internal sealed class BridgePlayerDto
     [JsonPropertyName(GameConstants.TrialEndDate)]
     public string? TrialEndDate { get; set; }
 
+    // For the club's players on loan out: the club he is on loan at, and the day the loan ends (yyyy-MM-dd).
+    [JsonPropertyName(TeamConstants.LoanClubName)]
+    public string? LoanClubName { get; set; }
+
+    [JsonPropertyName(TeamConstants.LoanEndDate)]
+    public string? LoanEndDate { get; set; }
+
     // The contract, only present when asked for (the squad's includeContracts).
     [JsonPropertyName(ContractConstants.EndDate)]
     public string? ContractEndDate { get; set; }

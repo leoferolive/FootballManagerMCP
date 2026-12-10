@@ -360,6 +360,7 @@
       "includeAttributes": "boolean",
       "includeContracts": "boolean",
       "includeHidden": "boolean",
+      "includeLoanedOut": "boolean",
       "includeStats": "boolean",
       "playerIds": "array|null",
       "positions": "array|null",

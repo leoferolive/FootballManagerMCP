@@ -26,7 +26,9 @@ public class LiveMatchTactic
     /// <summary>The team instructions by key (e.g. "PassingDirectness"), each the key of the option held; null for none set.</summary>
     public Dictionary<string, string?> TeamInstructions { get; set; } = [];
 
-    /// <summary>The eleven on the pitch now, in the order of the tactic's slots.</summary>
+    /// <summary>The players on the pitch now, by the tactic's slots. A slot taken by a substitute shows him with his position in possession only
+    /// (no role, no out-of-possession entry; the game doesn't send them) and a warning says so. The slot of a player sent off and not
+    /// replaced is left out, so there can be fewer than eleven.</summary>
     public List<LiveMatchLineupSlot> Lineup { get; set; } = [];
 }
 
