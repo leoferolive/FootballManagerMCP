@@ -1,6 +1,6 @@
 ---
 name: fm-moneyball-recruitment
-description: Find, compare and judge players by their numbers ("Moneyball") in Football Manager 27, using the football-manager MCP tools (get_competitions, get_competition_stats, get_squad, get_team, run_player_search, get_scouted_players, get_player_percentiles, get_player_history, find_replacements, get_squad_cost_benefit, get_function_scores, get_finances, get_live_match, get_scouting, scout_player, shortlist_player, create_shortlist, search_database, plus get_tactics and get_role_fit for the role). Use when the user asks who to sign for a position or role, for a replacement for a starter, whether a player is worth what he costs, who in their squad is under- or over-performing, whether to sell or keep someone, to score players on a function or the user's Moneyball profiles, to find who is hiding behind his attributes, or to build a shortlist from per-90 stats, xG, pressing, tackles, passing or similar numbers rather than attributes.
+description: Find, compare and judge players by their numbers ("Moneyball") in Football Manager 27, using the football-manager MCP tools (get_competitions, get_competition_stats, get_squad, get_team, run_player_search, get_scouted_players, get_player_percentiles, get_player_history, find_replacements, get_squad_cost_benefit, get_function_scores, get_finances, get_live_match, get_scouting, scout_player, shortlist_player, create_shortlist, search_database, plus get_tactics and get_role_fit for the role). Use when the user asks who to sign for a position or role, for a replacement for a starter, whether a player is worth what he costs, who in their squad is under- or over-performing, whether to sell or keep someone, to score players on a function, to find who is hiding behind his attributes, or to build a shortlist from per-90 stats, xG, pressing, tackles, passing or similar numbers rather than attributes, or for "Moneyball Allan FCL <position>" (the FM27 spreadsheet's per-position table with a percentile per column).
 ---
 
 # FM Moneyball recruitment
@@ -17,6 +17,9 @@ reads; B: `get_function_scores`; C: composites; D: other normalisation pools; E:
 key exists in the tool list or in the answer before relying on it (a server without #163 refuses an unknown key and
 lists the valid ones); if it does not, do the step by hand as written next to the mark, from the columns the older
 tools return, and show the arithmetic.
+
+"Moneyball Allan FCL <position>" (the per-position tables of Allan FCL's FM27 spreadsheet, with a percentile per column) is
+the main flow: section 13. The rest of this file is the toolbox it and any other question draw on.
 
 For the tactical side (does a role fit the system, who plays where) use the `fm-tactical-analysis` skill; this one
 decides who to look at, that one decides where he plays.
@@ -182,7 +185,7 @@ Which metrics, and which groups to request, by function:
 | ST | npxG per 90, xG per shot, goals minus xG, shots on target, headers won, pressures | shooting, aerial, pressing, creating |
 
 Clean sheets and goals conceded are team context: don't rank a goalkeeper or defender by them. The effort and
-entertainment indexes, the user's dashboard profiles and the attribute functions are in sections 9 to 11; build any
+entertainment indexes and the attribute functions are in sections 9 to 11, the Allan FCL views in section 13; build any
 index from the columns you pulled and show the formula.
 
 ## 6. Red flags
@@ -224,15 +227,13 @@ Answer in the user's language, quoting the game's labels as it writes them (pt-P
 5. **Next steps**: whom to shortlist or scout, and what the user could change (age, league, budget).
 
 Presentation recipe, for a per-position view the user will read like their spreadsheets:
-- **One table per position**, never one mixed table. Columns: the `head` and `rating` of `presets.json` `layouts`
-  around that position's columns, then the score and its grade. With `format: "table"` and `columns` (requer #163 E)
-  ask the tool for it; otherwise build the markdown table yourself from the per-position calls.
-- **Grades** for the 0-100 profile score (section 9): **S** from 70, **A** from 50, **B** from 30, **C** below 30. The
-  grade belongs to that score only; a percentile is not graded.
-- **Percentile colour scale**: green from the 65th percentile up, red up to the 30th, no colour between (the user's
-  dashboard colours the top 35% and the bottom 30% of each column; with percentiles from `get_player_percentiles`
-  or `get_function_scores` use the same cuts). Where colour isn't rendered use `++` and `--`. Lower-is-better columns
-  (possession lost, fouls, goal mistakes) are already flipped in a percentile; in raw columns flip the scale.
+- **One table per position**, never one mixed table. For a position the user knows from Allan FCL's sheet use its view
+  (section 13); otherwise the columns you pulled, around the name, club, age, minutes and rating. With `format: "table"`
+  and `columns` (requer #163 E) ask the tool for it; otherwise build the markdown table yourself.
+- **Percentile colour scale**: green from the 65th percentile up, red up to the 30th, no colour between (use the `.pct`
+  columns of `columnPercentiles`, or percentiles from `get_player_percentiles`). Where colour isn't rendered use `++` and
+  `--`. Lower-is-better columns (possession lost, fouls, goal mistakes) are already flipped in a percentile; in raw
+  columns flip the scale.
 - **Top 3** per table highlighted (bold the names), with the incumbent in the same table when there is one.
 - **Never mix totals with per-90 rates**: goals, assists, cards, clean sheets, "Gols - xG" and distance in km are
   totals; put them in a separate "totals" block or leave them out, labelled. Convert a total to per 90 before it
@@ -245,47 +246,22 @@ Presentation recipe, for a per-position view the user will read like their sprea
 Don't run more tools unprompted after the report. Never invent a number, a rating or a percentile: if a metric was
 not returned, say so.
 
-## 9. The user's profile scores (presets)
+## 9. Scoring a profile (get_function_scores)
 
-`presets.json` (next to this file) holds the user's 9 dashboard profiles: GR, ZAG, LAT, VOL, B2B, MEI, ATA,
-Esforco and Elenco, with the weights and ceilings of the dashboard (built on Allan FCL's "Moneyball FM26" per-position
-views); read it when the user asks for "the Moneyball score", "my profiles" or a ranking by position. Each profile
-carries `profile` (metric to weight), `caps`, optional `floors` and `invert`, and `byHand` (components the tool can't take
-as one metric).
-
-The score is `0.35 x` the FM rating normalised, `(rating - 5) / 3` clamped to 0-1, `+ 0.65 x` the sum of
-`weight x min(x / cap, 1)`, times 100. Two shapes beyond a plain ceiling: a **floor** (`(x - floor) / (cap - floor)`,
-used for pass % with floors of 60 to 70) and an **inverted** metric (`1 - x / cap`, goal mistakes: the catalogue flips it, so no `invert` is needed). The `profile`
-weights already carry the 0.65, so they sum to 1 with the rating's 0.35.
+There are no stored weighted profiles: the server holds no weights, and neither does this skill. When the user gives
+weights for a function, or asks for a function's score (section "Attribute functions" below), pass them to
+`get_function_scores` (requer #163 B) as `profile` (`{component: weight}`, a metric key, a sum `a+b`, `attr.<Name>` or
+`rating`), with `caps`/`floors` for `normalization: "cap"` or the default percentile, `minMinutes: 900` and `pool` (`league`,
+`search`, `shortlist`, `recommendations`, `squad` or `players` with ids, requer #163 D). A metric the user defines
+(an index of a spreadsheet) goes in `derived`. Attribute profiles are read only for the user's squad and the scouting lists
+(players of other clubs have none).
 
 **Weights are always positive: the direction comes from the catalogue or from `invert`.** `get_function_scores` refuses a
-zero or negative weight. A metric where less is better and that the catalogue already flips (`possessionLostPer90`,
-`foulsPer90`, `goalMistakesPer90`, `concededPer90`) takes a plain positive weight: more of the good side scores
-higher. `invert` is only for a metric the catalogue doesn't flip, and none of the presets needs it. To penalise a
-metric, never use a minus sign: give it a positive weight on its flipped form.
+zero or negative weight (except inside `derived`, where a sign is part of the sum). A metric where less is better and that
+the catalogue already flips (`possessionLostPer90`, `foulsPer90`, `goalMistakesPer90`, `concededPer90`) takes a plain
+positive weight. `invert` is only for a metric the catalogue doesn't flip.
 
-Run it with `get_function_scores` (requer #163 B): pass the preset's `profile`, `caps`, `floors` and `invert` as they
-are, with `normalization: "cap"` and `minMinutes: 900`; `pool` says who is scored and against what (`league`, `search`,
-`shortlist`, `recommendations`, `squad` or `players` with ids, requer #163 D). A profile key `a+b` is one component made
-of the sum of those metrics (one weight, one ceiling). Attribute profiles are read only for the user's squad and the
-scouting lists (players of other clubs have none). Without the tool: pull the profile's keys with `statGroups` (and
-`includeStats` for pass %), compute `min(x / cap, 1)` per component, add the `byHand` ones, and show the table of
-components so the user can check the arithmetic. Say which components were approximate:
-- `fidelity: "same-concept"`: the game's key for the same idea (save %, open-play crosses, key passes, dribbles).
-- `"stand-in"` (GR's xG ratio): a different unit, no dashboard cap; normalise it by percentile and say so.
-- `byHand` (GR's clean sheet %, ATA's goals minus xG): not in the catalogue, so not passable. The tool renormalises
-  by the weights it gets, so without them the rating weighs about 40% in GR (`presentWeight` 0.87) and 37% in ATA
-  (0.935) instead of the dashboard's 35%. To get the dashboard's number, compute `s = clamp((x - floor) / (cap - floor))`
-  for the manual component and combine: **dashboard score = toolScore x presentWeight + 100 x effectiveWeight x s**
-  (the preset has both numbers and a `recombine` note). Show the tool's components and the manual one, and say that
-  the tool's own score alone is slightly off the dashboard's.
-- A key with no cap in `caps` (the stand-in) is normalised by percentile, with a warning from the tool.
-- **Esforco** reproduces the dashboard's effort score, which mixes season totals with per-90 rates (it favours who
-  played more); `allanEffortScore` (requer #163 C) is that heuristic, distinct from `effortPer90`. Use it only between
-  players of similar minutes, or use the per-90 adaptation in the preset.
-- **Elenco** is only `rating x 10`, a quick sort of the squad, not a Moneyball score.
-
-The weights are the user's opinion, and a profile's score is not comparable across positions.
+The weights are the user's opinion, and a score is not comparable across positions.
 
 ### Attribute functions (Mustermann)
 
@@ -316,7 +292,7 @@ interceptions) with their rates and the player's share of his team's. They are c
 Each one maps the user's NotebookLM prompts (Mustermann method) to the tools. They are the user's method, offered as
 a way to look, never as a verdict.
 
-**Function before position.** Settle the function (section 9's seven, or section 5's table), then the position.
+**Function before position.** Settle the function (the seven attribute functions below, or section 5's table), then the position.
 1. Score the candidates on the function: attribute mean (above) for who CAN do it; the stats of section 5 for who
    DOES.
 2. Top 3 for the function, each beside the incumbent: the function score, the key attributes and 3 to 5 metrics, and
@@ -340,7 +316,7 @@ a way to look, never as a verdict.
 `tacklesCompletedPer90`, `interceptionsPer90`, `sprintsPer90`). Pressures and sprints dwarf tackles and
 interceptions, so show the parts. Rank the midfield; a creative role (mezzala, advanced playmaker) with a holding
 player's defensive numbers is a bonus; a defensive role below the team's mean is a flag (`relativeDefensiveActions`
-below 1 is the team comparison). The dashboard's own effort score is the composite `allanEffortScore` (requer #163 C).
+below 1 is the team comparison). `allanEffortScore` (requer #163 C) is the FM27 spreadsheet's "Placar de Esforco": a heuristic on season totals (tackles won and key tackles dominate; values around 1000+), only fair between players of similar minutes; `effortPer90` is the per-90 view.
 
 **Entertainment index** = (`dribblesMadePer90` + `shotsOnTargetPer90` + `openPlayKeyPassesPer90` +
 `foulsAgainstPer90`), all per 90 (the user's version: dribbles, shots on target, key passes, fouls won). Compute it
@@ -378,25 +354,25 @@ Keys marked "(#163 A)" or "(#163 C)" come with those changes (the stat groups `d
 | Classificacao | average rating | `usage.averageRating` (#163 A; absent without a rated match) |
 | Golos, Assist. | goals, assists | `goalsPer90`, `assistsPer90`; totals in `seasonStats` |
 | xG, xA | expected goals, assists | `expectedGoalsPer90`, `expectedAssistsPer90`; npxG: `nonPenaltyExpectedGoalsPer90` |
-| Pens, Pens M | penalties taken, scored | `penaltiesTaken`, `penaltiesScored` (shooting, totals; #163 A) |
+| Pens, Pens M | penalties taken, scored | `penaltiesTaken`, `penaltiesScored` (shooting, totals; #163 A); per 90: `penaltiesTakenPer90`, `penaltiesScoredPer90` (non-penalty goals = `goalsPer90` - `penaltiesScoredPer90`) |
 | Remates, Rem % | shots, shots on target % | `shotsPer90`, `shotsOnTargetPer90`; `shotsOnTargetPercentage` (shooting, a stat read, #163 A) |
-| Remates de fora da area | shots from outside the box | `shotsOutsideBoxPer90`; goals from outside: `goalsOutsideBox` (total, #163 A) |
+| Remates de fora da area | shots from outside the box | `shotsOutsideBoxPer90`; goals from outside: `goalsOutsideBox` (total, #163 A), `goalsOutsideBoxPer90` |
 | Remates em livres | free-kick shots | `freeKickShots` (total, direct free kicks only; `goalsFromDirectFreeKicks` too; #163 A) |
 | Fj | offsides | `offsides`, `offsidesPer90` (discipline, #163 A) |
 | Pas A, Ps C | passes attempted, completed | `passesAttempted`, `passesCompleted` and `...Per90` (passing, #163 A); `passCompletionPercentage` (worked out from the totals) |
 | PeP | progressive passes | `progressivePassesPer90` |
 | Passes Ch (Pass D) | key passes | `openPlayKeyPassesPer90` |
-| OCG | chances created | `chancesCreatedPer90` (the dashboard adds it to Passes Ch for "chances created") |
+| OCG | chances created | `chancesCreatedPer90` (the nearest read; OCG proper is not answered per player) |
 | Fnt | dribbles ("fintas") | `dribblesMadePer90` |
 | Cr T, Cr C | crosses attempted, completed | `crossAttemptsPer90`, `crossesCompletedPer90` |
-| CT-JA, CC-JA | open-play crosses attempted, completed (inferred, not confirmed in game; the dashboard calls them "BP" but "JA" is jogo aberto) | `openPlayCrossesAttempted`, `openPlayCrossesCompleted` and `...Per90`, `openPlayCrossCompletionPercentage` (creating, #163 A) |
-| Cabs, Cab A | **Cabs = headers won, Cab A = headers attempted** (the dashboard's position tabs read them the other way round, its Time and Overall tabs this way) | `headersCompletedPer90` (Cabs), `headerAttemptsPer90` (Cab A), `headerCompletionPercentage` |
-| Cab Dec | key headers (probable) | `keyHeaders` (total) |
+| CT-JA, CC-JA | open-play crosses attempted, completed (inferred, not confirmed in game; "JA" is jogo aberto) | `openPlayCrossesAttempted`, `openPlayCrossesCompleted` and `...Per90`, `openPlayCrossCompletionPercentage` (creating, #163 A) |
+| Cabs, Cab A | **Cabs = headers won, Cab A = headers attempted** | `headersCompletedPer90` (Cabs), `headerAttemptsPer90` (Cab A), `headerCompletionPercentage` |
+| Cab Dec, Cab Dec/90 | key headers | `keyHeadersPer90` (rate, rankable); `keyHeaders` is the total |
 | T Desa | tackles attempted | `tacklesAttemptedPer90` (defending, a stat read, #163 A) |
 | Des C | tackles completed | `tacklesCompletedPer90`, `tackleCompletionPercentage` |
 | Des Dec | key tackles (probable) | `keyTacklesPer90` |
 | Crt | interceptions | `interceptionsPer90` |
-| Crt D | probably the key tackles (not confirmed in game) | `keyTacklesPer90`; left out of the dashboard's sums |
+| Crt D | key tackles ("Desarmes Decisivos" in the FM27 sheet); the sheet's "Int+Rec" counts them | `keyTacklesPer90` |
 | Blq, Rems Bloq | blocks, shots blocked | `blocksPer90`, `shotsBlockedDefendingPer90` (probable) |
 | Alivios | clearances | `clearancesPer90` |
 | Poss Con, Poss Perd | possession won, lost per 90 | `possessionWonPer90`, `possessionLostPer90` |
@@ -405,25 +381,69 @@ Keys marked "(#163 A)" or "(#163 C)" come with those changes (the stat groups `d
 | Amr, Cartoes vermelhos | yellow, red cards (all competitions) | `yellowCards`, `redCards` and `...Per90` (group `discipline`, #163 A; history has them per season) |
 | EPG | errors leading to a goal | `goalMistakes`, `goalMistakesPer90` |
 | Sprints/90, Distancia | sprints per 90, distance (km, total) | `sprintsPer90`; `distanceRanPer90`, `usage.distanceKmPer90` |
-| Ds, Dft, Dfa | saves held, tipped (fingertip), parried | `savesHeld`, `savesTipped`, `savesParried`; all: `savesPer90`, `savePercentage` |
+| Ds, Dft, Dfa | saves held, tipped (fingertip), parried | `savesHeld`, `savesTipped`, `savesParried` and `...Per90`; all: `savesPer90`, `savePercentage` |
 | xGD | xG of the shots saved (goalkeeper) | not exposed; `expectedGoalsPreventedPer90` is the closest, a different quantity |
 | Golos Sofridos, Sem golos sofridos | goals conceded, clean sheets | `concededPer90`, `cleanSheets` (team context) |
 | Pen. Enfrentados, Pen. Defendidos | penalties faced, saved (GK) | `penaltiesFaced`, `penaltiesSaved` (goalkeeping, #163 A) |
-| Golos DS, Jogos DS | probably national-team goals, caps | not used by the dashboard |
+| Golos DS, Jogos DS | probably national-team goals, caps | not read by MCPFM |
 | Altura, Pe Preferido | height, foot | `usage.heightCm` (#163 A), `foot` |
 | Valor Estimado, Salario, Expira | value, wage, contract end | in `get_competition_stats`, `get_scouted_players` and `get_squad` rows |
 
 Rates in the view that use "/90" (Poss Con/90, Cab Dec/90, Sprints/90) are already per 90. Distance is a season
-total in km; the user's formulas divide it by games.
+total in km; divide it by games.
 
-## 12. Layouts and credits
+## 12. Credits
 
-`presets.json` `layouts` has, per position (gk, zag, lat, vol, b2b, mei, ata, esforco, elenco), the columns the user's
-dashboard shows (Allan FCL's per-position views) mapped to keys: a recommended `columns` set for `format: "table"`
-(requer #163 E) and the template for the tables of section 8. A column with `sum` adds per-90 keys; `derive` is
-computed by hand; `total: true` goes in the totals block.
+The per-position views, formulas and thresholds in `presets.json` `allanFcl` come from Allan FCL's "Moneyball FM27"
+spreadsheet; the attribute functions and the CAA/CDA rates from MustermannFM's "Function Analysis" sheets and his video.
+Only facts (columns, formulas, thresholds, attribute lists) are reproduced here; the third-party files are not part of
+this repository.
 
-Credits: the per-position views and weights come from Allan FCL's "Moneyball FM26" pack as adapted in the user's own
-dashboard; the attribute functions and the CAA/CDA rates from MustermannFM's "Function Analysis" sheets and his video.
-Only the numbers (weights, ceilings, attribute lists) are reproduced here; the third-party files are not part of this
-repository.
+## 13. Moneyball Allan FCL (the FM27 spreadsheet's views)
+
+When the user asks for **"Moneyball Allan FCL <position>"** (or "the Allan sheet", "the FM27 Moneyball spreadsheet", a tab by
+name), reproduce the tab of Allan FCL's "Moneyball FM27" as a table: the sheet's columns, each with the value and the place
+of that value in the pool. It is the `allanFcl` section of `presets.json` (issue #181).
+
+
+**What the sheet is, and is not.** Each tab is a table of per-90 and percentage columns; it has **no weighted score, no
+ceilings, no S/A/B/C grades and no minimum minutes**. Its judgement is visual: a three-colour scale per column (minimum /
+median / maximum of the rows pasted in it) and quintile arrows, which is a **percentile within the pool**. Only a few
+thresholds are fixed (`bands`; a view's own `bands` override the defaults: rating 6.6 / 6.65 / 7.0 in Zagueiros, Laterais and Volantes, 6.6 / 6.7 / 7.0 in Armadores, Avancados and Time, 6.59 / 6.99 / 7.0 in Goleiros, 6.69 / 6.97 / 7.0 in Box-To-Box, 6.5 / 6.7 / 7.0 in Overall), age 23 / 28 / 30 (Overall 15 / 25 / 32), heights per view in cm (centre-backs 180 / 184), minutes per game 75 / 90 (Overall 60 / 80). So never invent a score for it; say the order is yours (the rank profile of the view) and the sheet has none.
+
+**The call** (one per position group; `fw` is run for `ST` and again for `W`, the sheet has one tab for both):
+1. Read `allanFcl.views.<id>` in `presets.json`: `positionGroups`, `rank.profile`, `columns` (and `extra` for a second call),
+   and the `derived` entries its columns and rank name (`derived.<name>.parts` is `{metric: weight}`).
+2. `get_function_scores` with `pool: "league"` (the user's league; another `competition` when asked; `search`, `shortlist`,
+   `recommendations` or `squad` also work; `players` for at most 20 ids), `positionGroup`, `minMinutes: 900`,
+   `profile` = the view's `rank.profile` (ordering only), `format: "table"` (or `csv`), `columnPercentiles: true`,
+   `columns` = the view's column keys (a `key` as it is, a `sum` joined with `+`, a `derived` by its name), `derived` = the
+   parts of every derived metric named, and `invert` = only the derived entries marked `lowerIsBetter` that are columns of this call (an invert key that is neither in the profile nor a column fails validation). Keep `limit` at 50 or less: every derived part is a URL parameter and the request line is limited to 8 KB (the real views are about 2.5 KB).
+   The table has, after each numeric column, `<key>.pct`: where he stands among the scored players (0-100, higher is
+   better, less-is-better stats flipped), the sheet's colour scale as a number.
+3. Columns marked `byHand` (e.g. goalkeeper "% jogos sem sofrer", EB = DX / DV) are worked out by you from other columns of
+   the table; show the arithmetic once. Columns marked `approx` are the nearest read, not the sheet's (OCG is
+   `chancesCreatedPer90`; the goalkeeper's xGD is not exposed): say so.
+
+Example, "Moneyball Allan FCL Avancados na Serie B": `get_function_scores` with `competition` the Serie B, `positionGroup: "ST"`,
+`minMinutes: 900`, `profile: {"er": 1}`, `derived` = the `er`, `ipo`, `ivo`, `flairFw` and `npGoals` parts from the section,
+`format: "table"`, `columnPercentiles: true`, `columns` = the `fw` view's columns, `limit: 30`; then again with `positionGroup: "W"`.
+
+**Presenting.** A table, one row per player: the value, and beside it the percentile (`72 (p88)`), the rating coloured by
+`bands.rating` (green at 7.0 or more, yellow around 6.65, red at 6.6 or less) and age by `bands.age` (green to 23, red from 30).
+Name the pool (league, group, minimum minutes, players in the pool) because every percentile depends on it. Group the columns
+as the tab does (the view's order). Sort by the rank profile unless the user names another column, and say which. Flag:
+players with few minutes (a percentile over a thin pool is rough: the tool warns), the `approx` columns, and that Flair / ICO /
+IVO / IPO / ER are the author's indices with no ceiling, to be read as a place in the pool.
+
+**What differs from the sheet, on purpose** (also in `allanFcl.deviations` and each `derived.<name>.deviation`): the game's own
+non-penalty xG instead of xG - 0.76 x penalties; fouls are not added to tackles attempted except in the column named "% Des
+(c/ faltas)", which is the sheet's `tackleSuccessWithFouls`; the sheet's slips are not copied (Faltas sofridas reading
+possession lost, Titular % reading the wrong column, the penalty xG subtracted twice, `AP` of Goleiros dividing by passes,
+IPO's distance term, the minutes added to "acoes com bola" in Time); IPO / IVO lack the sheet's `sqrt(minutes / 900)` factor
+(the minimum minutes does that job). **Not readable yet** (follow-ups in #181): OCG proper, the goalkeeper's xGD, career goals,
+man-of-the-match per 90.
+
+**Time Estatisticas** is a per-player table of the XI plus a block that adds the XI's columns up: use `pool: "squad"` with
+`players` = the XI's ids and the `team` view; add the block by hand (`views.team.teamBlock`), saying it is the sheet's sum of
+per-90 figures and not the team's real total.

@@ -37,6 +37,9 @@ public static class PlayerStatKeys
         public const string PenaltiesTaken = "PenaltiesTaken";
         public const string PenaltiesScored = "PenaltiesScored";
         public const string GoalsOutsideBox = "GoalsOutsideBox";
+        public const string GoalsOutsideBoxPer90 = "GoalsOutsideBoxPer90";
+        public const string PenaltiesTakenPer90 = "PenaltiesTakenPer90";
+        public const string PenaltiesScoredPer90 = "PenaltiesScoredPer90";
         public const string GoalsFromDirectFreeKicks = "GoalsFromDirectFreeKicks";
         public const string FreeKickShots = "FreeKickShots";
     }
@@ -98,6 +101,7 @@ public static class PlayerStatKeys
         public const string HeadersCompletedPer90 = "HeadersCompletedPer90";
         public const string HeaderCompletionPercentage = "HeaderCompletionPercentage";
         public const string KeyHeaders = "KeyHeaders";
+        public const string KeyHeadersPer90 = "KeyHeadersPer90";
     }
 
     public static class Physical
@@ -111,8 +115,11 @@ public static class PlayerStatKeys
         public const string Saves = "Saves";
         public const string SavesPer90 = "SavesPer90";
         public const string SavesHeld = "SavesHeld";
+        public const string SavesHeldPer90 = "SavesHeldPer90";
         public const string SavesParried = "SavesParried";
+        public const string SavesParriedPer90 = "SavesParriedPer90";
         public const string SavesTipped = "SavesTipped";
+        public const string SavesTippedPer90 = "SavesTippedPer90";
         public const string SavePercentage = "SavePercentage";
         public const string ExpectedSavePercentage = "ExpectedSavePercentage";
         public const string ExpectedGoalsPrevented = "ExpectedGoalsPrevented";
@@ -148,7 +155,8 @@ public static class PlayerStatKeys
             Shooting.GoalsPer90, Shooting.ExpectedGoalsPer90, Shooting.NonPenaltyExpectedGoalsPer90, Shooting.ShotsPer90,
             Shooting.ShotsOnTargetPer90, Shooting.ShotsOutsideBoxPer90, Shooting.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90,
             Shooting.ShotsOnTargetPercentage, Shooting.ShotAttempts, Shooting.PenaltiesTaken, Shooting.PenaltiesScored, Shooting.GoalsOutsideBox,
-            Shooting.GoalsFromDirectFreeKicks, Shooting.FreeKickShots
+            Shooting.GoalsFromDirectFreeKicks, Shooting.FreeKickShots, Shooting.GoalsOutsideBoxPer90, Shooting.PenaltiesTakenPer90,
+            Shooting.PenaltiesScoredPer90
         ],
         [PlayerStatGroup.Creating] =
         [
@@ -170,11 +178,15 @@ public static class PlayerStatKeys
             Defending.FoulsPer90
         ],
         [PlayerStatGroup.Pressing] = [Pressing.PressuresAttemptedPer90, Pressing.PressuresCompletedPer90, Pressing.PressureSuccessPercentage],
-        [PlayerStatGroup.Aerial] = [Aerial.HeaderAttemptsPer90, Aerial.HeadersCompletedPer90, Aerial.HeaderCompletionPercentage, Aerial.KeyHeaders],
+        [PlayerStatGroup.Aerial] =
+        [
+            Aerial.HeaderAttemptsPer90, Aerial.HeadersCompletedPer90, Aerial.HeaderCompletionPercentage, Aerial.KeyHeaders, Aerial.KeyHeadersPer90
+        ],
         [PlayerStatGroup.Physical] = [Physical.DistanceRanPer90, Physical.SprintsPer90],
         [PlayerStatGroup.Goalkeeping] =
         [
             Goalkeeping.Saves, Goalkeeping.SavesPer90, Goalkeeping.SavesHeld, Goalkeeping.SavesParried, Goalkeeping.SavesTipped,
+            Goalkeeping.SavesHeldPer90, Goalkeeping.SavesParriedPer90, Goalkeeping.SavesTippedPer90,
             Goalkeeping.SavePercentage, Goalkeeping.ExpectedSavePercentage, Goalkeeping.ExpectedGoalsPrevented,
             Goalkeeping.ExpectedGoalsPreventedPer90, Goalkeeping.CleanSheets, Goalkeeping.ConcededPer90,
             Goalkeeping.PenaltiesFaced, Goalkeeping.PenaltiesSaved

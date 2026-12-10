@@ -1,773 +1,6 @@
 {
- "credits": "Dashboard profiles: the user's own HTML dashboard, built on Allan FCL's 'Moneyball FM26' per-position views. Attribute functions: MustermannFM's 'Function Analysis' sheets. Only weights, ceilings and attribute lists (facts) are reproduced; the third-party files are not in this repo.",
- "usage": "Weights are always positive: the direction comes from the catalogue (possessionLostPer90, foulsPer90, goalMistakesPer90 and concededPer90 are already flipped) or from the invert list (only for a metric the catalogue does not flip; none of these presets needs it). Pass profile, caps, floors and invert to get_function_scores as they are, with normalization 'cap'. A key 'a+b' is one component made of the sum of the metrics (one weight, one cap); the plus is sent as %2B by the tool. A metric with no cap (stand-in) falls back to percentile, with a warning. byHand entries cannot be passed (derived from totals, not in the catalogue): compute effectiveWeight x clamp((x - floor)/(cap - floor)) yourself and show it beside the tool's components (the tool's score does not include it, and its weights are not rescaled by you). fidelity: exact = same quantity as the dashboard; same-concept = the game's own key for the same idea; stand-in = different unit, cap not the dashboard's; derived = computed by hand; sum = a+b component.",
- "grades": {
-  "S": 70,
-  "A": 50,
-  "B": 30,
-  "C": "below 30"
- },
- "minMinutes": 900,
- "profiles": [
-  {
-   "id": "gk",
-   "label": "GR",
-   "name": "Guarda-redes",
-   "positionGroup": "GK",
-   "components": [
-    {
-     "label": "% Defesas",
-     "metric": "savePercentage",
-     "weight": 0.3,
-     "cap": 75,
-     "fidelity": "same-concept",
-     "dashboard": "(Ds+Dft+Dfa)/(Ds+Dft+Dfa+golos sofridos) em %, /75",
-     "note": "The dashboard's own save %; the game's savePercentage is the same idea."
-    },
-    {
-     "label": "xGP ratio",
-     "metric": "expectedGoalsPreventedPer90",
-     "weight": 0.25,
-     "cap": null,
-     "fidelity": "stand-in",
-     "dashboard": "xGD/(xGD+golos sofridos) em %, /50",
-     "note": "xGD (xG defendido) is not exposed; the stand-in is a different unit, so its cap is not the dashboard's. Normalise it by percentile."
-    },
-    {
-     "label": "Clean sheet %",
-     "metric": "cleanSheets",
-     "weight": 0.2,
-     "cap": 40,
-     "fidelity": "derived",
-     "dashboard": "jogos sem sofrer / (minutos/90) x 100, /40",
-     "derive": "cleanSheets / (usage.minutes / 90) * 100",
-     "note": "Team context: weigh it as the user's choice, not a goalkeeper skill."
-    },
-    {
-     "label": "% Passes",
-     "metric": "passCompletionPercentage",
-     "weight": 0.15,
-     "cap": 90,
-     "floor": 60,
-     "fidelity": "exact",
-     "dashboard": "(%passes - 60)/30"
-    },
-    {
-     "label": "Erros -> golo",
-     "metric": "goalMistakesPer90",
-     "weight": 0.1,
-     "cap": 2.5,
-     "invert": true,
-     "fidelity": "exact",
-     "dashboard": "100 - EPG/90 x 40 (cap = 100/40)"
-    }
-   ],
-   "profile": {
-    "rating": 0.35,
-    "savePercentage": 0.195,
-    "expectedGoalsPreventedPer90": 0.1625,
-    "passCompletionPercentage": 0.0975,
-    "goalMistakesPer90": 0.065
-   },
-   "caps": {
-    "savePercentage": 75,
-    "passCompletionPercentage": 90,
-    "goalMistakesPer90": 2.5
-   },
-   "floors": {
-    "passCompletionPercentage": 60
-   },
-   "byHand": [
-    {
-     "label": "Clean sheet %",
-     "derive": "cleanSheets / (usage.minutes / 90) * 100",
-     "weight": 0.2,
-     "effectiveWeight": 0.13,
-     "cap": 40
-    }
-   ],
-   "rating": {
-    "floor": 5,
-    "cap": 8,
-    "weight": 0.35,
-    "key": "rating"
-   },
-   "presentWeight": 0.87,
-   "ratingShareWithoutByHand": 0.402,
-   "recombine": "The tool renormalises by the weights it is given (presentWeight of the dashboard's total), so on its own the rating weighs 40.2% instead of 35%. Dashboard score = toolScore x 0.87 + 100 x sum(effectiveWeight x s) over byHand, with s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 if absent). Show both parts.",
-   "formula": "score = 100 x (0.35 x clamp((rating - 5)/3) + 0.65 x sum(weight x s)); s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 when absent); invert: s = clamp(1 - x/cap, 0, 1)."
-  },
-  {
-   "id": "zag",
-   "label": "ZAG",
-   "name": "Zagueiros",
-   "positionGroup": "CB",
-   "components": [
-    {
-     "label": "Cab ganhos/90",
-     "metric": "headersCompletedPer90",
-     "weight": 0.15,
-     "cap": 5,
-     "fidelity": "exact",
-     "dashboard": "dashboard Cab A/90 (= headers won in the dashboard), /5",
-     "note": "'Cabs' = headers won, 'Cab A' = headers attempted (the dashboard's position tabs say the opposite)."
-    },
-    {
-     "label": "% Cabs",
-     "metric": "headerCompletionPercentage",
-     "weight": 0.1,
-     "cap": 65,
-     "fidelity": "exact",
-     "dashboard": "Cab A/Cabs em %, /65"
-    },
-    {
-     "label": "Des C/90",
-     "metric": "tacklesCompletedPer90",
-     "weight": 0.2,
-     "cap": 4,
-     "fidelity": "exact",
-     "dashboard": "Des C/90, /4"
-    },
-    {
-     "label": "Int+Bloq/90",
-     "sum": [
-      "interceptionsPer90",
-      "blocksPer90",
-      "shotsBlockedDefendingPer90"
-     ],
-     "weight": 0.2,
-     "cap": 10,
-     "fidelity": "sum",
-     "dashboard": "(Crt+Blq+Rems Bloq)/90, /10"
-    },
-    {
-     "label": "% Passes",
-     "metric": "passCompletionPercentage",
-     "weight": 0.15,
-     "cap": 95,
-     "floor": 70,
-     "fidelity": "exact",
-     "dashboard": "(%passes - 70)/25"
-    },
-    {
-     "label": "Erros -> golo",
-     "metric": "goalMistakesPer90",
-     "weight": 0.1,
-     "cap": 2,
-     "invert": true,
-     "fidelity": "exact",
-     "dashboard": "100 - EPG/90 x 50 (cap = 100/50)"
-    },
-    {
-     "label": "% Pressao",
-     "metric": "pressureSuccessPercentage",
-     "weight": 0.1,
-     "cap": 35,
-     "fidelity": "exact",
-     "dashboard": "Press. conc./Press. tent. em %, /35"
-    }
-   ],
-   "profile": {
-    "rating": 0.35,
-    "headersCompletedPer90": 0.0975,
-    "headerCompletionPercentage": 0.065,
-    "tacklesCompletedPer90": 0.13,
-    "interceptionsPer90+blocksPer90+shotsBlockedDefendingPer90": 0.13,
-    "passCompletionPercentage": 0.0975,
-    "goalMistakesPer90": 0.065,
-    "pressureSuccessPercentage": 0.065
-   },
-   "caps": {
-    "headersCompletedPer90": 5,
-    "headerCompletionPercentage": 65,
-    "tacklesCompletedPer90": 4,
-    "interceptionsPer90+blocksPer90+shotsBlockedDefendingPer90": 10,
-    "passCompletionPercentage": 95,
-    "goalMistakesPer90": 2,
-    "pressureSuccessPercentage": 35
-   },
-   "floors": {
-    "passCompletionPercentage": 70
-   },
-   "byHand": [],
-   "rating": {
-    "floor": 5,
-    "cap": 8,
-    "weight": 0.35,
-    "key": "rating"
-   },
-   "formula": "score = 100 x (0.35 x clamp((rating - 5)/3) + 0.65 x sum(weight x s)); s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 when absent); invert: s = clamp(1 - x/cap, 0, 1)."
-  },
-  {
-   "id": "lat",
-   "label": "LAT",
-   "name": "Laterais",
-   "positionGroup": "FB",
-   "components": [
-    {
-     "label": "xA/90",
-     "metric": "expectedAssistsPer90",
-     "weight": 0.25,
-     "cap": 0.25,
-     "fidelity": "exact",
-     "dashboard": "xA/90, /0.25"
-    },
-    {
-     "label": "Des C/90",
-     "metric": "tacklesCompletedPer90",
-     "weight": 0.15,
-     "cap": 3,
-     "fidelity": "exact",
-     "dashboard": "Des C/90, /3"
-    },
-    {
-     "label": "Cruzamentos/90",
-     "metric": "crossAttemptsPer90",
-     "weight": 0.1,
-     "cap": 5,
-     "fidelity": "exact",
-     "dashboard": "Cr T/90, /5"
-    },
-    {
-     "label": "% Cruz",
-     "metric": "openPlayCrossCompletionPercentage",
-     "weight": 0.1,
-     "cap": 25,
-     "fidelity": "same-concept",
-     "dashboard": "Cr C/Cr T em %, /25",
-     "note": "The dashboard uses all crosses; the game's key is open-play crosses."
-    },
-    {
-     "label": "Pass D/90",
-     "metric": "openPlayKeyPassesPer90",
-     "weight": 0.15,
-     "cap": 2.5,
-     "fidelity": "same-concept",
-     "dashboard": "Passes Ch/90, /2.5"
-    },
-    {
-     "label": "% Passes",
-     "metric": "passCompletionPercentage",
-     "weight": 0.1,
-     "cap": 90,
-     "floor": 65,
-     "fidelity": "exact",
-     "dashboard": "(%passes - 65)/25"
-    },
-    {
-     "label": "% Pressao",
-     "metric": "pressureSuccessPercentage",
-     "weight": 0.1,
-     "cap": 30,
-     "fidelity": "exact",
-     "dashboard": "%pressao, /30"
-    },
-    {
-     "label": "Fintas/90",
-     "metric": "dribblesMadePer90",
-     "weight": 0.05,
-     "cap": 2,
-     "fidelity": "same-concept",
-     "dashboard": "Fnt/90, /2"
-    }
-   ],
-   "profile": {
-    "rating": 0.35,
-    "expectedAssistsPer90": 0.1625,
-    "tacklesCompletedPer90": 0.0975,
-    "crossAttemptsPer90": 0.065,
-    "openPlayCrossCompletionPercentage": 0.065,
-    "openPlayKeyPassesPer90": 0.0975,
-    "passCompletionPercentage": 0.065,
-    "pressureSuccessPercentage": 0.065,
-    "dribblesMadePer90": 0.0325
-   },
-   "caps": {
-    "expectedAssistsPer90": 0.25,
-    "tacklesCompletedPer90": 3,
-    "crossAttemptsPer90": 5,
-    "openPlayCrossCompletionPercentage": 25,
-    "openPlayKeyPassesPer90": 2.5,
-    "passCompletionPercentage": 90,
-    "pressureSuccessPercentage": 30,
-    "dribblesMadePer90": 2
-   },
-   "floors": {
-    "passCompletionPercentage": 65
-   },
-   "byHand": [],
-   "rating": {
-    "floor": 5,
-    "cap": 8,
-    "weight": 0.35,
-    "key": "rating"
-   },
-   "formula": "score = 100 x (0.35 x clamp((rating - 5)/3) + 0.65 x sum(weight x s)); s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 when absent); invert: s = clamp(1 - x/cap, 0, 1)."
-  },
-  {
-   "id": "vol",
-   "label": "VOL",
-   "name": "Volantes",
-   "positionGroup": "DM",
-   "components": [
-    {
-     "label": "Des C/90",
-     "metric": "tacklesCompletedPer90",
-     "weight": 0.2,
-     "cap": 3,
-     "fidelity": "exact",
-     "dashboard": "Des C/90, /3"
-    },
-    {
-     "label": "% Des",
-     "metric": "tackleCompletionPercentage",
-     "weight": 0.1,
-     "cap": 60,
-     "fidelity": "same-concept",
-     "dashboard": "Des C/(T Desa+Faltas Cometidas) em %, /60"
-    },
-    {
-     "label": "Int+Rec/90",
-     "sum": [
-      "interceptionsPer90",
-      "blocksPer90",
-      "shotsBlockedDefendingPer90",
-      "clearancesPer90"
-     ],
-     "weight": 0.2,
-     "cap": 12,
-     "fidelity": "sum",
-     "dashboard": "(Crt+Blq+Rems Bloq+Alivios+Crt D)/90, /12",
-     "note": "Crt D is not confirmed (see glossary) and is left out of the sum; the sum runs a little low for it."
-    },
-    {
-     "label": "Pressao/90",
-     "metric": "pressuresAttemptedPer90",
-     "weight": 0.1,
-     "cap": 8,
-     "fidelity": "exact",
-     "dashboard": "Press. tent./90, /8"
-    },
-    {
-     "label": "% Pressao",
-     "metric": "pressureSuccessPercentage",
-     "weight": 0.1,
-     "cap": 30,
-     "fidelity": "exact",
-     "dashboard": "%pressao, /30"
-    },
-    {
-     "label": "% Passes",
-     "metric": "passCompletionPercentage",
-     "weight": 0.15,
-     "cap": 95,
-     "floor": 70,
-     "fidelity": "exact",
-     "dashboard": "(%passes - 70)/25"
-    },
-    {
-     "label": "Pass D/90",
-     "metric": "openPlayKeyPassesPer90",
-     "weight": 0.1,
-     "cap": 1.5,
-     "fidelity": "same-concept",
-     "dashboard": "Passes Ch/90, /1.5"
-    },
-    {
-     "label": "xA/90",
-     "metric": "expectedAssistsPer90",
-     "weight": 0.05,
-     "cap": 0.15,
-     "fidelity": "exact",
-     "dashboard": "xA/90, /0.15"
-    }
-   ],
-   "profile": {
-    "rating": 0.35,
-    "tacklesCompletedPer90": 0.13,
-    "tackleCompletionPercentage": 0.065,
-    "interceptionsPer90+blocksPer90+shotsBlockedDefendingPer90+clearancesPer90": 0.13,
-    "pressuresAttemptedPer90": 0.065,
-    "pressureSuccessPercentage": 0.065,
-    "passCompletionPercentage": 0.0975,
-    "openPlayKeyPassesPer90": 0.065,
-    "expectedAssistsPer90": 0.0325
-   },
-   "caps": {
-    "tacklesCompletedPer90": 3,
-    "tackleCompletionPercentage": 60,
-    "interceptionsPer90+blocksPer90+shotsBlockedDefendingPer90+clearancesPer90": 12,
-    "pressuresAttemptedPer90": 8,
-    "pressureSuccessPercentage": 30,
-    "passCompletionPercentage": 95,
-    "openPlayKeyPassesPer90": 1.5,
-    "expectedAssistsPer90": 0.15
-   },
-   "floors": {
-    "passCompletionPercentage": 70
-   },
-   "byHand": [],
-   "rating": {
-    "floor": 5,
-    "cap": 8,
-    "weight": 0.35,
-    "key": "rating"
-   },
-   "formula": "score = 100 x (0.35 x clamp((rating - 5)/3) + 0.65 x sum(weight x s)); s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 when absent); invert: s = clamp(1 - x/cap, 0, 1)."
-  },
-  {
-   "id": "b2b",
-   "label": "B2B",
-   "name": "Box-to-Box",
-   "positionGroup": "CM",
-   "components": [
-    {
-     "label": "npxG/90",
-     "metric": "nonPenaltyExpectedGoalsPer90",
-     "weight": 0.2,
-     "cap": 0.3,
-     "fidelity": "exact",
-     "dashboard": "(xG - Pens x 0.79)/90, /0.3",
-     "note": "The game's npxG replaces the dashboard's 0.79-per-penalty estimate."
-    },
-    {
-     "label": "xA/90",
-     "metric": "expectedAssistsPer90",
-     "weight": 0.15,
-     "cap": 0.2,
-     "fidelity": "exact",
-     "dashboard": "xA/90, /0.2"
-    },
-    {
-     "label": "npxG+xA/90",
-     "metric": "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90",
-     "weight": 0.1,
-     "cap": 0.5,
-     "fidelity": "exact",
-     "dashboard": "(npxG+xA)/90, /0.5"
-    },
-    {
-     "label": "Des C/90",
-     "metric": "tacklesCompletedPer90",
-     "weight": 0.15,
-     "cap": 2.5,
-     "fidelity": "exact",
-     "dashboard": "Des C/90, /2.5"
-    },
-    {
-     "label": "Pressao C/90",
-     "metric": "pressuresCompletedPer90",
-     "weight": 0.1,
-     "cap": 3,
-     "fidelity": "exact",
-     "dashboard": "Press. conc./90, /3"
-    },
-    {
-     "label": "% Passes",
-     "metric": "passCompletionPercentage",
-     "weight": 0.1,
-     "cap": 95,
-     "floor": 70,
-     "fidelity": "exact",
-     "dashboard": "(%passes - 70)/25"
-    },
-    {
-     "label": "Pass D/90",
-     "metric": "openPlayKeyPassesPer90",
-     "weight": 0.1,
-     "cap": 2,
-     "fidelity": "same-concept",
-     "dashboard": "Passes Ch/90, /2"
-    },
-    {
-     "label": "Fintas/90",
-     "metric": "dribblesMadePer90",
-     "weight": 0.05,
-     "cap": 2,
-     "fidelity": "same-concept",
-     "dashboard": "Fnt/90, /2"
-    },
-    {
-     "label": "% Pressao",
-     "metric": "pressureSuccessPercentage",
-     "weight": 0.05,
-     "cap": 30,
-     "fidelity": "exact",
-     "dashboard": "%pressao, /30"
-    }
-   ],
-   "profile": {
-    "rating": 0.35,
-    "nonPenaltyExpectedGoalsPer90": 0.13,
-    "expectedAssistsPer90": 0.0975,
-    "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90": 0.065,
-    "tacklesCompletedPer90": 0.0975,
-    "pressuresCompletedPer90": 0.065,
-    "passCompletionPercentage": 0.065,
-    "openPlayKeyPassesPer90": 0.065,
-    "dribblesMadePer90": 0.0325,
-    "pressureSuccessPercentage": 0.0325
-   },
-   "caps": {
-    "nonPenaltyExpectedGoalsPer90": 0.3,
-    "expectedAssistsPer90": 0.2,
-    "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90": 0.5,
-    "tacklesCompletedPer90": 2.5,
-    "pressuresCompletedPer90": 3,
-    "passCompletionPercentage": 95,
-    "openPlayKeyPassesPer90": 2,
-    "dribblesMadePer90": 2,
-    "pressureSuccessPercentage": 30
-   },
-   "floors": {
-    "passCompletionPercentage": 70
-   },
-   "byHand": [],
-   "rating": {
-    "floor": 5,
-    "cap": 8,
-    "weight": 0.35,
-    "key": "rating"
-   },
-   "formula": "score = 100 x (0.35 x clamp((rating - 5)/3) + 0.65 x sum(weight x s)); s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 when absent); invert: s = clamp(1 - x/cap, 0, 1)."
-  },
-  {
-   "id": "mei",
-   "label": "MEI",
-   "name": "Armadores",
-   "positionGroup": "AM",
-   "components": [
-    {
-     "label": "xA/90",
-     "metric": "expectedAssistsPer90",
-     "weight": 0.3,
-     "cap": 0.35,
-     "fidelity": "exact",
-     "dashboard": "xA/90, /0.35"
-    },
-    {
-     "label": "npxG/90",
-     "metric": "nonPenaltyExpectedGoalsPer90",
-     "weight": 0.15,
-     "cap": 0.2,
-     "fidelity": "exact",
-     "dashboard": "npxG/90, /0.2"
-    },
-    {
-     "label": "Chances criadas/90",
-     "sum": [
-      "chancesCreatedPer90",
-      "openPlayKeyPassesPer90"
-     ],
-     "weight": 0.2,
-     "cap": 4,
-     "fidelity": "sum",
-     "dashboard": "(OCG+Passes Ch)/90, /4"
-    },
-    {
-     "label": "Pass D/90",
-     "metric": "openPlayKeyPassesPer90",
-     "weight": 0.15,
-     "cap": 3,
-     "fidelity": "same-concept",
-     "dashboard": "Passes Ch/90, /3"
-    },
-    {
-     "label": "% Passes",
-     "metric": "passCompletionPercentage",
-     "weight": 0.1,
-     "cap": 95,
-     "floor": 70,
-     "fidelity": "exact",
-     "dashboard": "(%passes - 70)/25"
-    },
-    {
-     "label": "Fintas/90",
-     "metric": "dribblesMadePer90",
-     "weight": 0.05,
-     "cap": 3,
-     "fidelity": "same-concept",
-     "dashboard": "Fnt/90, /3"
-    },
-    {
-     "label": "Cruz. completos jogo aberto/90",
-     "metric": "openPlayCrossesCompletedPer90",
-     "weight": 0.05,
-     "cap": 1,
-     "fidelity": "exact",
-     "dashboard": "CC-JA/90 x 100 (cap 1 per 90)",
-     "note": "CC-JA read as open-play crosses completed (inferred, not confirmed in game)."
-    }
-   ],
-   "profile": {
-    "rating": 0.35,
-    "expectedAssistsPer90": 0.195,
-    "nonPenaltyExpectedGoalsPer90": 0.0975,
-    "chancesCreatedPer90+openPlayKeyPassesPer90": 0.13,
-    "openPlayKeyPassesPer90": 0.0975,
-    "passCompletionPercentage": 0.065,
-    "dribblesMadePer90": 0.0325,
-    "openPlayCrossesCompletedPer90": 0.0325
-   },
-   "caps": {
-    "expectedAssistsPer90": 0.35,
-    "nonPenaltyExpectedGoalsPer90": 0.2,
-    "chancesCreatedPer90+openPlayKeyPassesPer90": 4,
-    "openPlayKeyPassesPer90": 3,
-    "passCompletionPercentage": 95,
-    "dribblesMadePer90": 3,
-    "openPlayCrossesCompletedPer90": 1
-   },
-   "floors": {
-    "passCompletionPercentage": 70
-   },
-   "byHand": [],
-   "rating": {
-    "floor": 5,
-    "cap": 8,
-    "weight": 0.35,
-    "key": "rating"
-   },
-   "formula": "score = 100 x (0.35 x clamp((rating - 5)/3) + 0.65 x sum(weight x s)); s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 when absent); invert: s = clamp(1 - x/cap, 0, 1)."
-  },
-  {
-   "id": "ata",
-   "label": "ATA",
-   "name": "Avancados",
-   "positionGroup": "ST",
-   "components": [
-    {
-     "label": "Gols/90",
-     "metric": "goalsPer90",
-     "weight": 0.25,
-     "cap": 0.5,
-     "fidelity": "exact",
-     "dashboard": "Golos/90, /0.5"
-    },
-    {
-     "label": "npxG/90",
-     "metric": "nonPenaltyExpectedGoalsPer90",
-     "weight": 0.2,
-     "cap": 0.4,
-     "fidelity": "exact",
-     "dashboard": "npxG/90, /0.4"
-    },
-    {
-     "label": "Conversao %",
-     "metric": "nonPenaltyConversion",
-     "weight": 0.15,
-     "cap": 0.15,
-     "fidelity": "exact",
-     "dashboard": "(Golos - Pens M)/(Remates - Pens) em %, /15",
-     "note": "Composite: (goals - penaltiesScored) / (shots - penaltiesTaken), as the dashboard."
-    },
-    {
-     "label": "xA/90",
-     "metric": "expectedAssistsPer90",
-     "weight": 0.1,
-     "cap": 0.15,
-     "fidelity": "exact",
-     "dashboard": "xA/90, /0.15"
-    },
-    {
-     "label": "% Rem no gol",
-     "metric": "shotsOnTargetPercentage",
-     "weight": 0.1,
-     "cap": 40,
-     "fidelity": "exact",
-     "dashboard": "Rem %, /40"
-    },
-    {
-     "label": "Gols - xG",
-     "metric": "expectedGoalsOverperformance",
-     "weight": 0.1,
-     "cap": 3,
-     "floor": -3,
-     "fidelity": "derived",
-     "dashboard": "(Golos s/ pen - npxG + 3)/6: a season TOTAL from -3 to +3",
-     "derive": "seasonStats.expectedGoalsOverperformance (includeStats), a season total; the catalogue has no such key",
-     "note": "A season total, not per 90, and the game's figure keeps penalties in both sides. Read with minutes in mind."
-    },
-    {
-     "label": "Pressao/90",
-     "metric": "pressuresAttemptedPer90",
-     "weight": 0.1,
-     "cap": 5,
-     "fidelity": "exact",
-     "dashboard": "Press. tent./90, /5"
-    }
-   ],
-   "profile": {
-    "rating": 0.35,
-    "goalsPer90": 0.1625,
-    "nonPenaltyExpectedGoalsPer90": 0.13,
-    "nonPenaltyConversion": 0.0975,
-    "expectedAssistsPer90": 0.065,
-    "shotsOnTargetPercentage": 0.065,
-    "pressuresAttemptedPer90": 0.065
-   },
-   "caps": {
-    "goalsPer90": 0.5,
-    "nonPenaltyExpectedGoalsPer90": 0.4,
-    "nonPenaltyConversion": 0.15,
-    "expectedAssistsPer90": 0.15,
-    "shotsOnTargetPercentage": 40,
-    "pressuresAttemptedPer90": 5
-   },
-   "byHand": [
-    {
-     "label": "Gols - xG",
-     "derive": "seasonStats.expectedGoalsOverperformance (includeStats), a season total; the catalogue has no such key",
-     "weight": 0.1,
-     "effectiveWeight": 0.065,
-     "floor": -3,
-     "cap": 3
-    }
-   ],
-   "rating": {
-    "floor": 5,
-    "cap": 8,
-    "weight": 0.35,
-    "key": "rating"
-   },
-   "presentWeight": 0.935,
-   "ratingShareWithoutByHand": 0.374,
-   "recombine": "The tool renormalises by the weights it is given (presentWeight of the dashboard's total), so on its own the rating weighs 37.4% instead of 35%. Dashboard score = toolScore x 0.935 + 100 x sum(effectiveWeight x s) over byHand, with s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 if absent). Show both parts.",
-   "formula": "score = 100 x (0.35 x clamp((rating - 5)/3) + 0.65 x sum(weight x s)); s = clamp((x - floor)/(cap - floor), 0, 1) (floor 0 when absent); invert: s = clamp(1 - x/cap, 0, 1)."
-  },
-  {
-   "id": "esforco",
-   "label": "Esforco",
-   "name": "Placar de Esforco",
-   "positionGroup": "any outfield",
-   "legacyFormula": "score = clamp(round(E/2), 0, 100); E = (distance_km/100)x10 + (distance_km_per90/12)x10 + (pressuresAttempted/100)x10 + (pressuresCompleted/50)x10 + (tacklesCompleted/90min)x10 + (keyTacklesPer90/0.1)x10 - goalMistakes x10",
-   "warning": "The dashboard mixes season TOTALS (distance, pressures, goal mistakes) with per-90 rates, so it favours who played more and is only fair between players of similar minutes. #163 C's allanEffortScore reproduces it and is flagged as a heuristic.",
-   "tool": "allanEffortScore (composite, a heuristic)",
-   "per90Adaptation": {
-    "origin": "adaptation, NOT in the dashboard: the same ingredients, all per 90, equal weight, percentile normalisation. goalMistakesPer90 has weight +1: the catalogue already flips it (less is better).",
-    "profile": {
-     "distanceRanPer90": 1,
-     "pressuresAttemptedPer90": 1,
-     "pressuresCompletedPer90": 1,
-     "tacklesCompletedPer90": 1,
-     "keyTacklesPer90": 1,
-     "goalMistakesPer90": 1
-    },
-    "normalization": "percentile"
-   }
-  },
-  {
-   "id": "elenco",
-   "label": "Elenco",
-   "name": "Time Estatisticas / Overall Analise",
-   "positionGroup": "any",
-   "formula": "score = clamp(rating x 10, 0, 100) (the average rating times ten: a rough sort, not a Moneyball score)",
-   "profile": {
-    "rating": 1
-   },
-   "normalization": "rating x 10"
-  }
- ],
+ "credits": "Two third-party sources, read as facts only (names, formulas, thresholds, lists; their files are not in this repo): `allanFcl` = Allan FCL's 'Moneyball FM27' spreadsheet (tabs Goleiros, Zagueiros, Laterais, Volantes, Box-To-Box, Armadores, Avancados, Time Estatisticas, Overall Analise), issue #181; `mustermann` = MustermannFM's 'Function Analysis' attribute sheets.",
+ "usage": "Moneyball Allan FCL <position>: use `allanFcl` (see SKILL.md section 13). Attribute functions: `mustermann.presets.<function>` has profile and normalization; pass profile to get_function_scores as it is (keys 'attr.<Name>', weights above 0, normalization 'cap'; attributes default to cap 20). The server holds no weights.",
  "mustermann": {
   "note": "Names below are camelCase; the profiles use attr.PascalCase. Mean of the attributes, equal weight (Mustermann's 'Function Analysis Attributes' sheet, 1-20 scale). Profile keys are attr.<Name> with the game's attribute names (get_function_scores lists them): Off The Ball is Movement here, Team Work is Teamwork. Attributes default to cap 20.",
   "functions": {
@@ -910,384 +143,1944 @@
    }
   }
  },
- "layouts": {
-  "note": "Per-position columns the dashboard shows (Allan FCL's per-position views, as the user's dashboard lists them), mapped to MCPFM keys. 'sum' = add the per-90 keys; 'derive' = compute by hand; 'total' columns are season totals and go in their own block, never beside per-90 rates. Prepend 'head' and append 'rating'.",
-  "head": [
-   {
-    "label": "Jogador",
-    "key": "name"
+ "allanFcl": {
+  "credits": "Allan FCL's 'Moneyball FM27' spreadsheet (tabs Goleiros, Zagueiros, Laterais, Volantes, Box-To-Box, Armadores, Avancados, Time Estatisticas, Overall Analise), read as facts only: column lists, formulas and the few fixed colour thresholds. The file is third-party and not in this repository. Issue #181.",
+  "important": "The sheet has NO weighted position score and no ceilings: each tab is a table of per-90 / percentage columns, judged by colour scales relative to the rows (min / median / max) and by quintile arrows. This section reproduces the sheet's VIEWS: the columns of each tab, with the place of each value in the pool (columnPercentiles, the colour scale's equivalent) beside it.",
+  "usage": "Per view: call get_function_scores with format 'table' (or 'csv'), columnPercentiles true, positionGroup from 'positionGroups' (one call per group), pool 'league' (or 'search' / 'shortlist' / 'recommendations' / 'squad' / 'players'), the view's rank.profile as the profile (ordering only), columns = the view's 'columns' mapped to keys (key as it is; sum = 'a+b'; derived = its name), and every derived metric the columns and the rank use, from the top-level 'derived' ({name: parts}), as the tool's derived argument. A column with byHand is worked out by you from other columns. A column marked approx is the nearest MCPFM read, not the sheet's (say so). invert: pass only the derived entries marked lowerIsBetter that are columns of THIS call (an invert key that is neither in the profile nor a column fails validation). Keep limit at 50 or less: every derived part is a URL parameter and the request line is limited (Kestrel, 8 KB); the real views are about 2.5 KB. 'extra' columns go in a second call.",
+  "minMinutes": 900,
+  "pool": "The sheet colours a column against the rows pasted in it, so the percentile is only as meaningful as the pool: the league's players of the position (positionGroup) with minMinutes. Name the pool when presenting.",
+  "bands": {
+   "note": "The sheet's only fixed thresholds (red / yellow / green; the arrows of the rating column sit at 6.7 and 7.0). Everything else is a relative colour (min / median / max of the rows) = the .pct column of columnPercentiles.",
+   "rating": {
+    "label": "Nota media",
+    "red": 6.6,
+    "yellow": 6.65,
+    "green": 7.0,
+    "arrowAt": [
+     6.7,
+     7.0
+    ],
+    "higherIsBetter": true
    },
-   {
-    "label": "Clube",
-    "key": "club"
-   },
-   {
+   "age": {
     "label": "Idade",
-    "key": "age"
+    "green": 23,
+    "yellow": 28,
+    "red": 30,
+    "higherIsBetter": false
    },
-   {
-    "label": "Minutos",
-    "key": "usage.minutes"
-   }
-  ],
-  "rating": {
-   "label": "Nota FM",
-   "key": "averageRating"
+   "minutesPerGame": {
+    "label": "Minutos por jogo",
+    "yellow": 75,
+    "green": 90,
+    "derive": "minutes / appearances",
+    "note": "Scale min / 75 / 90."
+   },
+   "viewOverrides": "A view's own 'bands' (rating, age, height in cm, minutesPerGame) replaces the defaults above for its tab; a column's 'band' names which one applies."
   },
-  "gk": [
-   {
-    "label": "Def Total/90",
-    "key": "savesPer90"
+  "derived": {
+   "flair": {
+    "label": "Flair Index (por 90)",
+    "sheet": "Armadores BD, Overall DK",
+    "parts": {
+     "chancesCreatedPer90": 0.45,
+     "openPlayKeyPassesPer90": 0.15,
+     "progressivePassesPer90": 0.05,
+     "dribblesMadePer90": 0.15,
+     "expectedAssistsPer90": 0.15,
+     "foulsAgainstPer90": 0.05
+    },
+    "deviation": "The sheet's weights (OCG, passes-chave, passes em progressao, fintas, xA, faltas sofridas). OCG is read as chancesCreatedPer90 (the nearest, wider than OCG). The Armadores tab reads 'faltas sofridas' from possession lost (a column bug); here it is the real foulsAgainstPer90."
    },
-   {
-    "label": "% Defesas",
-    "key": "savePercentage"
+   "flairFw": {
+    "label": "Flair Index (Avancados)",
+    "sheet": "Avancados DH",
+    "parts": {
+     "chancesCreatedPer90": 0.85,
+     "openPlayKeyPassesPer90": 0.15,
+     "dribblesMadePer90": 0.15,
+     "expectedAssistsPer90": 0.15,
+     "tacklesAttemptedPer90": 0.05,
+     "shotsPer90": 0.125,
+     "shotsOnTargetPer90": 0.3,
+     "expectedGoalsPer90": 0.15,
+     "goalsPer90": 0.1,
+     "penaltiesScoredPer90": -0.1
+    },
+    "deviation": "Sheet: 0.45 OCG/90 + 0.15 passes-chave/90 + 0.05 IVO + 0.15 fintas/90 + 0.15 xA/90 + 0.05 desarmes tentados/90. The IVO term (which dominates the sheet's result, ~15-40) is expanded into its own metrics (0.05 x ivo), without the sheet's sqrt(minutes/900) factor and its ratio term."
    },
-   {
-    "label": "xG Defendido/90",
-    "key": "expectedGoalsPreventedPer90",
-    "approx": true
+   "ipo": {
+    "label": "IPO (por 90)",
+    "sheet": "Avancados EP",
+    "parts": {
+     "goalsPer90": 10,
+     "penaltiesScoredPer90": -10,
+     "shotsOnTargetPer90": 5,
+     "nonPenaltyExpectedGoalsPer90": 8,
+     "expectedAssistsPer90": 6
+    },
+    "deviation": "Sheet: [10 x non-penalty goals + 5 x shots on target + 6 x DT + 8 x npxG + 6 x xA] / games x sqrt(minutes/900). The DT term (distance per game, divided by games again) is a column slip of the author and is left out; the sqrt factor (a small-sample penalty) is not applied, minMinutes does that job; npxG is the game's own, not xG - 0.76 x penalties."
    },
-   {
-    "label": "Clean Sheet %",
-    "key": "cleanSheets",
-    "derive": "cleanSheets/(minutes/90)*100"
+   "ivo": {
+    "label": "IVO (por 90)",
+    "sheet": "Avancados EQ",
+    "parts": {
+     "shotsPer90": 2.5,
+     "shotsOnTargetPer90": 6,
+     "expectedGoalsPer90": 3,
+     "goalsPer90": 2,
+     "penaltiesScoredPer90": -2,
+     "chancesCreatedPer90": 8
+    },
+    "deviation": "Sheet: [2.5 shots + 6 shots on target + 12 x (SoT/shots) + 3 xG + 2 non-penalty goals + 8 OCG] / games x sqrt(minutes/900). The ratio term (already divided by games in the sheet, so small) and the sqrt factor are left out; OCG is read as chancesCreatedPer90, which is wider, so the 8 weighs more than in the sheet."
    },
-   {
-    "label": "Min/Gol Sofrido",
-    "derive": "minutes / goals conceded"
+   "er": {
+    "label": "ER = 0,4 IPO + 0,6 IVO",
+    "sheet": "Avancados ER",
+    "parts": {
+     "goalsPer90": 5.2,
+     "penaltiesScoredPer90": -5.2,
+     "shotsOnTargetPer90": 5.6,
+     "nonPenaltyExpectedGoalsPer90": 3.2,
+     "expectedAssistsPer90": 2.4,
+     "shotsPer90": 1.5,
+     "expectedGoalsPer90": 1.8,
+     "chancesCreatedPer90": 4.8
+    },
+    "deviation": "0.4 x ipo + 0.6 x ivo with the parts added up (the same deviations as both)."
    },
-   {
-    "label": "% Passes",
-    "key": "passCompletionPercentage"
+   "ico": {
+    "label": "ICO (por 90)",
+    "sheet": "Armadores DD",
+    "parts": {
+     "chancesCreatedPer90": 5,
+     "expectedAssistsPer90": 4.5,
+     "expectedGoalsPer90": 3.8,
+     "openPlayKeyPassesPer90": 2.5,
+     "openPlayCrossesCompletedPer90": 1.8,
+     "progressivePassesPer90": 2.2,
+     "goalsPer90": 2,
+     "assistsPer90": 2.5
+    },
+    "deviation": "Exactly the sheet's weights over per-90 rates (OCG 5, xA 4.5, xG 3.8, passes decisivos 2.5, cruzamentos completos de jogo aberto 1.8, passes em progressao 2.2, golos 2, assistencias 2.5), with OCG as chancesCreatedPer90 and the passes decisivos as the open-play key passes."
    },
-   {
-    "label": "Falhas/90",
-    "key": "goalMistakesPer90"
+   "dvLancesDefTentados": {
+    "label": "Lances defensivos tentados (DV, por 90)",
+    "sheet": "Zagueiros DV",
+    "parts": {
+     "goalMistakesPer90": 3,
+     "yellowCardsPer90": 1.33,
+     "redCardsPer90": 2,
+     "headerAttemptsPer90": 1,
+     "tacklesAttemptedPer90": 1,
+     "interceptionsPer90": 1,
+     "clearancesPer90": 1,
+     "blocksPer90": 1,
+     "shotsBlockedDefendingPer90": 1,
+     "foulsPer90": 1,
+     "keyHeadersPer90": 1
+    },
+    "deviation": "The sheet's tally per 90 (errors and cards weigh more). goalMistakesPer90 and the cards are 'less is better' in the catalogue but here they count as attempts, so this metric is not flipped. Not a score: divide dxLancesDefConseguidos by it for the sheet's EB."
+   },
+   "dxLancesDefConseguidos": {
+    "label": "Lances defensivos conseguidos (DX, por 90)",
+    "sheet": "Zagueiros DX",
+    "parts": {
+     "headersCompletedPer90": 1,
+     "tacklesCompletedPer90": 1,
+     "interceptionsPer90": 1,
+     "clearancesPer90": 1,
+     "blocksPer90": 1,
+     "shotsBlockedDefendingPer90": 1,
+     "keyTacklesPer90": 1.5,
+     "keyHeadersPer90": 1
+    },
+    "deviation": "The sheet's tally per 90 (desarmes decisivos x1.5). EB (eficacia defensiva) = this / dvLancesDefTentados, worked out by hand."
+   },
+   "dzErrosDefensivos": {
+    "label": "Erros defensivos (DZ, por 90)",
+    "sheet": "Zagueiros DZ",
+    "parts": {
+     "goalMistakesPer90": 3,
+     "yellowCardsPer90": 1.25,
+     "redCardsPer90": 2,
+     "foulsPer90": 1,
+     "passesAttemptedPer90": 1,
+     "passesCompletedPer90": -1
+    },
+    "lowerIsBetter": true,
+    "deviation": "Errors x3, yellows x1.25, reds x2, fouls and bad passes x1, per 90. Less is better: pass it in invert."
+   },
+   "npGoals": {
+    "label": "Golos sem penalti/90",
+    "sheet": "Avancados AO",
+    "parts": {
+     "goalsPer90": 1,
+     "penaltiesScoredPer90": -1
+    },
+    "deviation": "Goals minus penalties scored, per 90."
+   },
+   "ice": {
+    "label": "Defesas criticas (numerador do BE, por 90)",
+    "sheet": "Goleiros BE",
+    "parts": {
+     "savesTippedPer90": 2,
+     "savesParriedPer90": 1.5,
+     "savesHeldPer90": 1
+    },
+    "deviation": "Numerator of the sheet's 'Indice de Defesas Criticas' = (2 x tipped + 1.5 x parried + held) / shots on target faced; divide by savesPer90 + concededPer90 by hand."
    }
-  ],
-  "zag": [
-   {
-    "label": "Cab Ganhos/90",
-    "key": "headersCompletedPer90"
-   },
-   {
-    "label": "% Cabs",
-    "key": "headerCompletionPercentage"
-   },
-   {
-    "label": "Des Ganhos/90",
-    "key": "tacklesCompletedPer90"
-   },
-   {
-    "label": "Int+Bloq/90",
-    "sum": [
-     "interceptionsPer90",
-     "blocksPer90",
-     "shotsBlockedDefendingPer90"
-    ]
-   },
-   {
-    "label": "Alivios/90",
-    "key": "clearancesPer90"
-   },
-   {
-    "label": "% Pressao",
-    "key": "pressureSuccessPercentage"
-   },
-   {
-    "label": "% Passes",
-    "key": "passCompletionPercentage"
-   },
-   {
-    "label": "Erros->Gol/90",
-    "key": "goalMistakesPer90"
-   }
-  ],
-  "lat": [
-   {
-    "label": "xA/90",
-    "key": "expectedAssistsPer90"
-   },
-   {
-    "label": "Des Ganhos/90",
-    "key": "tacklesCompletedPer90"
-   },
-   {
-    "label": "Cruzamentos/90",
-    "key": "crossAttemptsPer90"
-   },
-   {
-    "label": "% Cruz",
-    "key": "openPlayCrossCompletionPercentage"
-   },
-   {
-    "label": "Pass D/90",
-    "key": "openPlayKeyPassesPer90"
-   },
-   {
-    "label": "% Passes",
-    "key": "passCompletionPercentage"
-   },
-   {
-    "label": "Fintas/90",
-    "key": "dribblesMadePer90"
-   },
-   {
-    "label": "Sprints/90",
-    "key": "sprintsPer90"
-   }
-  ],
-  "vol": [
-   {
-    "label": "Des Ganhos/90",
-    "key": "tacklesCompletedPer90"
-   },
-   {
-    "label": "% Des",
-    "key": "tackleCompletionPercentage"
-   },
-   {
-    "label": "Int+Rec/90",
-    "sum": [
-     "interceptionsPer90",
-     "blocksPer90",
-     "shotsBlockedDefendingPer90",
-     "clearancesPer90"
-    ]
-   },
-   {
-    "label": "Pressao/90",
-    "key": "pressuresAttemptedPer90"
-   },
-   {
-    "label": "% Pressao",
-    "key": "pressureSuccessPercentage"
-   },
-   {
-    "label": "% Passes",
-    "key": "passCompletionPercentage"
-   },
-   {
-    "label": "Pass D/90",
-    "key": "openPlayKeyPassesPer90"
-   },
-   {
-    "label": "xA/90",
-    "key": "expectedAssistsPer90"
-   }
-  ],
-  "b2b": [
-   {
-    "label": "npxG/90",
-    "key": "nonPenaltyExpectedGoalsPer90"
-   },
-   {
-    "label": "xA/90",
-    "key": "expectedAssistsPer90"
-   },
-   {
-    "label": "Des Ganhos/90",
-    "key": "tacklesCompletedPer90"
-   },
-   {
-    "label": "Pressao C/90",
-    "key": "pressuresCompletedPer90"
-   },
-   {
-    "label": "% Passes",
-    "key": "passCompletionPercentage"
-   },
-   {
-    "label": "Pass D/90",
-    "key": "openPlayKeyPassesPer90"
-   },
-   {
-    "label": "Gols (total)",
-    "key": "goals",
-    "total": true
-   },
-   {
-    "label": "Ast (total)",
-    "key": "assists",
-    "total": true
-   }
-  ],
-  "mei": [
-   {
-    "label": "npxG/90",
-    "key": "nonPenaltyExpectedGoalsPer90"
-   },
-   {
-    "label": "xA/90",
-    "key": "expectedAssistsPer90"
-   },
-   {
-    "label": "Pass D/90",
-    "key": "openPlayKeyPassesPer90"
-   },
-   {
-    "label": "Chances Criadas/90",
-    "sum": [
-     "chancesCreatedPer90",
-     "openPlayKeyPassesPer90"
-    ]
-   },
-   {
-    "label": "% Passes",
-    "key": "passCompletionPercentage"
-   },
-   {
-    "label": "Fintas/90",
-    "key": "dribblesMadePer90"
-   },
-   {
-    "label": "G+A (total)",
-    "sum": [
-     "goals",
-     "assists"
+  },
+  "views": {
+   "gk": {
+    "id": "gk",
+    "tab": "Goleiros",
+    "label": "Guarda-redes",
+    "positionGroups": [
+     "GK"
     ],
-    "total": true
-   }
-  ],
-  "ata": [
-   {
-    "label": "Gols/90",
-    "key": "goalsPer90"
-   },
-   {
-    "label": "npxG/90",
-    "key": "nonPenaltyExpectedGoalsPer90"
-   },
-   {
-    "label": "Gols - xG (temporada)",
-    "key": "expectedGoalsOverperformance",
-    "total": true,
-    "note": "seasonStats via includeStats"
-   },
-   {
-    "label": "xA/90",
-    "key": "expectedAssistsPer90"
-   },
-   {
-    "label": "Rem/90",
-    "key": "shotsPer90"
-   },
-   {
-    "label": "% Rem no Gol",
-    "key": "shotsOnTargetPercentage"
-   },
-   {
-    "label": "Conversao %",
-    "key": "nonPenaltyConversion"
-   },
-   {
-    "label": "Pressao/90",
-    "key": "pressuresAttemptedPer90"
-   },
-   {
-    "label": "Gols (total)",
-    "key": "goals",
-    "total": true
-   },
-   {
-    "label": "Ast (total)",
-    "key": "assists",
-    "total": true
-   }
-  ],
-  "esforco": [
-   {
-    "label": "Dist/90",
-    "key": "distanceRanPer90"
-   },
-   {
-    "label": "Vel Media",
-    "derive": "distance_km / (minutes/60)"
-   },
-   {
-    "label": "Pressoes T/90",
-    "key": "pressuresAttemptedPer90"
-   },
-   {
-    "label": "Pressoes C/90",
-    "key": "pressuresCompletedPer90"
-   },
-   {
-    "label": "% Pressao",
-    "key": "pressureSuccessPercentage"
-   },
-   {
-    "label": "Des Ganhos/90",
-    "key": "tacklesCompletedPer90"
-   },
-   {
-    "label": "Des Dec/90",
-    "key": "keyTacklesPer90"
-   },
-   {
-    "label": "Sprints/90",
-    "key": "sprintsPer90"
-   },
-   {
-    "label": "Erros->Gol",
-    "key": "goalMistakes",
-    "total": true
-   },
-   {
-    "label": "Placar de Esforco",
-    "key": "allanEffortScore"
-   }
-  ],
-  "elenco": [
-   {
-    "label": "Pass T/90",
-    "key": "passesAttemptedPer90"
-   },
-   {
-    "label": "% Passes",
-    "key": "passCompletionPercentage"
-   },
-   {
-    "label": "npxG/90",
-    "key": "nonPenaltyExpectedGoalsPer90"
-   },
-   {
-    "label": "xA/90",
-    "key": "expectedAssistsPer90"
-   },
-   {
-    "label": "Gols/90",
-    "key": "goalsPer90"
-   },
-   {
-    "label": "Ast/90",
-    "key": "assistsPer90"
-   },
-   {
-    "label": "Des G/90",
-    "key": "tacklesCompletedPer90"
-   },
-   {
-    "label": "Pass D/90",
-    "key": "openPlayKeyPassesPer90"
-   },
-   {
-    "label": "Fintas/90",
-    "key": "dribblesMadePer90"
-   },
-   {
-    "label": "Dist/90",
-    "key": "distanceRanPer90"
-   },
-   {
-    "label": "G+A (total)",
-    "sum": [
-     "goals",
-     "assists"
+    "rank": {
+     "profile": {
+      "rating": 1
+     },
+     "why": "The sheet has no score: any order is the user's. Default: the match rating (percentile among the pool); say so when presenting."
+    },
+    "bands": {
+     "rating": {
+      "label": "Nota media",
+      "red": 6.59,
+      "yellow": 6.99,
+      "green": 7.0,
+      "arrowAt": [
+       6.7,
+       7.0
+      ],
+      "higherIsBetter": true
+     },
+     "height": {
+      "label": "Altura (goleiros), cm",
+      "from": 178,
+      "to": 185
+     }
+    },
+    "columns": [
+     {
+      "label": "Jogador",
+      "key": "name"
+     },
+     {
+      "label": "Clube",
+      "key": "club"
+     },
+     {
+      "label": "Idade",
+      "key": "age",
+      "band": "age"
+     },
+     {
+      "label": "Minutos",
+      "key": "minutes"
+     },
+     {
+      "label": "Nota media",
+      "key": "rating",
+      "band": "rating"
+     },
+     {
+      "label": "Altura (cm)",
+      "key": "usage.heightCm",
+      "band": "height"
+     },
+     {
+      "label": "Def Total/90",
+      "key": "savesPer90"
+     },
+     {
+      "label": "Def Seguras/90",
+      "key": "savesHeldPer90"
+     },
+     {
+      "label": "Pontas dos Dedos/90",
+      "key": "savesTippedPer90"
+     },
+     {
+      "label": "Desviadas/90",
+      "key": "savesParriedPer90"
+     },
+     {
+      "label": "% Defesas Realizadas",
+      "key": "savePercentage"
+     },
+     {
+      "label": "% Defesas Esperadas",
+      "key": "expectedSavePercentage"
+     },
+     {
+      "label": "Esperada - Realizada",
+      "derive": "expectedSavePercentage - savePercentage",
+      "byHand": true
+     },
+     {
+      "label": "xG Evitado/90",
+      "key": "expectedGoalsPreventedPer90",
+      "approx": true,
+      "note": "Not the sheet's xGD (xG of the shots saved, not exposed)."
+     },
+     {
+      "label": "Sofridos/jogo",
+      "key": "concededPer90"
+     },
+     {
+      "label": "Min por gol sofrido",
+      "derive": "90 / concededPer90",
+      "byHand": true
+     },
+     {
+      "label": "Jogos sem sofrer (total)",
+      "key": "cleanSheets"
+     },
+     {
+      "label": "Pen. Enfrentados",
+      "key": "penaltiesFaced"
+     },
+     {
+      "label": "Pen. Defendidos",
+      "key": "penaltiesSaved"
+     },
+     {
+      "label": "% Jogos sem sofrer",
+      "derive": "cleanSheets / (minutes / 90) * 100",
+      "byHand": true
+     },
+     {
+      "label": "% Penaltis defendidos",
+      "derive": "penaltiesSaved / penaltiesFaced * 100",
+      "byHand": true
+     },
+     {
+      "label": "% Passes",
+      "key": "passCompletionPercentage"
+     },
+     {
+      "label": "Passes em Progressao/90",
+      "key": "progressivePassesPer90"
+     },
+     {
+      "label": "Pass D/90",
+      "key": "openPlayKeyPassesPer90"
+     },
+     {
+      "label": "Poss Con/90",
+      "key": "possessionWonPer90"
+     },
+     {
+      "label": "Poss Perd/90",
+      "key": "possessionLostPer90"
+     },
+     {
+      "label": "Pressoes Conc/90",
+      "key": "pressuresCompletedPer90",
+      "note": "The sheet's 'saidas do gol' mix pressures, tackles and cards; this is the plain read."
+     },
+     {
+      "label": "Falhas (EPG)/90",
+      "key": "goalMistakesPer90"
+     },
+     {
+      "label": "Faltas/90",
+      "key": "foulsPer90"
+     },
+     {
+      "label": "Defesas criticas (num)/90",
+      "derived": "ice"
+     }
     ],
-    "total": true
+    "notes": [
+     "The tab has no score; the Indice de Impacto (BD) adds a raw xGD total to ratios and is not reproduced. xGP (BS) and xG defendido need the game's xGD, which MCPFM does not read (follow-up).",
+     "Clean-sheet share is team context; keep it beside, not inside, a goalkeeper rank.",
+     "Height: scale 178 to 185 cm."
+    ]
+   },
+   "cb": {
+    "id": "cb",
+    "tab": "Zagueiros",
+    "label": "Zagueiro",
+    "positionGroups": [
+     "CB"
+    ],
+    "rank": {
+     "profile": {
+      "rating": 1
+     },
+     "why": "The sheet has no score: any order is the user's. Default: the match rating (percentile among the pool); say so when presenting."
+    },
+    "bands": {
+     "height": {
+      "label": "Altura (zagueiros), cm",
+      "red": 0,
+      "yellow": 180,
+      "green": 184,
+      "higherIsBetter": true
+     }
+    },
+    "columns": [
+     {
+      "label": "Jogador",
+      "key": "name"
+     },
+     {
+      "label": "Clube",
+      "key": "club"
+     },
+     {
+      "label": "Idade",
+      "key": "age",
+      "band": "age"
+     },
+     {
+      "label": "Minutos",
+      "key": "minutes"
+     },
+     {
+      "label": "Nota media",
+      "key": "rating",
+      "band": "rating"
+     },
+     {
+      "label": "Altura (cm)",
+      "key": "usage.heightCm",
+      "band": "height"
+     },
+     {
+      "label": "Cab Disputados/90",
+      "key": "headerAttemptsPer90"
+     },
+     {
+      "label": "Cab Ganhos/90",
+      "key": "headersCompletedPer90"
+     },
+     {
+      "label": "% Cabs",
+      "key": "headerCompletionPercentage"
+     },
+     {
+      "label": "IDA",
+      "key": "aerialDominanceIndex",
+      "note": "(% headers won) x sqrt(headers won per 90), the Zagueiros tab's form."
+     },
+     {
+      "label": "Cab Dec/90",
+      "key": "keyHeadersPer90"
+     },
+     {
+      "label": "Des Tentados/90",
+      "key": "tacklesAttemptedPer90"
+     },
+     {
+      "label": "Des C/90",
+      "key": "tacklesCompletedPer90"
+     },
+     {
+      "label": "% Des (c/ faltas)",
+      "key": "tackleSuccessWithFouls",
+      "note": "Des C / (T Desa + Faltas), the sheet's own; the game's tackleCompletionPercentage differs."
+     },
+     {
+      "label": "Crt D/90",
+      "key": "keyTacklesPer90"
+     },
+     {
+      "label": "Crt/90 (Interceptacoes)",
+      "key": "interceptionsPer90"
+     },
+     {
+      "label": "Blq/90",
+      "key": "blocksPer90"
+     },
+     {
+      "label": "Rems Bloq/90",
+      "key": "shotsBlockedDefendingPer90"
+     },
+     {
+      "label": "Int+Blq+RemsBloq/90",
+      "sum": [
+       "interceptionsPer90",
+       "blocksPer90",
+       "shotsBlockedDefendingPer90"
+      ]
+     },
+     {
+      "label": "... + Crt D/90",
+      "sum": [
+       "interceptionsPer90",
+       "blocksPer90",
+       "shotsBlockedDefendingPer90",
+       "keyTacklesPer90"
+      ]
+     },
+     {
+      "label": "Alivios/90",
+      "key": "clearancesPer90"
+     },
+     {
+      "label": "Press Tent/90",
+      "key": "pressuresAttemptedPer90"
+     },
+     {
+      "label": "Press Conc/90",
+      "key": "pressuresCompletedPer90"
+     },
+     {
+      "label": "% Pressao",
+      "key": "pressureSuccessPercentage"
+     },
+     {
+      "label": "Passes Tent/90",
+      "key": "passesAttemptedPer90"
+     },
+     {
+      "label": "% Passes",
+      "key": "passCompletionPercentage"
+     },
+     {
+      "label": "Passes em Progressao/90",
+      "key": "progressivePassesPer90"
+     },
+     {
+      "label": "Pass D/90",
+      "key": "openPlayKeyPassesPer90"
+     },
+     {
+      "label": "Erros->Gol/90",
+      "key": "goalMistakesPer90"
+     },
+     {
+      "label": "Poss Con/90",
+      "key": "possessionWonPer90"
+     },
+     {
+      "label": "Poss Perd/90",
+      "key": "possessionLostPer90"
+     },
+     {
+      "label": "Faltas/90",
+      "key": "foulsPer90"
+     }
+    ],
+    "notes": [
+     "The tab has no score; EB (eficacia defensiva) = dxLancesDefConseguidos / dvLancesDefTentados is a ratio of two derived metrics: pass both as derived, add them as columns (extra), divide by hand.",
+     "A second call (extra) adds the cards, distance, sprints and the DV / DX / DZ tallies.",
+     "Sheet bugs not copied: BF subtracts the penalty xG twice; BI is labelled 'interceptions' but adds blocks and shots blocked (shown here as the sum it is); the 'attacking' header columns (AY-BD) use shot columns."
+    ],
+    "extra": [
+     {
+      "label": "Amarelos/90",
+      "key": "yellowCardsPer90"
+     },
+     {
+      "label": "Vermelhos/90",
+      "key": "redCardsPer90"
+     },
+     {
+      "label": "Distancia/90 (km)",
+      "key": "distanceRanPer90"
+     },
+     {
+      "label": "Sprints/90",
+      "key": "sprintsPer90"
+     },
+     {
+      "label": "Lances def tentados/90",
+      "derived": "dvLancesDefTentados"
+     },
+     {
+      "label": "Lances def conseguidos/90",
+      "derived": "dxLancesDefConseguidos"
+     },
+     {
+      "label": "Erros defensivos/90",
+      "derived": "dzErrosDefensivos",
+      "invert": true
+     },
+     {
+      "label": "xA/90",
+      "key": "expectedAssistsPer90"
+     },
+     {
+      "label": "Gols/90",
+      "key": "goalsPer90"
+     }
+    ]
+   },
+   "fb": {
+    "id": "fb",
+    "tab": "Laterais",
+    "label": "Lateral",
+    "positionGroups": [
+     "FB"
+    ],
+    "rank": {
+     "profile": {
+      "rating": 1
+     },
+     "why": "The sheet has no score: any order is the user's. Default: the match rating (percentile among the pool); say so when presenting."
+    },
+    "bands": {
+     "height": {
+      "label": "Altura (laterais), cm",
+      "red": 0,
+      "yellow": 175,
+      "green": 184,
+      "higherIsBetter": true
+     }
+    },
+    "columns": [
+     {
+      "label": "Jogador",
+      "key": "name"
+     },
+     {
+      "label": "Clube",
+      "key": "club"
+     },
+     {
+      "label": "Idade",
+      "key": "age",
+      "band": "age"
+     },
+     {
+      "label": "Minutos",
+      "key": "minutes"
+     },
+     {
+      "label": "Nota media",
+      "key": "rating",
+      "band": "rating"
+     },
+     {
+      "label": "Altura (cm)",
+      "key": "usage.heightCm",
+      "band": "height"
+     },
+     {
+      "label": "Des Tentados/90",
+      "key": "tacklesAttemptedPer90"
+     },
+     {
+      "label": "Des C/90",
+      "key": "tacklesCompletedPer90"
+     },
+     {
+      "label": "% Des (c/ faltas)",
+      "key": "tackleSuccessWithFouls"
+     },
+     {
+      "label": "Crt D/90",
+      "key": "keyTacklesPer90"
+     },
+     {
+      "label": "Crt/90 (Interceptacoes)",
+      "key": "interceptionsPer90"
+     },
+     {
+      "label": "Blq/90",
+      "key": "blocksPer90"
+     },
+     {
+      "label": "Alivios/90",
+      "key": "clearancesPer90"
+     },
+     {
+      "label": "% Pressao",
+      "key": "pressureSuccessPercentage"
+     },
+     {
+      "label": "Passes Tent/90",
+      "key": "passesAttemptedPer90"
+     },
+     {
+      "label": "% Passes",
+      "key": "passCompletionPercentage"
+     },
+     {
+      "label": "Passes em Progressao/90",
+      "key": "progressivePassesPer90"
+     },
+     {
+      "label": "Pass D/90",
+      "key": "openPlayKeyPassesPer90"
+     },
+     {
+      "label": "Cruz Tent JA/90",
+      "key": "openPlayCrossesAttemptedPer90"
+     },
+     {
+      "label": "Cruz Conc JA/90",
+      "key": "openPlayCrossesCompletedPer90"
+     },
+     {
+      "label": "% Cruz JA",
+      "key": "openPlayCrossCompletionPercentage"
+     },
+     {
+      "label": "Cruz Total/90",
+      "key": "crossAttemptsPer90"
+     },
+     {
+      "label": "Chances Criadas/90",
+      "key": "chancesCreatedPer90",
+      "approx": true
+     },
+     {
+      "label": "xA/90",
+      "key": "expectedAssistsPer90"
+     },
+     {
+      "label": "Assist/90",
+      "key": "assistsPer90"
+     },
+     {
+      "label": "Gols/90",
+      "key": "goalsPer90"
+     },
+     {
+      "label": "npxG/90",
+      "key": "nonPenaltyExpectedGoalsPer90"
+     },
+     {
+      "label": "Fintas/90",
+      "key": "dribblesMadePer90"
+     },
+     {
+      "label": "Cab Ganhos/90",
+      "key": "headersCompletedPer90"
+     },
+     {
+      "label": "IDA",
+      "key": "aerialDominanceIndex"
+     },
+     {
+      "label": "Poss Perd/90",
+      "key": "possessionLostPer90"
+     },
+     {
+      "label": "Erros->Gol/90",
+      "key": "goalMistakesPer90"
+     },
+     {
+      "label": "Distancia/90 (km)",
+      "key": "distanceRanPer90"
+     },
+     {
+      "label": "Sprints/90",
+      "key": "sprintsPer90"
+     }
+    ],
+    "notes": [
+     "The tab has no score. Its crosses are the open-play pair (CT-JA / CC-JA); the total pair is the 'Cruz Total' column.",
+     "Tackles: the sheet's attempts column adds the fouls; 'Des Tentados' here is the game's attempts, and '% Des (c/ faltas)' keeps the sheet's definition (fouls in the denominator) on purpose.",
+     "Sheet bugs not copied: 'passes errados' add the failed crosses; xG without penalties uses 0.76 per penalty (the game's own npxG is read instead).",
+     "IDA: IDA here is the per-90 form (header % x sqrt(headers won per 90)); this tab's sheet formula is (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: same order for similar minutes, other scale."
+    ],
+    "extra": [
+     {
+      "label": "Faltas/90",
+      "key": "foulsPer90"
+     },
+     {
+      "label": "Faltas Sofridas/90",
+      "key": "foulsAgainstPer90"
+     },
+     {
+      "label": "Poss Con/90",
+      "key": "possessionWonPer90"
+     },
+     {
+      "label": "Amarelos/90",
+      "key": "yellowCardsPer90"
+     }
+    ]
+   },
+   "dm": {
+    "id": "dm",
+    "tab": "Volantes",
+    "label": "Volante",
+    "positionGroups": [
+     "DM"
+    ],
+    "rank": {
+     "profile": {
+      "rating": 1
+     },
+     "why": "The sheet has no score: any order is the user's. Default: the match rating (percentile among the pool); say so when presenting."
+    },
+    "bands": {},
+    "columns": [
+     {
+      "label": "Jogador",
+      "key": "name"
+     },
+     {
+      "label": "Clube",
+      "key": "club"
+     },
+     {
+      "label": "Idade",
+      "key": "age",
+      "band": "age"
+     },
+     {
+      "label": "Minutos",
+      "key": "minutes"
+     },
+     {
+      "label": "Nota media",
+      "key": "rating",
+      "band": "rating"
+     },
+     {
+      "label": "Des Tentados/90",
+      "key": "tacklesAttemptedPer90"
+     },
+     {
+      "label": "Des C/90",
+      "key": "tacklesCompletedPer90"
+     },
+     {
+      "label": "% Des (c/ faltas)",
+      "key": "tackleSuccessWithFouls"
+     },
+     {
+      "label": "Crt D/90",
+      "key": "keyTacklesPer90"
+     },
+     {
+      "label": "Crt/90 (Interceptacoes)",
+      "key": "interceptionsPer90"
+     },
+     {
+      "label": "Blq/90",
+      "key": "blocksPer90"
+     },
+     {
+      "label": "Rems Bloq/90",
+      "key": "shotsBlockedDefendingPer90"
+     },
+     {
+      "label": "Alivios/90",
+      "key": "clearancesPer90"
+     },
+     {
+      "label": "Int+Rec/90 (planilha CJ)",
+      "sum": [
+       "shotsBlockedDefendingPer90",
+       "interceptionsPer90",
+       "clearancesPer90",
+       "blocksPer90"
+      ]
+     },
+     {
+      "label": "Int+Rec/90 (c/ Crt D)",
+      "sum": [
+       "interceptionsPer90",
+       "blocksPer90",
+       "shotsBlockedDefendingPer90",
+       "clearancesPer90",
+       "keyTacklesPer90"
+      ]
+     },
+     {
+      "label": "Poss Con/90",
+      "key": "possessionWonPer90"
+     },
+     {
+      "label": "Poss Perd/90",
+      "key": "possessionLostPer90"
+     },
+     {
+      "label": "Press Tent/90",
+      "key": "pressuresAttemptedPer90"
+     },
+     {
+      "label": "Press Conc/90",
+      "key": "pressuresCompletedPer90"
+     },
+     {
+      "label": "% Pressao",
+      "key": "pressureSuccessPercentage"
+     },
+     {
+      "label": "Passes Tent/90",
+      "key": "passesAttemptedPer90"
+     },
+     {
+      "label": "% Passes",
+      "key": "passCompletionPercentage"
+     },
+     {
+      "label": "Passes em Progressao/90",
+      "key": "progressivePassesPer90"
+     },
+     {
+      "label": "Pass D/90",
+      "key": "openPlayKeyPassesPer90"
+     },
+     {
+      "label": "xA/90",
+      "key": "expectedAssistsPer90"
+     },
+     {
+      "label": "Cab Ganhos/90",
+      "key": "headersCompletedPer90"
+     },
+     {
+      "label": "% Cabs",
+      "key": "headerCompletionPercentage"
+     },
+     {
+      "label": "IDA",
+      "key": "aerialDominanceIndex"
+     },
+     {
+      "label": "Faltas/90",
+      "key": "foulsPer90"
+     },
+     {
+      "label": "Erros->Gol/90",
+      "key": "goalMistakesPer90"
+     },
+     {
+      "label": "Distancia/90 (km)",
+      "key": "distanceRanPer90"
+     }
+    ],
+    "notes": [
+     "The tab has no score. CF 'Interceptacao + Recuperacao' (cortes + blq + rems bloq + Crt D + posse ganha) can be built as a derived metric by the user; CJ and the same with Crt D are shown as sums.",
+     "Not reproduced: Indice de Cobertura / Dominancia Fisica (ratios of season totals) and the lances defensivos tallies CQ / CS / CU (weights chosen by the author, EPG x3 etc.).",
+     "Tackles: the sheet's attempts column adds the fouls; 'Des Tentados' here is the game's attempts, and '% Des (c/ faltas)' keeps the sheet's definition (fouls in the denominator) on purpose. The 'faltas sofridas' import is never used by the sheet.",
+     "IDA: IDA here is the per-90 form (header % x sqrt(headers won per 90)); this tab's sheet formula is (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: same order for similar minutes, other scale."
+    ],
+    "extra": [
+     {
+      "label": "Amarelos/90",
+      "key": "yellowCardsPer90"
+     },
+     {
+      "label": "Vermelhos/90",
+      "key": "redCardsPer90"
+     },
+     {
+      "label": "Sprints/90",
+      "key": "sprintsPer90"
+     },
+     {
+      "label": "Fintas/90",
+      "key": "dribblesMadePer90"
+     }
+    ]
+   },
+   "b2b": {
+    "id": "b2b",
+    "tab": "Box-To-Box",
+    "label": "Box-To-Box",
+    "positionGroups": [
+     "CM"
+    ],
+    "rank": {
+     "profile": {
+      "rating": 1
+     },
+     "why": "The sheet has no score: any order is the user's. Default: the match rating (percentile among the pool); say so when presenting."
+    },
+    "bands": {
+     "rating": {
+      "label": "Nota media",
+      "red": 6.69,
+      "yellow": 6.97,
+      "green": 7.0,
+      "arrowAt": [
+       6.7,
+       7.0
+      ],
+      "higherIsBetter": true
+     }
+    },
+    "columns": [
+     {
+      "label": "Jogador",
+      "key": "name"
+     },
+     {
+      "label": "Clube",
+      "key": "club"
+     },
+     {
+      "label": "Idade",
+      "key": "age",
+      "band": "age"
+     },
+     {
+      "label": "Minutos",
+      "key": "minutes"
+     },
+     {
+      "label": "Nota media",
+      "key": "rating",
+      "band": "rating"
+     },
+     {
+      "label": "npxG/90",
+      "key": "nonPenaltyExpectedGoalsPer90"
+     },
+     {
+      "label": "xA/90",
+      "key": "expectedAssistsPer90"
+     },
+     {
+      "label": "npxG+xA/90",
+      "key": "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90"
+     },
+     {
+      "label": "Gols/90",
+      "key": "goalsPer90"
+     },
+     {
+      "label": "Assist/90",
+      "key": "assistsPer90"
+     },
+     {
+      "label": "Remates/90",
+      "key": "shotsPer90"
+     },
+     {
+      "label": "Remates no Gol/90",
+      "key": "shotsOnTargetPer90"
+     },
+     {
+      "label": "% Remates no Gol",
+      "key": "shotsOnTargetPercentage"
+     },
+     {
+      "label": "Conversao s/ Penalti",
+      "key": "nonPenaltyConversion"
+     },
+     {
+      "label": "Remates de Fora/90",
+      "key": "shotsOutsideBoxPer90"
+     },
+     {
+      "label": "Des C/90",
+      "key": "tacklesCompletedPer90"
+     },
+     {
+      "label": "% Des (c/ faltas)",
+      "key": "tackleSuccessWithFouls"
+     },
+     {
+      "label": "Crt D/90",
+      "key": "keyTacklesPer90"
+     },
+     {
+      "label": "Crt/90 (Interceptacoes)",
+      "key": "interceptionsPer90"
+     },
+     {
+      "label": "Poss Con/90",
+      "key": "possessionWonPer90"
+     },
+     {
+      "label": "Poss Perd/90",
+      "key": "possessionLostPer90"
+     },
+     {
+      "label": "Press Tent/90",
+      "key": "pressuresAttemptedPer90"
+     },
+     {
+      "label": "Mov Press Ganhos/90",
+      "key": "pressuresCompletedPer90"
+     },
+     {
+      "label": "% Pressao Ganha",
+      "key": "pressureSuccessPercentage"
+     },
+     {
+      "label": "% Passes",
+      "key": "passCompletionPercentage"
+     },
+     {
+      "label": "Pass D/90",
+      "key": "openPlayKeyPassesPer90"
+     },
+     {
+      "label": "Chances Criadas/90",
+      "key": "chancesCreatedPer90",
+      "approx": true
+     },
+     {
+      "label": "Fintas/90",
+      "key": "dribblesMadePer90"
+     },
+     {
+      "label": "Distancia/90 (km)",
+      "key": "distanceRanPer90"
+     },
+     {
+      "label": "Sprints/90",
+      "key": "sprintsPer90"
+     },
+     {
+      "label": "Placar de Esforco",
+      "key": "allanEffortScore",
+      "note": "Season totals, so compare players with similar minutes; the formula is the sheet's (fixed in #181)."
+     }
+    ],
+    "notes": [
+     "The tab has no score; the Placar de Esforco (DN) is the author's heuristic 'for hard-working players, not necessarily the best'.",
+     "Tackles: the sheet's attempts column adds the fouls; '% Des (c/ faltas)' keeps that definition on purpose. Sheet bugs not copied: Titular % always 100% (reads the wrong column); Lances Tentados use xA instead of assists; DH = DI; 'Rem %' is a count of shots on target."
+    ],
+    "extra": [
+     {
+      "label": "Faltas/90",
+      "key": "foulsPer90"
+     },
+     {
+      "label": "Amarelos/90",
+      "key": "yellowCardsPer90"
+     },
+     {
+      "label": "Cab Ganhos/90",
+      "key": "headersCompletedPer90"
+     },
+     {
+      "label": "Cruz Conc/90",
+      "key": "crossesCompletedPer90"
+     }
+    ]
+   },
+   "am": {
+    "id": "am",
+    "tab": "Armadores",
+    "label": "Armador",
+    "positionGroups": [
+     "AM"
+    ],
+    "rank": {
+     "profile": {
+      "ico": 1
+     },
+     "why": "The sheet has no score; ICO (its creation index) is the closest to one for this tab. Rank by rating instead if the user prefers.",
+     "needsDerived": [
+      "ico"
+     ]
+    },
+    "bands": {
+     "rating": {
+      "label": "Nota media",
+      "red": 6.6,
+      "yellow": 6.7,
+      "green": 7.0,
+      "arrowAt": [
+       6.7,
+       7.0
+      ],
+      "higherIsBetter": true
+     }
+    },
+    "columns": [
+     {
+      "label": "Jogador",
+      "key": "name"
+     },
+     {
+      "label": "Clube",
+      "key": "club"
+     },
+     {
+      "label": "Idade",
+      "key": "age",
+      "band": "age"
+     },
+     {
+      "label": "Minutos",
+      "key": "minutes"
+     },
+     {
+      "label": "Nota media",
+      "key": "rating",
+      "band": "rating"
+     },
+     {
+      "label": "xA/90",
+      "key": "expectedAssistsPer90"
+     },
+     {
+      "label": "npxG/90",
+      "key": "nonPenaltyExpectedGoalsPer90"
+     },
+     {
+      "label": "npxG+xA/90",
+      "key": "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90"
+     },
+     {
+      "label": "Gols/90",
+      "key": "goalsPer90"
+     },
+     {
+      "label": "Assist/90",
+      "key": "assistsPer90"
+     },
+     {
+      "label": "Chances Criadas (OCG)/90",
+      "key": "chancesCreatedPer90",
+      "approx": true
+     },
+     {
+      "label": "Pass D/90",
+      "key": "openPlayKeyPassesPer90"
+     },
+     {
+      "label": "Passes em Progressao/90",
+      "key": "progressivePassesPer90"
+     },
+     {
+      "label": "Passes Tent/90",
+      "key": "passesAttemptedPer90"
+     },
+     {
+      "label": "% Passes",
+      "key": "passCompletionPercentage"
+     },
+     {
+      "label": "Fintas/90",
+      "key": "dribblesMadePer90"
+     },
+     {
+      "label": "Cruz Conc JA/90",
+      "key": "openPlayCrossesCompletedPer90"
+     },
+     {
+      "label": "% Cruz JA",
+      "key": "openPlayCrossCompletionPercentage"
+     },
+     {
+      "label": "Remates/90",
+      "key": "shotsPer90"
+     },
+     {
+      "label": "Remates no Gol/90",
+      "key": "shotsOnTargetPer90"
+     },
+     {
+      "label": "% Remates no Gol",
+      "key": "shotsOnTargetPercentage"
+     },
+     {
+      "label": "Conversao s/ Penalti",
+      "key": "nonPenaltyConversion"
+     },
+     {
+      "label": "Remates de Fora/90",
+      "key": "shotsOutsideBoxPer90"
+     },
+     {
+      "label": "Flair Index",
+      "derived": "flair"
+     },
+     {
+      "label": "ICO",
+      "derived": "ico"
+     },
+     {
+      "label": "Poss Perd/90",
+      "key": "possessionLostPer90"
+     },
+     {
+      "label": "Press Conc/90",
+      "key": "pressuresCompletedPer90"
+     },
+     {
+      "label": "% Pressao",
+      "key": "pressureSuccessPercentage"
+     },
+     {
+      "label": "Des C/90",
+      "key": "tacklesCompletedPer90"
+     },
+     {
+      "label": "Distancia/90 (km)",
+      "key": "distanceRanPer90"
+     },
+     {
+      "label": "Sprints/90",
+      "key": "sprintsPer90"
+     }
+    ],
+    "notes": [
+     "The tab has no score: Flair and ICO are the author's indices, without ceilings; read them as a place in the pool (.pct), never as 0-100.",
+     "Sheet bugs not copied: 'Faltas sofridas' reads possession lost (inside the Flair weight 0.05); two penalty constants (0.76 and 0.79); gols nao esperados subtract the penalty xG a second time."
+    ],
+    "extra": [
+     {
+      "label": "Faltas Sofridas/90",
+      "key": "foulsAgainstPer90"
+     },
+     {
+      "label": "Poss Con/90",
+      "key": "possessionWonPer90"
+     },
+     {
+      "label": "Cab Ganhos/90",
+      "key": "headersCompletedPer90"
+     }
+    ]
+   },
+   "fw": {
+    "id": "fw",
+    "tab": "Avancados",
+    "label": "Atacante / Ponta",
+    "positionGroups": [
+     "ST",
+     "W"
+    ],
+    "rank": {
+     "profile": {
+      "er": 1
+     },
+     "why": "The sheet has no score; ER (0.4 IPO + 0.6 IVO) is its attacking index. Run once per group: ST for strikers, W for wingers (same tab, same columns).",
+     "needsDerived": [
+      "er"
+     ]
+    },
+    "bands": {
+     "rating": {
+      "label": "Nota media",
+      "red": 6.6,
+      "yellow": 6.7,
+      "green": 7.0,
+      "arrowAt": [
+       6.7,
+       7.0
+      ],
+      "higherIsBetter": true
+     },
+     "height": {
+      "label": "Altura (avancados), cm",
+      "red": 0,
+      "yellow": 170,
+      "green": 183,
+      "higherIsBetter": true
+     }
+    },
+    "columns": [
+     {
+      "label": "Jogador",
+      "key": "name"
+     },
+     {
+      "label": "Clube",
+      "key": "club"
+     },
+     {
+      "label": "Idade",
+      "key": "age",
+      "band": "age"
+     },
+     {
+      "label": "Minutos",
+      "key": "minutes"
+     },
+     {
+      "label": "Nota media",
+      "key": "rating",
+      "band": "rating"
+     },
+     {
+      "label": "Altura (cm)",
+      "key": "usage.heightCm",
+      "band": "height"
+     },
+     {
+      "label": "Gols/90",
+      "key": "goalsPer90"
+     },
+     {
+      "label": "Gols s/ Penalti/90",
+      "derived": "npGoals"
+     },
+     {
+      "label": "Assist/90",
+      "key": "assistsPer90"
+     },
+     {
+      "label": "Gols+Assist/90",
+      "sum": [
+       "goalsPer90",
+       "assistsPer90"
+      ]
+     },
+     {
+      "label": "xG/90",
+      "key": "expectedGoalsPer90"
+     },
+     {
+      "label": "npxG/90",
+      "key": "nonPenaltyExpectedGoalsPer90"
+     },
+     {
+      "label": "xA/90",
+      "key": "expectedAssistsPer90"
+     },
+     {
+      "label": "npxG+xA/90",
+      "key": "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90"
+     },
+     {
+      "label": "Gols - xG/90",
+      "key": "goalsMinusExpectedGoalsPer90"
+     },
+     {
+      "label": "Remates/90",
+      "key": "shotsPer90"
+     },
+     {
+      "label": "Remates no Gol/90",
+      "key": "shotsOnTargetPer90"
+     },
+     {
+      "label": "% Remates no Gol",
+      "key": "shotsOnTargetPercentage"
+     },
+     {
+      "label": "Conversao s/ Penalti",
+      "key": "nonPenaltyConversion"
+     },
+     {
+      "label": "Remates de Fora/90",
+      "key": "shotsOutsideBoxPer90"
+     },
+     {
+      "label": "Chances Criadas (OCG)/90",
+      "key": "chancesCreatedPer90",
+      "approx": true
+     },
+     {
+      "label": "Pass D/90",
+      "key": "openPlayKeyPassesPer90"
+     },
+     {
+      "label": "Fintas/90",
+      "key": "dribblesMadePer90"
+     },
+     {
+      "label": "Cruz Tent JA/90",
+      "key": "openPlayCrossesAttemptedPer90"
+     },
+     {
+      "label": "Cruz Conc JA/90",
+      "key": "openPlayCrossesCompletedPer90"
+     },
+     {
+      "label": "% Cruz JA",
+      "key": "openPlayCrossCompletionPercentage"
+     },
+     {
+      "label": "Cab Ganhos/90",
+      "key": "headersCompletedPer90"
+     },
+     {
+      "label": "IDA",
+      "key": "aerialDominanceIndex"
+     },
+     {
+      "label": "Fora de Jogo/90",
+      "key": "offsidesPer90"
+     },
+     {
+      "label": "Faltas Sofridas/90",
+      "key": "foulsAgainstPer90"
+     },
+     {
+      "label": "Poss Perd/90",
+      "key": "possessionLostPer90"
+     },
+     {
+      "label": "Press Tent/90",
+      "key": "pressuresAttemptedPer90"
+     },
+     {
+      "label": "Press Conc/90",
+      "key": "pressuresCompletedPer90"
+     },
+     {
+      "label": "% Pressao",
+      "key": "pressureSuccessPercentage"
+     },
+     {
+      "label": "Distancia/90 (km)",
+      "key": "distanceRanPer90"
+     },
+     {
+      "label": "Sprints/90",
+      "key": "sprintsPer90"
+     },
+     {
+      "label": "Flair Index",
+      "derived": "flairFw"
+     },
+     {
+      "label": "IPO",
+      "derived": "ipo"
+     },
+     {
+      "label": "IVO",
+      "derived": "ivo"
+     },
+     {
+      "label": "ER",
+      "derived": "er"
+     }
+    ],
+    "notes": [
+     "Wingers and strikers share the tab and its formulas; there is no separate winger score. 40 columns: with columnPercentiles the table has twice that; the tool takes at most 40 requested columns (drop one to add one).",
+     "IPO / IVO / ER are scaled in the sheet by sqrt(minutes/900), a small-sample penalty that is not reproduced (minMinutes does the job); IPO's distance term is left out (author's column slip).",
+     "Where the sheet computes xG - 0.76 x penalties, MCPFM reads the game's own non-penalty xG.",
+     "IDA: IDA here is the per-90 form (header % x sqrt(headers won per 90)); this tab's sheet formula is (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: same order for similar minutes, other scale.",
+     "Not readable yet: clear-cut chances (OCG proper), career goals (FS/FT), cost per goal (wage / goals: by hand from get_squad)."
+    ],
+    "extra": [
+     {
+      "label": "Faltas/90",
+      "key": "foulsPer90"
+     },
+     {
+      "label": "Poss Con/90",
+      "key": "possessionWonPer90"
+     },
+     {
+      "label": "Des C/90",
+      "key": "tacklesCompletedPer90"
+     },
+     {
+      "label": "Penaltis Batidos/90",
+      "key": "penaltiesTakenPer90"
+     },
+     {
+      "label": "Gols de Fora da Area/90",
+      "key": "goalsOutsideBoxPer90"
+     }
+    ]
+   },
+   "overall": {
+    "id": "overall",
+    "tab": "Overall Analise",
+    "label": "Visao geral (qualquer posicao)",
+    "positionGroups": [],
+    "rank": {
+     "profile": {
+      "rating": 1
+     },
+     "why": "The sheet has no score: any order is the user's. Default: the match rating (percentile among the pool); say so when presenting."
+    },
+    "bands": {
+     "rating": {
+      "label": "Nota media",
+      "red": 6.5,
+      "yellow": 6.7,
+      "green": 7.0,
+      "arrowAt": [
+       6.7,
+       7.0
+      ],
+      "higherIsBetter": true
+     },
+     "age": {
+      "label": "Idade",
+      "green": 15,
+      "yellow": 25,
+      "red": 32,
+      "higherIsBetter": false
+     },
+     "minutesPerGame": {
+      "label": "Minutos por jogo",
+      "yellow": 60,
+      "green": 80,
+      "derive": "minutes / appearances"
+     }
+    },
+    "columns": [
+     {
+      "label": "Jogador",
+      "key": "name"
+     },
+     {
+      "label": "Clube",
+      "key": "club"
+     },
+     {
+      "label": "Idade",
+      "key": "age",
+      "band": "age"
+     },
+     {
+      "label": "Minutos",
+      "key": "minutes"
+     },
+     {
+      "label": "Nota media",
+      "key": "rating",
+      "band": "rating"
+     },
+     {
+      "label": "Gols/90",
+      "key": "goalsPer90"
+     },
+     {
+      "label": "Assist/90",
+      "key": "assistsPer90"
+     },
+     {
+      "label": "npxG/90",
+      "key": "nonPenaltyExpectedGoalsPer90"
+     },
+     {
+      "label": "xA/90",
+      "key": "expectedAssistsPer90"
+     },
+     {
+      "label": "Remates/90",
+      "key": "shotsPer90"
+     },
+     {
+      "label": "% Remates no Gol",
+      "key": "shotsOnTargetPercentage"
+     },
+     {
+      "label": "Pass D/90",
+      "key": "openPlayKeyPassesPer90"
+     },
+     {
+      "label": "Chances Criadas/90",
+      "key": "chancesCreatedPer90",
+      "approx": true
+     },
+     {
+      "label": "Fintas/90",
+      "key": "dribblesMadePer90"
+     },
+     {
+      "label": "Passes Tent/90",
+      "key": "passesAttemptedPer90"
+     },
+     {
+      "label": "% Passes",
+      "key": "passCompletionPercentage"
+     },
+     {
+      "label": "Passes em Progressao/90",
+      "key": "progressivePassesPer90"
+     },
+     {
+      "label": "Cruz Conc JA/90",
+      "key": "openPlayCrossesCompletedPer90"
+     },
+     {
+      "label": "Des C/90",
+      "key": "tacklesCompletedPer90"
+     },
+     {
+      "label": "% Des (c/ faltas)",
+      "key": "tackleSuccessWithFouls"
+     },
+     {
+      "label": "Crt D/90",
+      "key": "keyTacklesPer90"
+     },
+     {
+      "label": "Crt/90 (Interceptacoes)",
+      "key": "interceptionsPer90"
+     },
+     {
+      "label": "Blq/90",
+      "key": "blocksPer90"
+     },
+     {
+      "label": "Alivios/90",
+      "key": "clearancesPer90"
+     },
+     {
+      "label": "Press Tent/90",
+      "key": "pressuresAttemptedPer90"
+     },
+     {
+      "label": "% Pressao",
+      "key": "pressureSuccessPercentage"
+     },
+     {
+      "label": "Cab Ganhos/90",
+      "key": "headersCompletedPer90"
+     },
+     {
+      "label": "IDA",
+      "key": "aerialDominanceIndex"
+     },
+     {
+      "label": "Poss Con/90",
+      "key": "possessionWonPer90"
+     },
+     {
+      "label": "Poss Perd/90",
+      "key": "possessionLostPer90"
+     },
+     {
+      "label": "Faltas/90",
+      "key": "foulsPer90"
+     },
+     {
+      "label": "Faltas Sofridas/90",
+      "key": "foulsAgainstPer90"
+     },
+     {
+      "label": "Erros->Gol/90",
+      "key": "goalMistakesPer90"
+     },
+     {
+      "label": "Distancia/90 (km)",
+      "key": "distanceRanPer90"
+     },
+     {
+      "label": "Sprints/90",
+      "key": "sprintsPer90"
+     },
+     {
+      "label": "Flair Index",
+      "derived": "flair"
+     }
+    ],
+    "notes": [
+     "IDA: IDA here is the per-90 form (header % x sqrt(headers won per 90)); this tab's sheet formula is (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: same order for similar minutes, other scale.",
+     "One table for any position: leave positionGroup out, or pass the group the user names. The tab has no score and no position logic; the percentile is within whatever pool you call, so a mixed pool compares a centre-back's goals with a striker's: prefer one positionGroup per call.",
+     "Sheet columns that mix actions with ad hoc weights (lances disputados / ganhos, bolas interceptadas / roubadas, participacoes, acoes no ultimo terco) are not reproduced."
+    ]
+   },
+   "team": {
+    "id": "team",
+    "tab": "Time Estatisticas",
+    "label": "Time (XI) e analise da equipe",
+    "positionGroups": [],
+    "rank": {
+     "profile": {
+      "rating": 1
+     },
+     "why": "Order by rating; the tab is a table of the XI, not a ranking."
+    },
+    "bands": {
+     "rating": {
+      "label": "Nota media",
+      "red": 6.6,
+      "yellow": 6.7,
+      "green": 7.0,
+      "arrowAt": [
+       6.7,
+       7.0
+      ],
+      "higherIsBetter": true
+     },
+     "height": {
+      "label": "Altura (time), cm",
+      "red": 169,
+      "yellow": 175,
+      "green": 183,
+      "higherIsBetter": true
+     },
+     "teamAge": {
+      "label": "Media de idade do time",
+      "from": 0,
+      "yellow": 28,
+      "red": 30.1
+     }
+    },
+    "columns": [
+     {
+      "label": "Jogador",
+      "key": "name"
+     },
+     {
+      "label": "Clube",
+      "key": "club"
+     },
+     {
+      "label": "Idade",
+      "key": "age",
+      "band": "age"
+     },
+     {
+      "label": "Minutos",
+      "key": "minutes"
+     },
+     {
+      "label": "Nota media",
+      "key": "rating",
+      "band": "rating"
+     },
+     {
+      "label": "Passes Tent/90",
+      "key": "passesAttemptedPer90"
+     },
+     {
+      "label": "Passes Conc/90",
+      "key": "passesCompletedPer90"
+     },
+     {
+      "label": "% Passes",
+      "key": "passCompletionPercentage"
+     },
+     {
+      "label": "Remates/90",
+      "key": "shotsPer90"
+     },
+     {
+      "label": "Remates no Gol/90",
+      "key": "shotsOnTargetPer90"
+     },
+     {
+      "label": "Conversao s/ Penalti",
+      "key": "nonPenaltyConversion"
+     },
+     {
+      "label": "Gols/90",
+      "key": "goalsPer90"
+     },
+     {
+      "label": "Assist/90",
+      "key": "assistsPer90"
+     },
+     {
+      "label": "npxG/90",
+      "key": "nonPenaltyExpectedGoalsPer90"
+     },
+     {
+      "label": "xA/90",
+      "key": "expectedAssistsPer90"
+     },
+     {
+      "label": "npxG+xA/90",
+      "key": "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90"
+     },
+     {
+      "label": "Cab Disputados/90",
+      "key": "headerAttemptsPer90"
+     },
+     {
+      "label": "Cab Ganhos/90",
+      "key": "headersCompletedPer90"
+     },
+     {
+      "label": "% Cabs",
+      "key": "headerCompletionPercentage"
+     },
+     {
+      "label": "Pass D/90",
+      "key": "openPlayKeyPassesPer90"
+     },
+     {
+      "label": "Fintas/90",
+      "key": "dribblesMadePer90"
+     },
+     {
+      "label": "Des C/90",
+      "key": "tacklesCompletedPer90"
+     },
+     {
+      "label": "Des Tentados/90",
+      "key": "tacklesAttemptedPer90"
+     },
+     {
+      "label": "Faltas/90",
+      "key": "foulsPer90"
+     },
+     {
+      "label": "Poss Perd/90",
+      "key": "possessionLostPer90"
+     },
+     {
+      "label": "Erros->Gol/90",
+      "key": "goalMistakesPer90"
+     },
+     {
+      "label": "Press Tent/90",
+      "key": "pressuresAttemptedPer90"
+     },
+     {
+      "label": "Press Conc/90",
+      "key": "pressuresCompletedPer90"
+     },
+     {
+      "label": "Cruz JA Tent/90",
+      "key": "openPlayCrossesAttemptedPer90"
+     },
+     {
+      "label": "Cruz JA Conc/90",
+      "key": "openPlayCrossesCompletedPer90"
+     },
+     {
+      "label": "Distancia/90 (km)",
+      "key": "distanceRanPer90"
+     },
+     {
+      "label": "Altura (cm)",
+      "key": "usage.heightCm",
+      "band": "height"
+     }
+    ],
+    "teamBlock": {
+     "note": "The tab's 'Analise da Equipe': sums and means over the XI's rows. It is not the team's real total (it adds each player's per-90 as if all played 90 minutes); weight by minutes if you want the real thing.",
+     "how": "get_function_scores with pool 'squad', players = the XI's ids (get_tactics / get_squad), format 'table'; then add the columns up by hand.",
+     "rows": [
+      {
+       "label": "Media de idade",
+       "do": "mean(age); colour teamAge"
+      },
+      {
+       "label": "Passes tentados/90, certos/90, % certos",
+       "do": "sum(passesAttemptedPer90), sum(passesCompletedPer90), the second over the first"
+      },
+      {
+       "label": "Finalizacoes/90, % no gol",
+       "do": "sum(shotsPer90), sum(shotsOnTargetPer90) / sum(shotsPer90)"
+      },
+      {
+       "label": "Gols/90, Ast/90, Gols+Ast/90",
+       "do": "sum(goalsPer90), sum(assistsPer90), both (the sheet leaves the goalkeeper out of the last one only: a slip, include him)"
+      },
+      {
+       "label": "Aereos disputados/90, ganhos/90, %",
+       "do": "sum(headerAttemptsPer90), sum(headersCompletedPer90), the second over the first"
+      },
+      {
+       "label": "Pass D/90, Fintas/90, Des/90",
+       "do": "sum(openPlayKeyPassesPer90), sum(dribblesMadePer90), sum(tacklesCompletedPer90)"
+      },
+      {
+       "label": "Media de altura",
+       "do": "mean(usage.heightCm) / 100"
+      }
+     ]
+    },
+    "notes": [
+     "The tab is per player, not per team: there is no team-stats tool, and none is claimed.",
+     "Sheet bugs not copied: 'Acoes com bola' adds the minutes played; 'Acoes que geraram finalizacoes' mixes xA with counts; the finalizacoes certas per 90 divide by (games - penalties); its desarmes ganhos / tentados add 'Crt D' and fouls (here the game's tackles are read, and '% Des (c/ faltas)' keeps the fouls-in-the-denominator definition on purpose)."
+    ]
    }
+  },
+  "deviations": [
+   "No weights, ceilings, grades or minimum minutes exist in the sheet; none are invented here. minMinutes 900 is only the pool's cut-off.",
+   "npxG: the sheet uses xG - 0.76 (or 0.79) x penalties taken; MCPFM reads the game's own non-penalty xG.",
+   "Rates come from the totals the game answers (rate = total / minutes x 90); the sheet's /90 use games = minutes/90 the same way.",
+   "Headers: 'Cabs' = headers won and 'Cab A' = attempted in every tab (only the order of the two export columns differs between tabs). MCPFM: Cabs won = headersCompletedPer90. IDA: only the Zagueiros tab uses sqrt(headers won per 90); Laterais, Volantes, Avancados and Overall use (won/attempted) x sqrt(TOTAL headers won), which MCPFM does not read as a total: the per-90 form is used everywhere.",
+   "'Rem %' in the sheet's export is a count of shots on target, not a percentage; MCPFM's shotsOnTargetPer90 / shotsOnTargetPercentage are the real reads.",
+   "OCG: ClearCutChances is not answered per player by the game; chancesCreatedPer90 is the nearest (marked approx). Passes Ch is the open-play key passes.",
+   "Not readable: xGD (goalkeeper), career goals (Golos DS / Jogos DS), the 'Inf' column, man-of-the-match per 90 (only the total in usage), Titular % (usage.startingAppearances / usage.appearances by hand)."
   ]
  }
 }

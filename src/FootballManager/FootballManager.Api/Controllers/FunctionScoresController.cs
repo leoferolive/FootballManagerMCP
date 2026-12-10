@@ -31,6 +31,7 @@ public class FunctionScoresController(IFunctionScoresService scores) : Controlle
         var profile = Pairs(request.Profile, "profile", errors);
         var caps = Pairs(request.Caps, "caps", errors);
         var floors = Pairs(request.Floors, "floors", errors);
+        var derived = Defined(request.Derived, errors);
 
         var result = errors.Count > 0
             ? Result.Fail<FunctionScoreReport>(errors)
@@ -38,7 +39,7 @@ public class FunctionScoresController(IFunctionScoresService scores) : Controlle
                 new FunctionScoresQuery(
                     profile, request.Players, request.Pool, request.Competition, request.PositionGroup, request.MinMinutes,
                     request.Normalization, caps, floors, request.Invert, request.Limit, request.ScanLimit, request.Refresh,
-                    request.Format, request.Columns, request.ReadLimit),
+                    request.Format, request.Columns, request.ReadLimit, derived, request.ColumnPercentiles),
                 cancellationToken);
 
         if (result.IsSuccess && result.Value.Table is { } table)
@@ -79,6 +80,45 @@ public class FunctionScoresController(IFunctionScoresService scores) : Controlle
         }
 
         return report;
+    }
+
+    // "name:metric:weight" per part of a metric the caller defines; the parts of one name are gathered. The weight is after the last colon,
+    // the name before the first, so a metric key between them may be 'defending.interceptionsPer90'.
+    private static Dictionary<string, IReadOnlyDictionary<string, double>>? Defined(List<string>? items, List<ValidationError> errors)
+    {
+        if (items is not { Count: > 0 })
+        {
+            return null;
+        }
+
+        var derived = new Dictionary<string, Dictionary<string, double>>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var item in items)
+        {
+            var first = item.IndexOf(':', StringComparison.Ordinal);
+            var last = item.LastIndexOf(':');
+
+            if (first <= 0 || last <= first + 1
+                || !double.TryParse(item[(last + 1)..].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var weight))
+            {
+                errors.Add(new ValidationError("derived", [$"'{item}' isn't 'name:metric:weight'."]));
+                continue;
+            }
+
+            var name = item[..first].Trim();
+
+            if (!derived.TryGetValue(name, out var parts))
+            {
+                derived[name] = parts = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            if (!parts.TryAdd(item[(first + 1)..last].Trim(), weight))
+            {
+                errors.Add(new ValidationError("derived", [$"'{item[(first + 1)..last].Trim()}' is given twice for {name}."]));
+            }
+        }
+
+        return derived.ToDictionary(d => d.Key, d => (IReadOnlyDictionary<string, double>)d.Value);
     }
 
     // "key:number", the number after the last colon (keys have none, but 'attr.X' and 'a+b' are fine). A '+' that reached here as a

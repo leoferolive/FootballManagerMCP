@@ -201,6 +201,28 @@ public class PlayerStatGroupsTests
         Assert.Equal(133.0 / 1350 * 90, groups[PlayerStatGroup.Defending]["PossessionWonPer90"], 9);
     }
 
+    // The Allan FCL sheets' per-90 columns (Cab Dec/90, saves by kind, goals from outside the box, goals without penalties): rates
+    // worked out from the totals the game already answers.
+    [Fact]
+    public void The_totals_the_sheets_show_per_90_are_rates_worked_out_from_the_totals_and_the_minutes()
+    {
+        var player = Detail(LeftBack).Groups;
+        var keeper = Detail(Goalkeeper).Groups[PlayerStatGroup.Goalkeeping];
+
+        Assert.Equal(6.0 / 2098 * 90, player[PlayerStatGroup.Aerial]["KeyHeadersPer90"], 9);
+        Assert.Equal(1.0 / 2098 * 90, player[PlayerStatGroup.Shooting]["GoalsOutsideBoxPer90"], 9);
+        Assert.Equal(0, player[PlayerStatGroup.Shooting]["PenaltiesTakenPer90"]);
+        Assert.Equal(0, player[PlayerStatGroup.Shooting]["PenaltiesScoredPer90"]);
+        Assert.Equal(20.0 / 1350 * 90, keeper["SavesHeldPer90"], 9);
+        Assert.Equal(8.0 / 1350 * 90, keeper["SavesParriedPer90"], 9);
+        Assert.Equal(8.0 / 1350 * 90, keeper["SavesTippedPer90"], 9);
+
+        // They rank (rates), and the totals they come from still don't.
+        Assert.NotNull(PercentileMetrics.Resolve("keyHeadersPer90"));
+        Assert.NotNull(PercentileMetrics.Resolve("savesHeldPer90"));
+        Assert.True(PercentileMetrics.IsTotal("keyHeaders"));
+    }
+
     [Fact]
     public void A_goalkeeper_has_his_saves_and_the_goals_he_kept_out_beyond_the_shots_faced()
     {
