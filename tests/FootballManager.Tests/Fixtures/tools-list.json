@@ -175,6 +175,7 @@
       "pool": "string|null",
       "positionGroup": "string|null",
       "profile": "object",
+      "readLimit": "integer|null",
       "refresh": "boolean",
       "scanLimit": "integer|null"
     },

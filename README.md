@@ -371,8 +371,7 @@ nenhum peso (regra do épico #63): os perfis prontos ficam na skill `fm-moneybal
   `get_player_percentiles` (qualquer chave por 90 ou percentual, ou uma composta: toda métrica nova do catálogo vale aqui sem
   mudança), uma **soma** de métricas escrita `"interceptionsPer90+blocksPer90"` (um peso e um teto só; o jogador precisa ter todas as
   partes), `"attr.<Atributo>"` (valor visível de 1 a 20; numa faixa `{mín, máx}` conta o ponto médio e o jogador sai `estimated`;
-  atributos ocultos são recusados) ou `"rating"` (a nota média da temporada, lida para elenco e liga; jogadores de listas de
-  observação ainda não têm nota).
+  atributos ocultos são recusados) ou `"rating"` (a nota média da temporada, lida para todos os pools).
 - **Nota.** `Σ peso × componente ÷ Σ pesos presentes × 100`, com cada componente de 0 a 1 e sempre "maior é melhor": métricas em que
   menos é melhor (bolas perdidas, faltas, erros que levam a gol, gols sofridos) são invertidas, e `invert: [chaves]` inverte outras
   (nunca duas vezes). Um componente sem valor **não vale zero**: sai da conta, os pesos presentes são renormalizados, e `coverage`
@@ -380,11 +379,11 @@ nenhum peso (regra do épico #63): os perfis prontos ficam na skill `fm-moneybal
 - **Normalização.** `percentile` (padrão; parte do pool que ele supera, empate vale metade), `minmax` (posição entre o menor e o maior
   do pool), `zscore` (a acumulada da normal do z contra o pool; `z` vem no componente) ou `cap`: `(valor − piso) ÷ (teto − piso)` entre
   0 e 1, com `caps: {chave: teto}` e `floors: {chave: piso}` (padrão 0). Em `cap` atributos têm teto 20 e a nota média vai de 5 a 8,
-  isto é `(nota − 5) ÷ 3`; uma métrica sem teto cai para o percentil (com aviso). Tudo isso também vale para `invert` (`1 −` o componente).
+  isto é `(nota − 5) ÷ 3`; uma métrica sem teto cai para o percentil (com aviso). Onde menos é melhor (ou em `invert`) o componente é `1 −` isso: **o teto vale ZERO** e o piso vale a nota cheia. Uma soma `a+b` só inverte se todas as partes forem de "menos é melhor"; uma mistura é recusada.
 - **Pool (`pool`).** `league` (padrão; os clubes de `competition`, com o custo e o cache de `get_player_percentiles`; jogadores de
-  outros clubes não têm atributos), `search` (o resultado da pesquisa do jogo: as primeiras `scanLimit` linhas são ordenadas e as 200
-  melhores lidas por inteiro), `shortlist`, `recommendations`, `squad` (o seu elenco) e `players` (só os ids dados, cada um lido da
-  própria liga). A normalização é sobre os jogadores do pool com `minMinutes` (900 quando o perfil tem estatística ou nota; 0 só com
+  outros clubes não têm atributos), `search` (o resultado da pesquisa do jogo: as primeiras `scanLimit` linhas são ordenadas e as `readLimit` (até 200)
+  melhores lidas por inteiro), `shortlist`, `recommendations`, `squad` (o seu elenco) e `players` (só os ids dados, no máximo 20, cada um lido da
+  própria liga; as buscas param ao atingir 3 ligas). A normalização é sobre os jogadores do pool com `minMinutes` (900 quando o perfil tem estatística ou nota; 0 só com
   atributos) e que jogam `positionGroup`, se dado (para jogadores observados vale a posição em que os olheiros o avaliam melhor). Sem
   `players` todo o pool é pontuado e os `limit` melhores (50) são listados, com ranking sobre todos; com `players` quem não está no
   pool vem em `notFound`.
@@ -395,9 +394,12 @@ nenhum peso (regra do épico #63): os perfis prontos ficam na skill `fm-moneybal
   componentes do perfil). `get_scouted_players` aceita os mesmos `format` e `columns` (padrão `id`, `name`, `age`, `club`,
   `positions`, `grade`, `wage`, `value`); os grupos de estatísticas e atributos que as colunas pedem são lidos sem precisar pedir,
   e `wage` ali é o que os olheiros estimam que ele pediria.
-- **Presets.** Os campos `profile`, `caps`, `floors` e `invert` de um preset da skill vão como estão; uma soma `byHand` entra como
-  a chave `a+b` com o `effectiveWeight` e o teto. O que o catálogo ainda não lê (como `passCompletionPercentage`, das leituras
-  extras do #163) é recusado até existir.
+- **Presets.** Os campos `profile`, `caps`, `floors` e `invert` de um preset da skill vão como estão (campos informativos como
+  `presentWeight` ou `recombine` não vão à tool); as somas já vêm no `profile` como `a+b`. Pesos negativos não existem: onde o
+  preset antigo punia com peso negativo, use peso positivo numa métrica de "menos é melhor" (`goalMistakesPer90` já é invertida).
+  Os componentes `byHand` (derivados de totais, fora do catálogo) ficam por sua conta. Composta de equipe
+  (`relativeDefensiveActions`, `attackingActionShare`, `defensiveActionShare`) só nos pools `league`, `players` e `squad`; nos
+  de listas é recusada, e `allanEffortScore` traz o aviso de heurística.
 - **Limites.** A primeira leitura de liga de uma data leva dezenas de segundos; o pool `search` lê até 200 jogadores por inteiro.
   `get_player_percentiles` ainda não aceita `pool`.
 

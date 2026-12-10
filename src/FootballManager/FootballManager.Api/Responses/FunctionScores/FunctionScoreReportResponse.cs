@@ -49,9 +49,9 @@ public class FunctionScorePlayerResponse
     public double Coverage { get; set; }
 
     /// <summary>True when an attribute counted by the middle of a range.</summary>
-    public bool Estimated { get; set; }
+    public bool? Estimated { get; set; }
 
-    public List<FunctionScoreComponentResponse> Components { get; set; } = [];
+    public List<FunctionScoreComponentResponse>? Components { get; set; }
     public List<string>? Missing { get; set; }
     public string? Excluded { get; set; }
 }
@@ -59,7 +59,6 @@ public class FunctionScorePlayerResponse
 public class FunctionScoreComponentResponse
 {
     public required string Key { get; set; }
-    public double Weight { get; set; }
     public double? Raw { get; set; }
 
     /// <summary>0-1, higher always better.</summary>

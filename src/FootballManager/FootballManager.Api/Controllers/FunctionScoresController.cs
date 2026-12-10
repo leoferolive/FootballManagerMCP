@@ -27,26 +27,19 @@ public class FunctionScoresController(IFunctionScoresService scores) : Controlle
         [FromQuery] FunctionScoresRequest request,
         CancellationToken cancellationToken = default)
     {
-        var errors = new List<string>();
+        var errors = new List<ValidationError>();
         var profile = Pairs(request.Profile, "profile", errors);
         var caps = Pairs(request.Caps, "caps", errors);
         var floors = Pairs(request.Floors, "floors", errors);
 
-        Result<FunctionScoreReport> result;
-
-        if (errors.Count > 0)
-        {
-            result = Result.Fail<FunctionScoreReport>(new ValidationError("profile", errors));
-        }
-        else
-        {
-            result = await scores.GetScoresAsync(
+        var result = errors.Count > 0
+            ? Result.Fail<FunctionScoreReport>(errors)
+            : await scores.GetScoresAsync(
                 new FunctionScoresQuery(
                     profile, request.Players, request.Pool, request.Competition, request.PositionGroup, request.MinMinutes,
                     request.Normalization, caps, floors, request.Invert, request.Limit, request.ScanLimit, request.Refresh,
-                    request.Format, request.Columns),
+                    request.Format, request.Columns, request.ReadLimit),
                 cancellationToken);
-        }
 
         if (result.IsSuccess && result.Value.Table is { } table)
         {
@@ -69,12 +62,28 @@ public class FunctionScoresController(IFunctionScoresService scores) : Controlle
             });
         }
 
-        var mapped = result.ToGetResult<FunctionScoreReport, FunctionScoreReportResponse>(r => r.Adapt<FunctionScoreReportResponse>());
+        var mapped = result.ToGetResult<FunctionScoreReport, FunctionScoreReportResponse>(r => Lean(r.Adapt<FunctionScoreReportResponse>()));
         return mapped.Result is Ok<FunctionScoreReportResponse> ok ? ok : (ProblemHttpResult)mapped.Result;
     }
 
-    // "key:number", the number after the last colon (keys have none, but 'attr.X' and 'a+b' are fine).
-    private static Dictionary<string, double> Pairs(List<string>? items, string name, List<string> errors)
+    // The answer is lean: lists with nothing in them are left out.
+    private static FunctionScoreReportResponse Lean(FunctionScoreReportResponse report)
+    {
+        report.NotFound = report.NotFound is { Count: > 0 } ? report.NotFound : null;
+        report.Warnings = report.Warnings is { Count: > 0 } ? report.Warnings : null;
+
+        foreach (var player in report.Players)
+        {
+            player.Components = player.Components is { Count: > 0 } ? player.Components : null;
+            player.Missing = player.Missing is { Count: > 0 } ? player.Missing : null;
+        }
+
+        return report;
+    }
+
+    // "key:number", the number after the last colon (keys have none, but 'attr.X' and 'a+b' are fine). A '+' that reached here as a
+    // space (an unescaped plus in a query string) is read as the plus it was meant to be.
+    private static Dictionary<string, double> Pairs(List<string>? items, string name, List<ValidationError> errors)
     {
         var pairs = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
@@ -84,11 +93,15 @@ public class FunctionScoresController(IFunctionScoresService scores) : Controlle
 
             if (colon <= 0 || !double.TryParse(item[(colon + 1)..].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
             {
-                errors.Add($"{name}: '{item}' isn't 'component:number'.");
+                errors.Add(new ValidationError(name, [$"'{item}' isn't 'component:number'."]));
+                continue;
             }
-            else if (!pairs.TryAdd(item[..colon].Trim(), number))
+
+            var key = item[..colon].Trim().Replace(' ', '+');
+
+            if (!pairs.TryAdd(key, number))
             {
-                errors.Add($"{name}: '{item[..colon].Trim()}' is given twice.");
+                errors.Add(new ValidationError(name, [$"'{key}' is given twice."]));
             }
         }
 

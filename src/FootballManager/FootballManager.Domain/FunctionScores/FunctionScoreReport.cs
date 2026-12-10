@@ -84,13 +84,13 @@ public class FunctionScorePlayer
     /// <summary>The share of the profile's weight that had a value (1 = every component); the score is of the rest when under 1.</summary>
     public double Coverage { get; set; }
 
-    /// <summary>True when an attribute counted by the middle of the range the scouting still shows.</summary>
-    public bool Estimated { get; set; }
+    /// <summary>True (only then present) when an attribute counted by the middle of the range the scouting still shows.</summary>
+    public bool? Estimated { get; set; }
 
     public List<FunctionScoreComponent> Components { get; set; } = [];
 
     /// <summary>Profile keys with no value for him: they don't count as zero, the weights present are renormalised.</summary>
-    public List<string> Missing { get; set; } = [];
+    public List<string>? Missing { get; set; }
 
     /// <summary>Why he isn't scored.</summary>
     public string? Excluded { get; set; }
@@ -99,7 +99,6 @@ public class FunctionScorePlayer
 public class FunctionScoreComponent
 {
     public required string Key { get; set; }
-    public double Weight { get; set; }
 
     /// <summary>His value: per 90 or percentage for a stat, 1-20 for an attribute (the middle of a range), the average rating for rating.</summary>
     public double? Raw { get; set; }
@@ -110,8 +109,8 @@ public class FunctionScoreComponent
     /// <summary>For zscore: his z-score against the pool (sign flipped where less is better).</summary>
     public double? Z { get; set; }
 
-    /// <summary>True when the value is the middle of an attribute's range.</summary>
-    public bool Estimated { get; set; }
+    /// <summary>True (only then present) when the value is the middle of an attribute's range.</summary>
+    public bool? Estimated { get; set; }
 
     /// <summary>Why the component has no value, when it hasn't.</summary>
     public string? Note { get; set; }

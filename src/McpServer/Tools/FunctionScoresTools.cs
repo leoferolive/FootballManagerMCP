@@ -9,34 +9,27 @@ namespace McpServer.Tools;
 public static class FunctionScoresTools
 {
     [McpServerTool(Name = "get_function_scores", Title = "Function scores", ReadOnly = true, OpenWorld = false)]
-    [Description("Score players 0-100 for a profile YOU give (the server holds no weights: the user's or the skill's presets come as the " +
-                 "profile), against a pool of players, read live from the game. profile is {component: weight}: a metric of the " +
-                 "get_player_percentiles catalogue (any per-90 or percentage stat key such as 'tacklesCompletedPer90' or " +
-                 "'defending.interceptionsPer90', or a composite; every metric added to the catalogue works here with no change), a SUM " +
-                 "of metrics as one component written 'interceptionsPer90+blocksPer90' (one weight, one ceiling; a player needs every part), " +
-                 "'attr.<Attribute>' (visible attributes 1-20, e.g. attr.Passing; a {min,max} range the scouting still shows counts as its " +
-                 "middle and the player is marked estimated; hidden attributes are refused) or 'rating' (the season's average match rating). " +
-                 "Weights are above 0. Score = sum(weight x component) / sum(weights present) x 100, component 0-1 with higher always better: " +
-                 "metrics where less is better (possession lost, fouls, goal mistakes, goals conceded; and any key in invert) are flipped. " +
-                 "A component the player has no value for is NOT zero: it is left out, the rest renormalised, and coverage (share of the " +
-                 "weight present) and missing say so. normalization: 'percentile' (default: share of the pool he beats, ties half), 'minmax' " +
-                 "(between the pool's lowest and highest), 'zscore' (the normal cumulative of his z-score against the pool) or 'cap' " +
-                 "(component = clamp((value - floor) / (cap - floor), 0, 1); caps: {component: ceiling}; a metric without one is normalised by percentile; " +
-                 "attributes default to cap 20 and rating to floor 5 and cap 8, i.e. (rating - 5)/3; floors: {component: floor} default 0; " +
-                 "with invert it is 1 - that). Pool (pool): 'league' (default; the competition's clubs, as get_player_percentiles; " +
-                 "players of other clubs have no attributes), 'search' (the game's player search results: its first scanLimit results are " +
-                 "ranked and the best 200 read), 'shortlist', 'recommendations', 'squad' (the user's squad) or 'players' (only the ids " +
-                 "given, each read from his own league). The normalisation is over the pool's players with minMinutes (default 900 when the " +
-                 "profile has a stat or rating, else 0) who can play positionGroup when given; scouted players' group is the position the " +
-                 "scouts rate him best in. Without players every player of the pool is scored (the best `limit`, default 50, are listed; " +
-                 "ranks are over all); with players those are scored and a player the pool lacks is in notFound. Output: for each player " +
-                 "rank (ties share), score, coverage, estimated, and components {key, weight, raw, normalized, z, estimated}; also the " +
-                 "profile as read, poolSize and warnings. Average rating is read for squad and league pools; scouted players have none yet. " +
-                 "format 'json' (default), 'table' (columns + rows, lean) or 'csv' (the text itself: header line, ';' between fields, " +
-                 "'.' as decimal separator, LF, fields with ; or quotes wrapped in double quotes; warnings follow as '# ' lines; no file is written) with columns: rank, name, age, club, " +
-                 "minutes, score, coverage, id, wage, value, rating, any metric/composite/sum, 'attr.<Attribute>'... (default: rank, name, " +
-                 "age, club, minutes, score and the profile's components, raw). The first league read of a game date takes tens of seconds " +
-                 "(kept for the date afterwards); the search pool reads up to 200 players in full. Returns an error when the game isn't running.")]
+    [Description("Score players 0-100 for a profile YOU give (the server holds no weights; the skill's presets come as the profile), " +
+                 "against a pool of players, read live. profile is {component: weight>0}: a metric of the get_player_percentiles catalogue " +
+                 "(any per-90 or percentage stat key or composite; new catalogue metrics work with no change), a SUM 'a+b' of metrics as " +
+                 "one component (one weight, one ceiling; flipped only if every part is 'less is better', a mix is refused), " +
+                 "'attr.<Attribute>' (visible, 1-20; a scouting range counts as its middle and the player is marked estimated) or 'rating' " +
+                 "(season average match rating). Score = sum(weight x component) / sum(weights present) x 100, component 0-1, higher " +
+                 "always better: metrics where less is better (and keys in invert) are flipped. A component he has no value for is NOT zero: " +
+                 "it is left out and the rest renormalised; coverage and missing say so. normalization: 'percentile' (default), 'minmax', " +
+                 "'zscore' (normal cumulative of the z-score) or 'cap' (clamp((value - floor)/(cap - floor), 0, 1); caps/floors per " +
+                 "component, floor default 0; a metric with no cap falls back to percentile; attributes default to cap 20, rating to " +
+                 "floor 5 / cap 8; where less is better the CAP scores ZERO and the floor the full mark). pool: 'league' (default; " +
+                 "the competition's clubs; other clubs' players have no attributes), 'search' (first scanLimit results ranked, best " +
+                 "readLimit read), 'shortlist', 'recommendations', 'squad' or 'players' (at most 20 ids, each read from his own league). " +
+                 "Team-context composites (relativeDefensiveActions, attackingActionShare, defensiveActionShare) need league, players " +
+                 "or squad. Normalised over the pool's players with minMinutes (default 900 with a stat or rating, else 0) who can play " +
+                 "positionGroup. Without players the whole pool is scored and the best `limit` (50) listed, ranks over all; with players " +
+                 "those are scored, others in notFound. Per player: rank, score, coverage, estimated, components {key, raw, normalized, z}; " +
+                 "weights are in profile. format 'json', 'table' (columns + rows) or 'csv' (the text itself: header, ';' separator, '.' " +
+                 "decimal, LF, '# ' warning lines; no file) with columns: rank, name, age, club, minutes, score, coverage, id, wage, " +
+                 "value, rating, any metric/sum, attr.<Attribute> (default: rank, name, age, club, minutes, score and the profile's " +
+                 "components). The first league read of a game date takes tens of seconds; search reads up to readLimit players in full.")]
     public static async Task<string> GetFunctionScores(
         IHttpClientFactory httpFactory,
         [Description("The profile: {\"tacklesCompletedPer90\": 0.3, \"interceptionsPer90+blocksPer90\": 0.2, \"attr.Passing\": 0.1, \"rating\": 0.35}. Weights above 0.")]
@@ -53,7 +46,7 @@ public static class FunctionScoresTools
         int? minMinutes = null,
         [Description("percentile (default), minmax, zscore or cap.")]
         string? normalization = null,
-        [Description("For cap: {component: ceiling}, the value that scores the full mark. A metric without one falls back to percentile.")]
+        [Description("For cap: {component: ceiling}, the value that scores the full mark; for a component where less is better (or in invert) the ceiling scores ZERO. A metric without one falls back to percentile.")]
         Dictionary<string, double>? caps = null,
         [Description("For cap: {component: floor}, the value that scores zero (default 0; rating 5): a pass percentage between 60 and 90 is floor 60, cap 90.")]
         Dictionary<string, double>? floors = null,
@@ -63,6 +56,8 @@ public static class FunctionScoresTools
         int? limit = null,
         [Description("For the search pool: how many of its results to rank before the best 200 are read, 1-1000 (default 500).")]
         int? scanLimit = null,
+        [Description("For the search pool: how many of the ranked results are read in full, 1-200 (default 200).")]
+        int? readLimit = null,
         [Description("For the league pool: read every club's squad again even if read on this game date (slow). Leave false otherwise.")]
         bool refresh = false,
         [Description("json (default), table or csv.")]
@@ -117,6 +112,7 @@ public static class FunctionScoresTools
         Add("minMinutes", minMinutes?.ToString(CultureInfo.InvariantCulture));
         Add("limit", limit?.ToString(CultureInfo.InvariantCulture));
         Add("scanLimit", scanLimit?.ToString(CultureInfo.InvariantCulture));
+        Add("readLimit", readLimit?.ToString(CultureInfo.InvariantCulture));
 
         if (refresh)
         {

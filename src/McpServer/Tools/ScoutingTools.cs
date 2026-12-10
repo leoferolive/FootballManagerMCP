@@ -127,7 +127,7 @@ public static class ScoutingTools
         [Description("For table and csv: the keys to write, default id, name, age, club, positions, grade, wage, value. Basic fields (id, name, age, " +
                      "club, nation, positions, bestPosition, bestRole, grade, gradeLabel, minutes, appearances, wage, wageRaw, value), " +
                      "'attr.<Attribute>' (1-20, the middle of a range) or any stat key or composite ('pressuresCompletedPer90', " +
-                     "'defensiveActionsPer90'; relativeDefensiveActions needs a team and is empty here). The stat groups and attributes the " +
+                     "'defensiveActionsPer90'; composites that need the player's team (relativeDefensiveActions, attackingActionShare, defensiveActionShare) are refused here). The stat groups and attributes the " +
                      "columns need are read without asking for them. wage is what the scouts say he'd ask the user's club.")]
         List<string>? columns = null,
         CancellationToken cancellationToken = default)

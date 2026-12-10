@@ -359,6 +359,13 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
                 continue;
             }
 
+            // Each search types into the game's search box: once the leagues a call reads are all read, no more are looked for.
+            if (runs.Count >= MaxLeagues)
+            {
+                limited.Add(id);
+                continue;
+            }
+
             CompetitionTeams? league;
 
             try

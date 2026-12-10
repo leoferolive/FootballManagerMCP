@@ -27,10 +27,10 @@ public sealed class ScoutedTablePlan
     /// <summary>True when a column is an attribute.</summary>
     public bool IncludeAttributes { get; }
 
-    /// <summary>The list's players as a table of the columns; composites that need the player's whole team (relativeDefensiveActions) have no value.</summary>
+    /// <summary>The list's players as a table of the columns; columns that need the player's whole team (relativeDefensiveActions, the action shares) are refused.</summary>
     public PlayerTable Build(ScoutedPlayerList list)
     {
-        var none = new PeerPool("scouting", null, 0, [], []);
+        var none = new PeerPool("scouting", null, 0, [], [], [], []);
         return PlayerColumns.Build(Columns, list.Players.Select(p => new PlayerRowContext(ScorePlayer.From(p), none, null)));
     }
 }
@@ -58,7 +58,7 @@ public static class ScoutedPlayerTables
                 : Result.Ok<ScoutedTablePlan?>(null);
         }
 
-        var resolved = PlayerColumns.Resolve(columns is { Count: > 0 } ? columns : DefaultColumns, withScores: false);
+        var resolved = PlayerColumns.Resolve(columns is { Count: > 0 } ? columns : DefaultColumns, withScores: false, teamContext: false);
 
         return resolved.IsFailed
             ? resolved.ToResult<ScoutedTablePlan?>()

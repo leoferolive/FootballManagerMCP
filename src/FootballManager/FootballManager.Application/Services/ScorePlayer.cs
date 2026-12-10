@@ -28,7 +28,7 @@ internal sealed record ScorePlayer(
     public static ScorePlayer From(PeerPlayer peer)
     {
         return new ScorePlayer(
-            peer, [], peer.AverageRating, WageText: peer.Contract?.Wage?.Display, WageRaw: peer.Contract?.Wage?.Amount,
+            peer, [], Positive(peer.AverageRating ?? peer.Detail?.Usage.AverageRating), WageText: peer.Contract?.Wage?.Display, WageRaw: peer.Contract?.Wage?.Amount,
             ValueText: peer.Contract?.Value);
     }
 
@@ -41,7 +41,7 @@ internal sealed record ScorePlayer(
             player.AverageRating is > 0 ? player.AverageRating : null);
 
         return new ScorePlayer(
-            peer, player.Attributes, peer.AverageRating, Positions: player.Positions, WageText: player.Contract?.Wage?.Display,
+            peer, player.Attributes, Positive(peer.AverageRating ?? peer.Detail?.Usage.AverageRating), Positions: player.Positions, WageText: player.Contract?.Wage?.Display,
             WageRaw: player.Contract?.Wage?.Amount, ValueText: player.Contract?.Value, BestRole: player.BestRole);
     }
 
@@ -54,10 +54,15 @@ internal sealed record ScorePlayer(
             player.StatGroups?.Usage.Minutes ?? 0, player.StatGroups, player.Age, player.Contract, player.ClubWageUnanswered);
 
         return new ScorePlayer(
-            peer, player.Attributes, Nation: player.Nation, Positions: player.Positions,
+            peer, player.Attributes, Positive(player.StatGroups?.Usage.AverageRating), Nation: player.Nation, Positions: player.Positions,
             WageText: player.Wage, WageRaw: player.MinWage?.Amount,
             Grade: player.Grade, GradeLabel: player.GradeLabel, ValueText: player.Value,
             BestPosition: player.BestPosition is { } position ? position.Code : null, BestRole: player.BestRole);
+    }
+
+    private static double? Positive(double? rating)
+    {
+        return rating is > 0 ? rating : null;
     }
 
     /// <summary>

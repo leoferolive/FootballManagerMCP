@@ -62,7 +62,7 @@ internal static class PlayerColumns
                + " or get_scouted_players' statGroups (e.g. 'pressuresCompletedPer90', 'defending.interceptionsPer90', 'minutes')";
     }
 
-    public static Result<List<PlayerColumn>> Resolve(IReadOnlyList<string> keys, bool withScores)
+    public static Result<List<PlayerColumn>> Resolve(IReadOnlyList<string> keys, bool withScores, bool teamContext = true)
     {
         if (keys.Count == 0 || keys.Count > MaxColumns)
         {
@@ -71,6 +71,11 @@ internal static class PlayerColumns
 
         var columns = new List<PlayerColumn>();
         var unknown = new List<string>();
+
+        if (!teamContext && keys.SelectMany(k => k.Split('+', StringSplitOptions.TrimEntries)).Where(PercentileMetrics.NeedsTeam).Distinct().ToList() is { Count: > 0 } needTeam)
+        {
+            return Fail($"{string.Join(", ", needTeam)} need the player's whole team as context, which only a league, players or squad read has.");
+        }
 
         foreach (var raw in keys)
         {

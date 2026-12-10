@@ -26,7 +26,10 @@ public class FunctionScoresRequest
     /// <summary>percentile (default), minmax, zscore or cap.</summary>
     public string? Normalization { get; set; }
 
-    /// <summary>For cap: "component:ceiling" (repeat the parameter), the value that scores the full mark.</summary>
+    /// <summary>
+    /// For cap: "component:ceiling" (repeat the parameter), the value that scores the full mark. For a component where less is better
+    /// (flipped by the catalogue or by invert) the ceiling scores ZERO and a value at the floor (0) scores the full mark.
+    /// </summary>
     public List<string>? Caps { get; set; }
 
     /// <summary>For cap: "component:floor" (repeat the parameter), the value that scores zero.</summary>
@@ -43,6 +46,9 @@ public class FunctionScoresRequest
 
     /// <summary>For the league pool: read the clubs again even if read on this game date.</summary>
     public bool Refresh { get; set; }
+
+    /// <summary>For the search pool: how many of the ranked results are read in full, 1-200 (default 200).</summary>
+    public int? ReadLimit { get; set; }
 
     /// <summary>json (default), table or csv.</summary>
     public string? Format { get; set; }

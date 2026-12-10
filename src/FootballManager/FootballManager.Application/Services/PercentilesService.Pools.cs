@@ -92,6 +92,8 @@ public partial class PercentilesService
             // One pool of everyone read; team ids are the game's, so each league's team context stays valid in the merged one.
             var all = runs.SelectMany(run => run.Pool.Players).DistinctBy(p => p.Id).ToList();
             var rates = new Dictionary<int, double>();
+            var attacking = new Dictionary<int, double>();
+            var defensive = new Dictionary<int, double>();
 
             foreach (var run in runs)
             {
@@ -99,10 +101,20 @@ public partial class PercentilesService
                 {
                     rates[team] = rate;
                 }
+
+                foreach (var (team, rate) in run.Pool.TeamAttackingActionsPerGame)
+                {
+                    attacking[team] = rate;
+                }
+
+                foreach (var (team, rate) in run.Pool.TeamCombinedDefensiveActionsPerGame)
+                {
+                    defensive[team] = rate;
+                }
             }
 
             var name = runs.Count == 0 ? string.Empty : string.Join(" + ", runs.Select(run => run.Pool.Competition));
-            var pool = new PeerPool(name, date, runs.Sum(run => run.Pool.Teams), all, rates);
+            var pool = new PeerPool(name, date, runs.Sum(run => run.Pool.Teams), all, rates, attacking, defensive);
             return Result.Ok(new PoolRead(pool, name, date, runs.Count > 0 && runs.All(run => run.Read.Read == 0 && run.Read.Failed.Count == 0), warnings));
         }
         catch (GameUnavailableException exception)

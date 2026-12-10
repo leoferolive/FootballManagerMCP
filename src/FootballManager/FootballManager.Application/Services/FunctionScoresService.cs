@@ -34,6 +34,7 @@ public interface IFunctionScoresService
 /// <param name="Refresh">For the league pool: read the clubs again even if they were read on this game date.</param>
 /// <param name="Format">json (default), table or csv.</param>
 /// <param name="Columns">For table and csv: the keys to write, as for get_scouted_players plus score, rank, coverage.</param>
+/// <param name="ReadLimit">For the search pool: how many of the ranked results are read in full, 1-200 (default 200).</param>
 public sealed record FunctionScoresQuery(
     IReadOnlyDictionary<string, double> Profile,
     IReadOnlyList<int>? Players = null,
@@ -49,7 +50,8 @@ public sealed record FunctionScoresQuery(
     int? ScanLimit = null,
     bool Refresh = false,
     string? Format = null,
-    IReadOnlyList<string>? Columns = null);
+    IReadOnlyList<string>? Columns = null,
+    int? ReadLimit = null);
 
 // The score of a player is the sum of weight x normalised value over the profile's components that have a value, divided by the
 // weights that were present, times 100: a component he has no number for is left out and the rest renormalised (never a zero),
@@ -60,6 +62,9 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
 {
     public const int MaxProfile = 40;
     public const int MaxPlayers = 200;
+
+    /// <summary>Most ids of the players pool: each can cost a search typed into the game's search box.</summary>
+    public const int MaxPoolPlayers = 20;
     public const int DefaultLimit = 50;
     public const int DefaultMinMinutes = PercentilesService.DefaultMinMinutes;
     public const double DefaultAttributeCap = 20;
@@ -141,6 +146,23 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         {
             errors.Add(new ValidationError("players", ["The players pool is the players given: give their ids."]));
         }
+        else if (pool == PoolKind.Players && ids!.Count > MaxPoolPlayers)
+        {
+            errors.Add(new ValidationError("players", [$"The players pool takes at most {MaxPoolPlayers} ids (each can need a search in the game). For more, use the squad, a list or a league."]));
+        }
+
+        // Team context (the player's own club's squad) only exists where whole squads are read.
+        if (pool is PoolKind.Search or PoolKind.Shortlist or PoolKind.Recommendations)
+        {
+            var needTeam = entries.SelectMany(e => e.Metrics ?? []).Where(m => PercentileMetrics.TeamContextNames.Contains(m.Key)).Select(m => m.Key)
+                .Distinct().ToList();
+
+            if (needTeam.Count > 0)
+            {
+                errors.Add(new ValidationError(
+                    "profile", [$"{string.Join(", ", needTeam)} need the player's whole team as context, which only the league, players and squad pools read."]));
+            }
+        }
 
         if (query.Competition is not null && pool != PoolKind.League)
         {
@@ -150,6 +172,16 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         if (query.ScanLimit is not null && pool != PoolKind.Search)
         {
             errors.Add(new ValidationError("scanLimit", ["scanLimit goes with the search pool."]));
+        }
+
+        if (query.ReadLimit is not null && pool != PoolKind.Search)
+        {
+            errors.Add(new ValidationError("readLimit", ["readLimit goes with the search pool."]));
+        }
+
+        if (query.ReadLimit is < 1 or > ScoutingService.MaxLimit)
+        {
+            errors.Add(new ValidationError("readLimit", [$"The read limit runs 1 to {ScoutingService.MaxLimit}."]));
         }
 
         if (query.ScanLimit is < 1 or > ScoutingService.MaxScanLimit)
@@ -189,7 +221,8 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         else
         {
             var resolved = PlayerColumns.Resolve(
-                query.Columns is { Count: > 0 } ? query.Columns : DefaultColumns(entries), withScores: true);
+                query.Columns is { Count: > 0 } ? query.Columns : DefaultColumns(entries), withScores: true,
+                teamContext: pool is not (PoolKind.Search or PoolKind.Shortlist or PoolKind.Recommendations));
 
             if (resolved.IsFailed)
             {
@@ -424,7 +457,17 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
             return null;
         }
 
-        return new Entry(string.Join(SumSeparator, metrics.Select(m => m.Key)), "metric", weight, metrics, null, metrics.Count == 1 && metrics[0].LowerIsBetter, null);
+        // A sum is flipped when every part is "less is better"; a mix has no direction (flip one part by naming it alone).
+        var lower = metrics.Count(m => m.LowerIsBetter);
+
+        if (lower > 0 && lower < metrics.Count)
+        {
+            problem = $"{key}: the sum mixes metrics where less is better ({string.Join(", ", metrics.Where(m => m.LowerIsBetter).Select(m => m.Key))}) " +
+                      "with ones where more is: score them as separate components.";
+            return null;
+        }
+
+        return new Entry(string.Join(SumSeparator, metrics.Select(m => m.Key)), "metric", weight, metrics, null, lower == metrics.Count, null);
     }
 
     // ---- the pool
@@ -492,6 +535,13 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
     private async Task<Result<Loaded>> LoadSquadAsync(Checked request, CancellationToken cancellationToken)
     {
         var (groups, attributes, contract) = Needs(request);
+
+        // The minutes only come with a stat group: a profile of ratings and attributes still needs them.
+        if (groups.Count == 0)
+        {
+            groups.Add(PlayerStatGroup.Shooting.ToString().ToLowerInvariant());
+        }
+
         var squad = await squadService.GetSquadAsync(
             includeAttributes: attributes, includeStats: true, statGroups: groups, includeContracts: contract, cancellationToken: cancellationToken);
 
@@ -521,10 +571,10 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
             groups.Add(PlayerStatGroup.Shooting.ToString().ToLowerInvariant());
         }
 
-        // The search holds thousands: its first scanLimit results are ranked (best graded over the minutes), and the best 200 are read.
+        // The search holds thousands: its first scanLimit results are ranked (best graded over the minutes), and the best readLimit (200) are read.
         var search = source == ScoutingSource.Search;
         var list = await scoutingService.GetPlayersAsync(
-            source, includeAttributes: attributes, limit: search ? ScoutingService.MaxLimit : null, statGroups: groups,
+            source, includeAttributes: attributes, limit: search ? query.ReadLimit ?? ScoutingService.MaxLimit : null, statGroups: groups,
             minMinutes: search ? request.MinMinutes : null, scanLimit: search ? query.ScanLimit : null, cancellationToken: cancellationToken);
 
         if (list.IsFailed)
@@ -543,7 +593,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         }
 
         var players = list.Value.Players.Select(ScorePlayer.From).ToList();
-        var context = new PeerPool("scouting", null, 0, [], []);
+        var context = new PeerPool("scouting", null, 0, [], [], [], []);
         return Result.Ok(new Loaded(players, context, null, null, warnings));
     }
 
@@ -591,6 +641,11 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         };
 
         report.Warnings.AddRange(loaded.Warnings);
+
+        if (PercentileMetrics.AsksForAllanEffort(request.Entries.SelectMany(e => e.Metrics ?? [])))
+        {
+            report.Warnings.Add(PercentileMetrics.AllanEffortWarning);
+        }
 
         bool Eligible(ScorePlayer p) => p.Minutes >= request.MinMinutes && (request.Group is not { } g || p.Peer.Groups.Contains(g));
 
@@ -665,7 +720,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         var scored = candidates.Select(c => ScorePlayerOf(c.Player, c.Excluded, request, distributions, loaded.Context)).ToList();
         RankPlayers(scored);
 
-        var missing = scored.Count(p => p.Score is not null && p.Missing.Count > 0);
+        var missing = scored.Count(p => p.Score is not null && p.Missing is not null);
 
         if (missing > 0)
         {
@@ -674,7 +729,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
                 "(see coverage and missing).");
         }
 
-        if (scored.Any(p => p.Estimated))
+        if (scored.Any(p => p.Estimated == true))
         {
             report.Warnings.Add("Some attributes are the middle of the range the scouting shows (estimated): they narrow as he is scouted.");
         }
@@ -749,19 +804,19 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
 
         foreach (var entry in request.Entries)
         {
-            var component = new FunctionScoreComponent { Key = entry.Key, Weight = entry.Weight };
+            var component = new FunctionScoreComponent { Key = entry.Key };
             var raw = Raw(entry, player, context);
 
             if (raw is null)
             {
                 component.Note = "no value for him";
-                result.Missing.Add(entry.Key);
+                (result.Missing ??= []).Add(entry.Key);
             }
             else
             {
                 component.Raw = Math.Round(raw.Value.Value, 4);
-                component.Estimated = raw.Value.Estimated;
-                result.Estimated |= raw.Value.Estimated;
+                component.Estimated = raw.Value.Estimated ? true : null;
+                result.Estimated = raw.Value.Estimated ? true : result.Estimated;
 
                 var (normalized, z, note) = Normalize(entry, raw.Value.Value, distributions[entry.Key], request.Mode);
 
@@ -776,7 +831,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
                 }
                 else
                 {
-                    result.Missing.Add(entry.Key);
+                    (result.Missing ??= []).Add(entry.Key);
                 }
             }
 

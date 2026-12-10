@@ -21,14 +21,18 @@ internal sealed class PeerPool
         TeamCombinedDefensiveActionsPerGame = TeamPerGame(players, PercentileMetrics.CombinedDefensiveActions);
     }
 
-    /// <summary>A pool whose team context (see <see cref="TeamDefensiveActions"/>) is given: a subset of players read from a wider pool.</summary>
-    public PeerPool(string competition, DateOnly? date, int teams, List<PeerPlayer> players, Dictionary<int, double> teamDefensiveActions)
+    /// <summary>A pool whose team context (the three team dictionaries) is given: a subset of players read from a wider pool, or none for a list.</summary>
+    public PeerPool(
+        string competition, DateOnly? date, int teams, List<PeerPlayer> players, Dictionary<int, double> teamDefensiveActions,
+        Dictionary<int, double> teamAttackingActionsPerGame, Dictionary<int, double> teamCombinedDefensiveActionsPerGame)
     {
         Competition = competition;
         Date = date;
         Teams = teams;
         Players = players;
         TeamDefensiveActions = teamDefensiveActions;
+        TeamAttackingActionsPerGame = teamAttackingActionsPerGame;
+        TeamCombinedDefensiveActionsPerGame = teamCombinedDefensiveActionsPerGame;
     }
 
     public string Competition { get; }
