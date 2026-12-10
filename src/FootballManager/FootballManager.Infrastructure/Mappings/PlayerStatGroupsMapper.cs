@@ -93,6 +93,12 @@ internal static class PlayerStatGroupsMapper
             stats[PlayerStatConstants.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90] = Per90(npxg + xa, minutes);
         }
 
+        // The shots as the game counted them: the rate does not always give the same total back.
+        if (group == PlayerStatGroup.Shooting && raw(PlayerStatConstants.ShotAttempts) is { } attempts)
+        {
+            stats[PlayerStatKeys.Shooting.ShotAttempts] = attempts;
+        }
+
         // No shot, no share: a 0 would rank him last among players who simply never shot.
         if (group == PlayerStatGroup.Shooting
             && raw(PlayerStatConstants.ShotAttempts) is > 0 and var shots

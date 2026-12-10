@@ -33,6 +33,7 @@ public static class PlayerStatKeys
         public const string ShotsOutsideBoxPer90 = "ShotsOutsideBoxPer90";
         public const string NonPenaltyExpectedGoalsPlusExpectedAssistsPer90 = "NonPenaltyExpectedGoalsPlusExpectedAssistsPer90";
         public const string ShotsOnTargetPercentage = "ShotsOnTargetPercentage";
+        public const string ShotAttempts = "ShotAttempts";
         public const string PenaltiesTaken = "PenaltiesTaken";
         public const string PenaltiesScored = "PenaltiesScored";
         public const string GoalsOutsideBox = "GoalsOutsideBox";
@@ -146,7 +147,7 @@ public static class PlayerStatKeys
         [
             Shooting.GoalsPer90, Shooting.ExpectedGoalsPer90, Shooting.NonPenaltyExpectedGoalsPer90, Shooting.ShotsPer90,
             Shooting.ShotsOnTargetPer90, Shooting.ShotsOutsideBoxPer90, Shooting.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90,
-            Shooting.ShotsOnTargetPercentage, Shooting.PenaltiesTaken, Shooting.PenaltiesScored, Shooting.GoalsOutsideBox,
+            Shooting.ShotsOnTargetPercentage, Shooting.ShotAttempts, Shooting.PenaltiesTaken, Shooting.PenaltiesScored, Shooting.GoalsOutsideBox,
             Shooting.GoalsFromDirectFreeKicks, Shooting.FreeKickShots
         ],
         [PlayerStatGroup.Creating] =

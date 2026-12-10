@@ -224,7 +224,8 @@ internal static class PercentileMetrics
         // The totals are the rates back over the games, which leaves a residue of about 1e-16: rounded to the whole number
         // they are, so that shots which were all penalties leave none rather than 1e-16 of one.
         var games = detail.Usage.Minutes / 90.0;
-        var shotsWithoutPenalties = Math.Round(shots * games) - taken;
+        var total = Value(player, PlayerStatKeys.Shooting.ShotAttempts) ?? Math.Round(shots * games);
+        var shotsWithoutPenalties = total - taken;
 
         return shotsWithoutPenalties > 0 ? Math.Max(0, Math.Round(goals * games) - scored) / shotsWithoutPenalties : null;
     }

@@ -142,6 +142,7 @@ public class PlayerStatGroupsTests
         Assert.Equal(39.0 / 2098 * 90, groups[PlayerStatGroup.Defending]["TacklesAttemptedPer90"], 9);
         // 23 of 44 shots on target, worked out from the totals (the game only has the rounded 52).
         Assert.Equal(23.0 / 44 * 100, groups[PlayerStatGroup.Shooting]["ShotsOnTargetPercentage"], 9);
+        Assert.Equal(44, groups[PlayerStatGroup.Shooting]["ShotAttempts"]);
         Assert.Equal(1, groups[PlayerStatGroup.Shooting]["GoalsOutsideBox"]);
         Assert.Equal(2, groups[PlayerStatGroup.Shooting]["FreeKickShots"]);
         Assert.Equal(0, groups[PlayerStatGroup.Shooting]["PenaltiesTaken"]);
@@ -333,7 +334,7 @@ public class PlayerStatGroupsTests
     [Fact]
     public void Every_stat_name_of_the_domain_is_mapped_to_a_path_or_worked_out_from_totals()
     {
-        var derived = new[] { PlayerStatConstants.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90, PlayerStatConstants.PressureSuccessPercentage, PlayerStatConstants.PassCompletionPercentage, PlayerStatConstants.ShotsOnTargetPercentage };
+        var derived = new[] { PlayerStatConstants.NonPenaltyExpectedGoalsPlusExpectedAssistsPer90, PlayerStatConstants.PressureSuccessPercentage, PlayerStatConstants.PassCompletionPercentage, PlayerStatConstants.ShotsOnTargetPercentage, PlayerStatKeys.Shooting.ShotAttempts };
 
         foreach (var (group, names) in PlayerStatKeys.Names)
         {

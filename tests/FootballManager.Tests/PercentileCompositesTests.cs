@@ -129,6 +129,15 @@ public class PercentileCompositesTests
     }
 
     [Fact]
+    public void The_non_penalty_conversion_takes_the_shot_total_the_game_counted_over_the_rate()
+    {
+        // The rate gives back 40 shots, the game counted 44: 9 goals over 44 - 2 penalties = 42.
+        var player = Peer(1, 1, 1800, 11, ("GoalsPer90", 0.5), ("ShotsPer90", 2), ("ShotAttempts", 44), ("PenaltiesTaken", 2), ("PenaltiesScored", 1));
+
+        Assert.Equal(9 / 42.0, Value("nonPenaltyConversion", player)!.Value, 9);
+    }
+
+    [Fact]
     public void Shots_that_were_all_penalties_leave_no_conversion_whatever_the_rounding()
     {
         // 900 minutes = 10 games: 3 goals and 3 shots over 900 minutes as the mapper gives them, 3 / 900 x 90, which x 10 is 3.0000000000000004.

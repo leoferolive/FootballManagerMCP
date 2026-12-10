@@ -24,6 +24,7 @@
       "goalsFromDirectFreeKicks": 0,
       "freeKickShots": 2,
       "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90": 0.59,
+      "shotAttempts": 44,
       "shotsOnTargetPercentage": 52.27
     },
     "creating": {
@@ -111,7 +112,8 @@
       "goalsOutsideBox": 0,
       "goalsFromDirectFreeKicks": 0,
       "freeKickShots": 0,
-      "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90": 0
+      "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90": 0,
+      "shotAttempts": 0
     },
     "creating": {
       "assistsPer90": 0,
