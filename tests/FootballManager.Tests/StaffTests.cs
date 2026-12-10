@@ -325,4 +325,101 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
         using var closed = await client.GetAsync("/api/v1/club/staff");
         Assert.Equal(HttpStatusCode.ServiceUnavailable, closed.StatusCode);
     }
+
+    [Fact]
+    public async Task A_group_without_a_team_type_is_the_first_teams_when_its_team_is()
+    {
+        var (client, _) = Client(path => Uri.UnescapeDataString(path) switch
+        {
+            var q when q.Contains("ResponsibilityTabList[1].ResponsibilityGroupList&", StringComparison.Ordinal) =>
+                Fixture("responsibility-groups-tactics.json").Replace("\"ResponsibilityGroupTeamType\":-1,", "")
+                    .Replace("\"ResponsibilityGroupTeamType\":18,", "").Replace("\"ResponsibilityGroupTeamType\":29,", ""),
+            var q => Matrix(q)
+        });
+
+        var staff = await client.GetStaffAsync(true, false);
+
+        // Tab 0's group is typed -1 so team 5000 is the first team: tab 1's untyped group of team 5000 stays, the youth ones are left out and warned about.
+        var tactics = staff.Responsibilities.Tabs[1];
+        Assert.Equal(5000, Assert.Single(tactics.Groups).TeamId);
+        Assert.True(tactics.Groups[0].FirstTeam);
+        Assert.Contains(staff.Warnings, warning => warning.Contains("3 responsibility group(s) came without a team type", StringComparison.Ordinal)
+                                                   && warning.Contains("left out", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task No_tabs_means_no_matrix_and_a_warning()
+    {
+        var (client, _) = Client(path => Uri.UnescapeDataString(path).Contains("Staff", StringComparison.Ordinal) ? List : "{\"count\":0,\"items\":[]}");
+
+        var staff = await client.GetStaffAsync(true, false);
+
+        Assert.False(staff.Responsibilities.Available);
+        Assert.Contains(staff.Warnings, warning => warning.Contains("no responsibility tabs", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_first_failing_read_stops_the_matrix_and_the_answers_keep_the_games_order()
+    {
+        var (client, handler) = Client(Matrix);
+
+        var tabs = (await client.GetStaffAsync(true, true)).Responsibilities.Tabs;
+
+        Assert.Equal([0, 6], tabs.Select(tab => tab.Id));
+        Assert.Equal(["Direcao"], tabs[0].Groups.Select(group => group.Name));
+
+        var failing = new RouteHandler(path => path.Contains("root=continue", StringComparison.Ordinal) ? "{}" : Matrix(path), path => Uri.UnescapeDataString(path).Contains("ResponsibilityTabList[0].ResponsibilityGroupList&", StringComparison.Ordinal)
+            ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK);
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(failing) { BaseAddress = new Uri("http://localhost:5121") });
+        var broken = new StaffBridgeClient(new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState()));
+
+        var staff = await broken.GetStaffAsync(true, true);
+
+        Assert.False(staff.Responsibilities.Available);
+        Assert.DoesNotContain(failing.Paths, path => path.Contains("ResponsibilityList", StringComparison.Ordinal));
+        Assert.True(handler.Paths.Count > 0);
+    }
+
+    [Fact]
+    public async Task Asking_for_all_teams_without_responsibilities_warns()
+    {
+        var game = Substitute.For<IStaffGameClient>();
+        game.GetStaffAsync(default, default, default).ReturnsForAnyArgs(_ => new ClubStaff { Members = [new StaffMember { Id = 1 }] });
+
+        var staff = (await new StaffService(game).GetStaffAsync(false, true)).Value;
+
+        Assert.Contains(staff.Warnings, warning => warning.Contains("allTeams only widens", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_endpoint_passes_the_flags_to_the_service()
+    {
+        var service = Substitute.For<IStaffService>();
+        service.GetStaffAsync(default, default, default).ReturnsForAnyArgs(Result.Ok(new ClubStaff()));
+
+        using var custom = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(service)));
+        using var client = custom.CreateClient();
+
+        await client.GetAsync("/api/v1/club/staff?includeResponsibilities=true&allTeams=true");
+        await client.GetAsync("/api/v1/club/staff");
+
+        await service.Received(1).GetStaffAsync(true, true, Arg.Any<CancellationToken>());
+        await service.Received(1).GetStaffAsync(false, false, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_tool_builds_the_query_from_its_flags()
+    {
+        var handler = new RecordingHandler("{}");
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient("FootballManagerApi").Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5120") });
+
+        await McpServer.Tools.StaffTools.GetStaff(factory);
+        await McpServer.Tools.StaffTools.GetStaff(factory, includeResponsibilities: true, allTeams: true);
+
+        Assert.Equal(
+            ["/api/v1/club/staff?includeResponsibilities=false&allTeams=false", "/api/v1/club/staff?includeResponsibilities=true&allTeams=true"],
+            handler.Requests.Select(request => request.Uri!.PathAndQuery));
+    }
 }

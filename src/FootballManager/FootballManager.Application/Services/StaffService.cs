@@ -32,6 +32,11 @@ public class StaffService(IStaffGameClient gameClient) : IStaffService
             staff.Warnings.Add("The game listed no staff: it may be busy or have no club loaded; ask again in a moment.");
         }
 
+        if (allTeams && !includeResponsibilities)
+        {
+            staff.Warnings.Add("allTeams only widens the responsibilities read and was ignored: ask with includeResponsibilities=true as well.");
+        }
+
         if (!includeResponsibilities)
         {
             staff.Warnings.Add("Who handles which responsibility (training, tactics, set pieces, scouting, contracts, media...) wasn't asked for "

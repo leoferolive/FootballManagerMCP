@@ -21,18 +21,19 @@ public static class StaffTools
                  "(responsibilities.available then true; otherwise false and a warning): never infer it from the jobs listed. " +
                  "That is the game's responsibilities screen read live (never changed): tabs (id 0-8: board, backroom staff, scouting, " +
                  "transfers and contracts, media, training, tactics, match day, set pieces) > groups (the same group repeats per team: " +
-                 "firstTeam true, or the under-20/under-17 with allTeams=true; recommendedStaffInControl is the game's advice) > items " +
+                 "firstTeam true (the game types the club-wide groups -1 and the first team's 0, both reported as firstTeam true), or the youth and reserve teams (here under-20 and under-17) with allTeams=true; recommendedStaffInControl is the game's advice) > items " +
                  "(name; userInControl true when the user's manager handles it; inCharge {id, name, job} of whoever does, the manager " +
                  "included; canChange whether the user may reassign it). Tab, group and item names and jobs are the game's text in the " +
                  "game's language, not stable keys; tab and group ids are stable within a game version. It costs 28 game reads " +
-                 "(about 8 s, about 13 KB, about 60 responsibilities) for the first team, 46 (about 13 s, about 25 KB) with allTeams; " +
-                 "ask for it only when it matters. If it can't be read the staff still comes back, with a warning. " +
-"Changing responsibilities is not supported yet. Returns an error when the game isn't running or no save is loaded.")]
+                 "(about 60 responsibilities, about 13 KB) for the first team, 46 (about 25 KB) with allTeams, six at a time: roughly " +
+                 "2 to 4 s (estimate: one read took about 0.3 s on one save; it grows when the game is busy); ask for it only when it matters. " +
+                 "allTeams alone, without includeResponsibilities, reads nothing and warns. If it can't be read the staff still comes back, with a warning. " +
+                 "Changing responsibilities is not supported yet. Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetStaff(
         IHttpClientFactory httpFactory,
-        [Description("Also read who handles each responsibility (about 8 s, 13 KB for the first team). Off by default.")]
+        [Description("Also read who handles each responsibility (28 game reads, 13 KB for the first team, a few seconds). Off by default.")]
         bool includeResponsibilities = false,
-        [Description("With includeResponsibilities: also the under-20 and under-17 teams' groups (about 13 s, 25 KB). Default the first team only.")]
+        [Description("With includeResponsibilities: also the youth and reserve teams' groups (here under-20 and under-17; 46 reads, 25 KB). Default the first team only. Ignored, with a warning, without includeResponsibilities.")]
         bool allTeams = false,
         CancellationToken cancellationToken = default)
     {

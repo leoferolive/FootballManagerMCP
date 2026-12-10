@@ -51,7 +51,7 @@ internal static class StaffConstants
     public const string InChargeName = "StaffMemberInCharge.Name";
     public const string InChargeJob = "StaffMemberInCharge.JobString";
 
-    // The game's team type of a group's team: the first team's groups carry -1 (or 0), youth teams a positive type
+    // The game's team type of a group's team: -1 is club-wide and 0 the first team (both reported as first team); the youth and reserve teams a positive type
     // (18 under-20, 29 under-17).
     public const int FirstTeamTypeMax = 0;
 

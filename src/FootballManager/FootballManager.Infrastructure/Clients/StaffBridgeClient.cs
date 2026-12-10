@@ -9,9 +9,12 @@ namespace FootballManager.Infrastructure.Clients;
 
 // Reads the user's club's staff list: one record per person, with the user's manager and team as contexts. On request it
 // also reads the responsibilities matrix from the game's responsibilities edit session: one read for the tabs, one per
-// tab for its groups, one per group for its responsibilities (about 0.3 s each; 28 reads for the first team, 46 for all).
+// tab for its groups, one per group for its responsibilities (about 0.3 s each one by one; 28 reads for the first team, 46 for all, a few at once).
 internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
 {
+    // The matrix's group and item reads go this many at a time, like the live match's reads one by one.
+    private const int ReadsAtOnce = 6;
+
     public async Task<ClubStaff> GetStaffAsync(bool includeResponsibilities, bool allTeams, CancellationToken cancellationToken = default)
     {
         var members = await bridge.GetListAsync<BridgeStaffMemberDto>(
@@ -24,7 +27,7 @@ internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
         {
             try
             {
-                staff.Responsibilities = await ReadResponsibilitiesAsync(allTeams, cancellationToken);
+                staff.Responsibilities = await ReadResponsibilitiesAsync(allTeams, staff.Warnings, cancellationToken);
             }
             catch (GameUnavailableException exception) when (!cancellationToken.IsCancellationRequested)
             {
@@ -35,54 +38,140 @@ internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
         return staff;
     }
 
-    private async Task<StaffResponsibilities> ReadResponsibilitiesAsync(bool allTeams, CancellationToken cancellationToken)
+    private async Task<StaffResponsibilities> ReadResponsibilitiesAsync(bool allTeams, List<string> warnings, CancellationToken cancellationToken)
     {
         var tabs = await bridge.GetListAsync<BridgeResponsibilityTabDto>(
             BridgeQuery.FromHuman().WithHumanAndTeam().List(StaffConstants.TabList).Props(StaffConstants.TabProperties), cancellationToken);
 
-        var result = new List<ResponsibilityTab>();
-
-        for (var tabIndex = 0; tabIndex < tabs.Items.Count; tabIndex++)
+        if (tabs.Items.Count == 0)
         {
-            var tabPath = $"{StaffConstants.TabList}[{tabIndex}]";
-            var groups = await bridge.GetListAsync<BridgeResponsibilityGroupDto>(
-                BridgeQuery.FromHuman().WithHumanAndTeam().List($"{tabPath}.{StaffConstants.GroupList}").Props(StaffConstants.GroupProperties),
-                cancellationToken);
+            warnings.Add("The game listed no responsibility tabs: it may be busy; ask again in a moment.");
+            return new StaffResponsibilities();
+        }
 
-            var tab = new ResponsibilityTab { Id = tabs.Items[tabIndex].Values.Id, Name = tabs.Items[tabIndex].Values.Name };
+        // Each stage reads a few lists at once; results keep the game's order and the first failure stops the rest.
+        var groupLists = await ReadInParallelAsync(
+            Enumerable.Range(0, tabs.Items.Count).ToList(),
+            (tabIndex, token) => bridge.GetListAsync<BridgeResponsibilityGroupDto>(
+                BridgeQuery.FromHuman().WithHumanAndTeam().List($"{TabPath(tabIndex)}.{StaffConstants.GroupList}").Props(StaffConstants.GroupProperties),
+                token),
+            cancellationToken);
 
-            for (var groupIndex = 0; groupIndex < groups.Items.Count; groupIndex++)
+        // The first team's id, from the groups the game types as club-wide (-1) or first team (0): the fallback for a group without a type.
+        var firstTeamIds = groupLists.SelectMany(list => list.Items)
+            .Where(group => group.Values.TeamType is <= StaffConstants.FirstTeamTypeMax && group.Values.TeamId is not null)
+            .Select(group => group.Values.TeamId)
+            .ToHashSet();
+
+        var wanted = new List<(int Tab, int Group, BridgeResponsibilityGroupDto Dto, bool FirstTeam)>();
+        var untyped = 0;
+
+        for (var tabIndex = 0; tabIndex < groupLists.Count; tabIndex++)
+        {
+            for (var groupIndex = 0; groupIndex < groupLists[tabIndex].Items.Count; groupIndex++)
             {
-                var group = groups.Items[groupIndex].Values;
-                var firstTeam = group.TeamType is null or <= StaffConstants.FirstTeamTypeMax;
+                var group = groupLists[tabIndex].Items[groupIndex].Values;
+                var firstTeam = group.TeamType is { } type ? type <= StaffConstants.FirstTeamTypeMax : firstTeamIds.Contains(group.TeamId);
 
-                if (!firstTeam && !allTeams)
+                if (group.TeamType is null)
                 {
-                    continue;
+                    untyped++;
                 }
 
-                var items = await bridge.GetListAsync<BridgeResponsibilityDto>(
-                    BridgeQuery.FromHuman().WithHumanAndTeam()
-                        .List($"{tabPath}.{StaffConstants.GroupList}[{groupIndex}].{StaffConstants.ItemList}")
-                        .Props(StaffConstants.ItemProperties),
-                    cancellationToken);
-
-                tab.Groups.Add(new ResponsibilityGroup
+                if (firstTeam || allTeams)
                 {
-                    Id = group.Id,
-                    Name = group.Name,
-                    TeamId = group.TeamId,
-                    TeamName = group.TeamName,
-                    FirstTeam = firstTeam,
-                    RecommendedStaffInControl = group.Recommended,
-                    Items = items.Items.Select(item => Responsibility(item.Values)).ToList()
-                });
+                    wanted.Add((tabIndex, groupIndex, group, firstTeam));
+                }
             }
+        }
 
-            result.Add(tab);
+        if (untyped > 0)
+        {
+            warnings.Add($"{untyped} responsibility group(s) came without a team type: the team's id decided whether they are the first team's"
+                         + (allTeams ? "." : ", and those not matching it were left out (use allTeams=true to include them)."));
+        }
+
+        var itemLists = await ReadInParallelAsync(
+            wanted,
+            (entry, token) => bridge.GetListAsync<BridgeResponsibilityDto>(
+                BridgeQuery.FromHuman().WithHumanAndTeam()
+                    .List($"{TabPath(entry.Tab)}.{StaffConstants.GroupList}[{entry.Group}].{StaffConstants.ItemList}")
+                    .Props(StaffConstants.ItemProperties),
+                token),
+            cancellationToken);
+
+        var result = tabs.Items.Select(tab => new ResponsibilityTab { Id = tab.Values.Id, Name = tab.Values.Name }).ToList();
+
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            var (tabIndex, _, group, firstTeam) = wanted[i];
+
+            result[tabIndex].Groups.Add(new ResponsibilityGroup
+            {
+                Id = group.Id,
+                Name = group.Name,
+                TeamId = group.TeamId,
+                TeamName = group.TeamName,
+                FirstTeam = firstTeam,
+                RecommendedStaffInControl = group.Recommended,
+                Items = itemLists[i].Items.Select(item => Responsibility(item.Values)).ToList()
+            });
         }
 
         return new StaffResponsibilities { Available = true, Tabs = result };
+    }
+
+    private static string TabPath(int tabIndex) => $"{StaffConstants.TabList}[{tabIndex}]";
+
+    // At most ReadsAtOnce reads in flight; the answers come back in the order of the inputs. The first failure cancels
+    // the reads not yet sent and is the one thrown.
+    private static async Task<List<TResult>> ReadInParallelAsync<TInput, TResult>(
+        IReadOnlyList<TInput> inputs, Func<TInput, CancellationToken, Task<TResult>> read, CancellationToken cancellationToken)
+    {
+        using var turn = new SemaphoreSlim(ReadsAtOnce);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Exception? first = null;
+
+        async Task<TResult?> One(TInput input)
+        {
+            try
+            {
+                await turn.WaitAsync(stop.Token);
+
+                try
+                {
+                    return await read(input, stop.Token);
+                }
+                finally
+                {
+                    turn.Release();
+                }
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !stop.IsCancellationRequested || first is null)
+            {
+                Interlocked.CompareExchange(ref first, exception, null);
+                await stop.CancelAsync();
+                return default;
+            }
+            catch (OperationCanceledException)
+            {
+                return default;
+            }
+        }
+
+        var results = await Task.WhenAll(inputs.Select(One));
+
+        if (first is not null)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
+        }
+
+        return results.Select(result => result!).ToList();
     }
 
     private static Responsibility Responsibility(BridgeResponsibilityDto dto)
