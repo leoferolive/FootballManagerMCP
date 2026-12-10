@@ -12,6 +12,7 @@ using FootballManager.Api.Responses.Matches;
 using FootballManager.Api.Responses.Messages;
 using FootballManager.Api.Responses.Percentiles;
 using FootballManager.Api.Responses.Players;
+using FootballManager.Api.Responses.Promises;
 using FootballManager.Api.Responses.Staff;
 using FootballManager.Api.Responses.Replacements;
 using FootballManager.Api.Responses.Scouting;
@@ -33,6 +34,7 @@ using FootballManager.Domain.Matches;
 using FootballManager.Domain.Percentiles;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
+using FootballManager.Domain.Promises;
 using FootballManager.Domain.Staff;
 using FootballManager.Domain.Replacements;
 using FootballManager.Domain.Scouting;
@@ -132,6 +134,7 @@ public class MappingConfig
         RegisterStatus(config);
         RegisterFinances(config);
         RegisterStaff(config);
+        RegisterPromises(config);
         RegisterTransfers(config);
         RegisterHistory(config);
 
@@ -214,6 +217,15 @@ public class MappingConfig
     {
         config.NewConfig<ClubFinances, ClubFinancesResponse>()
             .Map(dest => dest.RawUnit, src => ClubFinances.RawUnit);
+    }
+
+    // The count is the list's size; the concerns are left out when they weren't read, the warnings when empty.
+    private static void RegisterPromises(TypeAdapterConfig config)
+    {
+        config.NewConfig<PromiseReport, PromiseReportResponse>()
+            .Map(dest => dest.Count, src => src.Promises.Count)
+            .Map(dest => dest.Concerns, src => src.ConcernsRead ? src.Concerns : null)
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
     }
 
     // The staff's count is the list's size; warnings are left out when empty.
