@@ -1,0 +1,10 @@
+{
+  "source": {
+    "$ref": "Person",
+    "index": 2000
+  },
+  "values": {
+    "Name": "Tecnico Teste",
+    "UniqueId": 2000000099
+  }
+}

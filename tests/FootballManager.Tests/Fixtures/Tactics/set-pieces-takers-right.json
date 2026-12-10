@@ -1,0 +1,134 @@
+{
+  "count": 5,
+  "items": [
+    {
+      "source": {
+        "$ref": "SetPiece"
+      },
+      "values": {
+        "SetPieceTakerDataForSide.SetPieceTakerList": [
+          {
+            "Index": 0,
+            "player": {
+              "$ref": "Person",
+              "index": 1004
+            }
+          },
+          {
+            "Index": 1,
+            "player": {
+              "$ref": "Person",
+              "index": 1005
+            }
+          },
+          {
+            "Index": 2,
+            "player": {
+              "$ref": "Person",
+              "index": 1001
+            }
+          }
+        ]
+      },
+      "context": {
+        "SetPieceType": 0
+      }
+    },
+    {
+      "source": {
+        "$ref": "SetPiece"
+      },
+      "values": {
+        "SetPieceTakerDataForSide.SetPieceTakerList": [
+          {
+            "Index": 0,
+            "player": {
+              "$ref": "Person",
+              "index": 1002
+            }
+          },
+          {
+            "Index": 1,
+            "player": {
+              "$ref": "Person",
+              "index": 1001
+            }
+          },
+          {
+            "Index": 2,
+            "player": {
+              "$ref": "Person",
+              "index": 1003
+            }
+          },
+          {
+            "Index": 3,
+            "player": {
+              "$ref": "Person",
+              "index": 1005
+            }
+          }
+        ]
+      },
+      "context": {
+        "SetPieceType": 1
+      }
+    },
+    {
+      "source": {
+        "$ref": "SetPiece"
+      },
+      "values": {
+        "SetPieceTakerDataForSide.SetPieceTakerList": [
+          {
+            "Index": 0,
+            "player": {
+              "$ref": "Person",
+              "index": 9999
+            }
+          }
+        ]
+      },
+      "context": {
+        "SetPieceType": 2
+      }
+    },
+    {
+      "source": {
+        "$ref": "SetPiece"
+      },
+      "values": {
+        "SetPieceTakerDataForSide.SetPieceTakerList": []
+      },
+      "context": {
+        "SetPieceType": 3
+      }
+    },
+    {
+      "source": {
+        "$ref": "SetPiece"
+      },
+      "values": {
+        "SetPieceTakerDataForSide.SetPieceTakerList": [
+          {
+            "Index": 0,
+            "player": {
+              "$ref": "Person",
+              "index": 1004
+            }
+          },
+          {
+            "Index": 1,
+            "player": {
+              "$ref": "Person",
+              "index": 1002
+            }
+          }
+        ]
+      },
+      "context": {
+        "SetPieceType": 4
+      }
+    }
+  ]
+}

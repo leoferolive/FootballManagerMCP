@@ -33,11 +33,19 @@ internal static class TacticConstants
     public const string Person = "Person";
     public const string HumanTeam = "HumanTeam";
 
-    // Set pieces. The captains are properties of the team (answered with the game on any screen). Research for #38, not read
-    // yet: IsManagerResponsibleForSetPieces, DoesManagerControlSetPieceTakers, SetPieceTakersResponsibilityPerson and the
-    // takers' lists (SetPieceTakerList, SetPiecePenaltyTakersList, ...) were all pending with the Set Pieces screen
-    // closed, on Team, Team.Tactic and Human. Probably they are sent only while Tactics > Set Pieces is open (as in #154),
-    // not verified.
+    // Set pieces. The captains are properties of the team (answered with the game on any screen). The rest is read from the
+    // tactic's SetPiece record (Team.Tactic.SetPiece with Boolean:true and the user's manager and team), which 27.2.0
+    // answered with the Set Pieces screen closed (checked after it had been opened once in the session; a cold session is
+    // not tested). Earlier probes on Team, Team.Tactic and Human stayed pending: that was the wrong base.
+    public const string SetPieceBase = Tactic + ".SetPiece";
+    public const string SetPieceResponsibility = "SetPieceResponsibilites"; // sic, the game's spelling
+    public const string SetPiecePenaltyTakers = "SetPiecePenaltyTakersList";
+    public const string SetPieceTakerList = "SetPieceTakerDataForSide.SetPieceTakerList";
+    public const string SetPieceSide = "SetPiecePitchSide";
+    public const string SetPieceType = "SetPieceType";
+    public const string SetPieceScenario = "SetPieceScenario";
+    public const long SetPieceScenarioDefault = 1;
+    public const int SetPieceLastType = 4;
     public const string CaptainId = "Captain.UniqueId";
     public const string CaptainName = "Captain.Name";
     public const string ViceCaptainId = "ViceCaptain.UniqueId";

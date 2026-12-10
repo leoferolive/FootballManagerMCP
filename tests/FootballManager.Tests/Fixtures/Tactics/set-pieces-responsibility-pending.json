@@ -1,9 +1,0 @@
-{
-  "source": { "$ref": "TeamTactic" },
-  "values": {},
-  "pending": [
-    "IsManagerResponsibleForSetPieces",
-    "DoesManagerControlSetPieceTakers",
-    "SetPieceTakersResponsibilityPerson.Name"
-  ]
-}

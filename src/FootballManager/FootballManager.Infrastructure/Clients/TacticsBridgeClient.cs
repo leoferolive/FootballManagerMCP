@@ -87,9 +87,124 @@ internal sealed class TacticsBridgeClient(
         };
     }
 
-    // One read of the team's captains. Not read yet: who is responsible for set pieces and the takers, which the game left
-    // pending with its Set Pieces screen closed (probably sent only while it is open, as in #154; not verified).
+    // The captains, who is responsible for set pieces, the penalty takers and the takers of every other set piece. Six reads,
+    // made together: the captains; the tactic's set-piece record for responsibility and penalties; its takers for each side
+    // of the pitch (one read each, fanned out over the five kinds of set piece); and the squad and the user's manager, which
+    // give the game's person references their names. A read that fails is a warning and the rest is still returned; only
+    // when every read fails is the game unavailable.
     public async Task<SetPieces> GetSetPiecesAsync(CancellationToken cancellationToken = default)
+    {
+        var captains = Attempt("captains", () => ReadCaptainsAsync(cancellationToken), cancellationToken);
+        var admin = Attempt("responsibility and penalty takers", () => ReadSetPieceAdminAsync(cancellationToken), cancellationToken);
+        var left = Attempt("takers (left)", () => ReadTakersAsync(0, cancellationToken), cancellationToken);
+        var right = Attempt("takers (right)", () => ReadTakersAsync(1, cancellationToken), cancellationToken);
+        var people = Attempt("names of the takers", () => ReadPeopleAsync(cancellationToken), cancellationToken);
+
+        await Task.WhenAll(captains, admin, left, right, people);
+
+        string?[] failed = [captains.Result.Failure, admin.Result.Failure, left.Result.Failure, right.Result.Failure, people.Result.Failure];
+        var warnings = failed.OfType<string>().ToList();
+
+        if (warnings.Count == failed.Length)
+        {
+            throw new GameUnavailableException(warnings[0]);
+        }
+
+        var known = people.Result.Value ?? new Dictionary<int, SetPiecePerson>();
+        var unnamed = new HashSet<int>();
+
+        SetPiecePerson? Resolve(BridgeReferenceDto? reference)
+        {
+            if (reference?.Index is not { } index)
+            {
+                return null;
+            }
+
+            if (known.TryGetValue(index, out var person))
+            {
+                return person;
+            }
+
+            unnamed.Add(index);
+            return new SetPiecePerson(index);
+        }
+
+        var (captain, viceCaptain) = captains.Result.Value;
+
+        if (captains.Result.Failure is null && (captain is null || viceCaptain is null))
+        {
+            warnings.Add(CaptainsUnavailable);
+        }
+
+        var setPieces = new SetPieces { Captain = captain, ViceCaptain = viceCaptain };
+
+        if (admin.Result.Value is { } record)
+        {
+            setPieces.Responsibility = record.Responsibility is { } responsibility
+                ? new SetPieceResponsibility
+                {
+                    Takers = Responsible(responsibility.ManagerControlsTakers, responsibility.TakersPerson, Resolve),
+                    Personnel = Responsible(responsibility.ManagerControlsPersonnel, responsibility.PersonnelPerson, Resolve),
+                    Tactic = Responsible(responsibility.ManagerControlsTactic, responsibility.TacticPerson, Resolve)
+                }
+                : null;
+            setPieces.PenaltyTakers = record.PenaltyTakers is { } penalties ? Ordered(penalties, Resolve) : null;
+
+            if (record.Responsibility is null)
+            {
+                warnings.Add(ResponsibilityUnavailable);
+            }
+
+            if (record.PenaltyTakers is null)
+            {
+                warnings.Add(PenaltyTakersUnavailable);
+            }
+        }
+
+        if (left.Result.Value is { } leftTakers && right.Result.Value is { } rightTakers)
+        {
+            var takers = new SetPieceTakers
+            {
+                Corners = Sides(leftTakers, rightTakers, CornersType, Resolve),
+                FreeKickDirect = Sides(leftTakers, rightTakers, FreeKickDirectType, Resolve),
+                FreeKickWide = Sides(leftTakers, rightTakers, FreeKickWideType, Resolve),
+                FreeKickLong = Sides(leftTakers, rightTakers, FreeKickLongType, Resolve),
+                ThrowIns = Sides(leftTakers, rightTakers, ThrowInsType, Resolve)
+            };
+
+            if (new[] { takers.Corners, takers.FreeKickDirect, takers.FreeKickWide, takers.FreeKickLong, takers.ThrowIns }.All(sides => sides is null))
+            {
+                warnings.Add(TakersUnavailable);
+            }
+            else
+            {
+                setPieces.Takers = takers;
+            }
+        }
+
+        if (unnamed.Count > 0)
+        {
+            warnings.Add($"{unnamed.Count} person(s) named by the game couldn't be matched to a first-team player or the manager " +
+                         $"(youth, reserves or someone else at the club): listed with their gameIndex only ({string.Join(", ", unnamed.Order())}).");
+        }
+
+        setPieces.Warnings = warnings;
+        return setPieces;
+    }
+
+    public const string CaptainsUnavailable = "captain or vice-captain unavailable: the game didn't send them (the team may have none).";
+    public const string ResponsibilityUnavailable = "responsibility unavailable: the game didn't send it.";
+    public const string TakersUnavailable = "takers unavailable: the game sent no list for either side of the pitch.";
+    public const string PenaltyTakersUnavailable = "penalty takers unavailable: the game didn't send them.";
+
+    // The game's set-piece types. Its three throw-in types (2, 5 and 6) answer with the same list; type 2 is read for it.
+    private const int CornersType = 0;
+    private const int FreeKickDirectType = 1;
+    private const int ThrowInsType = 2;
+    private const int FreeKickWideType = 3;
+    private const int FreeKickLongType = 4;
+
+    private async Task<(SetPiecePlayer? Captain, SetPiecePlayer? ViceCaptain)> ReadCaptainsAsync(CancellationToken cancellationToken)
     {
         var captains = await bridge.GetRecordAsync<BridgeCaptainsDto>(
             BridgeQuery.FromHuman()
@@ -99,18 +214,107 @@ internal sealed class TacticsBridgeClient(
             cancellationToken);
 
         var team = captains.Values;
-        var captain = Player(team.CaptainId, team.CaptainName);
-        var viceCaptain = Player(team.ViceCaptainId, team.ViceCaptainName);
-
-        return new SetPieces
-        {
-            Captain = captain,
-            ViceCaptain = viceCaptain,
-            Warnings = captain is null || viceCaptain is null ? [CaptainsUnavailable] : []
-        };
+        return (Player(team.CaptainId, team.CaptainName), Player(team.ViceCaptainId, team.ViceCaptainName));
     }
 
-    public const string CaptainsUnavailable = "captain or vice-captain unavailable: the game didn't send them (the team may have none).";
+    private static BridgeQuery OnSetPieces()
+    {
+        return BridgeQuery.FromHuman()
+            .Base(TacticConstants.SetPieceBase)
+            .Context(TacticConstants.TacticFlag, true)
+            .WithHumanAndTeam();
+    }
+
+    private async Task<BridgeSetPieceAdminDto> ReadSetPieceAdminAsync(CancellationToken cancellationToken)
+    {
+        var record = await bridge.GetRecordAsync<BridgeSetPieceAdminDto>(
+            OnSetPieces().Props([TacticConstants.SetPieceResponsibility, TacticConstants.SetPiecePenaltyTakers]), cancellationToken);
+
+        return record.Values;
+    }
+
+    // One answer per kind of set piece (types 0 to 4), keyed by the type the item was read with.
+    private async Task<Dictionary<int, List<BridgeSetPieceTakerDto>>> ReadTakersAsync(int side, CancellationToken cancellationToken)
+    {
+        var list = await bridge.GetListAsync<BridgeSetPieceTakersDto>(
+            OnSetPieces()
+                .Context(TacticConstants.SetPieceSide, side)
+                .Context(TacticConstants.SetPieceScenario, TacticConstants.SetPieceScenarioDefault)
+                .Each(TacticConstants.SetPieceType, 0, TacticConstants.SetPieceLastType)
+                .Props([TacticConstants.SetPieceTakerList]),
+            cancellationToken,
+            gapsExpected: true);
+
+        var takers = new Dictionary<int, List<BridgeSetPieceTakerDto>>();
+
+        foreach (var item in list.Items)
+        {
+            if (item.Context?.GetValueOrDefault(TacticConstants.SetPieceType) is { } type && item.Values.Takers is { } listed)
+            {
+                takers[(int)type] = listed;
+            }
+        }
+
+        return takers;
+    }
+
+    // The squad's players and the user's manager by the game's database index, which is what a person reference carries.
+    private async Task<Dictionary<int, SetPiecePerson>> ReadPeopleAsync(CancellationToken cancellationToken)
+    {
+        var squad = bridge.GetSquadAsync<BridgePersonNameDto>([GameConstants.Name, GameConstants.UniqueId], cancellationToken);
+        var manager = bridge.GetRecordAsync<BridgePersonNameDto>(
+            BridgeQuery.FromHuman().Props([GameConstants.Name, GameConstants.UniqueId]), cancellationToken);
+
+        await Task.WhenAll(squad, manager);
+
+        var people = new Dictionary<int, SetPiecePerson>();
+
+        foreach (var (reference, person) in (await squad).Items.Select(item => (item.Source, item.Values))
+                     .Append(((await manager).Source, (await manager).Values)))
+        {
+            if (reference?.Index is { } index && person.Name is not null)
+            {
+                people[index] = new SetPiecePerson(index, person.UniqueId, person.Name);
+            }
+        }
+
+        return people;
+    }
+
+    private static SetPieceResponsible? Responsible(bool? managerControls, BridgeReferenceDto? person, Func<BridgeReferenceDto?, SetPiecePerson?> resolve)
+    {
+        return managerControls is null && person is null
+            ? null
+            : new SetPieceResponsible { ManagerControls = managerControls, Person = resolve(person) };
+    }
+
+    private static List<SetPiecePerson> Ordered(IEnumerable<BridgeSetPieceTakerDto> takers, Func<BridgeReferenceDto?, SetPiecePerson?> resolve)
+    {
+        return takers.OrderBy(taker => taker.Index).Select(taker => resolve(taker.Player)).OfType<SetPiecePerson>().ToList();
+    }
+
+    private static SetPieceTakerSides? Sides(
+        Dictionary<int, List<BridgeSetPieceTakerDto>> left, Dictionary<int, List<BridgeSetPieceTakerDto>> right, int type,
+        Func<BridgeReferenceDto?, SetPiecePerson?> resolve)
+    {
+        return left.TryGetValue(type, out var onLeft) && right.TryGetValue(type, out var onRight)
+            ? new SetPieceTakerSides { Left = Ordered(onLeft, resolve), Right = Ordered(onRight, resolve) }
+            : null;
+    }
+
+    private readonly record struct Outcome<T>(T? Value, string? Failure);
+
+    private static async Task<Outcome<T>> Attempt<T>(string what, Func<Task<T>> read, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return new Outcome<T>(await read(), null);
+        }
+        catch (GameUnavailableException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new Outcome<T>(default, $"{what} unavailable: {exception.Message}");
+        }
+    }
 
     private static SetPiecePlayer? Player(int? id, string? name)
     {

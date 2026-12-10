@@ -1,0 +1,48 @@
+{
+  "source": {
+    "$ref": "SetPiece"
+  },
+  "values": {
+    "SetPieceResponsibilites": {
+      "SetPiecePersonnelResponsibilityPerson": {
+        "$ref": "Person",
+        "index": 2000
+      },
+      "SetPieceTacticResponsibilityPerson": {
+        "$ref": "Person",
+        "index": 2000
+      },
+      "SetPieceTakersResponsibilityPerson": {
+        "$ref": "Person",
+        "index": 2000
+      },
+      "DoesManagerControlSetPiecePersonnel": true,
+      "DoesManagerControlSetPieceTactic": true,
+      "DoesManagerControlSetPieceTakers": true,
+      "SetPieceTacticResponsibilityKeyAttributes": []
+    },
+    "SetPiecePenaltyTakersList": [
+      {
+        "Index": 0,
+        "player": {
+          "$ref": "Person",
+          "index": 1003
+        }
+      },
+      {
+        "Index": 1,
+        "player": {
+          "$ref": "Person",
+          "index": 1001
+        }
+      },
+      {
+        "Index": 2,
+        "player": {
+          "$ref": "Person",
+          "index": 1002
+        }
+      }
+    ]
+  }
+}

@@ -873,17 +873,173 @@ public class TacticsBridgeClientTests
 
         Assert.Null(setPieces.Captain);
         Assert.Null(setPieces.ViceCaptain);
-        Assert.Equal([TacticsBridgeClient.CaptainsUnavailable], setPieces.Warnings);
+        Assert.Contains(TacticsBridgeClient.CaptainsUnavailable, setPieces.Warnings);
     }
 
     [Fact]
-    public async Task The_set_pieces_read_is_one_read_of_the_team()
+    public async Task Responsibility_names_who_decides_and_whether_the_manager_controls_it()
+    {
+        var setPieces = await new Game().Client().GetSetPiecesAsync();
+
+        var responsibility = setPieces.Responsibility!;
+        var manager = new SetPiecePerson(2000, 2000000099, "Tecnico Teste");
+
+        foreach (var responsible in new[] { responsibility.Takers!, responsibility.Personnel!, responsibility.Tactic! })
+        {
+            Assert.True(responsible.ManagerControls);
+            Assert.Equal(manager, responsible.Person);
+        }
+    }
+
+    [Fact]
+    public async Task A_responsibility_delegated_to_a_squad_player_names_them_and_says_the_manager_does_not_control_it()
+    {
+        var game = new Game();
+        game.Edit("set-pieces-admin", answer =>
+        {
+            var responsibility = answer["values"]!["SetPieceResponsibilites"]!;
+            responsibility["DoesManagerControlSetPieceTakers"] = false;
+            responsibility["SetPieceTakersResponsibilityPerson"]!["index"] = 1002;
+        });
+
+        var responsibility = (await game.Client().GetSetPiecesAsync()).Responsibility!;
+
+        Assert.False(responsibility.Takers!.ManagerControls);
+        Assert.Equal(new SetPiecePerson(1002, 2000000012, "Jogador Dois"), responsibility.Takers.Person);
+        Assert.True(responsibility.Tactic!.ManagerControls);
+    }
+
+    [Fact]
+    public async Task Penalty_takers_come_in_the_games_order_with_the_ids_and_names_of_the_squad()
+    {
+        var setPieces = await new Game().Client().GetSetPiecesAsync();
+
+        Assert.Equal(
+            [
+                new SetPiecePerson(1003, 2000000013, "Jogador Tres"),
+                new SetPiecePerson(1001, 2000000011, "Jogador Um"),
+                new SetPiecePerson(1002, 2000000012, "Jogador Dois")
+            ],
+            setPieces.PenaltyTakers);
+    }
+
+    [Fact]
+    public async Task Takers_are_listed_per_kind_of_set_piece_and_side_in_the_games_order()
+    {
+        var takers = (await new Game().Client().GetSetPiecesAsync()).Takers!;
+
+        Assert.Equal([1001, 1002, 1003], takers.Corners!.Left.Select(person => person.GameIndex));
+        Assert.Equal([1004, 1005, 1001], takers.Corners.Right.Select(person => person.GameIndex));
+        Assert.Equal(2000000014, takers.Corners.Right[0].Id);
+        Assert.Equal("Jogador Quatro", takers.Corners.Right[0].Name);
+        Assert.Equal([1002, 1001, 1003, 1005], takers.FreeKickDirect!.Left.Select(person => person.GameIndex));
+        Assert.Empty(takers.FreeKickWide!.Left);
+        Assert.Empty(takers.FreeKickWide.Right);
+        Assert.Equal([1003, 1004], takers.FreeKickLong!.Left.Select(person => person.GameIndex));
+        Assert.Equal([1004, 1002], takers.FreeKickLong.Right.Select(person => person.GameIndex));
+    }
+
+    [Fact]
+    public async Task A_person_outside_the_squad_is_listed_by_game_index_with_a_warning_instead_of_dropped()
+    {
+        var setPieces = await new Game().Client().GetSetPiecesAsync();
+
+        var throwIn = Assert.Single(setPieces.Takers!.ThrowIns!.Left);
+        Assert.Equal(new SetPiecePerson(9999), throwIn);
+        Assert.Equal(new SetPiecePerson(9999), Assert.Single(setPieces.Takers.ThrowIns.Right));
+        var warning = Assert.Single(setPieces.Warnings);
+        Assert.Contains("1 person(s)", warning, StringComparison.Ordinal);
+        Assert.Contains("9999", warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_takers_are_read_once_a_side_for_all_kinds_of_set_piece()
     {
         var game = new Game();
 
         await game.Client().GetSetPiecesAsync();
 
-        Assert.Single(game.Requests);
+        // Captains, responsibility and penalties, the two sides' takers, the squad and the manager.
+        Assert.Equal(6, game.Requests.Count);
+        var takers = game.Requests.Where(request => request.Contains("SetPieceTakerDataForSide", StringComparison.Ordinal)).Select(Uri.UnescapeDataString).ToList();
+        Assert.Equal(2, takers.Count);
+        Assert.All(takers, request =>
+        {
+            Assert.Contains("base=Team.Tactic.SetPiece", request, StringComparison.Ordinal);
+            Assert.Contains("each=SetPieceType:0:4", request, StringComparison.Ordinal);
+            Assert.Contains("ctx=SetPieceScenario:1", request, StringComparison.Ordinal);
+            Assert.Contains("ctx=Boolean:true", request, StringComparison.Ordinal);
+        });
+        Assert.Contains(takers, request => request.Contains("ctx=SetPiecePitchSide:0", StringComparison.Ordinal));
+        Assert.Contains(takers, request => request.Contains("ctx=SetPiecePitchSide:1", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_part_the_game_fails_is_a_warning_and_the_rest_is_still_returned()
+    {
+        var game = new Game();
+        game.FailProps("SetPieceResponsibilites");
+
+        var setPieces = await game.Client().GetSetPiecesAsync();
+
+        Assert.Null(setPieces.Responsibility);
+        Assert.Null(setPieces.PenaltyTakers);
+        Assert.NotNull(setPieces.Captain);
+        Assert.NotNull(setPieces.Takers!.Corners);
+        Assert.Contains(setPieces.Warnings, warning => warning.StartsWith("responsibility and penalty takers unavailable", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Takers_the_game_sends_for_one_side_only_are_left_out_with_a_warning()
+    {
+        var game = new Game();
+        game.Edit("set-pieces-takers-right", answer => answer["items"] = new JsonArray());
+
+        var setPieces = await game.Client().GetSetPiecesAsync();
+
+        Assert.Null(setPieces.Takers);
+        Assert.Contains(TacticsBridgeClient.TakersUnavailable, setPieces.Warnings);
+        Assert.NotNull(setPieces.PenaltyTakers);
+    }
+
+    [Fact]
+    public async Task Names_the_squad_cannot_give_leave_the_people_with_game_indexes_and_a_warning()
+    {
+        var game = new Game();
+        game.Fail("/squad", HttpStatusCode.InternalServerError, "System.InvalidOperationException: The game didn't send 'Team.Players' in time.");
+
+        var setPieces = await game.Client().GetSetPiecesAsync();
+
+        Assert.Equal(1003, setPieces.PenaltyTakers![0].GameIndex);
+        Assert.Null(setPieces.PenaltyTakers[0].Name);
+        Assert.Contains(setPieces.Warnings, warning => warning.StartsWith("names of the takers unavailable", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_set_pieces_map_to_the_response_leaving_out_what_the_game_didnt_name()
+    {
+        var setPieces = await new Game().Client().GetSetPiecesAsync();
+
+        var response = setPieces.Adapt<FootballManager.Api.Responses.Tactics.SetPiecesResponse>();
+        var json = JsonSerializer.Serialize(response, new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        });
+
+        Assert.Equal("Jogador Quatro", response.Takers!.Corners!.Right[0].Name);
+        Assert.Equal(1003, response.PenaltyTakers![0].GameIndex);
+        Assert.Contains("\"throwIns\":{\"left\":[{\"gameIndex\":9999}]", json, StringComparison.Ordinal);
+        Assert.Contains("\"managerControls\":true", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_set_pieces_read_without_the_set_pieces_screen_sends_only_reads()
+    {
+        var game = new Game();
+
+        await game.Client().GetSetPiecesAsync();
+
+        Assert.All(game.Methods, method => Assert.Equal(HttpMethod.Get, method));
     }
 
     [Fact]
@@ -891,6 +1047,7 @@ public class TacticsBridgeClientTests
     {
         var game = new Game();
         game.Fail("/get", HttpStatusCode.InternalServerError, "System.InvalidOperationException: The game didn't send 'Team' in time.");
+        game.Fail("/squad", HttpStatusCode.InternalServerError, "System.InvalidOperationException: The game didn't send 'Team.Players' in time.");
 
         await Assert.ThrowsAsync<GameUnavailableException>(() => game.Client().GetSetPiecesAsync());
     }
@@ -913,7 +1070,8 @@ public class TacticsBridgeClientTests
             "overview", "enums", "instructions", "instruction-values", "team", "formation-in-possession",
             "formation-out-of-possession", "slot-positions", "lineup-in-possession", "lineup-out-of-possession",
             "effectiveness", "effectiveness-27.2.0-unavailable", "slot-0-players", "slot-1-players", "slot-2-players", "role-tables", "names", "role-fit-squad",
-            "key-attributes", "set-pieces-captains"
+            "key-attributes", "set-pieces-captains", "set-pieces-admin", "set-pieces-takers-left", "set-pieces-takers-right",
+            "set-pieces-squad", "set-pieces-manager"
         ];
 
         private readonly Dictionary<string, JsonNode> _fixtures = Names.ToDictionary(name => name, name => JsonNode.Parse(Fixture(name))!);
@@ -1001,6 +1159,14 @@ public class TacticsBridgeClientTests
             _fixtures[fixture] = JsonNode.Parse(Fixture(with))!;
         }
 
+        private readonly List<string> _failingProps = [];
+
+        /// <summary>The game fails every /get whose properties start with this.</summary>
+        public void FailProps(string prefix)
+        {
+            _failingProps.Add(prefix);
+        }
+
         public void Fail(string path, HttpStatusCode status, string reason)
         {
             _failures[path] = (status, reason);
@@ -1060,6 +1226,7 @@ public class TacticsBridgeClientTests
                 "/enums" => Ok("enums"),
                 "/instructions" => Ok("instructions"),
                 "/names" => NamesOf(query["ids"]!),
+                "/squad" => Ok("set-pieces-squad"),
                 "/get" => Get(query),
                 _ => (HttpStatusCode.NotFound, $"Not expected: {path}")
             };
@@ -1071,9 +1238,18 @@ public class TacticsBridgeClientTests
             var contexts = Contexts(query);
             var inPossession = contexts.GetValueOrDefault("InPossession") == "true";
 
+            if (_failingProps.FirstOrDefault(prefix => props.StartsWith(prefix, StringComparison.Ordinal)) is { } failing)
+            {
+                return (HttpStatusCode.InternalServerError, $"System.InvalidOperationException: The game didn't send '{failing}' in time.");
+            }
+
             return props switch
             {
                 "Team.Name" => Ok("team"),
+                "Name,UniqueId" when query["base"] is null => Ok("set-pieces-manager"),
+                _ when props.StartsWith("SetPieceResponsibilites", StringComparison.Ordinal) => Ok("set-pieces-admin"),
+                _ when props.StartsWith("SetPieceTakerDataForSide.", StringComparison.Ordinal) =>
+                    Ok(contexts["SetPiecePitchSide"] == "0" ? "set-pieces-takers-left" : "set-pieces-takers-right"),
                 _ when props.StartsWith("CurrentTacticSlot", StringComparison.Ordinal) => Ok("overview"),
                 "FormationName,Formation" => Ok(inPossession ? "formation-in-possession" : "formation-out-of-possession"),
                 "SelectedTeamInstructionOption" => Ok("instruction-values"),
