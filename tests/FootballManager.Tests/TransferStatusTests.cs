@@ -517,6 +517,29 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Records_without_their_offer_id_still_fill_in_one_list_entry_only_once()
+    {
+        var game = new FakeGame { EditSquad = AbelOffers(("Transferência", "95m\u00A0R$")) };
+        var first = Terms("transferOffer");
+        first["values"]!.AsObject().Remove("UniqueId");
+        first["pending"] = new JsonArray("UniqueId");
+        var second = Terms("transferOffer");
+        second["values"]!.AsObject().Remove("UniqueId");
+        second["values"]!["TotalTransferCost"] = 20000;
+        ScreenOffers(game, first, second);
+
+        var situation = await Client(game).GetSituationAsync();
+
+        Assert.Equal(2, situation.IncomingOffers.Count);
+        var listed = situation.IncomingOffers.Single(o => o.Source == TransferOffer.SquadListSource);
+        Assert.Null(listed.OfferId);
+        Assert.Equal(15282, listed.Fee!.Amount);
+        var own = situation.IncomingOffers.Single(o => o.Source == TransferOffer.TransferActivitySource);
+        Assert.Equal(20000, own.Fee!.Amount);
+        Assert.Contains(situation.Warnings, w => w.Contains("couldn't be paired", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Two_list_entries_of_the_same_type_and_club_are_not_guessed_at()
     {
         var game = new FakeGame { EditSquad = AbelOffers(("Transferência", "95m\u00A0R$"), ("Transferência", "120m\u00A0R$")) };

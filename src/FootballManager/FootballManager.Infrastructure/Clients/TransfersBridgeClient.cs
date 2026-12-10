@@ -208,6 +208,7 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
             var skipped = 0;
             var unreadable = 0;
             var unpaired = 0;
+            var paired = new HashSet<TransferOffer>(ReferenceEqualityComparer.Instance);
             string? busy = null;
 
             for (var person = 0; person < people.Values.People.Count && busy is null; person++)
@@ -274,12 +275,14 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
                                 && o.PlayerId == offer.PlayerId && o.Club?.Id is not null && o.Club.Id == offer.Club.Id)
                             .ToList();
                         var candidates = sameClub
-                            .Where(o => o.OfferId is null && o.Type is not null
+                            .Where(o => !paired.Contains(o) && o.Type is not null
                                 && string.Equals(o.Type, offer.Type, StringComparison.OrdinalIgnoreCase))
                             .ToList();
 
                         if (candidates.Count == 1)
                         {
+                            // Tracked here, not by the offer id, which the game may leave unanswered.
+                            paired.Add(candidates[0]);
                             FillIn(candidates[0], offer);
                         }
                         else
