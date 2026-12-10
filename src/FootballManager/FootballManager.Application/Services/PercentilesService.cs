@@ -61,7 +61,7 @@ public sealed record PercentilesQuery(
 // from one pool), the clubs read a few at a time, and each squad is kept for the game date (a club that failed is read
 // again by the next request, the others aren't). A player's percentile in a stat is the share of the players of his
 // position group (those who can play it, with the minutes) that he beats, ties counting half.
-public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameClient leagues, PeerPoolCache cache) : IPercentilesService
+public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameClient leagues, PeerPoolCache cache) : IPercentilesService, IPeerPoolReader
 {
     public const int MaxPlayers = 10;
     public const int MaxMetrics = 30;
@@ -359,6 +359,13 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
                 continue;
             }
 
+            // Each search types into the game's search box: once the leagues a call reads are all read, no more are looked for.
+            if (runs.Count >= MaxLeagues)
+            {
+                limited.Add(id);
+                continue;
+            }
+
             CompetitionTeams? league;
 
             try
@@ -607,7 +614,8 @@ public class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameCl
                 player.StatGroups,
                 player.Age,
                 player.Contract,
-                player.ClubWageUnanswered)).ToList(), null);
+                player.ClubWageUnanswered,
+                player.AverageRating is > 0 ? player.AverageRating : null)).ToList(), null);
         }
         catch (GameUnavailableException exception)
         {

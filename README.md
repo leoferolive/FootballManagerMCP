@@ -98,6 +98,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Comparação | `get_player_percentiles` | Percentis de jogadores (1 a 10) contra os pares da mesma posição nos clubes de uma competição (ou da própria liga do jogador), com mediana, `n` e métricas compostas |
 | | `get_player_history` | Só leitura: as temporadas passadas de 1 a 10 jogadores (padrão 3, máx. 10; por temporada e clube, mais novas primeiro): ano, clube, divisão, texto da transferência (e o valor numérico, `transferFee`) e a linha da liga (jogos, gols, assistências, nota média, % de passes, desarmes e dribles por 90, craque do jogo, cartões, jogos sem sofrer gol), com os totais de carreira na liga, a nota média ponderada por jogos e a tendência. `leagueOnly=false` traz também uma linha por tipo de competição. Veja a seção abaixo |
 | | `get_squad_cost_benefit` | Só leitura: o desempenho (média dos percentis) de cada jogador do **seu elenco** ao lado de salário, fim de contrato e idade, com razões de custo relativas ao elenco. Veja a seção abaixo |
+| | `get_function_scores` | Só leitura: nota 0 a 100 de jogadores para um **perfil dado por você** (pesos por métrica, atributo ou nota média), normalizada contra um pool (liga, pesquisa, shortlist, recomendações, elenco ou os ids dados), com os componentes de cada jogador e o ranking; saída em JSON, tabela ou CSV. Veja a seção abaixo |
 | | `find_replacements` | Só leitura: dado um jogador **seu** (o titular), lista jogadores de uma liga ou das suas listas de observação que fazem pelo menos X% (padrão 90) da produção dele por 90 minutos nas estatísticas da posição e custam menos, ordenados, com `costConfidence` (`known`, `estimated`, `unknown`). Veja a seção abaixo |
 | Observação | `get_scouting` | A sua estrutura de recrutamento: olheiros, focos, orçamento |
 | | `get_scouted_players` | Jogadores de uma lista de observação (recomendações, lista de observação/shortlist, um foco, a busca de jogadores) |
@@ -363,6 +364,45 @@ os de `get_player_percentiles` (a primeira chamada de uma data do jogo lê os cl
 - **Outros clubes e a busca.** `get_squad_cost_benefit` só cobre o seu elenco; para jogadores de outros clubes use
   `find_replacements`, abaixo.
 
+**Notas por perfil (`get_function_scores`).** Pontua jogadores para um perfil de função que **você** passa; o servidor não guarda
+nenhum peso (regra do épico #63): os perfis prontos ficam na skill `fm-moneyball-recruitment` (`presets.json`).
+
+- **Perfil.** `profile` é `{componente: peso}`, com pesos acima de 0. Um componente é uma métrica do catálogo de
+  `get_player_percentiles` (qualquer chave por 90 ou percentual, ou uma composta: toda métrica nova do catálogo vale aqui sem
+  mudança), uma **soma** de métricas escrita `"interceptionsPer90+blocksPer90"` (um peso e um teto só; o jogador precisa ter todas as
+  partes), `"attr.<Atributo>"` (valor visível de 1 a 20; numa faixa `{mín, máx}` conta o ponto médio e o jogador sai `estimated`;
+  atributos ocultos são recusados) ou `"rating"` (a nota média da temporada, lida para todos os pools).
+- **Nota.** `Σ peso × componente ÷ Σ pesos presentes × 100`, com cada componente de 0 a 1 e sempre "maior é melhor": métricas em que
+  menos é melhor (bolas perdidas, faltas, erros que levam a gol, gols sofridos) são invertidas, e `invert: [chaves]` inverte outras
+  (nunca duas vezes). Um componente sem valor **não vale zero**: sai da conta, os pesos presentes são renormalizados, e `coverage`
+  (parte do peso presente) e `missing` avisam.
+- **Normalização.** `percentile` (padrão; parte do pool que ele supera, empate vale metade), `minmax` (posição entre o menor e o maior
+  do pool), `zscore` (a acumulada da normal do z contra o pool; `z` vem no componente) ou `cap`: `(valor − piso) ÷ (teto − piso)` entre
+  0 e 1, com `caps: {chave: teto}` e `floors: {chave: piso}` (padrão 0). Em `cap` atributos têm teto 20 e a nota média vai de 5 a 8,
+  isto é `(nota − 5) ÷ 3`; uma métrica sem teto cai para o percentil (com aviso). Onde menos é melhor (ou em `invert`) o componente é `1 −` isso: **o teto vale ZERO** e o piso vale a nota cheia. Uma soma `a+b` só inverte se todas as partes forem de "menos é melhor"; uma mistura é recusada.
+- **Pool (`pool`).** `league` (padrão; os clubes de `competition`, com o custo e o cache de `get_player_percentiles`; jogadores de
+  outros clubes não têm atributos), `search` (o resultado da pesquisa do jogo: as primeiras `scanLimit` linhas são ordenadas e as `readLimit` (até 200)
+  melhores lidas por inteiro), `shortlist`, `recommendations`, `squad` (o seu elenco) e `players` (só os ids dados, no máximo 20, cada um lido da
+  própria liga; as buscas param ao atingir 3 ligas). A normalização é sobre os jogadores do pool com `minMinutes` (900 quando o perfil tem estatística ou nota; 0 só com
+  atributos) e que jogam `positionGroup`, se dado (para jogadores observados vale a posição em que os olheiros o avaliam melhor). Sem
+  `players` todo o pool é pontuado e os `limit` melhores (50) são listados, com ranking sobre todos; com `players` quem não está no
+  pool vem em `notFound`.
+- **Formato.** `format` `json` (padrão), `table` (`columns` + `rows`, sem objetos aninhados) ou `csv` (o próprio texto: linha de
+  cabeçalho, separador `;`, decimal com ponto, fim de linha LF, campos com `;` ou aspas entre aspas duplas; avisos no fim em linhas
+  `# `; nada é gravado em disco). `columns`: `rank`, `name`, `age`, `club`, `minutes`, `score`, `coverage`, `id`, `wage`, `value`,
+  `rating`, qualquer métrica, composta ou soma, `attr.<Atributo>` (padrão: `rank`, `name`, `age`, `club`, `minutes`, `score` e os
+  componentes do perfil). `get_scouted_players` aceita os mesmos `format` e `columns` (padrão `id`, `name`, `age`, `club`,
+  `positions`, `grade`, `wage`, `value`); os grupos de estatísticas e atributos que as colunas pedem são lidos sem precisar pedir,
+  e `wage` ali é o que os olheiros estimam que ele pediria.
+- **Presets.** Os campos `profile`, `caps`, `floors` e `invert` de um preset da skill vão como estão (campos informativos como
+  `presentWeight` ou `recombine` não vão à tool); as somas já vêm no `profile` como `a+b`. Pesos negativos não existem: onde o
+  preset antigo punia com peso negativo, use peso positivo numa métrica de "menos é melhor" (`goalMistakesPer90` já é invertida).
+  Os componentes `byHand` (derivados de totais, fora do catálogo) ficam por sua conta. Composta de equipe
+  (`relativeDefensiveActions`, `attackingActionShare`, `defensiveActionShare`) só nos pools `league`, `players` e `squad`; nos
+  de listas é recusada, e `allanEffortScore` traz o aviso de heurística.
+- **Limites.** A primeira leitura de liga de uma data leva dezenas de segundos; o pool `search` lê até 200 jogadores por inteiro.
+  `get_player_percentiles` ainda não aceita `pool`.
+
 **Auditoria de substituição (`find_replacements`).** Dado um titular seu (`playerId`, do `get_squad`), lista quem faz pelo menos
 `minProduction`% (padrão 90, de 50 a 150) da produção dele nas estatísticas do grupo de posição e custa menos. É uma triagem
 grosseira, não uma recomendação de compra: encaixe tático, taxa, disponibilidade e vontade do jogador não entram.
@@ -554,7 +594,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
 
   | Ferramentas | Somente leitura | Destrutiva | Idempotente | Motivo |
   |---|---|---|---|---|
-  | `get_*` (18, com `get_team`, `get_player_percentiles`, `get_player_history`, `get_transfer_status`, `get_squad_cost_benefit` e `find_replacements`) e `search_database` | sim | | | Não alteram o save. `get_team`, `get_player_history` e `search_database` mexem só em estado de tela, como descrito acima |
+  | `get_*` (19, com `get_function_scores`, `get_team`, `get_player_percentiles`, `get_player_history`, `get_transfer_status`, `get_squad_cost_benefit` e `find_replacements`) e `search_database` | sim | | | Não alteram o save. `get_team`, `get_player_history` e `search_database` mexem só em estado de tela, como descrito acima |
   | `set_tactic`, `set_training` | não | sim | sim | Sobrescrevem o slot, o XI e as sessões; repetir leva ao mesmo estado |
   | `run_player_search` | não | sim | sim | Substitui os filtros da sua busca |
   | `remove_recruitment_focus`, `end_trials` | não | sim | sim | Removem um foco; dispensam jogadores em teste |

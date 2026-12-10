@@ -5,7 +5,7 @@ namespace FootballManager.Application.Services;
 /// <summary>A player of a competition's squads, with what's needed to rank him.</summary>
 internal sealed record PeerPlayer(
     int Id, string Name, int TeamId, string TeamName, List<PositionGroup> Groups, PositionGroup? DefaultGroup, int Minutes,
-    PlayerSeasonDetail? Detail, int? Age = null, PlayerContract? Contract = null, bool ClubWageUnanswered = false);
+    PlayerSeasonDetail? Detail, int? Age = null, PlayerContract? Contract = null, bool ClubWageUnanswered = false, double? AverageRating = null);
 
 /// <summary>Every player of a competition's squads, read once on a game date.</summary>
 internal sealed class PeerPool
@@ -19,6 +19,20 @@ internal sealed class PeerPool
         TeamDefensiveActions = TeamRates(players);
         TeamAttackingActionsPerGame = TeamPerGame(players, PercentileMetrics.CombinedAttackingActions);
         TeamCombinedDefensiveActionsPerGame = TeamPerGame(players, PercentileMetrics.CombinedDefensiveActions);
+    }
+
+    /// <summary>A pool whose team context (the three team dictionaries) is given: a subset of players read from a wider pool, or none for a list.</summary>
+    public PeerPool(
+        string competition, DateOnly? date, int teams, List<PeerPlayer> players, Dictionary<int, double> teamDefensiveActions,
+        Dictionary<int, double> teamAttackingActionsPerGame, Dictionary<int, double> teamCombinedDefensiveActionsPerGame)
+    {
+        Competition = competition;
+        Date = date;
+        Teams = teams;
+        Players = players;
+        TeamDefensiveActions = teamDefensiveActions;
+        TeamAttackingActionsPerGame = teamAttackingActionsPerGame;
+        TeamCombinedDefensiveActionsPerGame = teamCombinedDefensiveActionsPerGame;
     }
 
     public string Competition { get; }
