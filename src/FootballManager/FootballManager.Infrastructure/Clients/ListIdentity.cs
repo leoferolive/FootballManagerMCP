@@ -41,6 +41,33 @@ internal static class ListIdentity
         && string.IsNullOrWhiteSpace(item.Values.HomeTeamName) && string.IsNullOrWhiteSpace(item.Values.AwayTeamName);
 
     /// <summary>
+    /// What makes a fixture row an anomaly in a whole list: it is blank, or it has no date while the game says it didn't
+    /// answer or rejected the date, or most of the list has no date (a season is not mostly unscheduled: the game was
+    /// still filling the list in). A lone undated fixture with a competition and teams is one still to be arranged.
+    /// </summary>
+    public static Func<BridgeRecordDto<BridgeFixtureDto>, bool> FixtureAnomaly(IReadOnlyList<BridgeRecordDto<BridgeFixtureDto>> items)
+    {
+        var mostUndated = MostUndated(items);
+
+        return item => FixtureBlank(item)
+            || (!item.Values.HasDate
+                && (mostUndated
+                    || item.Pending?.Contains(MatchConstants.Date) == true
+                    || item.Errors?.ContainsKey(MatchConstants.Date) == true));
+    }
+
+    // Only a list long enough to be a season says anything by its share: a short one (a club's thin or pre-season list) may
+    // all be still to be arranged.
+    private const int SeasonSizedFixtureList = 6;
+
+    private static bool MostUndated(IReadOnlyList<BridgeRecordDto<BridgeFixtureDto>> items) =>
+        items.Count >= SeasonSizedFixtureList && items.Count(item => !item.Values.HasDate) * 2 > items.Count;
+
+    /// <summary>What the anomalous fixtures lack, for the message: only the date when none is blank.</summary>
+    public static string FixtureMissing(IReadOnlyList<BridgeRecordDto<BridgeFixtureDto>> items) =>
+        items.Any(FixtureBlank) ? "a date, a competition or teams" : "a date";
+
+    /// <summary>
     /// The warnings for an outcome, naming what the rows are ("player", "message"), what the dropped ones lacked and what
     /// the labelled ones were named by; empty when all was well. <paramref name="forCaller"/> adds the advice to ask again,
     /// which a log line has no use for.

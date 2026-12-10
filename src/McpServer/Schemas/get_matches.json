@@ -26,10 +26,19 @@
           "type": "integer"
         },
         "expectedGoalsFor": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "expectedGoalsAgainst": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "matchesWithExpectedGoals": {
+          "type": "integer"
         }
       }
     },
@@ -55,10 +64,19 @@
           "type": "integer"
         },
         "expectedGoalsFor": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "expectedGoalsAgainst": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "matchesWithExpectedGoals": {
+          "type": "integer"
         }
       }
     },
@@ -84,10 +102,19 @@
           "type": "integer"
         },
         "expectedGoalsFor": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "expectedGoalsAgainst": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "matchesWithExpectedGoals": {
+          "type": "integer"
         }
       }
     },
@@ -116,10 +143,19 @@
           "type": "integer"
         },
         "expectedGoalsFor": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "expectedGoalsAgainst": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "matchesWithExpectedGoals": {
+          "type": "integer"
         }
       }
     },
@@ -239,6 +275,15 @@
       "type": "array",
       "items": {
         "$ref": "#/properties/played/items"
+      }
+    },
+    "warnings": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
       }
     }
   },

@@ -422,6 +422,9 @@ public class MappingConfig
             .Map(dest => dest.ShotsOnTargetFor, src => src.Us.ShotsOnTarget)
             .Map(dest => dest.ShotsOnTargetAgainst, src => src.Them.ShotsOnTarget);
 
+        config.NewConfig<SeasonMatches, SeasonMatchesResponse>()
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
         Rounded(config.NewConfig<MatchRecord, MatchRecordResponse>());
         Rounded(config.NewConfig<TeamMatchStats, TeamMatchStatsResponse>());
         Rounded(config.NewConfig<PlayerMatchStats, PlayerMatchStatsResponse>());

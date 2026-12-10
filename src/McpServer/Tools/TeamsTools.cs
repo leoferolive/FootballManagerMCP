@@ -10,7 +10,8 @@ public static class TeamsTools
     [Description("Get a scouting report on any team of the user's league, or of a competition the user plays in this " +
                  "season (European competitions, cups), or on any club in the world found with search_database (by " +
                  "its id: a club result's id, or a person's clubId), read live from the game. Returns, from the team's competitive " +
-                 "matches: its record overall, home and away (results, goals, xG); its style per match overall, at " +
+                 "matches: its record overall, home and away (results, goals, xG; the xG sums cover only the matches " +
+                 "the game kept xG for, which matchesWithExpectedGoals counts, and are absent when it kept none); its style per match overall, at " +
                  "home and away, both 'for' (how it plays) and 'against' (what its opponents manage against it): " +
                  "possession, xG, shots, long shots, chances created, crosses and their completion, passes and " +
                  "completion, progressive and final-third passes, PPDA (opposition passes per defensive action: the " +

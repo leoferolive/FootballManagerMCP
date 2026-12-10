@@ -92,15 +92,26 @@ public class MatchesService(IMatchesGameClient gameClient) : IMatchesService
 
         var filtered = last is not null || named is not null || fromDay is not null || toDay is not null;
 
+        var overall = MatchRecord.Of(competitive);
+        var warnings = new List<string>(fixtures.Warnings);
+
+        if (overall.MatchesWithExpectedGoals < overall.Played)
+        {
+            warnings.Add(
+                $"The game didn't send xG for {overall.Played - overall.MatchesWithExpectedGoals} of {overall.Played} matches, so the " +
+                "xG of the record covers only the others (absent when none has it; if the game was just busy, ask again).");
+        }
+
         return Result.Ok(new SeasonMatches
         {
             TeamName = fixtures.TeamName,
-            Overall = MatchRecord.Of(competitive),
+            Overall = overall,
             Home = MatchRecord.Of(competitive.Where(f => f.Venue == Venue.Home)),
             Away = MatchRecord.Of(competitive.Where(f => f.Venue == Venue.Away)),
             FilteredRecord = filtered ? MatchRecord.Of(played.Where(f => !f.IsFriendly)) : null,
             Played = played,
-            Upcoming = includeUpcoming ? fixtures.Fixtures.Where(f => !f.IsPlayed && InScope(f)).ToList() : []
+            Upcoming = includeUpcoming ? fixtures.Fixtures.Where(f => !f.IsPlayed && InScope(f)).ToList() : [],
+            Warnings = warnings
         });
     }
 

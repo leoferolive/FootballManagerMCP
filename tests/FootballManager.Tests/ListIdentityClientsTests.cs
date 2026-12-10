@@ -488,6 +488,75 @@ public class ListIdentityClientsTests
         Assert.Equal(1, game.ContinueReads);
     }
 
+    // Issue 167: after an autosave the list came back with most fixtures lacking a date (the game no longer reported Saving),
+    // and the season was answered short (11 played of 53) without a word.
+    [Fact]
+    public async Task Most_fixtures_without_a_date_while_the_game_is_idle_fail_instead_of_answering_a_short_season()
+    {
+        var dated = Enumerable.Range(1, 3).Select(day => $$$"""{"FixtureDate":"2028-07-0{{{day}}}","Competition.Name":"Liga","HasResult":true}""");
+        var undated = Enumerable.Repeat("""{"Competition.Name":"Liga","HomeTeam.Name":"A","AwayTeam.Name":"B"}""", 9);
+        var game = new Game("CanContinue").Lists((Fixtures, [.. dated, .. undated]));
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Matches(game).GetFixturesAsync());
+
+        Assert.Contains("9 of 12 fixtures without a date, so", exception.Message);
+        Assert.Contains("Ask again", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_short_fixture_list_that_is_all_still_to_be_arranged_reads_with_a_warning()
+    {
+        var game = new Game("CanContinue").Lists((Fixtures, [
+            """{"Competition.Name":"Liga","HomeTeam.Name":"A","AwayTeam.Name":"B"}""", """{"Competition.Name":"Liga","HomeTeam.Name":"B","AwayTeam.Name":"A"}""",
+            """{"FixtureDate":"2028-07-01","Competition.Name":"Liga"}"""]));
+
+        var fixtures = await Matches(game).GetFixturesAsync();
+
+        Assert.Single(fixtures.Fixtures);
+        Assert.Equal(0, game.ContinueReads);
+        Assert.Contains("2 fixture(s) without a date (still to be arranged, or not sent yet)", Assert.Single(fixtures.Warnings));
+    }
+
+    [Fact]
+    public async Task Some_undated_fixtures_of_a_season_sized_list_are_left_out_with_a_neutral_warning()
+    {
+        var dated = Enumerable.Range(10, 8).Select(day => $$$"""{"FixtureDate":"2028-07-{{{day}}}","Competition.Name":"Liga"}""");
+        var game = new Game("CanContinue").Lists((Fixtures, [
+            .. dated, """{"Competition.Name":"Cup","HomeTeam.Name":"A","AwayTeam.Name":"B"}""", """{"Competition.Name":"Cup","HomeTeam.Name":"B","AwayTeam.Name":"A"}"""]));
+
+        var fixtures = await Matches(game).GetFixturesAsync();
+
+        Assert.Equal(8, fixtures.Fixtures.Count);
+        Assert.Equal("2 fixture(s) without a date (still to be arranged, or not sent yet) are not in the answer.", Assert.Single(fixtures.Warnings));
+    }
+
+    [Fact]
+    public async Task Most_fixtures_of_a_team_season_without_a_date_while_the_game_is_idle_fail_too()
+    {
+        var undated = Enumerable.Repeat("""{"Competition.Name":"Liga","HomeTeam.Name":"A","AwayTeam.Name":"B"}""", 9);
+        var game = new Game("CanContinue")
+            .Lists((LeagueTeams, ["""{"UniqueId":1,"Name":"A"}"""]), ("[0].FixtureList", [.. undated, """{"FixtureDate":"2028-07-01","Competition.Name":"Liga"}"""]));
+
+        var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => Teams(game).GetSeasonAsync(1, []));
+
+        Assert.Contains("9 of 10 fixtures of A without a date, so", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_fixture_whose_date_the_game_did_not_answer_is_an_anomaly_and_is_warned_about_when_left_out()
+    {
+        var pending = """{"values":{"Competition.Name":"Liga","HomeTeam.Name":"A","AwayTeam.Name":"B"},"pending":["FixtureDate"]}""";
+        var game = new Game("CanContinue").Lists((Fixtures, [
+            """{"FixtureDate":"2028-07-01","Competition.Name":"Liga"}""", """{"FixtureDate":"2028-07-08","Competition.Name":"Liga"}""",
+            """{"FixtureDate":"2028-07-15","Competition.Name":"Liga"}""", """{"FixtureDate":"2028-07-22","Competition.Name":"Liga"}""", pending]));
+
+        var fixtures = await Matches(game).GetFixturesAsync();
+
+        Assert.Equal(4, fixtures.Fixtures.Count);
+        Assert.Equal(1, game.ContinueReads);
+        Assert.Contains("1 fixture(s) without a date", Assert.Single(fixtures.Warnings));
+    }
+
     [Fact]
     public async Task Healthy_fixtures_never_ask_the_continue_state()
     {
