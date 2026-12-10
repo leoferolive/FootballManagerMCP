@@ -7,7 +7,7 @@ namespace FootballManager.Api.Responses.Transfers;
 /// </summary>
 public class TransferStatusResponse
 {
-    /// <summary>What the raw amounts are (pounds sterling, assumed for fees, not verified). Read it before using one.</summary>
+    /// <summary>What the raw amounts are (pounds sterling; checked live for wages and offer fees; a loan's fee is per week). Read it before using one.</summary>
     public required string RawUnit { get; set; }
 
     /// <summary>The game's date, yyyy-MM-dd; left out when it wasn't read.</summary>
@@ -69,7 +69,10 @@ public class TransferOfferResponse
     /// <summary>The game's number for the type (1 seen live for a transfer); only the activity screen sends it.</summary>
     public int? TypeId { get; set; }
 
-    /// <summary>The total transfer cost: display is the game's text (quote it); amount the game's number when it sends one (not the user's currency: see rawUnit).</summary>
+    /// <summary>
+    /// The total transfer cost: display is the game's text (quote it); amount the game's number when it sends one, in pounds (not the
+    /// user's currency: see rawUnit). For a loan the amount is the fee per week, while display is per month.
+    /// </summary>
     public MoneyResponse? Fee { get; set; }
 
     /// <summary>The wage offered: the game's text only.</summary>
@@ -87,7 +90,10 @@ public class TransferOfferResponse
     /// <summary>Whether the game lets the user reject, cancel or withdraw it now. Only from the activity screen.</summary>
     public bool? CanRejectCancelWithdraw { get; set; }
 
-    /// <summary>Whether the game lets the user accept it now. Only from the activity screen.</summary>
+    /// <summary>
+    /// Whether the game lets the user accept it now. Only from the activity screen. Seen live only as false, on offers already
+    /// accepted (stage 8, talks with the player); its value on an offer awaiting the user's answer is not verified.
+    /// </summary>
     public bool? CanAccept { get; set; }
 
     /// <summary>Whether the game lets the user stall it now. Only from the activity screen.</summary>

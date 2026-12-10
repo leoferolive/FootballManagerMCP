@@ -179,7 +179,8 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
     // it is doing; busy leaves the section unknown, idle leaves the record out, counted in a warning.
     private async Task ReadActivityAsync(TransferSituation situation, CancellationToken cancellationToken)
     {
-        const string incomplete = " Offers received that come from this screen may be incomplete.";
+        const string incomplete = " Offers received that come from this screen may be incomplete, and the offers from the players' lists may lack"
+            + " offerId, status, canAccept, canStall and terms (some may have been filled in before the failure, others not).";
 
         try
         {
@@ -206,6 +207,7 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
             var seen = new HashSet<int>();
             var skipped = 0;
             var unreadable = 0;
+            var unpaired = 0;
             string? busy = null;
 
             for (var person = 0; person < people.Values.People.Count && busy is null; person++)
@@ -265,16 +267,25 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
                         offer.Club = new TransferClub { Id = dto.BuyingClubId, Name = dto.BuyingClubName };
 
                         // The player's own list may already hold this offer: the screen's record then fills in what the list lacks.
-                        var listed = situation.IncomingOffers.FirstOrDefault(o =>
-                            o.Source == TransferOffer.SquadListSource && o.PlayerId == offer.PlayerId && o.Club?.Id == offer.Club.Id);
+                        // Paired only when exactly one entry of the list not yet paired has the same club and type; otherwise
+                        // the record stays its own entry, and if the list has any entry from that club, a warning says so.
+                        var sameClub = situation.IncomingOffers
+                            .Where(o => o.Source == TransferOffer.SquadListSource
+                                && o.PlayerId == offer.PlayerId && o.Club?.Id is not null && o.Club.Id == offer.Club.Id)
+                            .ToList();
+                        var candidates = sameClub
+                            .Where(o => o.OfferId is null && o.Type is not null
+                                && string.Equals(o.Type, offer.Type, StringComparison.OrdinalIgnoreCase))
+                            .ToList();
 
-                        if (listed is null)
+                        if (candidates.Count == 1)
                         {
-                            situation.IncomingOffers.Add(offer);
+                            FillIn(candidates[0], offer);
                         }
                         else
                         {
-                            FillIn(listed, offer);
+                            unpaired += sameClub.Count > 0 ? 1 : 0;
+                            situation.IncomingOffers.Add(offer);
                         }
                     }
                     else
@@ -298,6 +309,12 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
                     $"{unreadable} proposal(s) of the transfer activity screen couldn't be read (the game sent them without the player or the clubs) and are left out: the offers the user made may be incomplete. Ask again in a moment.");
             }
 
+            if (unpaired > 0)
+            {
+                situation.Warnings.Add(
+                    $"{unpaired} offer(s) of the transfer activity screen couldn't be paired with one entry of the player's offer list (same club, but a different type, several entries or one already paired): they are listed on their own (source transferActivity), and an unpaired list entry from that club lacks offerId, canAccept, canStall and terms.");
+            }
+
             if (skipped > 0)
             {
                 situation.Warnings.Add($"{skipped} proposal(s) of the transfer activity screen involve neither the user's club as buyer nor as seller and are left out.");
@@ -314,11 +331,11 @@ internal sealed class TransfersBridgeClient(GameBridge bridge) : ITransfersGameC
     }
 
     // The player's list gives the date and text only; the activity screen's record of the same offer has the game's numbers, the
-    // stage, the answers allowed and the terms. Its type and fee replace the list's text, which says the same without numbers.
+    // stage, the answers allowed and the terms. Its fee replaces the list's text, which says the same without the number; the type
+    // text is the same (that is how they were paired).
     private static void FillIn(TransferOffer listed, TransferOffer screen)
     {
         listed.OfferId = screen.OfferId;
-        listed.Type = screen.Type ?? listed.Type;
         listed.TypeId = screen.TypeId;
         listed.Fee = screen.Fee?.Amount is null ? listed.Fee : screen.Fee;
         listed.Wage = screen.Wage ?? listed.Wage;

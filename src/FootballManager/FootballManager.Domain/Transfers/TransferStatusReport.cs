@@ -5,7 +5,7 @@ namespace FootballManager.Domain.Transfers;
 /// <summary>The user's club's negotiations and the players whose situation calls for attention. Read only.</summary>
 public class TransferStatusReport
 {
-    /// <summary>What the raw amounts are (pounds sterling, assumed for fees); see <see cref="MoneyValue.RawUnit"/>.</summary>
+    /// <summary>What the raw amounts are (pounds sterling, checked for wages and offer fees); see <see cref="MoneyValue.RawUnit"/>.</summary>
     public const string RawUnit = MoneyValue.RawUnit;
 
     /// <summary>The game's date, yyyy-MM-dd; null when it wasn't read (then expiringContracts is empty).</summary>

@@ -14,7 +14,8 @@ public static class TransfersTools
                  "club {id, name}, type in the game's words, fee, and date when the game gives one; an offer of type 'end of contract' is " +
                  "a club approaching a player whose contract is ending, dated when it ends, with fee 0; when the club's transfer activity " +
                  "screen has the offer too it also carries offerId, status/statusId, requiresResponse, canAccept, canStall, " +
-                 "canRejectCancelWithdraw and terms), interests (clubs that only show " +
+                 "canRejectCancelWithdraw and terms; canAccept was only seen false, on offers already accepted, so its value on an offer " +
+                 "awaiting an answer is unverified), interests (clubs that only show " +
                  "interest in a player, no offer yet, with the game's word for it, e.g. 'active interest'), listed (players listed for " +
                  "transfer and/or loan: listedForTransfer, listedForLoan, with the game's status text and hint), expiringContracts " +
                  "(contracts ending within expiringWithinMonths, soonest first: endDate, monthsLeft, canBeOfferedContract = whether a " +
@@ -25,7 +26,7 @@ public static class TransfersTools
                  "wage offered as text, requiresResponse, canRejectCancelWithdraw, canAccept, canStall, offerId, terms; omitted when the activity screen couldn't be read, and " +
                  "then a warning says so; an empty list means none). Every fee is { amount, display }: display is the game's own text in " +
                  "the user's currency (quote it); amount is the game's raw number when it sends one (the squad's offer list sends text " +
-                 "only, so amount is absent there) and is in pounds sterling (checked live against offers: 95m R$ = 15282, the save's rate; " +
+                 "only, so amount is absent there) and is in pounds sterling (checked live against offers: 15282 raw = \"95m R$\", where m is mil, thousand: 95,000 R$; " +
                  "a loan's amount is its fee per week while display is per month): never show it as money in the user's currency. " +
                  "terms is the activity screen's table in the game's words: feeNote (for a loan, the share of the wage paid), clauses " +
                  "(for a loan, its duration and the squad role promised), options, duration, summary, moreClauses (clauses the table " +

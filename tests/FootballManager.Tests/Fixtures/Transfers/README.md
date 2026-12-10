@@ -45,12 +45,12 @@ transfer status (Listed, Not set), 2 the loan status (Available, Not set, Unavai
 
 `terms-27.2.json`: records read live on 2026-12-10 (FM27 27.2.0, pt-PT, game date 2028-08-16) with plain GETs, **anonymised**:
 player and club names replaced ("Player L", "Club B", "User FC"), ids replaced by test ids (the user's club is the 610404 of
-`reads.json`, the transfer offer's buyer the 610365 of Abel's offer, and its person is set by the test). Values and texts are the game's.
+`reads.json`, the transfer offer's buyer the 610365 of Abel's offer; the tests set the person and buyer of each record). Values and texts are the game's.
 
 - `loanOffer`: `/get?root=Human&base=Team.Club.TransferActivity.TransferActivityPlayerListAll[0].TransferOffers[0]&props=...` for a
   loan offer received (type 3 "Empréstimo", stage 8 "Contrato"), with the table's terms columns (`TransferActivityTable*`) and
-  `CanAcceptOffer`/`CanStallOffer`. Its `TotalTransferCost` 88 is the fee per week in pounds (display "2,4m R$ ... p/m").
-- `transferOffer`: the same for a transfer offer received (95m R$ = 15282, no add-ons: "-" and "").
+  `CanAcceptOffer`/`CanStallOffer`. Its `TotalTransferCost` 88 is the fee per week in pounds (display "2,4m R$ ... p/m", 2,400 R$ per month).
+- `transferOffer`: the same for a transfer offer received ("95m R$" = 15282 raw; m = mil, thousand: 95,000 R$; no add-ons: "-" and "").
 - `contract`: a squad player's `FullContract.Wage`, `FullContract.AgreedPlayingTime`, `FullContract.ContractBonuses`,
   `FullContract.ContractClauses` and `ContractRenewalDecisionStaffAdviceString`, as `/squad?props=...` answers them (all 40 players
   answered, about 0.15 s).

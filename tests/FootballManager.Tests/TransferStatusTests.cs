@@ -247,6 +247,7 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         game.Reads["Team.Club.TransferActivity.TransferActivityPlayerListAll[0].TransferOffers[0]"]!["values"]!["Person.UniqueId"] =
             situation.Players.Single(p => p.Name == "Abel").Id;
         game.Reads["Team.Club.TransferActivity.TransferActivityPlayerListAll[0].TransferOffers[0]"]!["values"]!["BuyingClub.UniqueId"] = 610365;
+        game.Reads["Team.Club.TransferActivity.TransferActivityPlayerListAll[0].TransferOffers[0]"]!["values"]!["TransferOfferTypeString"] = "Fim De Contrato";
 
         var again = await Client(game).GetSituationAsync();
 
@@ -391,20 +392,56 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Empty(situation.OutgoingOffers!);
     }
 
+    // Abel's list entry (club 610365) turned into a live-like transfer offer: "Transferência", "95m R$", dated the day it was made.
+    private static Action<JsonObject> AbelOffers(params (string Type, string Fee)[] entries) => squad =>
+    {
+        var abel = squad["items"]!.AsArray().Select(i => i!.AsObject()).Single(i => i["values"]!["Name"]!.GetValue<string>() == "Abel");
+        var list = new JsonArray();
+        foreach (var (type, fee) in entries)
+        {
+            list.Add(new JsonObject
+            {
+                ["Club"] = abel["values"]!["ActiveTransferOffersList"]![0]!["Club"]!.DeepClone(),
+                ["Date"] = "2028-08-10",
+                ["TotalTransferCost"] = fee,
+                ["TransferInterestTypeString"] = null,
+                ["TransferOfferType"] = type
+            });
+        }
+
+        abel["values"]!["ActiveTransferOffersList"] = list;
+        abel["values"]!["ActiveTransferOffersCount"] = entries.Length;
+    };
+
+    // The person's offers on the activity screen: the given records, for Abel, from his list's club.
+    private static void ScreenOffers(FakeGame game, params JsonObject[] records)
+    {
+        var person = "Team.Club.TransferActivity.TransferActivityPlayerListAll[0]";
+        var refs = new JsonArray();
+        for (var index = 0; index < records.Length; index++)
+        {
+            records[index]["values"]!["Person.UniqueId"] = AbelId();
+            records[index]["values"]!["BuyingClub.UniqueId"] = 610365;
+            game.Reads[$"{person}.TransferOffers[{index}]"] = records[index];
+            refs.Add(new JsonObject { ["$ref"] = "TransferActivityTransferOffer" });
+        }
+
+        game.Reads[person]!["values"]!["TransferOffers"] = refs;
+    }
+
     [Fact]
     public async Task The_activity_screens_record_of_an_offer_already_in_the_players_list_fills_in_its_numbers_and_answers()
     {
-        var game = new FakeGame();
-        var record = Terms("transferOffer");
-        record["values"]!["Person.UniqueId"] = AbelId();
-        game.Reads[OfferBase] = record;
+        var game = new FakeGame { EditSquad = AbelOffers(("Transferência", "95m\u00A0R$")) };
+        ScreenOffers(game, Terms("transferOffer"));
 
         var situation = await Client(game).GetSituationAsync();
 
         var offer = Assert.Single(situation.IncomingOffers);
         Assert.Equal(TransferOffer.SquadListSource, offer.Source);
         Assert.Equal("Cartaginés", offer.Club!.Name);
-        Assert.Equal("2029-01-01", offer.Date);
+        Assert.Equal("2028-08-10", offer.Date);
+        Assert.Equal("Transferência", offer.Type);
         Assert.Equal(700002, offer.OfferId);
         Assert.Equal(1, offer.TypeId);
         Assert.Equal(8, offer.StatusId);
@@ -415,6 +452,92 @@ public class TransferStatusTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.True(offer.CanRejectCancelWithdraw);
         Assert.False(offer.CanAccept);
         Assert.Null(offer.Terms);
+        Assert.DoesNotContain(situation.Warnings, w => w.Contains("paired", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_loan_and_a_transfer_from_the_same_club_each_fill_in_their_own_list_entry()
+    {
+        var game = new FakeGame { EditSquad = AbelOffers(("Empréstimo", "2,4m\u00A0R$ p/m"), ("Transferência", "95m\u00A0R$")) };
+        ScreenOffers(game, Terms("transferOffer"), Terms("loanOffer"));
+
+        var situation = await Client(game).GetSituationAsync();
+
+        Assert.Equal(2, situation.IncomingOffers.Count);
+        Assert.All(situation.IncomingOffers, o => Assert.Equal(TransferOffer.SquadListSource, o.Source));
+        var loan = situation.IncomingOffers.Single(o => o.Type == "Empréstimo");
+        Assert.Equal(700001, loan.OfferId);
+        Assert.Equal(3, loan.TypeId);
+        Assert.Equal(88, loan.Fee!.Amount);
+        Assert.Equal(["Final de Época", "Jogador Importante"], loan.Terms!.Clauses);
+        var transfer = situation.IncomingOffers.Single(o => o.Type == "Transferência");
+        Assert.Equal(700002, transfer.OfferId);
+        Assert.Equal(15282, transfer.Fee!.Amount);
+        Assert.Null(transfer.Terms);
+        Assert.Empty(situation.Warnings);
+    }
+
+    [Fact]
+    public async Task A_record_of_another_type_is_not_merged_into_a_contract_end_entry_and_is_warned()
+    {
+        var game = new FakeGame();
+        ScreenOffers(game, Terms("transferOffer"));
+
+        var situation = await Client(game).GetSituationAsync();
+
+        Assert.Equal(2, situation.IncomingOffers.Count);
+        var listed = situation.IncomingOffers.Single(o => o.Source == TransferOffer.SquadListSource);
+        Assert.Equal("Fim De Contrato", listed.Type);
+        Assert.Null(listed.OfferId);
+        Assert.Equal("0 R$", listed.Fee!.Display);
+        Assert.Null(listed.Fee.Amount);
+        var screen = situation.IncomingOffers.Single(o => o.Source == TransferOffer.TransferActivitySource);
+        Assert.Equal(700002, screen.OfferId);
+        Assert.Equal("Transferência", screen.Type);
+        Assert.Contains(situation.Warnings, w => w.Contains("1 offer(s)", StringComparison.Ordinal) && w.Contains("couldn't be paired", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Two_records_of_the_same_type_for_one_list_entry_pair_only_the_first_and_warn_about_the_second()
+    {
+        var game = new FakeGame { EditSquad = AbelOffers(("Transferência", "95m\u00A0R$")) };
+        var second = Terms("transferOffer");
+        second["values"]!["UniqueId"] = 700003;
+        second["values"]!["TotalTransferCost"] = 20000;
+        ScreenOffers(game, Terms("transferOffer"), second);
+
+        var situation = await Client(game).GetSituationAsync();
+
+        Assert.Equal(2, situation.IncomingOffers.Count);
+        Assert.Equal(700002, situation.IncomingOffers.Single(o => o.Source == TransferOffer.SquadListSource).OfferId);
+        var own = situation.IncomingOffers.Single(o => o.Source == TransferOffer.TransferActivitySource);
+        Assert.Equal(700003, own.OfferId);
+        Assert.Equal(20000, own.Fee!.Amount);
+        Assert.Contains(situation.Warnings, w => w.Contains("couldn't be paired", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Two_list_entries_of_the_same_type_and_club_are_not_guessed_at()
+    {
+        var game = new FakeGame { EditSquad = AbelOffers(("Transferência", "95m\u00A0R$"), ("Transferência", "120m\u00A0R$")) };
+        ScreenOffers(game, Terms("transferOffer"));
+
+        var situation = await Client(game).GetSituationAsync();
+
+        Assert.Equal(3, situation.IncomingOffers.Count);
+        Assert.All(situation.IncomingOffers.Where(o => o.Source == TransferOffer.SquadListSource), o => Assert.Null(o.OfferId));
+        Assert.Contains(situation.Warnings, w => w.Contains("couldn't be paired", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task When_the_activity_screen_fails_the_warning_says_received_offers_may_lack_the_screens_fields()
+    {
+        var game = new FakeGame();
+        game.FailingBases.Add("Team.Club.TransferActivity");
+
+        var situation = await Client(game).GetSituationAsync();
+
+        Assert.Contains(situation.Warnings, w => w.Contains("offerId", StringComparison.Ordinal) && w.Contains("canAccept", StringComparison.Ordinal));
     }
 
     [Fact]

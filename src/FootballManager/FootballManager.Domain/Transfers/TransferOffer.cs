@@ -57,7 +57,10 @@ public class TransferOffer
     /// <summary>Whether the game lets the user reject, cancel or withdraw it now. Only from the activity screen.</summary>
     public bool? CanRejectCancelWithdraw { get; set; }
 
-    /// <summary>Whether the game lets the user accept it now (its "Accept offer" button). Only from the activity screen.</summary>
+    /// <summary>
+    /// Whether the game lets the user accept it now (its "Accept offer" button). Only from the activity screen. Seen live only as
+    /// false on offers already accepted (stage 8); unverified on an offer awaiting the user's answer.
+    /// </summary>
     public bool? CanAccept { get; set; }
 
     /// <summary>Whether the game lets the user stall it (keep it waiting) now. Only from the activity screen.</summary>
