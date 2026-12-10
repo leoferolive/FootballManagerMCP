@@ -221,6 +221,7 @@ public class ContinueGameService(
         var baseline = run.Before.Unread ?? 0;
         var newMessageSeen = false;
         var snapshot = run.Before;
+        var openedScreen = false;
 
         while (true)
         {
@@ -293,6 +294,15 @@ public class ContinueGameService(
 
             switch (after.Outcome)
             {
+                case SettleOutcome.NoEffect when ContinueRules.MayOpenScreen(snapshot.State, openedScreen)
+                                                  && after.Snapshot.State == snapshot.State && after.Snapshot.Date == snapshot.Date:
+                    // Navigation click (Fixtures/Results): the screen of the day opened and nothing else moved. One more click,
+                    // decided again by the rules on what the game says (same state and date, so the plugin's guard still holds),
+                    // counted in presses and the cap; a second silent click stops as NoEffect below.
+                    openedScreen = true;
+                    run.Notes.Add($"Click {run.Presses} only opened the screen of the day (state {snapshot.State}, no change in state, date or messages): one more click may follow.");
+                    snapshot = after.Snapshot;
+                    break;
                 case SettleOutcome.NoEffect:
                     run.NotConfirmed++;
                     run.Notes.Add($"Click {run.Presses} showed no effect (state, date and messages unchanged) in {_timings.NoEffectGrace.TotalSeconds:0} s: it may take effect later. Check the game before pressing again.");
@@ -310,6 +320,7 @@ public class ContinueGameService(
                     return;
                 default:
                     run.Settled++;
+                    openedScreen = false;
                     snapshot = after.Snapshot;
                     break;
             }
