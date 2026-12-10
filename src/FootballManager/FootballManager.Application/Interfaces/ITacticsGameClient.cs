@@ -14,6 +14,9 @@ public interface ITacticsGameClient
     /// <summary>Returns the team's captain and vice-captain.</summary>
     Task<SetPieces> GetSetPiecesAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Returns the attacking routines of <paramref name="kinds"/> (<see cref="Domain.Tactics.SetPieceKinds.WithRoutines"/>), spot by spot.</summary>
+    Task<List<Domain.Tactics.SetPieceRoutines>> GetSetPieceRoutinesAsync(IReadOnlyCollection<string> kinds, CancellationToken cancellationToken = default);
+
     /// <summary>Returns every role available at <paramref name="position"/> with each squad player's rating in it.</summary>
     Task<RoleFit> GetRoleFitAsync(PitchPosition position, bool inPossession, CancellationToken cancellationToken = default);
 }

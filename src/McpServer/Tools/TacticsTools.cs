@@ -31,7 +31,7 @@ public static class TacticsTools
                  "which set_tactic may not accept. Returns an error when the game " +
                  "isn't running or no save is loaded. The whole answer is about 23 KB and takes a couple of seconds: slot " +
                  "and includeRoleOptions narrow it, the second by about 14 KB. includeSetPieces adds 'setPieces' (see that parameter), six small reads made together, about 0.3 s and ~20 KB transferred from the game (the answer itself adds only a few KB). " +
-                 "set_tactic doesn't write set pieces yet.")]
+                 "Set pieces are written with set_set_pieces.")]
     public static async Task<string> GetTactics(
         IHttpClientFactory httpFactory,
         [Description("Only this tactic slot (1-3): it alone is evaluated and listed (about 3 KB, and the game rates only " +
@@ -45,13 +45,18 @@ public static class TacticsTools
         [Description("True adds 'setPieces': captain and vice-captain (id and name); 'responsibility' (takers, personnel and tactic, " +
                      "each with managerControls and the person responsible); 'penaltyTakers' in the game's order, first is the main " +
                      "taker; and 'takers' for corners, freeKickDirect (within shooting range), freeKickWide, freeKickLong and throwIns " +
-                     "(one list for all three thirds: the game keeps one), each with left and right lists in the game's order. " +
+                     "(one list for all three thirds: the game keeps one), each with leftFoot and rightFoot lists (the left-footed and the right-footed takers, not pitch sides) in the game's order. " +
                      "A person has gameIndex always, and id and name when they are in the first-team squad or the user's manager; " +
                      "others (youth, reserves) come with gameIndex only and a warning. Six small reads together (about 0.3 s, ~20 KB " +
                      "transferred from the game, a few KB in the answer); an empty taker list may mean none is set or that the game decides (unknown); a part the game doesn't send is a warning and the rest still comes. Seen on 27.2.0 with the " +
-                     "Set Pieces screen closed but opened once in the session; a cold session is not tested. Left = pitch side 0 " +
-                     "(assumed, not verified in the game's screen). False (the default) leaves it out.")]
+                     "Set Pieces screen closed but opened once in the session; a cold session is not tested. Taker lists are by foot: the game keeps a " +
+                     "list of left-footed and one of right-footed takers (read with the game's pitch side 0 and 1). False (the default) leaves it out.")]
         bool includeSetPieces = false,
+        [Description("With includeSetPieces: also 'setPieces.routines', the attacking routines of corners, the three free-kick kinds and " +
+                     "the three throw-in thirds, each routine spot by spot (category type, slot, the player the game would put there now, " +
+                     "its instruction and the options the spot offers), which set_set_pieces targets. About twenty reads of the game " +
+                     "(a few seconds, ~100 KB transferred). False (the default) leaves it out.")]
+        bool includeSetPieceRoutines = false,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -71,6 +76,11 @@ public static class TacticsTools
         if (includeSetPieces)
         {
             query.Add("includeSetPieces=true");
+        }
+
+        if (includeSetPieceRoutines)
+        {
+            query.Add("includeSetPieceRoutines=true");
         }
 
         var response = await http.GetAsync(query.Count == 0 ? "/api/v1/tactics" : $"/api/v1/tactics?{string.Join('&', query)}", cancellationToken);
@@ -177,6 +187,56 @@ public static class TacticsTools
         var response = await http.PostAsJsonAsync(
             $"/api/v1/tactics?{PlanTokenQuery.Of(apply, planToken)}",
             new { slot, style, mentality, teamInstructions, formation, lineup, bench }, cancellationToken);
+
+        return await response.ReadWriteReportOrError("get_tactics", cancellationToken);
+    }
+
+    [McpServerTool(Name = "set_set_pieces", Title = "Set set pieces", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
+    [Description("Change the active tactic's set pieces in the running game, through the Set Pieces screen's own events: the " +
+                 "ordered taker lists (takers), asking the set-piece coach or assistant to fill them (assistant), the penalty " +
+                 "order (penaltyOrder), and the routines (instructions of a spot, moves of a spot). Read what is there first " +
+                 "with get_tactics includeSetPieces=true (and includeSetPieceRoutines=true for the routines): it gives the kinds, " +
+                 "the routines' index, each category's type and each spot's slot and options that this takes. Anything left out " +
+                 "stays as it is. ADDING takers (a list naming a player not in it yet) needs plugin 0.15.0 or newer and is refused, with nothing " +
+                 "changed, on an older one; the right-footed add has never been recorded from the game's own screen and is untested. Taker lists are by FOOT, not by pitch side: the game keeps a left-footed list and a right-footed " +
+                 "list per kind, and takers sets one whole list (kind corners|freeKickDirect|freeKickWide|freeKickLong|throwIns, " +
+                 "foot left|right, players by FM id with the main taker first): the tool plans the removals, the one add (new takers " +
+                 "go to the end) and the moves, and the game takes only players who suit the foot, so a player it refuses shows as " +
+                 "a Failed step. Penalties: penaltyOrder moves the named players to the front, in that order (they must be in the " +
+                 "game's penalty list). A routine spot's instruction is set by its label among its options (the game's " +
+                 "language); the game fills the spots with the squad's best available player of the category at match time, so " +
+                 "players change spots through instructions and moves, not by name. A move drags a spot onto another: it goes to " +
+                 "the other's category and the game picks its rank (the answer's notes say to read it back); one move per routine " +
+                 "per call. Attacking routines only. Refused, changing nothing, when the manager has delegated the takers (takers, " +
+                 "assistant, penalties) or the set-piece tactic or personnel (routines): the user must take it back in the game. " +
+                 "A dry run (the default) plans the steps without changing anything: show the user and ask. Applying sends each " +
+                 "step and reads the game back, reporting each as Done, Failed (the game refused or shows something else), " +
+                 "Unknown or Skipped; the first failure stops the rest. Taker lists and penalties aren't tied to a tactic slot. " +
+                 "Refused while a match is being played. " +
+                 WriteReports.ResultNote + PlanTokenQuery.ApplyNote)]
+    public static async Task<string> SetSetPieces(
+        IHttpClientFactory httpFactory,
+        [Description("Whole ordered taker lists: [{\"kind\": \"corners\", \"foot\": \"left\", \"players\": [FM ids, main taker first]}]. Players not named leave the list.")]
+        List<TakerListArgument>? takers = null,
+        [Description("Ask the assistant to fill lists: [{\"kind\": \"corners\", \"feet\": \"left|right|both\"}]. Not together with takers for the same kind.")]
+        List<AssistantArgument>? assistant = null,
+        [Description("FM ids in the order penalties are taken; naming the first few is enough, the rest keep their order.")]
+        List<int>? penaltyOrder = null,
+        [Description("Routine spots' instructions: [{\"kind\": \"corners\", \"routine\": 0, \"category\": 4, \"slot\": 1, \"instruction\": \"label from the spot's options\"}]. Kinds: corners, freeKickDirect, freeKickWide, freeKickLong, throwInDefensive, throwInMiddle, throwInAttacking.")]
+        List<InstructionArgument>? instructions = null,
+        [Description("Routine spots dragged onto another's place: [{\"kind\": \"corners\", \"routine\": 0, \"fromCategory\": 7, \"fromSlot\": 1, \"toCategory\": 5, \"toSlot\": 0}].")]
+        List<SpotMoveArgument>? moves = null,
+        [Description("False (the default) only checks and plans. True writes to the game: only once the user has agreed to the plan.")]
+        bool apply = false,
+        [Description(PlanTokenQuery.ArgumentDescription)]
+        string? planToken = null,
+        CancellationToken cancellationToken = default)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+
+        var response = await http.PostAsJsonAsync(
+            $"/api/v1/tactics/set-pieces?{PlanTokenQuery.Of(apply, planToken)}",
+            new { takers, assistant, penaltyOrder, instructions, moves }, cancellationToken);
 
         return await response.ReadWriteReportOrError("get_tactics", cancellationToken);
     }

@@ -32,8 +32,8 @@ public class SetPieceResponsibilityResponse
 
 public class SetPieceTakerSidesResponse
 {
-    public List<SetPiecePersonResponse> Left { get; set; } = [];
-    public List<SetPiecePersonResponse> Right { get; set; } = [];
+    public List<SetPiecePersonResponse> LeftFoot { get; set; } = [];
+    public List<SetPiecePersonResponse> RightFoot { get; set; } = [];
 }
 
 public class SetPieceTakersResponse
@@ -45,6 +45,61 @@ public class SetPieceTakersResponse
     public SetPieceTakerSidesResponse? ThrowIns { get; set; }
 }
 
+public class RoutineOptionResponse
+{
+    /// <summary>The instruction's label, in the game's language: what set_set_pieces takes as an instruction.</summary>
+    public required string Label { get; set; }
+
+    /// <summary>False when the game won't take it for this spot.</summary>
+    public bool Enabled { get; set; }
+}
+
+public class RoutineSpotResponse
+{
+    /// <summary>The spot's place in its category: 0 is first and gets the category's best available player.</summary>
+    public int Slot { get; set; }
+
+    /// <summary>The spot's name on the routine's pitch (a1, b2...).</summary>
+    public string? Name { get; set; }
+
+    /// <summary>Who the game would put there now (it picks by the category's ranking at match time).</summary>
+    public SetPiecePersonResponse? Player { get; set; }
+
+    public string? Instruction { get; set; }
+    public int? InstructionId { get; set; }
+    public List<RoutineOptionResponse> Options { get; set; } = [];
+}
+
+public class RoutineCategoryResponse
+{
+    /// <summary>The category's type number, which set_set_pieces names it by.</summary>
+    public int Type { get; set; }
+
+    /// <summary>inTheBox or outOfTheBox.</summary>
+    public required string Zone { get; set; }
+
+    public List<RoutineSpotResponse> Spots { get; set; } = [];
+}
+
+public class SetPieceRoutineResponse
+{
+    /// <summary>The routine's place among the kind's, 0 first: what set_set_pieces calls routine.</summary>
+    public int Index { get; set; }
+
+    public string? Name { get; set; }
+    public int? Effectiveness { get; set; }
+    public SetPiecePersonResponse? Taker { get; set; }
+    public List<RoutineCategoryResponse> Categories { get; set; } = [];
+}
+
+public class SetPieceRoutinesResponse
+{
+    public required string Kind { get; set; }
+    public int Count { get; set; }
+    public int? Max { get; set; }
+    public List<SetPieceRoutineResponse> Routines { get; set; } = [];
+}
+
 public class SetPiecesResponse
 {
     public SetPiecePlayerResponse? Captain { get; set; }
@@ -53,6 +108,8 @@ public class SetPiecesResponse
     /// <summary>In the game's order, first is the main taker.</summary>
     public List<SetPiecePersonResponse>? PenaltyTakers { get; set; }
     public SetPieceTakersResponse? Takers { get; set; }
+    /// <summary>The attacking routines of each kind, spot by spot; only with includeSetPieceRoutines.</summary>
+    public List<SetPieceRoutinesResponse>? Routines { get; set; }
     /// <summary>What the game didn't send; left out when empty.</summary>
     public List<string>? Warnings { get; set; }
 }

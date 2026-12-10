@@ -25,11 +25,11 @@ public class SetPieceResponsibility
     public SetPieceResponsible? Tactic { get; set; }
 }
 
-/// <summary>The takers of one set piece for each side of the pitch, in the game's order (first is the main taker).</summary>
+/// <summary>The takers of one set piece by foot: the left-footed and the right-footed list, in the game's order (first is the main taker).</summary>
 public class SetPieceTakerSides
 {
-    public List<SetPiecePerson> Left { get; set; } = [];
-    public List<SetPiecePerson> Right { get; set; } = [];
+    public List<SetPiecePerson> LeftFoot { get; set; } = [];
+    public List<SetPiecePerson> RightFoot { get; set; } = [];
 }
 
 /// <summary>Takers by kind of set piece. The game keeps one throw-in list for all three thirds of the pitch.</summary>
@@ -50,6 +50,9 @@ public class SetPieces
     public SetPieceResponsibility? Responsibility { get; set; }
     public List<SetPiecePerson>? PenaltyTakers { get; set; }
     public SetPieceTakers? Takers { get; set; }
+
+    /// <summary>The attacking routines of each kind, with their spots; only when asked for.</summary>
+    public List<SetPieceRoutines>? Routines { get; set; }
 
     /// <summary>What the game didn't send.</summary>
     public List<string> Warnings { get; set; } = [];

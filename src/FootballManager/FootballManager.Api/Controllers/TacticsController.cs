@@ -16,7 +16,7 @@ namespace FootballManager.Api.Controllers;
 [ApiController]
 [ApiVersion(Versions.V1)]
 [Route("api/v{version:apiVersion}/[controller]")]
-public class TacticsController(ITacticsService tacticsService, ITacticEditingService tacticEditingService, PlanGuard plans) : ControllerBase
+public class TacticsController(ITacticsService tacticsService, ITacticEditingService tacticEditingService, ISetPieceEditingService setPieceEditing, PlanGuard plans) : ControllerBase
 {
     /// <summary>
     /// The user's three tactic slots with the game's tactical effectiveness ratings, and the active tactic in full,
@@ -25,14 +25,16 @@ public class TacticsController(ITacticsService tacticsService, ITacticEditingSer
     /// <param name="slot">Only this slot (1-3) is evaluated and listed; the active tactic comes only when it is this slot.</param>
     /// <param name="includeRoleOptions">False leaves out each lineup position's rating in every other role (about 14 KB for a full squad).</param>
     /// <param name="includeSetPieces">True adds the captain and vice-captain (one more read).</param>
+    /// <param name="includeSetPieceRoutines">With includeSetPieces: also the attacking routines of each kind, spot by spot (about twenty reads).</param>
     [HttpGet]
     public async Task<Results<Ok<TeamTacticsResponse>, ProblemHttpResult>> GetAsync(
         [FromQuery] int? slot = null,
         [FromQuery] bool includeRoleOptions = true,
         [FromQuery] bool includeSetPieces = false,
+        [FromQuery] bool includeSetPieceRoutines = false,
         CancellationToken cancellationToken = default)
     {
-        var result = await tacticsService.GetTacticsAsync(slot, includeRoleOptions, includeSetPieces, cancellationToken);
+        var result = await tacticsService.GetTacticsAsync(slot, includeRoleOptions, includeSetPieces, includeSetPieceRoutines, cancellationToken);
         return result.ToGetResult<TeamTactics, TeamTacticsResponse>(t => t.Adapt<TeamTacticsResponse>());
     }
 
@@ -89,6 +91,32 @@ public class TacticsController(ITacticsService tacticsService, ITacticEditingSer
         return result.ToGetResult<TacticEdit, TacticEditResponse>(e =>
         {
             var response = e.Adapt<TacticEditResponse>();
+            return plan.Stamp(response, apply, response.Counts);
+        });
+    }
+
+    /// <summary>
+    /// Changes the set pieces the way the Set Pieces screen does (taker lists, the assistant's fill, penalty order and
+    /// routine spots); refused when the matching work is delegated. A dry run plans; apply writes and reads each step back.
+    /// </summary>
+    [HttpPost("set-pieces")]
+    public async Task<Results<Ok<SetPieceEditResponse>, ProblemHttpResult>> SetSetPiecesAsync(
+        [FromBody] SetSetPiecesRequest request,
+        [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
+        CancellationToken cancellationToken = default)
+    {
+        var plan = await plans.OpenAsync(PlanTools.SetSetPieces, PlanScope.SetPieces, apply, planToken, request, cancellationToken);
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
+        var result = await setPieceEditing.SetAsync(request.Adapt<SetPieceChanges>(), apply, cancellationToken);
+        return result.ToGetResult<SetPieceEdit, SetPieceEditResponse>(e =>
+        {
+            var response = e.Adapt<SetPieceEditResponse>();
             return plan.Stamp(response, apply, response.Counts);
         });
     }

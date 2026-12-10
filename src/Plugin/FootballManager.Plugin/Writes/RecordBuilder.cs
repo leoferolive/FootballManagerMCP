@@ -11,6 +11,7 @@ namespace FootballManager.Plugin.Writes;
 //                           JSON's order. It's a DynamicReference, as the screens' rows are (a pick, a role), unless
 //                           "$type": "Record" makes it a plain Record (the drag record, a role pick's outer record):
 //                           the game serialises each by its own type, so match what /events shows as "shape".
+//   [ ... ]                 a list of values: the rows an add event carries (EventFmxAddSetPieceLeftFooter's chosen players)
 //   true / false            a boolean
 //   12                      a whole number, signed; "u:16384" makes it unsigned and "l:..." a long
 //   "text"                  text
@@ -55,19 +56,37 @@ internal static class RecordBuilder
                 }
 
                 break;
+            case JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray())
+                {
+                    CollectSources(item, sources);
+                }
+
+                break;
             case JsonValueKind.String when element.GetString() is [SourcePrefix, ..] text:
                 sources[text] = ValueSource.Parse(text, text);
                 break;
         }
     }
 
-    // Main thread only: creates the game's values through its own factories.
+    // Main thread only: creates the game's values through its own factories. The array case (a list of values, built the way
+    // DataQueries.ListOf builds the one-item list of a menu action) has NOT been run in the game yet: it is checked live after
+    // the plugin is deployed (a left- and a right-footed add, against the shape /events records for the add events).
     public static TypedValue Build(JsonElement element, IReadOnlyDictionary<string, TypedValue> resolved)
     {
         switch (element.ValueKind)
         {
             case JsonValueKind.Object:
                 return BuildRecord(element, resolved);
+            case JsonValueKind.Array:
+                var items = new Il2CppSystem.Collections.Generic.List<TypedValue>();
+
+                foreach (var item in element.EnumerateArray())
+                {
+                    items.Add(Build(item, resolved));
+                }
+
+                return TypedValue.Create(items);
             case JsonValueKind.True:
             case JsonValueKind.False:
                 return TypedValue.Create(element.GetBoolean());
@@ -79,7 +98,7 @@ internal static class RecordBuilder
             case JsonValueKind.String:
                 return Text(element.GetString()!, resolved);
             default:
-                throw new ArgumentException($"A record holds records, booleans, whole numbers and text, not {element.ValueKind}.");
+                throw new ArgumentException($"A record holds records, lists, booleans, whole numbers and text, not {element.ValueKind}.");
         }
     }
 

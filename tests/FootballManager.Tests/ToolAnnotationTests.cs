@@ -111,5 +111,10 @@ public class ToolAnnotationTests
         Assert.False(setStatus.ReadOnlyHint);
         Assert.True(setStatus.DestructiveHint);
         Assert.True(setStatus.IdempotentHint);
+
+        var setPieces = tools["set_set_pieces"].ProtocolTool.Annotations!;
+        Assert.False(setPieces.ReadOnlyHint);
+        Assert.True(setPieces.DestructiveHint);
+        Assert.False(setPieces.IdempotentHint);
     }
 }

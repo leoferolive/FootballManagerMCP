@@ -1,0 +1,194 @@
+{
+  "source": {
+    "$ref": "SetPiece"
+  },
+  "values": {
+    "CurrentSetPieceRoutine.SetPieceRoutineName": "Routine 1",
+    "CurrentSetPieceRoutine.SetPieceRoutineEffectiveness": 40,
+    "CurrentSetPieceRoutine.SetPieceRoutineCount": 2,
+    "CurrentSetPieceRoutine.SetPieceMaxRoutines": 3,
+    "CurrentSetPieceRoutine.SetPieceTaker": {
+      "$ref": "Person",
+      "index": 1001
+    },
+    "CurrentSetPieceRoutine.InTheBoxList": [
+      {
+        "SetPieceCategoryType": 4,
+        "SetPieceCategoryInstructionList": [
+          {
+            "Index": 0,
+            "Name": "a1",
+            "player": {
+              "$ref": "Person",
+              "index": 1002
+            },
+            "SetPieceInstruction": {
+              "DisplayValue": "Attack Near Post",
+              "PropertyValue": {
+                "SetPieceInstruction": 5
+              }
+            },
+            "SetPieceInstructionOptionsList": [
+              {
+                "RowData": {
+                  "DisplayValue": "Go Forward",
+                  "PropertyValue": {
+                    "$fields": 5
+                  }
+                }
+              },
+              {
+                "RowData": {
+                  "DisplayValue": "Attack Near Post",
+                  "PropertyValue": {
+                    "$fields": 5
+                  }
+                }
+              },
+              {
+                "RowData": {
+                  "DisplayValue": "Attack Far Post",
+                  "PropertyValue": {
+                    "$fields": 5
+                  }
+                }
+              },
+              {
+                "RowData": {
+                  "DisplayValue": "Mark Keeper",
+                  "PropertyValue": {
+                    "$fields": 5
+                  }
+                },
+                "Disabled": true
+              }
+            ]
+          },
+          {
+            "Index": 1,
+            "Name": "a2",
+            "player": {
+              "$ref": "Person",
+              "index": 1003
+            },
+            "SetPieceInstruction": {
+              "DisplayValue": "Attack Far Post",
+              "PropertyValue": {
+                "SetPieceInstruction": 6
+              }
+            },
+            "SetPieceInstructionOptionsList": [
+              {
+                "RowData": {
+                  "DisplayValue": "Go Forward",
+                  "PropertyValue": {
+                    "$fields": 5
+                  }
+                }
+              },
+              {
+                "RowData": {
+                  "DisplayValue": "Attack Near Post",
+                  "PropertyValue": {
+                    "$fields": 5
+                  }
+                }
+              },
+              {
+                "RowData": {
+                  "DisplayValue": "Attack Far Post",
+                  "PropertyValue": {
+                    "$fields": 5
+                  }
+                }
+              },
+              {
+                "RowData": {
+                  "DisplayValue": "Mark Keeper",
+                  "PropertyValue": {
+                    "$fields": 5
+                  }
+                },
+                "Disabled": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "SetPieceCategoryType": 7,
+        "SetPieceCategoryInstructionList": [
+          {
+            "Index": 0,
+            "Name": "b1",
+            "player": {
+              "$ref": "Person",
+              "index": 1004
+            },
+            "SetPieceInstruction": {
+              "DisplayValue": "Go Forward",
+              "PropertyValue": {
+                "SetPieceInstruction": 4
+              }
+            },
+            "SetPieceInstructionOptionsList": [
+              {
+                "RowData": {
+                  "DisplayValue": "Go Forward",
+                  "PropertyValue": {
+                    "$fields": 5
+                  }
+                }
+              },
+              {
+                "RowData": {
+                  "DisplayValue": "Attack Near Post",
+                  "PropertyValue": {
+                    "$fields": 5
+                  }
+                }
+              },
+              {
+                "RowData": {
+                  "DisplayValue": "Attack Far Post",
+                  "PropertyValue": {
+                    "$fields": 5
+                  }
+                }
+              },
+              {
+                "RowData": {
+                  "DisplayValue": "Mark Keeper",
+                  "PropertyValue": {
+                    "$fields": 5
+                  }
+                },
+                "Disabled": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "CurrentSetPieceRoutine.OutTheBoxList": [
+      {
+        "SetPieceCategoryType": 5,
+        "SetPieceCategoryInstructionList": [
+          {
+            "Index": 0,
+            "Name": "d1",
+            "player": {
+              "$ref": "Person",
+              "index": 1005
+            },
+            "SetPieceInstruction": {
+              "DisplayValue": "",
+              "PropertyValue": {}
+            },
+            "SetPieceInstructionOptionsList": []
+          }
+        ]
+      }
+    ]
+  }
+}

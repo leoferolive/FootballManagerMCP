@@ -12,6 +12,7 @@ namespace FootballManager.Api.PlanTokens;
 public static class PlanTools
 {
     public const string SetTactic = "set_tactic";
+    public const string SetSetPieces = "set_set_pieces";
     public const string SetTraining = "set_training";
     public const string ScoutPlayer = "scout_player";
     public const string ScoutTeam = "scout_team";
@@ -44,7 +45,10 @@ public enum PlanScope
     Tactic,
 
     /// <summary>The date and the training schedule and each player's own training.</summary>
-    Training
+    Training,
+
+    /// <summary>The date and the set pieces' takers and penalty order.</summary>
+    SetPieces
 }
 
 /// <summary>
@@ -57,6 +61,7 @@ public sealed class PlanGuard(
     IOptions<PlanTokenOptions> options,
     IStatusGameClient status,
     ITacticEditorGameClient tactics,
+    ITacticsGameClient setPieces,
     ITrainingGameClient training,
     ILogger<PlanGuard> logger)
 {
@@ -87,7 +92,7 @@ public sealed class PlanGuard(
 
         try
         {
-            state = await ReadStateAsync(scope, cancellationToken);
+            state = await ReadStateAsync(scope, body, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -119,7 +124,7 @@ public sealed class PlanGuard(
         return new PlanOpening(tokens, tool, request, state, verdict.Count, verdict.Plan);
     }
 
-    private async Task<PlanState?> ReadStateAsync(PlanScope scope, CancellationToken cancellationToken)
+    private async Task<PlanState?> ReadStateAsync(PlanScope scope, object? body, CancellationToken cancellationToken)
     {
         var readings = await status.ReadAsync(cancellationToken);
 
@@ -136,8 +141,69 @@ public sealed class PlanGuard(
         return scope switch
         {
             PlanScope.Tactic => new PlanState(day, PlanRequest.HashOf(await tactics.GetTacticAsync(cancellationToken)), "the tactic being edited (its slot, settings, lineup, bench or squad)", career),
+            PlanScope.SetPieces => new PlanState(day, PlanRequest.HashOf(await SetPieceFingerprintAsync(body as FootballManager.Api.Requests.Tactics.Editing.SetSetPiecesRequest, cancellationToken)), "the set pieces' takers, penalty order or routines", career),
             PlanScope.Training => new PlanState(day, PlanRequest.HashOf(await TrainingFingerprintAsync(cancellationToken)), "the training schedule or a player's own training", career),
             _ => new PlanState(day, Career: career)
+        };
+    }
+
+    // What a set-piece plan reads: who takes what, in order (the person by the game's index), and who is responsible.
+    private async Task<object> SetPieceFingerprintAsync(
+        FootballManager.Api.Requests.Tactics.Editing.SetSetPiecesRequest? request, CancellationToken cancellationToken)
+    {
+        var read = await setPieces.GetSetPiecesAsync(cancellationToken);
+
+        // A plan that touches routines also depends on them: the active tactic slot and, for each kind named, every routine's
+        // categories, spots, instructions (by id) and what each spot offers.
+        object? routines = null;
+        var kinds = (request?.Instructions?.Select(change => change.Kind) ?? []).Concat(request?.Moves?.Select(move => move.Kind) ?? []).Distinct().Order().ToList();
+
+        if (kinds.Count > 0)
+        {
+            routines = new
+            {
+                ActiveSlot = (await tactics.GetTacticAsync(cancellationToken)).ActiveSlot,
+                Kinds = (await setPieces.GetSetPieceRoutinesAsync(kinds, cancellationToken)).OrderBy(kind => kind.Kind, StringComparer.Ordinal).Select(kind => new
+                {
+                    kind.Kind,
+                    Routines = kind.Routines.Select(routine => new
+                    {
+                        routine.Index,
+                        Categories = routine.Categories.Select(category => new
+                        {
+                            category.Type,
+                            category.Zone,
+                            Spots = category.Spots.Select(spot => new
+                            {
+                                spot.Slot,
+                                spot.Name,
+                                spot.InstructionId,
+                                spot.Instruction,
+                                Options = spot.Options.Select(option => $"{option.Label}:{option.Enabled}")
+                            })
+                        })
+                    })
+                })
+            };
+        }
+
+        static IEnumerable<int>? Indexes(IEnumerable<FootballManager.Domain.Tactics.SetPiecePerson>? list) => list?.Select(person => person.GameIndex);
+
+        static object? Sides(FootballManager.Domain.Tactics.SetPieceTakerSides? sides) =>
+            sides is null ? null : new { Left = Indexes(sides.LeftFoot), Right = Indexes(sides.RightFoot) };
+
+        return new
+        {
+            Penalties = Indexes(read.PenaltyTakers),
+            Corners = Sides(read.Takers?.Corners),
+            FreeKickDirect = Sides(read.Takers?.FreeKickDirect),
+            FreeKickWide = Sides(read.Takers?.FreeKickWide),
+            FreeKickLong = Sides(read.Takers?.FreeKickLong),
+            ThrowIns = Sides(read.Takers?.ThrowIns),
+            Takers = read.Responsibility?.Takers?.ManagerControls,
+            Tactic = read.Responsibility?.Tactic?.ManagerControls,
+            Personnel = read.Responsibility?.Personnel?.ManagerControls,
+            Routines = routines
         };
     }
 

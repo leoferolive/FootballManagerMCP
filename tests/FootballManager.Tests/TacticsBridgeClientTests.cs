@@ -928,15 +928,15 @@ public class TacticsBridgeClientTests
     {
         var takers = (await new Game().Client().GetSetPiecesAsync()).Takers!;
 
-        Assert.Equal([1001, 1002, 1003], takers.Corners!.Left.Select(person => person.GameIndex));
-        Assert.Equal([1004, 1005, 1001], takers.Corners.Right.Select(person => person.GameIndex));
-        Assert.Equal(2000000014, takers.Corners.Right[0].Id);
-        Assert.Equal("Jogador Quatro", takers.Corners.Right[0].Name);
-        Assert.Equal([1002, 1001, 1003, 1005], takers.FreeKickDirect!.Left.Select(person => person.GameIndex));
-        Assert.Empty(takers.FreeKickWide!.Left);
-        Assert.Empty(takers.FreeKickWide.Right);
-        Assert.Equal([1003, 1004], takers.FreeKickLong!.Left.Select(person => person.GameIndex));
-        Assert.Equal([1004, 1002], takers.FreeKickLong.Right.Select(person => person.GameIndex));
+        Assert.Equal([1001, 1002, 1003], takers.Corners!.LeftFoot.Select(person => person.GameIndex));
+        Assert.Equal([1004, 1005, 1001], takers.Corners.RightFoot.Select(person => person.GameIndex));
+        Assert.Equal(2000000014, takers.Corners.RightFoot[0].Id);
+        Assert.Equal("Jogador Quatro", takers.Corners.RightFoot[0].Name);
+        Assert.Equal([1002, 1001, 1003, 1005], takers.FreeKickDirect!.LeftFoot.Select(person => person.GameIndex));
+        Assert.Empty(takers.FreeKickWide!.LeftFoot);
+        Assert.Empty(takers.FreeKickWide.RightFoot);
+        Assert.Equal([1003, 1004], takers.FreeKickLong!.LeftFoot.Select(person => person.GameIndex));
+        Assert.Equal([1004, 1002], takers.FreeKickLong.RightFoot.Select(person => person.GameIndex));
     }
 
     [Fact]
@@ -944,9 +944,9 @@ public class TacticsBridgeClientTests
     {
         var setPieces = await new Game().Client().GetSetPiecesAsync();
 
-        var throwIn = Assert.Single(setPieces.Takers!.ThrowIns!.Left);
+        var throwIn = Assert.Single(setPieces.Takers!.ThrowIns!.LeftFoot);
         Assert.Equal(new SetPiecePerson(9999), throwIn);
-        Assert.Equal(new SetPiecePerson(9999), Assert.Single(setPieces.Takers.ThrowIns.Right));
+        Assert.Equal(new SetPiecePerson(9999), Assert.Single(setPieces.Takers.ThrowIns.RightFoot));
         var warning = Assert.Single(setPieces.Warnings);
         Assert.Contains("1 person(s)", warning, StringComparison.Ordinal);
         Assert.Contains("9999", warning, StringComparison.Ordinal);
@@ -1039,10 +1039,54 @@ public class TacticsBridgeClientTests
             DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
         });
 
-        Assert.Equal("Jogador Quatro", response.Takers!.Corners!.Right[0].Name);
+        Assert.Equal("Jogador Quatro", response.Takers!.Corners!.RightFoot[0].Name);
         Assert.Equal(1003, response.PenaltyTakers![0].GameIndex);
-        Assert.Contains("\"throwIns\":{\"left\":[{\"gameIndex\":9999}]", json, StringComparison.Ordinal);
+        Assert.Contains("\"throwIns\":{\"leftFoot\":[{\"gameIndex\":9999}]", json, StringComparison.Ordinal);
         Assert.Contains("\"managerControls\":true", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_routines_are_read_spot_by_spot_with_who_fills_them_and_what_each_spot_offers()
+    {
+        var game = new Game();
+
+        var routines = await game.Client().GetSetPieceRoutinesAsync([SetPieceKinds.Corners]);
+
+        var corners = Assert.Single(routines);
+        Assert.Equal(2, corners.Count);
+        Assert.Equal(3, corners.Max);
+        Assert.Equal([0, 1], corners.Routines.Select(routine => routine.Index));
+
+        var routine = corners.Routines[0];
+        Assert.Equal("Routine 1", routine.Name);
+        Assert.Equal(new SetPiecePerson(1001, 2000000011, "Jogador Um"), routine.Taker);
+        Assert.Equal([(4, "inTheBox"), (7, "inTheBox"), (5, "outOfTheBox")], routine.Categories.Select(category => (category.Type, category.Zone)));
+
+        var air = routine.Categories[0].Spots;
+        Assert.Equal(["a1", "a2"], air.Select(spot => spot.Name));
+        Assert.Equal("Attack Near Post", air[0].Instruction);
+        Assert.Equal(5, air[0].InstructionId);
+        Assert.Equal("Jogador Dois", air[0].Player!.Name);
+        Assert.Equal(new RoutineOption("Mark Keeper", false), air[0].Options[3]);
+        Assert.Equal(["Go Forward", "Attack Near Post", "Attack Far Post", "Mark Keeper"], air[0].Options.Select(option => option.Label));
+
+        var empty = routine.Categories[2].Spots[0];
+        Assert.Null(empty.Instruction);
+        Assert.Empty(empty.Options);
+    }
+
+    [Fact]
+    public async Task The_routines_are_read_per_routine_index_with_the_kinds_game_type()
+    {
+        var game = new Game();
+
+        await game.Client().GetSetPieceRoutinesAsync([SetPieceKinds.ThrowInMiddle]);
+
+        var reads = game.Requests.Select(Uri.UnescapeDataString).Where(request => request.Contains("CurrentSetPieceRoutine.", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, reads.Count);
+        Assert.All(reads, request => Assert.Contains("ctx=SetPieceType:5", request, StringComparison.Ordinal));
+        Assert.Contains(reads, request => request.Contains("ctx=SetPieceRoutineIndex:0", StringComparison.Ordinal));
+        Assert.Contains(reads, request => request.Contains("ctx=SetPieceRoutineIndex:1", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -1084,7 +1128,7 @@ public class TacticsBridgeClientTests
             "formation-out-of-possession", "slot-positions", "lineup-in-possession", "lineup-out-of-possession",
             "effectiveness", "effectiveness-27.2.0-unavailable", "slot-0-players", "slot-1-players", "slot-2-players", "role-tables", "names", "role-fit-squad",
             "key-attributes", "set-pieces-captains", "set-pieces-admin", "set-pieces-takers-left", "set-pieces-takers-right",
-            "set-pieces-squad", "set-pieces-manager"
+            "set-pieces-squad", "set-pieces-manager", "set-pieces-routine"
         ];
 
         private readonly Dictionary<string, JsonNode> _fixtures = Names.ToDictionary(name => name, name => JsonNode.Parse(Fixture(name))!);
@@ -1260,6 +1304,7 @@ public class TacticsBridgeClientTests
             {
                 "Team.Name" => Ok("team"),
                 "Name,UniqueId" when query["base"] is null => Ok("set-pieces-manager"),
+                _ when props.StartsWith("CurrentSetPieceRoutine.", StringComparison.Ordinal) => Ok("set-pieces-routine"),
                 _ when props.StartsWith("SetPieceResponsibilites", StringComparison.Ordinal) => Ok("set-pieces-admin"),
                 _ when props.StartsWith("SetPieceTakerDataForSide.", StringComparison.Ordinal) =>
                     Ok(contexts["SetPiecePitchSide"] == "0" ? "set-pieces-takers-left" : "set-pieces-takers-right"),
