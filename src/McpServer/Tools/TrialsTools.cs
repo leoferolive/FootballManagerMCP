@@ -28,7 +28,7 @@ public static class TrialsTools
                  WriteReports.ResultNote + PlanTokenQuery.ApplyNote)]
     public static async Task<string> OfferTrials(
         IHttpClientFactory httpFactory,
-        [Description("The players' FM ids (at most 50).")]
+        [Description("The players' FM ids (at most 50). Players of the user's club who are on loan at another club are found by their id too (the club's list of players out on loan).")]
         List<int> playerIds,
         [Description("How long each trial lasts: 1, 2, 3 or 4 weeks.")]
         int weeks,
@@ -68,7 +68,7 @@ public static class TrialsTools
                  WriteReports.ResultNote + PlanTokenQuery.ApplyNote)]
     public static async Task<string> EndTrials(
         IHttpClientFactory httpFactory,
-        [Description("The players' FM ids (at most 50).")]
+        [Description("The players' FM ids (at most 50). Players of the user's club who are on loan at another club are found by their id too (the club's list of players out on loan).")]
         List<int> playerIds,
         [Description("False (the default) only checks. True lets them go: only once the user has agreed.")]
         bool apply = false,

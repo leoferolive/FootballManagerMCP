@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using FootballManager.Domain.Common;
 using FootballManager.Domain.Competitions;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Finances;
@@ -375,6 +376,7 @@ public partial class MappingConfig
             .Map(dest => dest.Club, src => Text(src.Club))
             .Map(dest => dest.Division, src => Text(src.Division))
             .Map(dest => dest.Transfer, src => Text(src.Transfer))
+            .Map(dest => dest.TransferFee, src => src.Fee == null || src.Fee < 0 ? null : new MoneyValue { Amount = (decimal)src.Fee.Value, Display = Text(src.Transfer) })
             .Map(dest => dest.League, src => new PlayerSeasonLine
             {
                 Type = Text(src.LeagueType),

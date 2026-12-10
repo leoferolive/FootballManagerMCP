@@ -28,7 +28,7 @@ public static class TransferStatusWriteTools
                  WriteReports.ResultNote + PlanTokenQuery.ApplyNote)]
     public static async Task<string> SetTransferStatus(
         IHttpClientFactory httpFactory,
-        [Description("The squad players' FM ids (at most 50).")]
+        [Description("The squad players' FM ids (at most 50). Players of the user's club who are on loan at another club are found by their id too (the club's list of players out on loan).")]
         List<int> playerIds,
         [Description("Listed or NotSet. Leave out to keep the players' transfer status.")]
         string? transferStatus = null,

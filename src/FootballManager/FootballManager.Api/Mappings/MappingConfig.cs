@@ -192,6 +192,7 @@ public class MappingConfig
     private static void RegisterHistory(TypeAdapterConfig config)
     {
         config.NewConfig<PlayerHistoryReport, PlayerHistoryReportResponse>()
+            .Map(dest => dest.RawUnit, src => src.Players.Any(player => player.Seasons.Any(season => season.TransferFee != null)) ? MoneyValue.RawUnit : null)
             .Map(dest => dest.NotFound, src => src.NotFound.Count > 0 ? src.NotFound : null)
             .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
 

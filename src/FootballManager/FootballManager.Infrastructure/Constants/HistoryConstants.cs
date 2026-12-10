@@ -19,6 +19,11 @@ internal static class HistoryConstants
     public const string Division = "Division.Name";
     public const string Transfer = "SeasonTransferInfo";
 
+    // The fee as a number (verified live on FM27 27.2.0 against the Transfer text): raw pounds sterling; -1 when the game has
+    // none to give (no transfer, "Descon."), 0 = no fee paid (a free transfer, "Livre", or a loan without a fee; the text says which). GuaranteedFee and PotentialFee
+    // (the add-on split of a deal) are left out: their meaning wasn't established.
+    public const string Fee = "Fee";
+
     public const string LeagueLine = "SeasonStatLeagueOnly";
     public const string LeaguePrefix = LeagueLine + ".";
 
@@ -46,7 +51,7 @@ internal static class HistoryConstants
 
     public static readonly string[] EntryProperties =
     [
-        Year, Club, Division, Transfer, .. LineStats.Select(stat => LeaguePrefix + stat)
+        Year, Club, Division, Transfer, Fee, .. LineStats.Select(stat => LeaguePrefix + stat)
     ];
 
     // Which entry of the other list an entry is, checked before a line is attached to it.

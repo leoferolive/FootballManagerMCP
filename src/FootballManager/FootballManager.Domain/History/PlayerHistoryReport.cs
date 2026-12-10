@@ -1,3 +1,5 @@
+using FootballManager.Domain.Common;
+
 namespace FootballManager.Domain.History;
 
 /// <summary>The past seasons of one or more players, as the game's career screen keeps them.</summary>
@@ -47,6 +49,13 @@ public class PlayerSeasonEntry
 
     /// <summary>How the player came to the club or went, in the game's words: "Empréstimo", "560m R$", "Descon.". Empty for none.</summary>
     public string? Transfer { get; set; }
+
+    /// <summary>
+    /// The fee as a number: the game's <c>Fee</c> of the entry, in the raw unit of <see cref="MoneyValue.RawUnit"/> (pounds), with the
+    /// game's text beside it (which may carry text before the value, as "Empréstimo - 33m R$"). 0 = no fee paid (a free transfer or a loan without a
+    /// fee; the text says which); null when the game's Fee is -1 (no transfer, "Descon.").
+    /// </summary>
+    public MoneyValue? TransferFee { get; set; }
 
     /// <summary>The league alone; the other competitions are in <see cref="Competitions"/> when asked for.</summary>
     public PlayerSeasonLine League { get; set; } = new();

@@ -12,6 +12,12 @@ public class PlayerHistoryBridgeClientTests
     private const int Hugo = 2000100411;
     private const int Other = 19360960;
     private const string HugoPath = "Club.MainTeam.Players[UniqueId=2000100411]";
+    private const int Duda = 1900286;
+    private const int Edgar = 2000100683;
+    private const int Rui = 2000100700;
+    private const string DudaPath = "Club.MainTeam.Players[UniqueId=1900286]";
+    private const string EdgarPath = "Club.PlayersOutOnLoan[UniqueId=2000100683]";
+    private const string RuiPath = "Club.MainTeam.Division.TeamList[10].Players[UniqueId=2000100700]";
     private const string OtherPath = "Club.MainTeam.Division.TeamList[1].Players[UniqueId=19360960]";
 
     private readonly RouteHandler _game;
@@ -26,6 +32,11 @@ public class PlayerHistoryBridgeClientTests
         [$"list={HugoPath}.CareerStatsPerSeason&"] = Fixture("hugo-all-identities"),
         [$"list={HugoPath}.CareerStatsPerSeason[0].SeasonStats&"] = Fixture("hugo-entry0-competitions"),
         [$"list={HugoPath}.CareerStatsPerSeason[2].SeasonStats&"] = Fixture("hugo-entry2-competitions"),
+        [$"base={DudaPath}&"] = Fixture("duda-career"),
+        [$"list={DudaPath}.CareerStatsPerSeasonLeagueOnly&"] = Fixture("duda-league-seasons"),
+        [$"base={EdgarPath}&"] = Fixture("edgar-career"),
+        [$"list={EdgarPath}.CareerStatsPerSeasonLeagueOnly&"] = Fixture("edgar-league-seasons"),
+        [$"base={RuiPath}&"] = Fixture("hidden-career"),
         [$"base={OtherPath}&"] = Fixture("other-career"),
         [$"list={OtherPath}.CareerStatsPerSeasonLeagueOnly&"] = Fixture("other-league-seasons"),
     };
@@ -51,7 +62,14 @@ public class PlayerHistoryBridgeClientTests
         var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
         _client = new PlayerHistoryBridgeClient(bridge, _places);
 
-        _places.Known = new Dictionary<int, PlayerPlace> { [Hugo] = new("Human", HugoPath), [Other] = new("Human", OtherPath) };
+        _places.Known = new Dictionary<int, PlayerPlace>
+        {
+            [Hugo] = new("Human", HugoPath),
+            [Other] = new("Human", OtherPath),
+            [Duda] = new("Human", DudaPath),
+            [Edgar] = new("Human", EdgarPath),
+            [Rui] = new("Human", RuiPath)
+        };
     }
 
     private List<string> Reads => _game.Paths.Select(Uri.UnescapeDataString).Where(path => path.StartsWith("/get", StringComparison.Ordinal)).ToList();
@@ -192,7 +210,7 @@ public class PlayerHistoryBridgeClientTests
     [Fact]
     public async Task A_career_the_game_hides_gives_no_seasons_and_asks_for_none()
     {
-        // Built by hand: no live player hid his career in the save the fixtures come from.
+        // Built by hand (a live one is in the test on a player nobody scouted).
         _answers[$"base={HugoPath}&"] = """{"values":{"Name":"Hidden","CanViewCareerStats":false,"TotalCareerLeagueAppearances":0}}""";
 
         var player = (await _client.GetHistoryAsync([Hugo], 3, true)).Players[0];
@@ -201,6 +219,73 @@ public class PlayerHistoryBridgeClientTests
         Assert.Empty(player.Seasons);
         Assert.Null(player.Career);
         Assert.Single(Reads);
+    }
+
+    // The fee as the game's number beside its text (live 27.2.0): 17695 raw is "110m\u00A0R$" (110 mil reais, about 6.2 R$ per pound).
+    [Fact]
+    public async Task A_paid_transfer_gives_the_fee_as_a_number_with_the_games_text_a_free_one_gives_zero_and_none_gives_nothing()
+    {
+        var player = (await _client.GetHistoryAsync([Duda], 8, true)).Players[0];
+
+        // Newest first: 2028 (no transfer), 2027 (paid), 2026 (free: "Livre"), 2025 CSA (no transfer), 2025 Aymorés (free).
+        Assert.Null(player.Seasons[0].TransferFee);
+
+        var paid = player.Seasons[1].TransferFee!;
+        Assert.Equal(17695m, paid.Amount);
+        Assert.Equal("110m\u00A0R$", paid.Display);
+
+        var free = player.Seasons[2].TransferFee!;
+        Assert.Equal(0m, free.Amount);
+        Assert.Equal("Livre", free.Display);
+
+        Assert.Null(player.Seasons[3].TransferFee);
+    }
+
+    [Fact]
+    public async Task A_loan_with_a_fee_gives_it_and_a_loan_without_one_gives_zero_while_an_entry_without_a_transfer_gives_nothing()
+    {
+        var player = (await _client.GetHistoryAsync([Edgar], 4, true)).Players[0];
+
+        Assert.Equal("Edgar Pimenta", player.Name);
+        Assert.Equal("Empréstimo - 33m\u00A0R$", player.Seasons[0].Transfer);
+        Assert.Equal(5330m, player.Seasons[0].TransferFee!.Amount);
+        Assert.Equal("Empréstimo - 33m\u00A0R$", player.Seasons[0].TransferFee!.Display);
+
+        Assert.Null(player.Seasons[1].TransferFee);
+        Assert.Equal(0m, player.Seasons[2].TransferFee!.Amount);
+    }
+
+    [Fact]
+    public async Task The_fee_is_asked_for_with_the_other_properties_of_each_entry()
+    {
+        await _client.GetHistoryAsync([Duda], 1, true);
+
+        Assert.Contains(Reads, path => path.Contains("CareerStatsPerSeasonLeagueOnly", StringComparison.Ordinal) && path.Contains(",Fee,", StringComparison.Ordinal));
+    }
+
+    // Captured live (27.2.0): a player of another club with ScoutingKnowledgeLevel 0 whose career the game hides sends null totals and "-".
+    [Fact]
+    public async Task A_career_hidden_from_a_player_nobody_scouted_is_flagged_without_numbers()
+    {
+        var player = (await _client.GetHistoryAsync([Rui], 3, true)).Players[0];
+
+        Assert.True(player.Hidden);
+        Assert.Equal("Rui Ferraz", player.Name);
+        Assert.Empty(player.Seasons);
+        Assert.Null(player.Career);
+        Assert.Null(player.WeightedAverageRating);
+        Assert.Single(Reads);
+    }
+
+    // The same level 0 does not hide a career the game lets the user see: the totals and seasons are real.
+    [Fact]
+    public async Task A_player_at_scouting_level_zero_whose_career_the_game_shows_is_read_as_usual()
+    {
+        var player = (await _client.GetHistoryAsync([Other], 3, true)).Players[0];
+
+        Assert.False(player.Hidden);
+        Assert.NotEmpty(player.Seasons);
+        Assert.NotNull(player.Career);
     }
 
     // Where the plugin finds players: the ones given here.

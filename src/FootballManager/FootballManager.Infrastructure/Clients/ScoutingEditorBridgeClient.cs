@@ -167,7 +167,8 @@ internal sealed class ScoutingEditorBridgeClient(
 
     public async Task<ScoutedPlayer?> FindPlayerAsync(int playerId, CancellationToken cancellationToken = default)
     {
-        var lists = await ScoutingListsAsync(cancellationToken);
+        // The scouting lists and the club's players on loan elsewhere (as FindPlayersAsync reads them).
+        List<(string Path, int? SearchType)> lists = [(TeamConstants.OutOnLoan, null), .. await ScoutingListsAsync(cancellationToken)];
 
         // The player search last, and on its own: it can hold a thousand players or more, read in half a minute.
         return (await FindInAsync([playerId], lists, cancellationToken)).GetValueOrDefault(playerId)
@@ -183,7 +184,7 @@ internal sealed class ScoutingEditorBridgeClient(
         // The club's own squad (trialists are in it) and the scouting lists first: they reach a player by his id, where
         // the player search reaches him by his place in its results, which moves as the game updates them.
         List<(string Path, int? SearchType)> lists =
-            [($"{TeamConstants.OwnTeam}.{TeamConstants.Players}", null), .. await ScoutingListsAsync(cancellationToken)];
+            [($"{TeamConstants.OwnTeam}.{TeamConstants.Players}", null), (TeamConstants.OutOnLoan, null), .. await ScoutingListsAsync(cancellationToken)];
 
         var found = await FindInAsync(playerIds, lists, cancellationToken);
 

@@ -11,7 +11,7 @@ public static class PlayerHistoryTools
                  "good season and the age curve. For each player (1-10 FM ids), the newest `seasons` (default 3, max 10; a " +
                  "year counts once however many clubs he had in it), newest first, one entry per season and club with the " +
                  "year ('2028', or '26-27' for a season across two calendar years), club, division, the game's transfer text " +
-                 "(a loan, a fee such as '560m R$', 'Descon.' for unknown; empty when none) and the league line: appearances, goals, assists, " +
+                 "(a loan, a fee such as '560m R$', 'Descon.' for unknown; empty when none), transferFee {amount, display} when the game has a fee number for it (amount is the raw number in pounds, see rawUnit: 0 = no fee paid, a free transfer or a loan without a fee (the text says which); absent when the game has none (-1: no transfer, 'Descon.'); display is the game's text, in the user's currency, so quote it, and may carry text before the value, as 'Empréstimo - 33m R$') and the league line: appearances, goals, assists, " +
                  "average rating, pass completion %, tackles won and dribbles per 90, player-of-the-match awards, yellow and " +
                  "red cards, clean sheets and goals conceded. A season without matches has appearances 0 and the rest left " +
                  "out. Also his league career totals (appearances, goals, assists, average rating, clean sheets, " +
@@ -25,7 +25,8 @@ public static class PlayerHistoryTools
                  "(still being played) is the first entry. The player must be reachable like the other player tools: in the " +
                  "user's squad, the scouting lists, a search the user ran or a competition's stats read " +
                  "(else notFound; search_database finds any player in the game). Finding a player through the game's search box can retype a previous search_database query there (screen state only; with an older plugin the guard may refuse it and the call fails). Costs: one extra read per season-and-club entry with leagueOnly=false, plus one list read per player; 10 players by 10 seasons that way can take tens of seconds. A player whose career the game hides from " +
-                 "the user has hidden=true and no seasons. Returns an error when the game isn't running.")]
+                 "the user (a few players nobody scouted: the game sends no totals) has hidden=true and no seasons or numbers; a low scouting level alone " +
+                 "does not hide it. A player of the user's club on loan elsewhere is reachable too. Returns an error when the game isn't running.")]
     public static async Task<string> GetPlayerHistory(
         IHttpClientFactory httpFactory,
         [Description("FM ids of the players, 1 to 10 (the id of get_squad, get_team, get_scouted_players, search_database results).")]
