@@ -348,6 +348,22 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_responsibility_the_game_left_unanswered_is_warned_about()
+    {
+        var (client, _) = Client(path => Uri.UnescapeDataString(path) switch
+        {
+            var q when q.Contains("ResponsibilityTabList[0].ResponsibilityGroupList[0].ResponsibilityList", StringComparison.Ordinal) =>
+                Fixture("responsibilities-board.json").Replace("\"source\"", "\"pending\":[\"StaffMemberInCharge.UniqueId\"],\"source\""),
+            var q => Matrix(q)
+        });
+
+        var staff = await client.GetStaffAsync(true, false);
+
+        Assert.True(staff.Responsibilities.Available);
+        Assert.Contains(staff.Warnings, warning => warning.Contains("left properties unanswered in 1 responsibility row(s)", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task No_tabs_means_no_matrix_and_a_warning()
     {
         var (client, _) = Client(path => Uri.UnescapeDataString(path).Contains("Staff", StringComparison.Ordinal) ? List : "{\"count\":0,\"items\":[]}");
@@ -423,9 +439,10 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
             handler.Requests.Select(request => request.Uri!.PathAndQuery));
     }
 
-    // Answers the staff list and the tabs at once, and each tab's groups after a pause, counting the reads in flight.
+    // Answers the staff list and the tabs at once, and each tab's groups gated, counting the reads in flight.
     private sealed class SlowTabsHandler(int tabs, int failingTab) : HttpMessageHandler
     {
+        private readonly TaskCompletionSource _sixInFlight = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _inFlight;
         public int MaxInFlight { get; private set; }
         public int GroupReads;
@@ -448,7 +465,7 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
             }
             else if (path.Contains("ResponsibilityGroupList&", StringComparison.Ordinal))
             {
-                Interlocked.Increment(ref GroupReads);
+                var arrival = Interlocked.Increment(ref GroupReads);
                 var now = Interlocked.Increment(ref _inFlight);
                 lock (this)
                 {
@@ -457,14 +474,36 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
 
                 try
                 {
-                    await Task.Delay(30, cancellationToken);
+                    var failing = path.Contains($"ResponsibilityTabList[{failingTab}]", StringComparison.Ordinal);
+                    if (arrival <= 6)
+                    {
+                        // The first six reads wait until all six are in flight, so the peak does not depend on timing.
+                        if (arrival == 6)
+                        {
+                            _sixInFlight.SetResult();
+                        }
+
+                        await _sixInFlight.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+                    }
+                    else if (failing)
+                    {
+                        status = HttpStatusCode.ServiceUnavailable;
+                    }
+                    else if (failingTab >= 0)
+                    {
+                        // Held until the failure cancels it, so no slot frees by itself before then.
+                        await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+                    }
+                    else
+                    {
+                        await Task.Yield();
+                    }
                 }
                 finally
                 {
                     Interlocked.Decrement(ref _inFlight);
                 }
 
-                status = path.Contains($"ResponsibilityTabList[{failingTab}]", StringComparison.Ordinal) ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK;
                 body = "{\"count\":0,\"items\":[]}";
             }
             else if (path.Contains("ResponsibilityList", StringComparison.Ordinal))

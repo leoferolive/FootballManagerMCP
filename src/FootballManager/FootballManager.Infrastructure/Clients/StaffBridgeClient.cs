@@ -2,6 +2,7 @@ using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Staff;
 using FootballManager.Infrastructure.Constants;
+using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Staff;
 using FootballManager.Infrastructure.Mappings;
 
@@ -100,6 +101,15 @@ internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
                 token),
             cancellationToken);
 
+        var unanswered = tabs.Items.Count(row => Unanswered(row, StaffConstants.TabProperties))
+                         + groupLists.Sum(list => list.Items.Count(row => Unanswered(row, StaffConstants.GroupProperties)))
+                         + itemLists.Sum(list => list.Items.Count(row => Unanswered(row, StaffConstants.ItemProperties)));
+
+        if (unanswered > 0)
+        {
+            warnings.Add($"The game left properties unanswered in {unanswered} responsibility row(s): some values (such as who is in charge) may be missing, not unassigned; ask again in a moment.");
+        }
+
         var result = tabs.Items.Select(tab => new ResponsibilityTab { Id = tab.Values.Id, Name = tab.Values.Name }).ToList();
 
         for (var i = 0; i < wanted.Count; i++)
@@ -120,6 +130,10 @@ internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
 
         return new StaffResponsibilities { Available = true, Tabs = result };
     }
+
+    // Whether the game left unanswered (timed out or rejected) any of the properties that were asked for.
+    private static bool Unanswered<TValues>(BridgeRecordDto<TValues> row, string[] asked) where TValues : new()
+        => (row.Pending ?? []).Concat(row.Errors?.Keys ?? Enumerable.Empty<string>()).Any(path => asked.Contains(path));
 
     private static string TabPath(int tabIndex) => $"{StaffConstants.TabList}[{tabIndex}]";
 
