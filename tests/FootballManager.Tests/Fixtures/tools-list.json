@@ -163,8 +163,10 @@
     },
     "properties": {
       "caps": "object|null",
+      "columnPercentiles": "boolean",
       "columns": "array|null",
       "competition": "string|null",
+      "derived": "object|null",
       "floors": "object|null",
       "format": "string|null",
       "invert": "array|null",
@@ -295,6 +297,20 @@
       "players"
     ],
     "hasOutputSchema": true
+  },
+  {
+    "name": "get_player_promises",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Promises and player concerns"
+    },
+    "properties": {
+      "includeCompleted": "boolean",
+      "includeConcerns": "boolean"
+    },
+    "required": [],
+    "hasOutputSchema": false
   },
   {
     "name": "get_role_fit",

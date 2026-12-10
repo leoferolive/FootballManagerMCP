@@ -3,7 +3,8 @@ using FootballManager.Domain.Players;
 namespace FootballManager.Application.Services;
 
 /// <summary>One thing a player is ranked in: a stat of the game's, or a composite worked out from several.</summary>
-internal sealed record MetricSpec(string Key, string Group, bool LowerIsBetter, Func<PeerPlayer, PeerPool, double?> Value);
+/// <param name="Parts">For a metric the caller defined as a weighted sum of others (a derived one): the metrics it adds up, which say what a read must bring.</param>
+internal sealed record MetricSpec(string Key, string Group, bool LowerIsBetter, Func<PeerPlayer, PeerPool, double?> Value, IReadOnlyList<MetricSpec>? Parts = null);
 
 /// <summary>
 /// What can be ranked: the stats of <see cref="PlayerStatKeys"/> (not the usage numbers) and a handful of composites with
@@ -29,22 +30,34 @@ internal static class PercentileMetrics
     public const string DefensiveActionShare = "defensiveActionShare";
     public const string AllanEffortScore = "allanEffortScore";
     public const string NonPenaltyConversion = "nonPenaltyConversion";
+    public const string AerialDominanceIndex = "aerialDominanceIndex";
+    public const string TackleSuccessWithFouls = "tackleSuccessWithFouls";
+
+    /// <summary>The group of a metric the caller defined as a weighted sum of catalogue metrics (see <see cref="Derived"/>).</summary>
+    public const string DerivedGroup = "derived";
 
     public static IReadOnlyList<string> CompositeNames { get; } =
     [
         DefensiveActionsPer90, RelativeDefensiveActions, EffortPer90, GoalsMinusExpectedGoalsPer90,
         CombinedAttackingActionsPer90, CombinedDefensiveActionsPer90, ProgressionRate, KeyPassRate, CrossCompletedRate, ShotRate,
-        BoringPassRate, BadPassRate, AttackingActionShare, DefensiveActionShare, AllanEffortScore, NonPenaltyConversion
+        BoringPassRate, BadPassRate, AttackingActionShare, DefensiveActionShare, AllanEffortScore, NonPenaltyConversion,
+        AerialDominanceIndex, TackleSuccessWithFouls
     ];
 
     /// <summary>What the answer says when allanEffortScore is asked for.</summary>
     public const string AllanEffortWarning =
-        "allanEffortScore is a heuristic from the Allan FCL spreadsheet, not a rate: it mixes season totals (distance, pressures, tackles won) with per-90 rates, so its total terms grow with the minutes played.";
+        "allanEffortScore is a heuristic from the Allan FCL spreadsheet, not a rate: it mixes season totals (distance, pressures, tackles won, key tackles) with the distance per 90, so its total terms grow with the minutes played.";
 
     /// <summary>Whether any of these metrics is the Allan effort score.</summary>
     public static bool AsksForAllanEffort(IEnumerable<MetricSpec>? specs)
     {
-        return specs?.Any(spec => spec.Key == AllanEffortScore) == true;
+        return specs?.Any(spec => spec.Key == AllanEffortScore || AsksForAllanEffort(spec.Parts)) == true;
+    }
+
+    /// <summary>The metrics a spec reads: itself, or (for a derived one) the metrics it adds up, however deep.</summary>
+    public static IEnumerable<MetricSpec> Leaves(MetricSpec spec)
+    {
+        return spec.Parts is { } parts ? parts.SelectMany(Leaves) : [spec];
     }
 
     /// <summary>The composites that need the player's whole team as context (its squad), which only a league read has.</summary>
@@ -203,6 +216,8 @@ internal static class PercentileMetrics
                     : null),
             AllanEffortScore => new(name, CompositeGroup, false, (player, _) => AllanEffort(player)),
             NonPenaltyConversion => new(name, CompositeGroup, false, (player, _) => NonPenaltyConversionOf(player)),
+            AerialDominanceIndex => new(name, CompositeGroup, false, (player, _) => AerialDominance(player)),
+            TackleSuccessWithFouls => new(name, CompositeGroup, false, (player, _) => TackleSuccessWithFoulsOf(player)),
             _ => new(name, CompositeGroup, false, (player, _) => Value(player, PlayerStatKeys.Shooting.GoalsPer90) - Value(player, PlayerStatKeys.Shooting.ExpectedGoalsPer90))
         };
     }
@@ -230,6 +245,62 @@ internal static class PercentileMetrics
         return shotsWithoutPenalties > 0 ? Math.Max(0, Math.Round(goals * games) - scored) / shotsWithoutPenalties : null;
     }
 
+    /// <summary>
+    /// The Allan FCL spreadsheet's aerial dominance index (IDA, Zagueiros tab): the share of headers won as a fraction times the root
+    /// of the headers won per 90. No weight in it: a definition, like the conversion above.
+    /// </summary>
+    public static double? AerialDominance(PeerPlayer player)
+    {
+        return Value(player, PlayerStatKeys.Aerial.HeaderCompletionPercentage) is { } percentage
+               && Value(player, PlayerStatKeys.Aerial.HeadersCompletedPer90) is { } won
+            ? percentage / 100 * Math.Sqrt(Math.Max(0, won))
+            : null;
+    }
+
+    /// <summary>
+    /// The sheet's "% Des": tackles won / (tackles attempted + fouls made), as a percentage; the fouls count as attempts, which the
+    /// game's own tackleCompletionPercentage doesn't. None when he made neither.
+    /// </summary>
+    public static double? TackleSuccessWithFoulsOf(PeerPlayer player)
+    {
+        if (Value(player, PlayerStatKeys.Defending.TacklesCompletedPer90) is not { } won
+            || Value(player, PlayerStatKeys.Defending.TacklesAttemptedPer90) is not { } attempted
+            || Value(player, PlayerStatKeys.Defending.FoulsPer90) is not { } fouls)
+        {
+            return null;
+        }
+
+        return attempted + fouls > 0 ? won / (attempted + fouls) * 100 : null;
+    }
+
+    /// <summary>
+    /// A metric the CALLER defines: the weighted sum of catalogue metrics of the request (weights may be negative), so an index like
+    /// the sheets' Flair or ICO is data of the request, not code of the server. A player needs every part, or he has no value.
+    /// More is better unless the caller inverts it.
+    /// </summary>
+    public static MetricSpec Derived(string name, IReadOnlyList<(MetricSpec Metric, double Weight)> parts)
+    {
+        return new MetricSpec(
+            name, DerivedGroup, false,
+            (player, pool) =>
+            {
+                double total = 0;
+
+                foreach (var (metric, weight) in parts)
+                {
+                    if (metric.Value(player, pool) is not { } value)
+                    {
+                        return null;
+                    }
+
+                    total += weight * value;
+                }
+
+                return total;
+            },
+            parts.Select(p => p.Metric).ToList());
+    }
+
     /// <summary>Passes attempted + crosses attempted + shots, per 90 (Mustermann's combined attacking actions).</summary>
     public static double? CombinedAttackingActions(PeerPlayer player)
     {
@@ -252,10 +323,10 @@ internal static class PercentileMetrics
     }
 
     /// <summary>
-    /// The Allan FCL spreadsheet's effort score, a heuristic and not a rate: distance run / 100 x 10 and pressures
-    /// attempted / 100 x 10, pressures completed / 50 x 10 and tackles won / 90 x 10 are on SEASON TOTALS (so they grow
-    /// with the minutes and a 900-minute cut-off matters), while (distance per 90) / 12 x 10 and (key tackles per 90) /
-    /// 0.1 x 10 are rates, minus 10 per goal-costing mistake (also a total).
+    /// The Allan FCL spreadsheet's effort score (Box-To-Box, "Placar de Esforco"), a heuristic and not a rate: distance run / 100 x 10,
+    /// pressures attempted / 100 x 10, pressures completed / 50 x 10, tackles won x 10 and key tackles / 0.1 x 10 are on SEASON TOTALS
+    /// (so they grow with the minutes and a 900-minute cut-off matters; the tackle terms dominate), while (distance per 90) / 12 x 10
+    /// is a rate, minus 10 per goal-costing mistake (also a total). Checked against a cached row of the sheet (1335.48).
     /// </summary>
     public static double? AllanEffort(PeerPlayer player)
     {
@@ -276,8 +347,8 @@ internal static class PercentileMetrics
             + (distancePer90 / 12 * 10)
             + (pressuresAttempted * games / 100 * 10)
             + (pressuresCompleted * games / 50 * 10)
-            + (tackles * games / 90 * 10)
-            + (keyTackles / 0.1 * 10)
+            + (tackles * games * 10)
+            + (keyTackles * games / 0.1 * 10)
             - (mistakes * 10);
     }
 

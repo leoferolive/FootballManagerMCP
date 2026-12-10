@@ -55,4 +55,13 @@ public class FunctionScoresRequest
 
     /// <summary>For table and csv: the keys to write (repeat the parameter).</summary>
     public List<string>? Columns { get; set; }
+
+    /// <summary>
+    /// Metrics defined by the caller: "name:metric:weight" (repeat the parameter, once per part): a weighted sum of catalogue metrics
+    /// (weights may be negative) usable by its name as a profile key or a column. The weights are the caller's; the server has none.
+    /// </summary>
+    public List<string>? Derived { get; set; }
+
+    /// <summary>For table and csv: after each metric column a "&lt;key&gt;.pct" column with his percentile (0-100, higher always better) among the scored pool.</summary>
+    public bool ColumnPercentiles { get; set; }
 }

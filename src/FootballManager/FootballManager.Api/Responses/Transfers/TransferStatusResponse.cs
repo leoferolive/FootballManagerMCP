@@ -7,7 +7,7 @@ namespace FootballManager.Api.Responses.Transfers;
 /// </summary>
 public class TransferStatusResponse
 {
-    /// <summary>What the raw amounts are (pounds sterling, assumed for fees, not verified). Read it before using one.</summary>
+    /// <summary>What the raw amounts are (pounds sterling; checked live for wages and offer fees; a loan's fee is per week). Read it before using one.</summary>
     public required string RawUnit { get; set; }
 
     /// <summary>The game's date, yyyy-MM-dd; left out when it wasn't read.</summary>
@@ -46,6 +46,9 @@ public class TransferClubResponse
 /// <summary>A formal proposal on a player.</summary>
 public class TransferOfferResponse
 {
+    /// <summary>The game's id of the offer (from the transfer activity screen); left out when only the player's list had it.</summary>
+    public int? OfferId { get; set; }
+
     /// <summary>The FM id of the player the offer is about.</summary>
     public int? PlayerId { get; set; }
 
@@ -54,7 +57,10 @@ public class TransferOfferResponse
     /// <summary>The other club: the one offering for one of the user's players, or the one the user offered to.</summary>
     public TransferClubResponse? Club { get; set; }
 
-    /// <summary>yyyy-MM-dd. Only the squad's offer list dates an offer (for a contract-end approach, when the contract ends).</summary>
+    /// <summary>
+    /// yyyy-MM-dd, only from the player's offer list: the day a transfer or loan offer was made (seen live in 27.2.0), and for a
+    /// contract-end approach the day the contract ends.
+    /// </summary>
     public string? Date { get; set; }
 
     /// <summary>The offer's type in the game's language (Portuguese: "Transferência", "Fim De Contrato").</summary>
@@ -63,7 +69,10 @@ public class TransferOfferResponse
     /// <summary>The game's number for the type (1 seen live for a transfer); only the activity screen sends it.</summary>
     public int? TypeId { get; set; }
 
-    /// <summary>The total transfer cost: display is the game's text (quote it); amount the game's number when it sends one (not the user's currency: see rawUnit).</summary>
+    /// <summary>
+    /// The total transfer cost: display is the game's text (quote it); amount the game's number when it sends one, in pounds (not the
+    /// user's currency: see rawUnit). For a loan the amount is the fee per week, while display is per month.
+    /// </summary>
     public MoneyResponse? Fee { get; set; }
 
     /// <summary>The wage offered: the game's text only.</summary>
@@ -81,8 +90,57 @@ public class TransferOfferResponse
     /// <summary>Whether the game lets the user reject, cancel or withdraw it now. Only from the activity screen.</summary>
     public bool? CanRejectCancelWithdraw { get; set; }
 
-    /// <summary>"squadList" (the player's offer list) or "transferActivity" (the club's transfer activity screen).</summary>
+    /// <summary>
+    /// Whether the game lets the user accept it now. Only from the activity screen. Seen live only as false, on offers already
+    /// accepted (stage 8, talks with the player); its value on an offer awaiting the user's answer is not verified.
+    /// </summary>
+    public bool? CanAccept { get; set; }
+
+    /// <summary>Whether the game lets the user stall it now. Only from the activity screen.</summary>
+    public bool? CanStall { get; set; }
+
+    /// <summary>The terms the activity screen's table shows, in the game's words; left out when it shows none.</summary>
+    public TransferOfferTermsResponse? Terms { get; set; }
+
+    /// <summary>
+    /// "squadList" (the player's offer list) or "transferActivity" (the club's transfer activity screen). A squadList offer the
+    /// activity screen also has comes with the screen's offerId, numbers, stage, answers and terms.
+    /// </summary>
     public required string Source { get; set; }
+}
+
+/// <summary>
+/// An offer's terms as the transfer activity screen's table writes them (the game's language). For a loan the clauses hold its
+/// duration and the squad role promised, the options what was agreed (e.g. that it can't be cancelled, cup games), the fee
+/// note the share of the wage paid.
+/// </summary>
+public class TransferOfferTermsResponse
+{
+    public string? FeeNote { get; set; }
+    public List<string> Clauses { get; set; } = [];
+    public List<string> Options { get; set; } = [];
+    public string? Duration { get; set; }
+
+    /// <summary>The game's count line, e.g. "1 cláusula, 2 opções".</summary>
+    public string? Summary { get; set; }
+
+    /// <summary>How many clauses the table doesn't show; left out when none.</summary>
+    public int? MoreClauses { get; set; }
+}
+
+/// <summary>A bonus or clause of a contract, as the contract screen lists it (the game's text).</summary>
+public class ContractAddOnResponse
+{
+    public required string Name { get; set; }
+
+    /// <summary>The amount as the game writes it, in the user's currency.</summary>
+    public string? Value { get; set; }
+
+    /// <summary>The game's detail line (e.g. the condition of a bonus).</summary>
+    public string? Info { get; set; }
+
+    /// <summary>True when the game shows it disabled; left out otherwise.</summary>
+    public bool? Disabled { get; set; }
 }
 
 public class TransferInterestResponse
@@ -131,4 +189,19 @@ public class ExpiringContractResponse
     public bool? CanBeOfferedContract { get; set; }
 
     public int? ActiveTransferOffersCount { get; set; }
+
+    /// <summary>The contract's wage: display is the game's text (quote it), amount the raw number (see rawUnit).</summary>
+    public MoneyResponse? Wage { get; set; }
+
+    /// <summary>The squad role agreed in the contract, in the game's words.</summary>
+    public string? SquadStatus { get; set; }
+
+    /// <summary>The staff's advice on renewing, in the game's words (e.g. "Propor Contrato", "Adiar decisão", "Não oferecer contrato").</summary>
+    public string? RenewalAdvice { get; set; }
+
+    /// <summary>The contract's bonuses; left out when the game didn't send them.</summary>
+    public List<ContractAddOnResponse>? Bonuses { get; set; }
+
+    /// <summary>The contract's clauses (release clauses among them); left out when the game didn't send them.</summary>
+    public List<ContractAddOnResponse>? Clauses { get; set; }
 }

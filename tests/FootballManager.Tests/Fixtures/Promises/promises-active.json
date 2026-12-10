@@ -1,0 +1,79 @@
+{
+  "count": 3,
+  "items": [
+    {
+      "source": { "$ref": "Person", "index": 1 },
+      "values": {
+        "InteractionPromisePromiser.UniqueId": 7001,
+        "InteractionPromisePromiser.Name": "Mario Treinador",
+        "InteractionPromisePromiser.IsPlayer": false,
+        "InteractionPromiseTitle": "Utilizar emprestado Fulano mais regularmente",
+        "InteractionPromiseDescription": "Dar mais tempo de jogo a Fulano durante o seu empréstimo",
+        "StartDate": "2028-05-27",
+        "EndDate": "2028-08-25",
+        "InteractionPromiseDaysRemaining": 10,
+        "InteractionPromiseTimePassedPercentage": 89.010986328125,
+        "InteractionPromiseDurationText": "10 dias",
+        "InteractionPromiseStatusText": "Agradado com a quantidade de futebol como titular que tem sido proporcionado a Fulano",
+        "InteractionPromiseProgressFlag": 3,
+        "InteractionPromiseStatusIcon": 0,
+        "HasTarget": false,
+        "InteractionPromiseRequiredTargetTitle": null
+      },
+      "pending": [
+        "InteractionPromiseRequiredTargetTitle",
+        "InteractionPromiseRequiredTargetProgressString",
+        "InteractionPromiseRequiredTargetCurrentValue",
+        "InteractionPromiseRequiredTargetTargetValue"
+      ]
+    },
+    {
+      "source": { "$ref": "Person", "index": 2 },
+      "values": {
+        "InteractionPromisePromiser.UniqueId": 19000001,
+        "InteractionPromisePromiser.Name": "Jogador Um",
+        "InteractionPromisePromiser.IsPlayer": true,
+        "InteractionPromiseTitle": "Vender jogador",
+        "InteractionPromiseDescription": "Assegurar que o jogador é vendido",
+        "StartDate": "2028-08-13",
+        "EndDate": "2028-08-26",
+        "InteractionPromiseDaysRemaining": 11,
+        "InteractionPromiseTimePassedPercentage": 21.428571701049805,
+        "InteractionPromiseDurationText": "11 dias",
+        "InteractionPromiseStatusText": "Satisfeito por lhe ter sido prometido que será vendido o mais rapidamente possível",
+        "InteractionPromiseProgressFlag": 5,
+        "InteractionPromiseStatusIcon": 1,
+        "HasTarget": false
+      },
+      "pending": [
+        "InteractionPromiseRequiredTargetTitle",
+        "InteractionPromiseRequiredTargetProgressString",
+        "InteractionPromiseRequiredTargetCurrentValue",
+        "InteractionPromiseRequiredTargetTargetValue"
+      ]
+    },
+    {
+      "source": { "$ref": "Person", "index": 3 },
+      "values": {
+        "InteractionPromisePromiser.UniqueId": 19000002,
+        "InteractionPromisePromiser.Name": "Jogador Dois",
+        "InteractionPromisePromiser.IsPlayer": true,
+        "InteractionPromiseTitle": "Dar tempo de jogo",
+        "InteractionPromiseDescription": "Fazê-lo jogar mais vezes",
+        "StartDate": "2028-08-01",
+        "EndDate": "2028-10-31",
+        "InteractionPromiseDaysRemaining": 76,
+        "InteractionPromiseTimePassedPercentage": 18.5,
+        "InteractionPromiseDurationText": "76 dias",
+        "InteractionPromiseStatusText": "Espera jogar mais",
+        "InteractionPromiseProgressFlag": 3,
+        "InteractionPromiseStatusIcon": 0,
+        "HasTarget": true,
+        "InteractionPromiseRequiredTargetTitle": "Jogos como titular",
+        "InteractionPromiseRequiredTargetProgressString": "2 / 8",
+        "InteractionPromiseRequiredTargetCurrentValue": 2,
+        "InteractionPromiseRequiredTargetTargetValue": 8
+      }
+    }
+  ]
+}

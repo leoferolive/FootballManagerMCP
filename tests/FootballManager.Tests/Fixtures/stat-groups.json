@@ -21,6 +21,9 @@
       "penaltiesTaken": 0,
       "penaltiesScored": 0,
       "goalsOutsideBox": 1,
+      "goalsOutsideBoxPer90": 0.043,
+      "penaltiesTakenPer90": 0,
+      "penaltiesScoredPer90": 0,
       "goalsFromDirectFreeKicks": 0,
       "freeKickShots": 2,
       "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90": 0.59,
@@ -73,7 +76,8 @@
       "headerAttemptsPer90": 3.046,
       "headersCompletedPer90": 1.93,
       "headerCompletionPercentage": 63,
-      "keyHeaders": 6
+      "keyHeaders": 6,
+      "keyHeadersPer90": 0.257
     },
     "physical": {
       "distanceRanPer90": 13.384,
@@ -110,6 +114,9 @@
       "penaltiesTaken": 0,
       "penaltiesScored": 0,
       "goalsOutsideBox": 0,
+      "goalsOutsideBoxPer90": 0,
+      "penaltiesTakenPer90": 0,
+      "penaltiesScoredPer90": 0,
       "goalsFromDirectFreeKicks": 0,
       "freeKickShots": 0,
       "nonPenaltyExpectedGoalsPlusExpectedAssistsPer90": 0,
@@ -160,7 +167,8 @@
       "headerAttemptsPer90": 0,
       "headersCompletedPer90": 0,
       "headerCompletionPercentage": 0,
-      "keyHeaders": 0
+      "keyHeaders": 0,
+      "keyHeadersPer90": 0
     },
     "physical": {
       "distanceRanPer90": 5.813,
@@ -172,6 +180,9 @@
       "savesHeld": 20,
       "savesParried": 8,
       "savesTipped": 8,
+      "savesHeldPer90": 1.333,
+      "savesParriedPer90": 0.533,
+      "savesTippedPer90": 0.533,
       "savePercentage": 76,
       "expectedSavePercentage": 85,
       "expectedGoalsPrevented": -0.22,

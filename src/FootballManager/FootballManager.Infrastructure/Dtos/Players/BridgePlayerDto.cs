@@ -117,6 +117,19 @@ internal sealed class BridgePlayerDto
     [JsonPropertyName(TransferConstants.InterestsList)]
     public List<BridgeOfferEntryDto>? TransferOffersAndInterests { get; set; }
 
+    // What a renewal needs, only present when asked for (the transfer report).
+    [JsonPropertyName(ContractConstants.SquadStatus)]
+    public BridgeSortedValueDto? ContractSquadStatus { get; set; }
+
+    [JsonPropertyName(ContractConstants.Bonuses)]
+    public BridgeAddOnListDto? ContractBonuses { get; set; }
+
+    [JsonPropertyName(ContractConstants.Clauses)]
+    public BridgeAddOnListDto? ContractClauses { get; set; }
+
+    [JsonPropertyName(ContractConstants.RenewalAdvice)]
+    public string? RenewalAdvice { get; set; }
+
     [JsonPropertyName(ContractConstants.CanBeOffered)]
     public bool? CanBeOfferedContract { get; set; }
 

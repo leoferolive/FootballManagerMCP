@@ -121,7 +121,8 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Fluxo do jogo | `continue_game` | Avança o jogo apertando Continuar, como os seus cliques, e **para antes** de qualquer coisa que peça a sua atenção. `until`: `next_event` (padrão: até uma mensagem nova não lida, uma mensagem que exige resposta, um estado desconhecido ou o dia de jogo), `next_match` (até o dia de jogo; só para por mensagem que exige resposta, partida, dia de jogo ou estado desconhecido, não por mensagens comuns novas), `next_step` (um único clique; da véspera ele leva ao dia de jogo, e a simulação avisa disso) ou `date` (até `date`, `yyyy-MM-dd`, no máximo 60 dias à frente, como teto). `maxPresses` limita os cliques (1 a 100, 30 por padrão; um clique pode passar vários dias). Depois de cada clique espera o jogo terminar de processar (prazo de 90 s) e só decide de novo com o jogo parado; **nunca clica duas vezes sem ver o primeiro fazer efeito**. Única exceção, a navegação: em `Fixtures` e `Results` o primeiro clique só abre a tela de jogos/resultados do dia (botão "Jogos de Hoje"), sem mudar estado, data ou mensagens; um clique sem efeito aí conta como "abriu a tela" e a ferramenta dá **um** clique a mais no mesmo estado (com a mesma `expectDate`/`expectState`, e os dois contam em `presses` e em `maxPresses`); se esse também não mostrar efeito, para com `NoEffect`. Nos demais estados, clique sem efeito para de imediato. **Nunca entra em partida**: não clica com partida ao vivo, em estado do fluxo da partida (`TeamTalk`, `MatchLoading`, `Match`...), nas telas pré-jogo (`Tactics`, `SubmitTeam`...) nem no dia do jogo do seu time: da véspera ele aperta e, ao chegar à data da partida, para sem apertar (antes da escalação e da partida). Cada clique leva a data em que foi decidido (`expectDate`), e o plugin o recusa se o jogo já estiver em outra. Responde com `before`/`after` (data, estado do Continuar, não lidas, `mustRespond`, próxima partida), `presses`, `stoppedBecause` (`NewMessage`, `MustRespond`, `MatchDay`, `MatchFlow`, `NeedAction`, `UnknownState`, `NoEffect`, `ProcessingTimeout`, `MaxPresses`, `TargetDate`...) com `stopDetail`, as `newMessages` que chegaram e os `results` das partidas jogadas no intervalo. **O `apply` exige sempre o `planToken`**, mesmo com `PlanTokens:Required=false`, e é recusado (409) se o jogo estiver ocupado ao começar. Simulação por padrão (não aperta nada: diz se apertaria e onde pararia; com o jogo ocupado, em partida ou no dia de jogo diz por quê e não devolve `planToken`), `apply` com o `planToken`, que cobre o pedido e o estado do fluxo (data, estado, não lidas, próxima partida). **Avançar não tem desfazer** além de recarregar um save, e o autosave semanal pode sobrescrever o estado anterior: só aplique com o aval do usuário, de preferência numa cópia do save |
 | Finanças | `get_finances` | Só leitura: orçamentos de transferências (inicial, comprado e **restante**, este lido do orçamento atual do clube e conferido ao vivo só uma vez, valor 0: confirme na tela Clube > Finanças antes de dizer que uma contratação é inviável) e salarial (total, restante, comprado), gasto e comprometido em salários e saldo do clube. Cada valor traz `amount` (número cru do jogo) e, quando o jogo tem, `display` (o texto dele, na sua moeda e período). **A unidade do `amount` não está confirmada** (hipótese: libras, salários por semana): veja `rawUnit`. O que o jogo não responde é omitido, com aviso; com `canViewBudgets` falso os orçamentos vêm `{}` |
 | Equipe técnica | `get_staff` | Só leitura: a equipe técnica e a diretoria do clube (cerca de 40 pessoas, ~20 KB): id, nome, cargo (no idioma do jogo, não serve de chave estável), fim do contrato e atributos de treinador, médico e olheiro (1 a 20; o que o jogo mostra como "-" é omitido, nunca zero). Com `includeResponsibilities=true` lê também **quem cuida de cada responsabilidade** (a tela de responsabilidades do jogo, só leitura: abas 0-8 > grupos > itens com `userInControl`, `inCharge` {id, nome, cargo} e `canChange`; custa 28 leituras (6 por vez; ~0,3 s cada, medido em um save, mais com o jogo ocupado) e 13 KB para o time principal; com `allTeams=true` inclui também os times de base e reserva (aqui Sub-20 e Sub-17): 46 leituras e 25 KB; `allTeams` sozinho não lê nada e avisa; tipo -1 = do clube todo e 0 = time principal, ambos como `firstTeam: true`). Sem a opção, `responsibilities.available` é falso: não deduza de cargos. Nomes de abas, grupos e itens e os cargos vêm no idioma do jogo (não são chaves estáveis; os ids de aba e grupo são estáveis dentro da versão). Delegar (escrever) ainda não existe |
-| Transferências | `get_transfer_status` | Só leitura: o acompanhamento das negociações. `incomingOffers` (propostas formais de outros clubes por jogadores do elenco, com clube `{id, name}`, tipo, valor e data), `interests` (clubes só interessados, sem proposta), `listed` (jogadores na lista de transferências e/ou de empréstimos), `expiringContracts` (contratos que acabam em até `expiringWithinMonths` meses, 6 por padrão, com `canBeOfferedContract`) e `outgoingOffers` (as propostas que **você** fez, com estágio da negociação). Valores em `{amount, display}`: quote `display`; o `amount` (quando o jogo manda número) segue a unidade presumida em libras, **sem conferência** nos valores de transferência. Textos no idioma do jogo |
+| Promessas | `get_player_promises` | Só leitura: as **promessas que você fez** (a tela de promessas do jogo: a jogadores, a treinadores que emprestam um jogador, à diretoria), cada uma com `recipient` {id (o mesmo do `get_squad`), nome, `isPlayer`}, título e descrição (no idioma do jogo), `startDate`, `endDate` (o prazo), `daysRemaining`, `timePassedPercent`, `status` (a frase do próprio jogo sobre como o jogador se sente com a promessa até agora: é a leitura confiável de ela estar sendo cumprida) e `target` {título, progresso, atual, meta} quando a promessa tem meta mensurável. `progressFlag` e `statusIcon` são números crus do jogo, de significado ainda não confirmado: não viram cumprida/quebrada/em risco. Por padrão (`includeConcerns=true`) traz também as **preocupações do elenco**: os jogadores com `reasons` (a lista do próprio jogo, ex.: "(Pediu para sair) ...") ou com uma área acima do neutro, e as `areas` (tempo de jogo, clube, gestão, tratamento) que o jogo não considera neutras, em qualquer direção, com `severity` e a frase do jogo: `severity` é um número cru (0 é neutro; o resto não está confirmado: visto 1 preocupado, 2 apoiando um colega, 5 pediu para sair, mas também -2 insatisfeito e -3 a -5 contente a radiante), então leia a descrição, nunca o sinal; quem só tem nível negativo e nenhum motivo não é listado. `includeConcerns=false` pula a leitura do elenco. `includeCompleted=true` lista também as promessas concluídas (`active` false; a lista estava vazia no save de teste). Duas leituras do jogo (promessas e elenco; a resposta crua do elenco tem ~45 KB, a do MCPFM só alguns KB); se a leitura do elenco ou a das concluídas falhar, o resto volta com um aviso. Falar com jogadores e fazer promessas ainda não é suportado |
+| Transferências | `get_transfer_status` | Só leitura: o acompanhamento das negociações. `incomingOffers` (propostas formais de outros clubes por jogadores do elenco, com clube `{id, name}`, tipo, valor e data), `interests` (clubes só interessados, sem proposta), `listed` (jogadores na lista de transferências e/ou de empréstimos), `expiringContracts` (contratos que acabam em até `expiringWithinMonths` meses, 6 por padrão, com `canBeOfferedContract` e o ponto de partida de uma renovação: salário, função no plantel acordada, conselho da equipa técnica, bônus e cláusulas — incluindo cláusulas de rescisão — como a tela de contrato lista) e `outgoingOffers` (as propostas que **você** fez, com estágio da negociação). Propostas que também aparecem na tela de atividade de transferências trazem `offerId`, estágio, `requiresResponse`, `canAccept`, `canStall`, `canRejectCancelWithdraw` e `terms` (as colunas da tabela: nota do valor, cláusulas, opções, duração). Valores em `{amount, display}`: quote `display`; o `amount` (quando o jogo manda número) é em libras (conferido no FM27 27.2.0 com uma proposta: 15282 = "95m R$", com m = mil, ou seja 95.000 R$; num empréstimo é o valor por semana, e o `display` por mês). Textos no idioma do jogo |
 
 Nomes e rótulos vêm no idioma de exibição do jogo (confirmado com o jogo em Português de Portugal). Configurações e
 funções também vêm com as chaves em inglês do jogo (`CentreForward`, `MuchHigherTempo`), que é o que o `set_tactic`
@@ -162,6 +163,7 @@ o corte de minutos e a comparação com os pares.
 - **Goleiro.** `saves`, `savesPer90`, `savesHeld`, `savesParried`, `savesTipped`, `savePercentage`,
   `expectedSavePercentage` (o percentual que os chutes enfrentados valiam), `expectedGoalsPrevented` e
   `expectedGoalsPreventedPer90` (abaixo de zero: sofreu mais do que os chutes valiam), `cleanSheets` e `concededPer90`.
+  `savesHeldPer90`, `savesTippedPer90` e `savesParriedPer90` (#181; do total e dos minutos).
 - **Peso.** O parâmetro é opcional e a resposta padrão não muda. Cada grupo custa uns 0,15 KB por jogador (o elenco do
   Atlético Serrano, 46 jogadores, vai de 42 KB para 60 KB com `defending`, `pressing` e `goalkeeping`, e para 84 KB com os oito;
   o `get_squad` de 38 jogadores, de 18 KB para 36 KB e 59 KB), então peça só os grupos de que a pergunta precisa.
@@ -170,7 +172,8 @@ o corte de minutos e a comparação com os pares.
   `passCompletionPercentage` calculado dos totais (o jogo só dá o inteiro arredondado). `creating`:
   `openPlayCrossesAttempted`/`openPlayCrossesCompleted` (totais e por 90, só jogo aberto; `crossAttemptsPer90` e
   `crossesCompletedPer90` seguem contando todos). `shooting`: `shotsOnTargetPercentage` (no alvo / chutes, dos totais; some sem chutes), `penaltiesTaken`,
-  `penaltiesScored`, `goalsOutsideBox`, `goalsFromDirectFreeKicks`, `freeKickShots` (totais). `defending`:
+  `penaltiesScored`, `goalsOutsideBox`, `goalsFromDirectFreeKicks`, `freeKickShots` (totais; #181 acrescenta `penaltiesTakenPer90`,
+  `penaltiesScoredPer90` e `goalsOutsideBoxPer90`, e em `aerial` o `keyHeadersPer90`). `defending`:
   `tacklesAttemptedPer90` (o jogo dá as tentativas; `tackleCompletionPercentage` = certos / tentados). `goalkeeping`:
   `penaltiesFaced`, `penaltiesSaved`. Grupo novo `discipline`: `yellowCards`, `redCards`, `offsides`, cada um em total e
   `...Per90` (todas as competições da temporada; mais é pior no ranking). O `usage` ganhou `startingAppearances` e
@@ -307,17 +310,20 @@ grupos) e têm `minMinutes` de temporada (0 a 5000, padrão 900). Vale a liga in
   por 90 do jogador / o total do time em uma partida (soma das ações da temporada de todo o elenco lido, dividida pelas
   partidas = minutos de todos / 990); só em leitura da liga, como `relativeDefensiveActions`. `nonPenaltyConversion` =
   (gols - pênaltis convertidos) / (chutes - pênaltis batidos), supondo que o jogo conte o pênalti como chute.
-  `allanEffortScore` é uma **heurística** da planilha do Allan FCL, não uma taxa: mistura **totais** da temporada
-  (distância em km /100 x 10, pressões tentadas /100 x 10, pressões certas /50 x 10, desarmes certos /90 x 10) com
-  **taxas** (km por 90 /12 x 10, desarmes decisivos por 90 /0,1 x 10) e subtrai 10 por erro que deu gol; os termos de total
-  crescem com os minutos, então compare jogadores com minutagem parecida e leia `effortPer90` para a visão por 90; pedida em
+  `allanEffortScore` é uma **heurística** da planilha do Allan FCL, não uma taxa: a fórmula do "Placar de Esforço" da aba
+  Box-To-Box da planilha FM27 (conferida contra uma linha dela, 1335,48), que usa **totais** da temporada (distância em km /100 x 10,
+  pressões tentadas /100 x 10, pressões certas /50 x 10, desarmes certos x 10, desarmes decisivos /0,1 x 10) e uma **taxa** (km por 90
+  /12 x 10) e subtrai 10 por erro que deu gol; os termos de total crescem com os minutos (e os dois de desarmes dominam), então compare
+  jogadores com minutagem parecida e leia `effortPer90` para a visão por 90; pedida em
   `metrics`, a resposta traz um aviso em `warnings` dizendo isso. **Cruzamentos:** `combinedAttackingActionsPer90` e
   `badPassRate` somam os cruzamentos aos passes como na planilha do Mustermann, e **não foi verificado no jogo** se
   `PassAttempts` já inclui os cruzamentos (se incluir, contam em dobro). **Sem rastreamento:** passes, desarmes e
   bloqueios dependem do rastreamento detalhado do jogo; em ligas sem ele (`usage.detailed` falso) os grupos `passing` e
   `defending` somem, e todas as compostas que dependem deles (ações combinadas e suas taxas, shares, `allanEffortScore`)
   ficam em `unavailable`, nunca como zero. Estas
-  também valem em `find_replacements` (as de time, só com a fonte `league`). Estatísticas novas ranqueáveis:
+  também valem em `find_replacements` (as de time, só com a fonte `league`). Duas compostas sem peso, por definição (#181):
+  `aerialDominanceIndex` (IDA da planilha: % de cabeceios ganhos x raiz dos ganhos por 90) e `tackleSuccessWithFouls` (o "% Des"
+  da planilha: desarmes certos / (tentados + faltas), em %). Estatísticas novas ranqueáveis:
   `tacklesAttemptedPer90`, `shotsOnTargetPercentage`, `passesAttemptedPer90`, `passCompletionPercentage`,
   `openPlayCrossesCompletedPer90`, `yellowCardsPer90`, `offsidesPer90`.
 - **Custo e cache.** A primeira chamada de uma data do jogo lê o elenco de cada clube da competição (uma leitura por time,
@@ -367,7 +373,7 @@ os de `get_player_percentiles` (a primeira chamada de uma data do jogo lê os cl
   `find_replacements`, abaixo.
 
 **Notas por perfil (`get_function_scores`).** Pontua jogadores para um perfil de função que **você** passa; o servidor não guarda
-nenhum peso (regra do épico #63): os perfis prontos ficam na skill `fm-moneyball-recruitment` (`presets.json`).
+nenhum peso (regra do épico #63): as visões e as funções de atributo prontas ficam na skill `fm-moneyball-recruitment` (`presets.json`).
 
 - **Perfil.** `profile` é `{componente: peso}`, com pesos acima de 0. Um componente é uma métrica do catálogo de
   `get_player_percentiles` (qualquer chave por 90 ou percentual, ou uma composta: toda métrica nova do catálogo vale aqui sem
@@ -392,16 +398,28 @@ nenhum peso (regra do épico #63): os perfis prontos ficam na skill `fm-moneybal
 - **Formato.** `format` `json` (padrão), `table` (`columns` + `rows`, sem objetos aninhados) ou `csv` (o próprio texto: linha de
   cabeçalho, separador `;`, decimal com ponto, fim de linha LF, campos com `;` ou aspas entre aspas duplas; avisos no fim em linhas
   `# `; nada é gravado em disco). `columns`: `rank`, `name`, `age`, `club`, `minutes`, `score`, `coverage`, `id`, `wage`, `value`,
-  `rating`, qualquer métrica, composta ou soma, `attr.<Atributo>` (padrão: `rank`, `name`, `age`, `club`, `minutes`, `score` e os
+  `rating`, qualquer métrica, composta ou soma, uma métrica de `derived`, `attr.<Atributo>` (padrão: `rank`, `name`, `age`, `club`, `minutes`, `score` e os
   componentes do perfil). `get_scouted_players` aceita os mesmos `format` e `columns` (padrão `id`, `name`, `age`, `club`,
   `positions`, `grade`, `wage`, `value`); os grupos de estatísticas e atributos que as colunas pedem são lidos sem precisar pedir,
   e `wage` ali é o que os olheiros estimam que ele pediria.
-- **Presets.** Os campos `profile`, `caps`, `floors` e `invert` de um preset da skill vão como estão (campos informativos como
-  `presentWeight` ou `recombine` não vão à tool); as somas já vêm no `profile` como `a+b`. Pesos negativos não existem: onde o
-  preset antigo punia com peso negativo, use peso positivo numa métrica de "menos é melhor" (`goalMistakesPer90` já é invertida).
-  Os componentes `byHand` (derivados de totais, fora do catálogo) ficam por sua conta. Composta de equipe
+- **Métricas suas (`derived`, #181).** `derived: {nome: {métrica: peso}}` define uma métrica **sua** como soma ponderada de métricas do
+  catálogo (pesos podem ser negativos, nunca 0; no máximo 20 métricas de 30 partes; o jogador precisa ter todas as partes; o nome só
+  tem letras, dígitos e `_` e não pode ser uma estatística, composta ou coluna existente). Ela vale pelo nome como chave do `profile`, em
+  somas, em `caps`/`floors`/`invert` e como coluna: um índice de planilha (Flair, ICO, IVO) é dado do pedido, nunca código do servidor.
+  Mais é melhor, a não ser que você a ponha em `invert`. Pela API: `derived=nome:métrica:peso`, um parâmetro por parte.
+- **Percentil por coluna (`columnPercentiles`, #181).** Com `format` `table` ou `csv`, depois de cada coluna numérica (métrica,
+  soma, `derived`, `attr.*`, `rating`) vem `<chave>.pct`: o percentil de 0 a 100 do jogador entre os jogadores pontuados do pool (o
+  mesmo corte de minutos e de posição; sempre "maior é melhor", com as métricas de "menos é melhor" e as chaves de `invert`
+  invertidas; sem valor ou com menos de 2 valores no pool a célula fica vazia). É o equivalente da escala de cores / setas de
+  quintil da planilha do Allan FCL: uma chamada devolve valor e lugar no pool por coluna. `invert` pode nomear uma coluna que
+  não está no perfil.
+- **Visões da planilha do Allan FCL (#181).** A seção `allanFcl` do `presets.json` da skill traz as visões da planilha "Moneyball FM27"
+  (Goleiros, Zagueiros, Laterais, Volantes, Box-To-Box, Armadores, Avançados, Time e Overall): as colunas de cada aba, os limiares
+  fixos de cor e os índices (Flair, ICO, IVO/IPO/ER...) como `derived`. A planilha não tem nota ponderada, então elas se chamam com
+  `columnPercentiles: true` e a ordem é a do usuário (veja a skill, seção 13). Composta de equipe
   (`relativeDefensiveActions`, `attackingActionShare`, `defensiveActionShare`) só nos pools `league`, `players` e `squad`; nos
-  de listas é recusada, e `allanEffortScore` traz o aviso de heurística.
+  de listas é recusada, e `allanEffortScore` traz o aviso de heurística. Pesos negativos só existem dentro de `derived`; no
+  `profile`, use peso positivo numa métrica de "menos é melhor" (`goalMistakesPer90` já é invertida).
 - **Limites.** A primeira leitura de liga de uma data leva dezenas de segundos; o pool `search` lê até 200 jogadores por inteiro.
   `get_player_percentiles` ainda não aceita `pool`.
 

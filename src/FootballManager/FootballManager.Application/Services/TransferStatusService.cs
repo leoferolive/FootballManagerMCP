@@ -99,7 +99,12 @@ public class TransferStatusService(ITransfersGameClient gameClient) : ITransferS
                     EndDate = pair.Player.ContractEndDate!,
                     MonthsLeft = pair.Months!.Value,
                     CanBeOfferedContract = pair.Player.CanBeOfferedContract,
-                    ActiveTransferOffersCount = pair.Player.ActiveTransferOffersCount
+                    ActiveTransferOffersCount = pair.Player.ActiveTransferOffersCount,
+                    Wage = pair.Player.Wage,
+                    SquadStatus = pair.Player.SquadStatus,
+                    RenewalAdvice = pair.Player.RenewalAdvice,
+                    Bonuses = pair.Player.Bonuses,
+                    Clauses = pair.Player.Clauses
                 })
                 .ToList();
         }

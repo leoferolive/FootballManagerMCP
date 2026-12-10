@@ -103,19 +103,53 @@ public class PercentileCompositesTests
     }
 
     [Fact]
-    public void The_allan_effort_score_mixes_season_totals_with_per_90_rates()
+    public void The_allan_effort_score_is_the_sheets_formula_on_season_totals_and_the_distance_per_90()
     {
         var player = Peer(1, 1, 1800, 11, Stats);
 
-        // 20 matches. Totals: distance 220 km /100x10 = 22, pressures 200 /100x10 = 20, completed 80 /50x10 = 16, tackles won 40 /90x10 = 4.444.
-        // Rates: 11 km /12x10 = 9.167, key tackles 0.05 /0.1x10 = 5. Minus 1 goal mistake x10.
-        Assert.Equal(22 + (11 / 12.0 * 10) + 20 + 16 + (40 / 90.0 * 10) + 5 - 10, Value("allanEffortScore", player)!.Value, 9);
+        // 20 matches. Totals: distance 220 km /100x10 = 22, pressures 200 /100x10 = 20, completed 80 /50x10 = 16, tackles won 40 x10 = 400,
+        // key tackles 0.05 x 20 = 1 /0.1x10 = 100. Rate: 11 km per 90 /12x10 = 9.167. Minus 1 goal mistake x10.
+        Assert.Equal(22 + (11 / 12.0 * 10) + 20 + 16 + 400 + 100 - 10, Value("allanEffortScore", player)!.Value, 9);
 
-        // Twice the minutes at the same rates: the totals double, the rates don't.
+        // Twice the minutes at the same rates: every total doubles, the distance rate doesn't.
         var twice = Peer(1, 1, 3600, 11, Stats);
-        Assert.Equal(44 + (11 / 12.0 * 10) + 40 + 32 + (80 / 90.0 * 10) + 5 - 10, Value("allanEffortScore", twice)!.Value, 9);
+        Assert.Equal(44 + (11 / 12.0 * 10) + 40 + 32 + 800 + 200 - 10, Value("allanEffortScore", twice)!.Value, 9);
 
         Assert.Null(Value("allanEffortScore", Peer(1, 1, 1800, null, Stats)));
+    }
+
+    [Fact]
+    public void The_allan_effort_score_reproduces_a_row_of_the_sheet_with_its_totals_turned_into_rates()
+    {
+        // A row of the Box-To-Box tab (names left out): 719.1 km over 58.4 games, 361 pressures of which 86 completed, 60 tackles won,
+        // 6 key tackles and no goal mistake; the sheet's cached score is 1335.48 (71.91 + 10.26 + 36.1 + 17.2 + 600 + 600).
+        const double games = 58.4;
+        var player = Peer(
+            1, 1, (int)(games * 90), 719.1 / games,
+            ("PressuresAttemptedPer90", 361 / games), ("PressuresCompletedPer90", 86 / games), ("TacklesCompletedPer90", 60 / games),
+            ("KeyTacklesPer90", 6 / games), ("GoalMistakes", 0));
+
+        Assert.Equal(1335.48, Value("allanEffortScore", player)!.Value, 1);
+    }
+
+    [Fact]
+    public void The_aerial_dominance_index_is_the_header_percentage_times_the_root_of_the_headers_won_per_90()
+    {
+        var player = Peer(1, 1, 1800, 11, ("HeaderCompletionPercentage", 60), ("HeadersCompletedPer90", 4));
+
+        // 0.6 x sqrt(4) = 1.2 (the Zagueiros tab: (won / attempted) x sqrt(won per 90)).
+        Assert.Equal(1.2, Value("aerialDominanceIndex", player)!.Value, 9);
+        Assert.Null(Value("aerialDominanceIndex", Peer(1, 1, 1800, 11, ("HeadersCompletedPer90", 4))));
+    }
+
+    [Fact]
+    public void The_tackle_success_with_fouls_counts_the_fouls_in_the_attempts_as_the_sheet_does()
+    {
+        var player = Peer(1, 1, 1800, 11, ("TacklesCompletedPer90", 2), ("TacklesAttemptedPer90", 3), ("FoulsPer90", 1));
+
+        // 2 / (3 + 1) = 50 %, as a percentage like the game's own.
+        Assert.Equal(50, Value("tackleSuccessWithFouls", player)!.Value, 9);
+        Assert.Null(Value("tackleSuccessWithFouls", Peer(1, 1, 1800, 11, ("TacklesCompletedPer90", 0), ("TacklesAttemptedPer90", 0), ("FoulsPer90", 0))));
     }
 
     [Fact]
@@ -165,7 +199,7 @@ public class PercentileCompositesTests
         foreach (var name in new[]
                  {
                      "combinedAttackingActionsPer90", "combinedDefensiveActionsPer90", "progressionRate", "keyPassRate", "crossCompletedRate",
-                     "shotRate", "boringPassRate", "badPassRate", "attackingActionShare", "defensiveActionShare", "allanEffortScore", "nonPenaltyConversion"
+                     "shotRate", "boringPassRate", "badPassRate", "attackingActionShare", "defensiveActionShare", "allanEffortScore", "nonPenaltyConversion", "aerialDominanceIndex", "tackleSuccessWithFouls"
                  })
         {
             Assert.Contains(name, PercentileMetrics.CompositeNames);

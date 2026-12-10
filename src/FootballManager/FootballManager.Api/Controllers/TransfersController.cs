@@ -19,7 +19,8 @@ public class TransfersController(ITransferStatusService transferStatusService) :
     /// incomingOffers are the formal offers other clubs have on the user's players, interests the clubs that only show interest,
     /// listed the players listed for transfer or loan, expiringContracts the contracts ending within a number of months (with
     /// whether a renewal can be offered) and outgoingOffers the offers the user made. Fees are {amount, display}: display is the
-    /// game's text; amount, when the game sends one, is a raw number (pounds sterling assumed, not verified: see rawUnit).
+    /// game's text; amount, when the game sends one, is a raw number in pounds sterling (checked live for offer fees; a loan's is per
+    /// week: see rawUnit).
     /// </summary>
     /// <param name="expiringWithinMonths">List the contracts that end in this many months or fewer (0-120, 6 by default).</param>
     [HttpGet("status")]
