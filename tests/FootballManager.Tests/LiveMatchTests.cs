@@ -69,7 +69,7 @@ public class LiveMatchTests
 
         // The eleven, in slot order, each with a position and role in both phases (they differ between the phases).
         Assert.Equal(11, tactic.Lineup.Count);
-        Assert.Equal("Lauro", tactic.Lineup[0].Player);
+        Assert.Equal("Tadeu", tactic.Lineup[0].Player);
         Assert.Equal("GK", tactic.Lineup[0].InPossession!.Position!.Code);
         Assert.All(tactic.Lineup, slot => Assert.NotNull(slot.OutOfPossession?.Position));
         Assert.Contains(tactic.Lineup, slot => slot.InPossession!.Position != slot.OutOfPossession!.Position);
@@ -938,6 +938,136 @@ public class LiveMatchTests
     private static JsonObject Harvest(string name) =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(FixturesDirectory(), $"harvest-{name}.json"), Encoding.UTF8))!.AsObject();
 
+    // #143: after a change on the user's side the game still names the player who left in the tactic's slot, with no position
+    // or role (his mask is zeroed). The lineup shows who holds the slot now, from the match players.
+    private static void Lineup(JsonObject tactic, bool inPossession, int slot, Action<JsonObject> edit) =>
+        edit(tactic["lineup"]![inPossession ? "true" : "false"]!.AsArray()[slot]!.AsObject());
+
+    // What the game sends for the slot of a player who left: the position and role as zero (never absent).
+    private static void Blank(JsonObject tactic, int slot)
+    {
+        foreach (var phase in new[] { true, false })
+        {
+            Lineup(tactic, phase, slot, values =>
+            {
+                values["PositionValue"] = 0;
+                values["RoleValue"] = 0;
+            });
+        }
+    }
+
+    [Fact]
+    public async Task After_a_substitution_the_lineup_shows_the_substitute_in_the_slot_and_not_the_player_who_left()
+    {
+        var data = Harvest("minute-55");
+        Change(data, "H", off: 4, on: 14, minute: 63, onMask: Mr, zeroed: true);
+        var entrant = data["HomeStats"]!.AsArray()[14]!["Player.Name"]!.GetValue<string>();
+
+        var match = await Client(new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4))).GetLiveMatchAsync();
+        var lineup = match.Tactic!.Lineup;
+
+        Assert.Equal(11, lineup.Count);
+        Assert.DoesNotContain(lineup, slot => slot.Player == "Dorian Mela");
+        Assert.Equal(entrant, lineup[4].Player);
+        Assert.Equal(4, lineup[4].Slot);
+
+        // The role can't be read for a substitute: his position (in possession) stays, the role and the other phase are missing.
+        Assert.Equal("MR", lineup[4].InPossession!.Position!.Code);
+        Assert.Null(lineup[4].InPossession!.Role);
+        Assert.Null(lineup[4].OutOfPossession);
+        Assert.Contains(match.Warnings, warning => warning.Contains("no position or role for the lineup slot(s) 4 (" + entrant + ")"));
+
+        // The other slots are as the game said.
+        Assert.Equal("Tadeu", lineup[0].Player);
+        Assert.NotNull(lineup[5].OutOfPossession?.Role);
+    }
+
+    [Fact]
+    public async Task A_slot_the_game_does_answer_for_keeps_its_position_and_role_whoever_holds_it()
+    {
+        var data = Harvest("minute-55");
+        Change(data, "H", off: 4, on: 14, minute: 63, onMask: Mr, zeroed: true);
+
+        var match = await Client(new LiveGame("", data: data)).GetLiveMatchAsync();
+        var slot = match.Tactic!.Lineup[4];
+
+        Assert.Equal(data["HomeStats"]!.AsArray()[14]!["Player.Name"]!.GetValue<string>(), slot.Player);
+        Assert.NotNull(slot.InPossession!.Role);
+        Assert.NotNull(slot.OutOfPossession!.Position);
+        Assert.DoesNotContain(match.Warnings, warning => warning.Contains("no position or role"));
+    }
+
+    [Fact]
+    public async Task A_slot_whose_player_was_sent_off_and_not_replaced_is_left_out_of_the_lineup()
+    {
+        var data = Harvest("minute-55");
+        var row = data["HomeStats"]!.AsArray()[4]!.AsObject();
+        row["PlayerTeamSelectionIndex"] = -1;
+        row["Position"] = 0;
+        data["matchplayers"]!.AsArray()[4]!["CameOffMinute"] = 61;
+        data["matchplayers"]!.AsArray()[4]!["RedCardedInMatch"] = true;
+
+        var match = await Client(new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4))).GetLiveMatchAsync();
+
+        Assert.Equal(LivePlayerStatus.SentOff, Of(match, "Dorian Mela").Status);
+        Assert.Equal(10, match.Tactic!.Lineup.Count);
+        Assert.DoesNotContain(match.Tactic.Lineup, slot => slot.Slot == 4 || slot.Player == "Dorian Mela");
+    }
+
+    [Fact]
+    public async Task A_name_of_a_player_on_the_pitch_in_another_slot_is_kept_with_a_warning()
+    {
+        var data = Harvest("minute-55");
+        var other = data["HomeStats"]!.AsArray()[2]!["Player.Name"]!.GetValue<string>();
+
+        var match = await Client(new LiveGame("", data: data, editTactic: tactic =>
+            tactic["lineup"]!["true"]!.AsArray()[4]!["PlayerFromTeamSelectionIndex.Name"] = other)).GetLiveMatchAsync();
+
+        Assert.Equal(other, match.Tactic!.Lineup[4].Player);
+        Assert.Contains(match.Warnings, warning => warning.Contains("on the pitch in another slot") && warning.Contains("4 (" + other));
+    }
+
+    // The out-of-possession entries come in that formation's own slot order (see LineupPairing): here its slot 1 holds the
+    // entry of the player in slot 8 and the other way round, so slot 1's player (a right back) must not get an attacking
+    // midfielder's position and role. Every other slot has the same position in both phases.
+    [Fact]
+    public async Task Out_of_possession_entries_in_another_slot_order_are_paired_with_the_right_slot()
+    {
+        void Same(JsonObject tactic)
+        {
+            var with = tactic["lineup"]!["true"]!.AsArray();
+            var without = tactic["lineup"]!["false"]!.AsArray();
+
+            for (var i = 0; i < with.Count; i++)
+            {
+                without[i]!["PositionValue"] = with[i]!["PositionValue"]!.GetValue<ulong>();
+            }
+        }
+
+        var straight = await Client(new LiveGame("minute-55", editTactic: Same)).GetLiveMatchAsync();
+        var reordered = await Client(new LiveGame("minute-55", editTactic: tactic =>
+        {
+            Same(tactic);
+            var without = tactic["lineup"]!["false"]!.AsArray();
+            var first = without[1]!.DeepClone();
+            var second = without[8]!.DeepClone();
+            without[1] = second;
+            without[8] = first;
+        })).GetLiveMatchAsync();
+
+        foreach (var slot in new[] { 1, 8 })
+        {
+            var expected = straight.Tactic!.Lineup[slot].OutOfPossession!;
+            var actual = reordered.Tactic!.Lineup[slot].OutOfPossession!;
+
+            Assert.Equal(straight.Tactic.Lineup[slot].InPossession!.Position, actual.Position);
+            Assert.Equal(expected.Position, actual.Position);
+            Assert.Equal(expected.Role, actual.Role);
+        }
+
+        Assert.Empty(reordered.Warnings);
+    }
+
     private static JsonObject Raw(string name) =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(FixturesDirectory(), name + ".json"), Encoding.UTF8))!.AsObject();
 
@@ -961,7 +1091,7 @@ public class LiveMatchTests
         string harvest, bool? duringMatch = true, HttpStatusCode matchStatus = HttpStatusCode.OK, string continueState = "CanContinue",
         ListsAnswer listsAnswer = ListsAnswer.Items, JsonObject? data = null, string matchError = "The game didn't send 'Match' in time.",
         HttpStatusCode flagStatus = HttpStatusCode.OK, TimeSpan? itemDelay = null, string? failingItem = null, bool emptyMatch = false,
-        bool tacticRefused = false, bool instructionCatalogRefused = false) : HttpMessageHandler
+        bool tacticRefused = false, bool instructionCatalogRefused = false, Action<JsonObject>? editTactic = null) : HttpMessageHandler
     {
         private readonly JsonObject _data = data ?? Harvest(harvest);
         private readonly object _lock = new();
@@ -1081,9 +1211,10 @@ public class LiveMatchTests
         }
 
         // The match's own tactic, as the plugin answered it with the user's manager and team passed as contexts.
-        private static string TacticRead(string query)
+        private string TacticRead(string query)
         {
             var tactic = Raw("match-tactic");
+            editTactic?.Invoke(tactic);
             var phase = query.Contains("InPossession:true") ? "true" : "false";
 
             if (query.Contains("each=TeamInstructionID"))

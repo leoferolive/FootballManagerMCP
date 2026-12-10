@@ -84,6 +84,96 @@ internal static class LiveMatches
         };
     }
 
+    /// <summary>
+    /// Puts the player who holds each slot now in the tactic's lineup (#143). The game names a slot's player through the selection
+    /// the tactic still has from before a substitution, so after one it names the player who LEFT, with a zero position and role
+    /// (his mask is zeroed). The match players' list is right: it has the player on the pitch with the slot (team selection index) he
+    /// holds. So, for the user's side, a slot whose name is a player who left (or isn't on the pitch) shows its occupant instead.
+    /// Assumption (not yet checked live after a change of shape): the numbers rows' slot index and the tactic's TeamSelectionIndex
+    /// are the same numbering (true in the 2028-08-12 captures, where the players run in slot order).
+    /// A name that is of a player on the pitch in another slot is kept, with a warning (it contradicts the assumption). A slot nobody
+    /// holds (a sent-off player not replaced) is left out; one with no occupant to tell (players not read, or no slot) is kept as
+    /// the game said it, unless it names a player who is gone. For a replaced slot the game sent no position or role for, the
+    /// position is the occupant's (in possession only, the out-of-possession one isn't known) and the role is missing, said in a warning.
+    /// </summary>
+    public static void AlignLineup(LiveMatch match, List<string> warnings)
+    {
+        var tactic = match.Tactic;
+        var side = match.HumanSide switch { Venue.Home => match.Home, Venue.Away => match.Away, _ => null };
+
+        if (tactic is null || side is null || side.Players.Count == 0)
+        {
+            return;
+        }
+
+        var onPitch = side.Players.Where(player => player.Status == LivePlayerStatus.OnPitch).ToList();
+        var holders = onPitch.Where(player => player.Slot is not null).ToLookup(player => player.Slot!.Value);
+        var onPitchNames = onPitch.Select(player => player.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var gone = side.Players
+            .Where(player => player.Status is LivePlayerStatus.SubbedOff or LivePlayerStatus.SentOff)
+            .Select(player => player.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var lineup = new List<LiveMatchLineupSlot>();
+        var withoutRole = new List<string>();
+        var elsewhere = new List<string>();
+
+        foreach (var slot in tactic.Lineup)
+        {
+            var holder = holders[slot.Slot].Take(2).ToList() is [var only] ? only : null;
+            var named = slot.Player;
+
+            if (holder is null)
+            {
+                if (named is not null && gone.Contains(named))
+                {
+                    continue;
+                }
+
+                lineup.Add(slot);
+                continue;
+            }
+
+            if (string.Equals(named, holder.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                lineup.Add(slot);
+                continue;
+            }
+
+            if (named is not null && onPitchNames.Contains(named))
+            {
+                elsewhere.Add($"{slot.Slot} ({named}, but {holder.Name} holds it)");
+                lineup.Add(slot);
+                continue;
+            }
+
+            slot.Player = holder.Name;
+
+            if (slot.InPossession is null && slot.OutOfPossession is null)
+            {
+                slot.InPossession = holder.Position is { } position ? new LiveMatchRole { Position = position } : null;
+                withoutRole.Add($"{slot.Slot} ({holder.Name})");
+            }
+
+            lineup.Add(slot);
+        }
+
+        tactic.Lineup = lineup;
+
+        if (withoutRole.Count > 0)
+        {
+            warnings.Add(
+                $"The game sent no position or role for the lineup slot(s) {string.Join(", ", withoutRole)}, held by a substitute. "
+                + "The player is the one on the pitch there now; the position shown is his in possession and the role is missing.");
+        }
+
+        if (elsewhere.Count > 0)
+        {
+            warnings.Add(
+                $"The game names, in the lineup slot(s) {string.Join(", ", elsewhere)}, a player who is on the pitch in another slot, "
+                + "so the slot's player was not changed; the lineup may not be reliable there.");
+        }
+    }
+
     /// <summary>The whole minutes of a "mm:ss" clock.</summary>
     public static int? Minute(string? clock)
     {
@@ -314,7 +404,14 @@ internal static class LiveMatches
             Stats = status == LivePlayerStatus.Bench || stats is null ? null : Stats(stats)
         };
 
-        return (player, stats?.Int(LiveMatchConstants.SlotIndex) is >= 0 and var slot ? slot : int.MaxValue);
+        var heldSlot = stats?.Int(LiveMatchConstants.SlotIndex) is >= 0 and var slot ? slot : (int?)null;
+
+        if (status == LivePlayerStatus.OnPitch)
+        {
+            player.Slot = heldSlot;
+        }
+
+        return (player, heldSlot ?? int.MaxValue);
     }
 
     private static LiveMatchStats Stats(BridgeRowValues row)
