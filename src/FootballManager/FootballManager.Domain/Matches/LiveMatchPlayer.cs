@@ -18,6 +18,9 @@ public class LiveMatchPlayer
     /// </summary>
     public string? PositionFrom { get; set; }
 
+    /// <summary>The lineup slot he holds right now (the game's team selection index); null off the pitch. Not part of the response.</summary>
+    public int? Slot { get; set; }
+
     public bool IsCaptain { get; set; }
 
     /// <summary>0-100, falling as the match goes on.</summary>

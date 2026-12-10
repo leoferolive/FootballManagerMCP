@@ -16,7 +16,7 @@ public static class SquadTools
                  "injuries and fitness tests, TransferListed, PlayerWaitingOnPromiseForHappiness (with the promise), " +
                  "Wanted (the clubs watching them), AvailableForReserveTeam, reactions to press conferences and team " +
                  "talks, needing a rest, language courses, and so on. Players on trial at the club are in the squad " +
-                 "too, with trialUntil, the day their trial ends (end_trials lets them go). Optionally each " +
+                 "too, with trialUntil, the day their trial ends (end_trials lets them go). Optionally the club's players on loan elsewhere (includeLoanedOut, in a separate loanedOut list), and each " +
                  "player's contract (includeContracts: end date, wage, value, asking price, transfer status, offers " +
                  "received) and visible attributes (1-20), grouped as technical, mental, physical and goalkeeping; a {min, max} " +
                  "range instead of a number means scouting is incomplete. Text values (positions, roles, morale, personality) are in " +
@@ -85,6 +85,14 @@ public static class SquadTools
                      "name the players it happened to: a missing value is then unknown, not zero. About 0.3 KB more " +
                      "per player.")]
         bool includeContracts = false,
+        [Description("Include the club's players who are on loan at other clubs, as a separate 'loanedOut' list (the game's squad " +
+                     "list leaves them out, so they are not in 'players' and playerIds for them only works with this on). Each " +
+                     "has the same fields as a squad player plus loanClub (the club he is on loan at) and loanEndDate (the day the loan ends), " +
+                     "and gets the contract, attributes, ability and stats the other options ask for " +
+                     "(contract end/wage/value are his contract with the user's club). Use it to evaluate a loaned-out player, " +
+                     "e.g. when an offer for him arrives. playerIds and positions narrow it too. About 0.35 KB per loaned player, " +
+                     "plus the same extras as a squad player. Reads one more list from the game.")]
+        bool includeLoanedOut = false,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -96,6 +104,11 @@ public static class SquadTools
         if (includeContracts)
         {
             query += "&includeContracts=true";
+        }
+
+        if (includeLoanedOut)
+        {
+            query += "&includeLoanedOut=true";
         }
 
         foreach (var group in statGroups ?? [])

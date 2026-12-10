@@ -2,6 +2,9 @@ using FootballManager.Domain.Players;
 
 namespace FootballManager.Application.Interfaces;
 
+/// <summary>The club's players on loan elsewhere, with what the read had to say about them (Warnings is never null; empty means none).</summary>
+public record LoanedOut(List<Player> Players, List<string> Warnings);
+
 /// <summary>Reads the squad from the running game. Throws <see cref="Exceptions.GameUnavailableException"/> when it can't.</summary>
 public interface ISquadGameClient
 {
@@ -13,6 +16,18 @@ public interface ISquadGameClient
     /// Only what is asked for is fetched.
     /// </summary>
     Task<Squad> GetSquadAsync(
+        IReadOnlyCollection<AttributeDefinition> attributes,
+        bool includeAbility,
+        bool includeStats,
+        IReadOnlyCollection<PlayerStatGroup> statGroups,
+        bool includeContracts = false,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The players the user's club owns who are on loan at other clubs (the game's squad list leaves them out), read like
+    /// <see cref="GetSquadAsync"/>, each with the club he is on loan at (the game's LoanClub) and the loan's end date.
+    /// </summary>
+    Task<LoanedOut> GetLoanedOutAsync(
         IReadOnlyCollection<AttributeDefinition> attributes,
         bool includeAbility,
         bool includeStats,

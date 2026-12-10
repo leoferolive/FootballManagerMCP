@@ -268,6 +268,18 @@
               }
             }
           },
+          "loanClub": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "loanEndDate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "attributes": {
             "type": [
               "object",
@@ -411,6 +423,15 @@
         "required": [
           "name"
         ]
+      }
+    },
+    "loanedOut": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/properties/players/items"
       }
     }
   },
