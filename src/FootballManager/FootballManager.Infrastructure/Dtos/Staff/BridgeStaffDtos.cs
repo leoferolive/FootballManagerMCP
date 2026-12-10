@@ -22,10 +22,10 @@ internal sealed class BridgeStaffMemberDto
     [JsonPropertyName(StaffConstants.Job)]
     public string? Job { get; set; }
 
-    [JsonPropertyName(StaffConstants.ContractEnd)]
+    [JsonPropertyName(ContractConstants.EndDate)]
     public string? ContractEnd { get; set; }
 
-    [JsonPropertyName(StaffConstants.HasContractEnd)]
+    [JsonPropertyName(ContractConstants.HasEndDate)]
     public bool? HasContractEnd { get; set; }
 
     [JsonPropertyName(StaffConstants.Attacking)]
@@ -78,17 +78,4 @@ internal sealed class BridgeStaffMemberDto
 
     [JsonPropertyName(StaffConstants.JudgingStaffAbility)]
     public BridgeStaffAttributeDto? JudgingStaffAbility { get; set; }
-}
-
-/// <summary>The responsibilities screen's counts, read from the user's manager; the game answers them only with that screen open.</summary>
-internal sealed class BridgeResponsibilitiesDto
-{
-    [JsonPropertyName(StaffConstants.AssignedToStaffCount)]
-    public int? AssignedToStaffCount { get; set; }
-
-    [JsonPropertyName(StaffConstants.AssignedToHumanCount)]
-    public int? AssignedToHumanCount { get; set; }
-
-    [JsonPropertyName(StaffConstants.ManagerHandlesSetPieces)]
-    public bool? ManagerHandlesSetPieces { get; set; }
 }

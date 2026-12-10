@@ -16,8 +16,7 @@ public class StaffController(IStaffService staffService) : ControllerBase
 {
     /// <summary>
     /// The user's club's staff, read live from the running game: id, name, job, contract end and the staff attributes the
-    /// game shows, plus what it says about who handles which responsibilities (only while its responsibilities screen is
-    /// open). Reads only.
+    /// game shows. Who handles which responsibility is not read yet. Reads only.
     /// </summary>
     [HttpGet]
     public async Task<Results<Ok<ClubStaffResponse>, ProblemHttpResult>> GetAsync(CancellationToken cancellationToken = default)

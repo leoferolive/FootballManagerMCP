@@ -219,10 +219,6 @@ public class MappingConfig
         config.NewConfig<ClubStaff, ClubStaffResponse>()
             .Map(dest => dest.Count, src => src.Members.Count)
             .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
-
-        // Only what the game answered: without the responsibilities screen the values are null and Available is false.
-        config.NewConfig<StaffResponsibilities, StaffResponsibilitiesResponse>()
-            .Map(dest => dest.Available, src => src.Available);
     }
 
     // The raw numbers' unit isn't confirmed: the response says so next to them. Warnings are left out when empty.

@@ -2,36 +2,21 @@ using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Staff;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos.Staff;
+using FootballManager.Infrastructure.Mappings;
 
 namespace FootballManager.Infrastructure.Clients;
 
-// Reads the user's club's staff list (one record per person, with the user's manager and team as contexts) and, beside
-// it, the responsibilities screen's three scalar values from the user's manager. The latter stay pending (and wait out
-// the plugin's quiet period) unless that screen is open, so they are read concurrently with the list.
+// Reads the user's club's staff list: one record per person, with the user's manager and team as contexts. Who handles
+// which responsibility is not read (those properties were never seen answering).
 internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
 {
     public async Task<ClubStaff> GetStaffAsync(CancellationToken cancellationToken = default)
     {
-        var members = bridge.GetListAsync<BridgeStaffMemberDto>(
+        var members = await bridge.GetListAsync<BridgeStaffMemberDto>(
             BridgeQuery.FromHuman().List(StaffConstants.List).WithHumanAndTeam().Props(StaffConstants.MemberProperties),
             cancellationToken);
-        var responsibilities = bridge.GetRecordAsync<BridgeResponsibilitiesDto>(
-            BridgeQuery.FromHuman().WithHumanAndTeam().Props(StaffConstants.ResponsibilityProperties), cancellationToken);
 
-        await Task.WhenAll(members, responsibilities);
-
-        var responsibilityValues = (await responsibilities).Values;
-
-        return new ClubStaff
-        {
-            Members = (await members).Items.Select(item => Member(item.Values)).ToList(),
-            Responsibilities = new StaffResponsibilities
-            {
-                AssignedToStaffCount = responsibilityValues.AssignedToStaffCount,
-                AssignedToHumanCount = responsibilityValues.AssignedToHumanCount,
-                ManagerHandlesSetPieces = responsibilityValues.ManagerHandlesSetPieces
-            }
-        };
+        return new ClubStaff { Members = members.Items.Select(item => Member(item.Values)).ToList() };
     }
 
     private static StaffMember Member(BridgeStaffMemberDto dto)
@@ -62,7 +47,7 @@ internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
             Id = dto.Id,
             Name = dto.Name,
             Job = dto.Job,
-            ContractEnd = dto.HasContractEnd == false || string.IsNullOrWhiteSpace(dto.ContractEnd) ? null : dto.ContractEnd,
+            ContractEnd = MappingConfig.ContractEnd(dto.HasContractEnd, dto.ContractEnd),
             Attributes = attributes.HasAny ? attributes : null
         };
     }
@@ -70,6 +55,6 @@ internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
     // The game shows "-" for an attribute that doesn't apply to the person (or that the user can't see): not a zero.
     private static int? Value(BridgeStaffAttributeDto? attribute)
     {
-        return attribute is { PropertyValue: > 0 } && attribute.DisplayString != "-" ? attribute.PropertyValue : null;
+        return attribute is { PropertyValue: >= 1 and <= 20 } && attribute.DisplayString != "-" ? attribute.PropertyValue : null;
     }
 }

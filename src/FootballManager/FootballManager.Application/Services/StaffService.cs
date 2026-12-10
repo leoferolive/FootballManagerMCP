@@ -32,12 +32,8 @@ public class StaffService(IStaffGameClient gameClient) : IStaffService
             staff.Warnings.Add("The game listed no staff: it may be busy or have no club loaded; ask again in a moment.");
         }
 
-        if (!staff.Responsibilities.Available)
-        {
-            staff.Warnings.Add("Who handles each responsibility (training, tactics, set pieces, scouting, contracts, media...) "
-                               + "couldn't be read: the game answers it only while its staff responsibilities screen is open. "
-                               + "Don't assume it from the jobs listed; ask the user to open that screen and ask again.");
-        }
+        staff.Warnings.Add("Who handles which responsibility (training, tactics, set pieces, scouting, contracts, media...) isn't read yet; "
+                           + "don't infer it from job titles.");
 
         return Result.Ok(staff);
     }

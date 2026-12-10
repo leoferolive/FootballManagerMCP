@@ -985,7 +985,8 @@ public partial class MappingConfig
         return value == null ? null : Text(value.DisplayValue);
     }
 
-    private static string? ContractEnd(bool? hasEndDate, string? endDate)
+    // Shared with the staff list: a pending flag or the game's 1900 "never" date is no end date.
+    internal static string? ContractEnd(bool? hasEndDate, string? endDate)
     {
         return hasEndDate == true && !IsBlankDate(endDate) ? endDate : null;
     }

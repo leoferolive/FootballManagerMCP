@@ -30,10 +30,6 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
 
     private static readonly string List = File.ReadAllText(FixturePath());
 
-    private const string ResponsibilitiesPending = """
-        {"values":{},"pending":["ResponsibilitiesAssignedToStaffCount","ResponsibilitiesAssignedToHumanCount","IsManagerResponsibleForSetPieces"]}
-        """;
-
     static StaffTests()
     {
         MapsterSetup.Ensure();
@@ -48,13 +44,10 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
         return (new StaffBridgeClient(bridge), handler);
     }
 
-    private static string Answer(string path, string responsibilities = ResponsibilitiesPending) =>
-        Uri.UnescapeDataString(path).Contains("list=Team.StaffAllList", StringComparison.Ordinal) ? List : responsibilities;
-
     [Fact]
     public async Task The_staff_list_maps_id_name_job_contract_and_attributes()
     {
-        var (client, handler) = Client(path => Answer(path));
+        var (client, handler) = Client(_ => List);
 
         var staff = await client.GetStaffAsync();
 
@@ -75,13 +68,14 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
     [Fact]
     public async Task An_attribute_the_game_shows_as_a_dash_is_null_not_zero()
     {
-        var (client, _) = Client(path => Answer(path));
+        var (client, _) = Client(_ => List);
 
-        var keeperCoach = (await client.GetStaffAsync()).Members[1];
+        var members = (await client.GetStaffAsync()).Members;
+        var keeperCoach = members[1];
 
         Assert.Equal(16, keeperCoach.Attributes!.GoalkeepingCoaching);
         Assert.Null(keeperCoach.Attributes.JudgingPlayerAbility);
-        var scout = (await client.GetStaffAsync()).Members[2];
+        var scout = members[2];
         Assert.Equal(14, scout.Attributes!.JudgingPlayerAbility);
         Assert.Null(scout.Attributes.Attacking);
     }
@@ -89,7 +83,7 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
     [Fact]
     public async Task A_board_member_has_no_contract_and_no_attributes()
     {
-        var (client, _) = Client(path => Answer(path));
+        var (client, _) = Client(_ => List);
 
         var president = (await client.GetStaffAsync()).Members[3];
 
@@ -99,27 +93,47 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Responsibilities_the_game_answers_are_read_and_pending_ones_are_unavailable()
+    public async Task Responsibilities_are_not_read_from_the_game()
     {
-        var (answered, _) = Client(path => Answer(path, """
-            {"values":{"ResponsibilitiesAssignedToStaffCount":4,"ResponsibilitiesAssignedToHumanCount":7,"IsManagerResponsibleForSetPieces":false}}
-            """));
-        var (pending, _) = Client(path => Answer(path));
+        var (client, handler) = Client(_ => List);
 
-        var read = (await answered.GetStaffAsync()).Responsibilities;
-        var missing = (await pending.GetStaffAsync()).Responsibilities;
+        var staff = await client.GetStaffAsync();
 
-        Assert.True(read.Available);
-        Assert.Equal(4, read.AssignedToStaffCount);
-        Assert.Equal(7, read.AssignedToHumanCount);
-        Assert.False(read.ManagerHandlesSetPieces);
-        Assert.False(missing.Available);
-        Assert.Null(missing.AssignedToStaffCount);
-        Assert.Null(missing.ManagerHandlesSetPieces);
+        Assert.False(staff.Responsibilities.Available);
+        Assert.Single(handler.Paths);
+        Assert.DoesNotContain(handler.Paths, path => path.Contains("Responsibilit", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task Unanswered_responsibilities_warn_and_never_guess_from_the_jobs()
+    public async Task A_pending_end_flag_or_a_1900_date_is_no_contract_end()
+    {
+        var (client, _) = Client(_ => """
+            {"count":2,"items":[
+            {"values":{"UniqueID":1,"FullContract.EndDate":"2029-12-31"},"pending":["FullContract.HasEndDate"]},
+            {"values":{"UniqueID":2,"FullContract.EndDate":"01/01/1900","FullContract.HasEndDate":true}}]}
+            """);
+
+        var staff = await client.GetStaffAsync();
+
+        Assert.All(staff.Members, member => Assert.Null(member.ContractEnd));
+    }
+
+    [Fact]
+    public async Task An_attribute_outside_1_to_20_is_null()
+    {
+        var (client, _) = Client(_ => """
+            {"count":1,"items":[{"values":{"UniqueID":1,"AttackingAttribute":{"PropertyValue":25,"DisplayString":"25"},
+            "TacticalAttribute":{"PropertyValue":9,"DisplayString":"9"}}}]}
+            """);
+
+        var attributes = (await client.GetStaffAsync()).Members[0].Attributes!;
+
+        Assert.Null(attributes.Attacking);
+        Assert.Equal(9, attributes.Tactical);
+    }
+
+    [Fact]
+    public async Task The_service_warns_not_to_infer_responsibilities_from_jobs()
     {
         var game = Substitute.For<IStaffGameClient>();
         game.GetStaffAsync(default).ReturnsForAnyArgs(new ClubStaff { Members = [new StaffMember { Id = 1 }] });
@@ -127,22 +141,19 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
         var staff = (await new StaffService(game).GetStaffAsync()).Value;
 
         var warning = Assert.Single(staff.Warnings);
-        Assert.Contains("responsibilities screen", warning, StringComparison.Ordinal);
+        Assert.Contains("isn't read yet", warning, StringComparison.Ordinal);
+        Assert.Contains("job titles", warning, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Answered_responsibilities_and_an_empty_list_warn_accordingly()
+    public async Task An_empty_list_warns_too()
     {
         var game = Substitute.For<IStaffGameClient>();
-        game.GetStaffAsync(default).ReturnsForAnyArgs(new ClubStaff
-        {
-            Responsibilities = new StaffResponsibilities { AssignedToHumanCount = 3 }
-        });
+        game.GetStaffAsync(default).ReturnsForAnyArgs(new ClubStaff());
 
         var staff = (await new StaffService(game).GetStaffAsync()).Value;
 
-        var warning = Assert.Single(staff.Warnings);
-        Assert.Contains("no staff", warning, StringComparison.Ordinal);
+        Assert.Contains(staff.Warnings, warning => warning.Contains("no staff", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -163,16 +174,14 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
         new MappingConfig().Register(config);
         var staff = new ClubStaff
         {
-            Members = [new StaffMember { Id = 5, Name = "X", Attributes = new StaffAttributes { Tactical = 9 } }],
-            Responsibilities = new StaffResponsibilities { AssignedToStaffCount = 2 }
+            Members = [new StaffMember { Id = 5, Name = "X", Attributes = new StaffAttributes { Tactical = 9 } }]
         };
 
         var response = staff.Adapt<ClubStaffResponse>(config);
 
         Assert.Equal(1, response.Count);
         Assert.Equal(9, response.Members[0].Attributes!.Tactical);
-        Assert.True(response.Responsibilities.Available);
-        Assert.Equal(2, response.Responsibilities.AssignedToStaffCount);
+        Assert.False(response.Responsibilities.Available);
         Assert.Null(response.Warnings);
     }
 

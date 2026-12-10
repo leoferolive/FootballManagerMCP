@@ -1,6 +1,6 @@
 namespace FootballManager.Api.Responses.Staff;
 
-/// <summary>The user's club's staff and what the game says about who handles which responsibilities. Values the game didn't answer are left out.</summary>
+/// <summary>The user's club's staff. Values the game didn't answer are left out.</summary>
 public class ClubStaffResponse
 {
     /// <summary>How many people the game lists (staff and board).</summary>
@@ -8,7 +8,7 @@ public class ClubStaffResponse
 
     public List<StaffMemberResponse> Members { get; set; } = [];
 
-    /// <summary>Who handles what. Only filled while the game's responsibilities screen is open (available says so).</summary>
+    /// <summary>Who handles what: not read yet (available is false).</summary>
     public StaffResponsibilitiesResponse Responsibilities { get; set; } = new();
 
     /// <summary>What is missing or uncertain, to pass on to the user.</summary>
@@ -22,7 +22,7 @@ public class StaffMemberResponse
 
     public string? Name { get; set; }
 
-    /// <summary>The job in the game's language.</summary>
+    /// <summary>The job in the game's language: not a stable key, don't match it across languages.</summary>
     public string? Job { get; set; }
 
     /// <summary>The contract's last day (yyyy-MM-dd); left out for people without a contract (board).</summary>
@@ -55,10 +55,6 @@ public class StaffAttributesResponse
 
 public class StaffResponsibilitiesResponse
 {
-    /// <summary>False when the game didn't answer (its responsibilities screen is closed): the values below are then left out.</summary>
+    /// <summary>Always false for now: who handles which responsibility isn't read yet.</summary>
     public bool Available { get; set; }
-
-    public int? AssignedToStaffCount { get; set; }
-    public int? AssignedToHumanCount { get; set; }
-    public bool? ManagerHandlesSetPieces { get; set; }
 }

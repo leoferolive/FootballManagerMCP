@@ -1,8 +1,7 @@
 namespace FootballManager.Domain.Staff;
 
 /// <summary>
-/// The user's club's staff (backroom and board) as the game's staff list holds them, and what the game says about who
-/// handles which responsibilities. Reads only.
+/// The user's club's staff (backroom and board) as the game's staff list holds them. Reads only.
 /// </summary>
 public class ClubStaff
 {
@@ -21,7 +20,7 @@ public class StaffMember
 
     public string? Name { get; set; }
 
-    /// <summary>The job as the game words it, in the game's language (e.g. "Treinador de Guarda-redes").</summary>
+    /// <summary>The job as the game words it, in the game's language (e.g. "Treinador de Guarda-redes"). Not a stable key: don't match it across languages.</summary>
     public string? Job { get; set; }
 
     /// <summary>The contract's last day (yyyy-MM-dd), or null when the person has none (e.g. board members) or the game didn't say.</summary>
@@ -33,7 +32,7 @@ public class StaffMember
 
 /// <summary>
 /// The game's staff attributes, 1 to 20. A value the game shows as "-" (not applicable to the person's job, or
-/// not known to the user) is null, never a zero.
+/// not known to the user) or outside 1 to 20 is null, never a zero.
 /// </summary>
 public class StaffAttributes
 {
@@ -70,20 +69,10 @@ public class StaffAttributes
 }
 
 /// <summary>
-/// What the game answers about the responsibilities screen. The game answers these only while that screen is open:
-/// otherwise every value is null and <see cref="Available"/> is false.
+/// Who handles which responsibility. Not read yet: the game's properties for it were never seen answering (probably
+/// only while its responsibilities screen is open, not confirmed), so <see cref="Available"/> is always false.
 /// </summary>
 public class StaffResponsibilities
 {
-    /// <summary>Whether the game answered at least one of the values below.</summary>
-    public bool Available => AssignedToStaffCount is not null || AssignedToHumanCount is not null || ManagerHandlesSetPieces is not null;
-
-    /// <summary>How many responsibilities are delegated to staff.</summary>
-    public int? AssignedToStaffCount { get; set; }
-
-    /// <summary>How many responsibilities the user keeps.</summary>
-    public int? AssignedToHumanCount { get; set; }
-
-    /// <summary>Whether the user's manager is the one in charge of set pieces.</summary>
-    public bool? ManagerHandlesSetPieces { get; set; }
+    public bool Available => false;
 }
