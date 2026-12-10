@@ -162,6 +162,7 @@ o corte de minutos e a comparação com os pares.
 - **Goleiro.** `saves`, `savesPer90`, `savesHeld`, `savesParried`, `savesTipped`, `savePercentage`,
   `expectedSavePercentage` (o percentual que os chutes enfrentados valiam), `expectedGoalsPrevented` e
   `expectedGoalsPreventedPer90` (abaixo de zero: sofreu mais do que os chutes valiam), `cleanSheets` e `concededPer90`.
+  `savesHeldPer90`, `savesTippedPer90` e `savesParriedPer90` (#181; do total e dos minutos).
 - **Peso.** O parâmetro é opcional e a resposta padrão não muda. Cada grupo custa uns 0,15 KB por jogador (o elenco do
   Atlético Serrano, 46 jogadores, vai de 42 KB para 60 KB com `defending`, `pressing` e `goalkeeping`, e para 84 KB com os oito;
   o `get_squad` de 38 jogadores, de 18 KB para 36 KB e 59 KB), então peça só os grupos de que a pergunta precisa.
@@ -170,7 +171,8 @@ o corte de minutos e a comparação com os pares.
   `passCompletionPercentage` calculado dos totais (o jogo só dá o inteiro arredondado). `creating`:
   `openPlayCrossesAttempted`/`openPlayCrossesCompleted` (totais e por 90, só jogo aberto; `crossAttemptsPer90` e
   `crossesCompletedPer90` seguem contando todos). `shooting`: `shotsOnTargetPercentage` (no alvo / chutes, dos totais; some sem chutes), `penaltiesTaken`,
-  `penaltiesScored`, `goalsOutsideBox`, `goalsFromDirectFreeKicks`, `freeKickShots` (totais). `defending`:
+  `penaltiesScored`, `goalsOutsideBox`, `goalsFromDirectFreeKicks`, `freeKickShots` (totais; #181 acrescenta `penaltiesTakenPer90`,
+  `penaltiesScoredPer90` e `goalsOutsideBoxPer90`, e em `aerial` o `keyHeadersPer90`). `defending`:
   `tacklesAttemptedPer90` (o jogo dá as tentativas; `tackleCompletionPercentage` = certos / tentados). `goalkeeping`:
   `penaltiesFaced`, `penaltiesSaved`. Grupo novo `discipline`: `yellowCards`, `redCards`, `offsides`, cada um em total e
   `...Per90` (todas as competições da temporada; mais é pior no ranking). O `usage` ganhou `startingAppearances` e
@@ -307,17 +309,20 @@ grupos) e têm `minMinutes` de temporada (0 a 5000, padrão 900). Vale a liga in
   por 90 do jogador / o total do time em uma partida (soma das ações da temporada de todo o elenco lido, dividida pelas
   partidas = minutos de todos / 990); só em leitura da liga, como `relativeDefensiveActions`. `nonPenaltyConversion` =
   (gols - pênaltis convertidos) / (chutes - pênaltis batidos), supondo que o jogo conte o pênalti como chute.
-  `allanEffortScore` é uma **heurística** da planilha do Allan FCL, não uma taxa: mistura **totais** da temporada
-  (distância em km /100 x 10, pressões tentadas /100 x 10, pressões certas /50 x 10, desarmes certos /90 x 10) com
-  **taxas** (km por 90 /12 x 10, desarmes decisivos por 90 /0,1 x 10) e subtrai 10 por erro que deu gol; os termos de total
-  crescem com os minutos, então compare jogadores com minutagem parecida e leia `effortPer90` para a visão por 90; pedida em
+  `allanEffortScore` é uma **heurística** da planilha do Allan FCL, não uma taxa: a fórmula do "Placar de Esforço" da aba
+  Box-To-Box da planilha FM27 (conferida contra uma linha dela, 1335,48), que usa **totais** da temporada (distância em km /100 x 10,
+  pressões tentadas /100 x 10, pressões certas /50 x 10, desarmes certos x 10, desarmes decisivos /0,1 x 10) e uma **taxa** (km por 90
+  /12 x 10) e subtrai 10 por erro que deu gol; os termos de total crescem com os minutos (e os dois de desarmes dominam), então compare
+  jogadores com minutagem parecida e leia `effortPer90` para a visão por 90; pedida em
   `metrics`, a resposta traz um aviso em `warnings` dizendo isso. **Cruzamentos:** `combinedAttackingActionsPer90` e
   `badPassRate` somam os cruzamentos aos passes como na planilha do Mustermann, e **não foi verificado no jogo** se
   `PassAttempts` já inclui os cruzamentos (se incluir, contam em dobro). **Sem rastreamento:** passes, desarmes e
   bloqueios dependem do rastreamento detalhado do jogo; em ligas sem ele (`usage.detailed` falso) os grupos `passing` e
   `defending` somem, e todas as compostas que dependem deles (ações combinadas e suas taxas, shares, `allanEffortScore`)
   ficam em `unavailable`, nunca como zero. Estas
-  também valem em `find_replacements` (as de time, só com a fonte `league`). Estatísticas novas ranqueáveis:
+  também valem em `find_replacements` (as de time, só com a fonte `league`). Duas compostas sem peso, por definição (#181):
+  `aerialDominanceIndex` (IDA da planilha: % de cabeceios ganhos x raiz dos ganhos por 90) e `tackleSuccessWithFouls` (o "% Des"
+  da planilha: desarmes certos / (tentados + faltas), em %). Estatísticas novas ranqueáveis:
   `tacklesAttemptedPer90`, `shotsOnTargetPercentage`, `passesAttemptedPer90`, `passCompletionPercentage`,
   `openPlayCrossesCompletedPer90`, `yellowCardsPer90`, `offsidesPer90`.
 - **Custo e cache.** A primeira chamada de uma data do jogo lê o elenco de cada clube da competição (uma leitura por time,
@@ -392,16 +397,30 @@ nenhum peso (regra do épico #63): os perfis prontos ficam na skill `fm-moneybal
 - **Formato.** `format` `json` (padrão), `table` (`columns` + `rows`, sem objetos aninhados) ou `csv` (o próprio texto: linha de
   cabeçalho, separador `;`, decimal com ponto, fim de linha LF, campos com `;` ou aspas entre aspas duplas; avisos no fim em linhas
   `# `; nada é gravado em disco). `columns`: `rank`, `name`, `age`, `club`, `minutes`, `score`, `coverage`, `id`, `wage`, `value`,
-  `rating`, qualquer métrica, composta ou soma, `attr.<Atributo>` (padrão: `rank`, `name`, `age`, `club`, `minutes`, `score` e os
+  `rating`, qualquer métrica, composta ou soma, uma métrica de `derived`, `attr.<Atributo>` (padrão: `rank`, `name`, `age`, `club`, `minutes`, `score` e os
   componentes do perfil). `get_scouted_players` aceita os mesmos `format` e `columns` (padrão `id`, `name`, `age`, `club`,
   `positions`, `grade`, `wage`, `value`); os grupos de estatísticas e atributos que as colunas pedem são lidos sem precisar pedir,
   e `wage` ali é o que os olheiros estimam que ele pediria.
+- **Métricas suas (`derived`, #181).** `derived: {nome: {métrica: peso}}` define uma métrica **sua** como soma ponderada de métricas do
+  catálogo (pesos podem ser negativos, nunca 0; no máximo 20 métricas de 30 partes; o jogador precisa ter todas as partes; o nome só
+  tem letras, dígitos e `_` e não pode ser uma estatística, composta ou coluna existente). Ela vale pelo nome como chave do `profile`, em
+  somas, em `caps`/`floors`/`invert` e como coluna: um índice de planilha (Flair, ICO, IVO) é dado do pedido, nunca código do servidor.
+  Mais é melhor, a não ser que você a ponha em `invert`. Pela API: `derived=nome:métrica:peso`, um parâmetro por parte.
+- **Percentil por coluna (`columnPercentiles`, #181).** Com `format` `table` ou `csv`, depois de cada coluna numérica (métrica,
+  soma, `derived`, `attr.*`, `rating`) vem `<chave>.pct`: o percentil de 0 a 100 do jogador entre os jogadores pontuados do pool (o
+  mesmo corte de minutos e de posição; sempre "maior é melhor", com as métricas de "menos é melhor" e as chaves de `invert`
+  invertidas; sem valor ou com menos de 2 valores no pool a célula fica vazia). É o equivalente da escala de cores / setas de
+  quintil da planilha do Allan FCL: uma chamada devolve valor e lugar no pool por coluna. `invert` pode nomear uma coluna que
+  não está no perfil.
 - **Presets.** Os campos `profile`, `caps`, `floors` e `invert` de um preset da skill vão como estão (campos informativos como
   `presentWeight` ou `recombine` não vão à tool); as somas já vêm no `profile` como `a+b`. Pesos negativos não existem: onde o
   preset antigo punia com peso negativo, use peso positivo numa métrica de "menos é melhor" (`goalMistakesPer90` já é invertida).
   Os componentes `byHand` (derivados de totais, fora do catálogo) ficam por sua conta. Composta de equipe
   (`relativeDefensiveActions`, `attackingActionShare`, `defensiveActionShare`) só nos pools `league`, `players` e `squad`; nos
-  de listas é recusada, e `allanEffortScore` traz o aviso de heurística.
+  de listas é recusada, e `allanEffortScore` traz o aviso de heurística. A seção `allanFcl` do `presets.json` (#181) traz as
+  visões da planilha "Moneyball FM27" (Goleiros, Zagueiros, Laterais, Volantes, Box-To-Box, Armadores, Avançados, Time e Overall):
+  as colunas de cada aba, os limiares fixos de cor e os índices (Flair, ICO, IVO/IPO/ER...) como `derived`; a planilha não tem nota
+  ponderada, então elas se chamam com `columnPercentiles: true` e a ordem é a do usuário (veja a skill, seção 13).
 - **Limites.** A primeira leitura de liga de uma data leva dezenas de segundos; o pool `search` lê até 200 jogadores por inteiro.
   `get_player_percentiles` ainda não aceita `pool`.
 

@@ -43,10 +43,13 @@ public static class PercentilesTools
                  "totals over its matches, matches = all minutes / 990), so 0.1 = a tenth of what the team does, league " +
                  "reads only, like relativeDefensiveActions; nonPenaltyConversion = (goals - penalties scored) / (shots - " +
                  "penalties taken), assuming the game counts penalties as shots; allanEffortScore = a HEURISTIC from the Allan FCL " +
-                 "spreadsheet that mixes season TOTALS and per-90 RATES: distance km / 100 x 10 + (km per 90) / 12 x 10 + " +
-                 "pressures attempted / 100 x 10 + pressures completed / 50 x 10 + tackles won / 90 x 10 + (key tackles per " +
-                 "90) / 0.1 x 10 - goal mistakes x 10, so the total terms grow with minutes (compare players with similar " +
-                 "minutes, read effortPer90 for a per-90 view). New per-90 stats rank too: tacklesAttemptedPer90, " +
+                 "spreadsheet (Box-To-Box 'Placar de Esforco') that mixes season TOTALS and a per-90 RATE: distance km / 100 x 10 + (km per 90) / 12 x 10 + " +
+                 "pressures attempted / 100 x 10 + pressures completed / 50 x 10 + tackles won x 10 + key tackles / 0.1 x 10 " +
+                 "- goal mistakes x 10, so the total terms (the tackle ones dominate) grow with minutes (compare players with similar " +
+                 "minutes, read effortPer90 for a per-90 view); aerialDominanceIndex = the sheet's IDA, header percentage x sqrt(headers won " +
+                 "per 90); tackleSuccessWithFouls = tackles won / (tackles attempted + fouls made) in %, the sheet's '% Des'. " +
+                 "New per-90 stats rank too: keyHeadersPer90, savesHeldPer90, savesTippedPer90, savesParriedPer90, goalsOutsideBoxPer90, " +
+                 "penaltiesTakenPer90, penaltiesScoredPer90,  tacklesAttemptedPer90, " +
                  "shotsOnTargetPercentage, passesAttemptedPer90, passesCompletedPer90, passCompletionPercentage, " +
                  "openPlayCrossesAttemptedPer90, openPlayCrossesCompletedPer90, yellowCardsPer90, redCardsPer90, offsidesPer90 " +
                  "(the cards and offsides: lower is better). Stats the game didn't track for a player (detailed false: pressing, passing, " +

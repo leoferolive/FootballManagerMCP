@@ -11,8 +11,11 @@ namespace FootballManager.Application.Services;
 internal sealed record PlayerRowContext(ScorePlayer Player, PeerPool Pool, FunctionScorePlayer? Score);
 
 /// <param name="Groups">The stat groups a read must bring for the column.</param>
+/// <param name="Numeric">For a column that is a metric (a stat, composite, sum, derived metric, attribute or the rating): its unrounded number, which a percentile is read from.</param>
+/// <param name="LowerIsBetter">Whether a lower number is the better one (a percentile flips it).</param>
 internal sealed record PlayerColumn(
-    string Key, Func<PlayerRowContext, object?> Value, IReadOnlyCollection<PlayerStatGroup> Groups, bool NeedsAttributes = false, bool NeedsContract = false, bool NeedsUsage = false);
+    string Key, Func<PlayerRowContext, object?> Value, IReadOnlyCollection<PlayerStatGroup> Groups, bool NeedsAttributes = false, bool NeedsContract = false,
+    bool NeedsUsage = false, Func<PlayerRowContext, double?>? Numeric = null, bool LowerIsBetter = false);
 
 /// <summary>
 /// The columns a table can have: basic fields (name, age, club, wage, ...), any stat or composite the percentile catalogue knows (so a
@@ -62,7 +65,14 @@ internal static class PlayerColumns
                + " or get_scouted_players' statGroups (e.g. 'pressuresCompletedPer90', 'defending.interceptionsPer90', 'minutes')";
     }
 
-    public static Result<List<PlayerColumn>> Resolve(IReadOnlyList<string> keys, bool withScores, bool teamContext = true)
+    /// <summary>Whether a name is one a column or a score already has, so a metric the caller defines can't take it.</summary>
+    public static bool IsReserved(string name)
+    {
+        return Basic.ContainsKey(name) || Scores.ContainsKey(name) || name.Equals("rating", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static Result<List<PlayerColumn>> Resolve(
+        IReadOnlyList<string> keys, bool withScores, bool teamContext = true, IReadOnlyDictionary<string, MetricSpec>? derived = null)
     {
         if (keys.Count == 0 || keys.Count > MaxColumns)
         {
@@ -86,7 +96,7 @@ internal static class PlayerColumns
                 continue;
             }
 
-            if (ResolveOne(key, withScores) is { } column)
+            if (ResolveOne(key, withScores, derived) is { } column)
             {
                 columns.Add(column);
             }
@@ -101,11 +111,25 @@ internal static class PlayerColumns
             : Result.Ok(columns);
     }
 
-    private static PlayerColumn? ResolveOne(string key, bool withScores)
+    private static PlayerColumn? ResolveOne(string key, bool withScores, IReadOnlyDictionary<string, MetricSpec>? derived)
     {
+        if (key.Equals("rating", StringComparison.OrdinalIgnoreCase))
+        {
+            return new PlayerColumn(
+                "rating", c => Round(c.Player.Rating), [], NeedsUsage: true, Numeric: c => c.Player.Rating is > 0 ? c.Player.Rating : null);
+        }
+
         if (Basic.TryGetValue(key, out var basic))
         {
             return new PlayerColumn(Canonical(Basic.Keys, key), basic.Value, [], NeedsContract: basic.Contract, NeedsUsage: basic.Usage);
+        }
+
+        // A metric the request defined (a weighted sum of catalogue metrics): its own name, as a number.
+        if (derived is not null && derived.TryGetValue(key, out var defined))
+        {
+            return new PlayerColumn(
+                defined.Key, c => Round(defined.Value(c.Player.Peer, c.Pool)), GroupsOf(defined), Numeric: c => defined.Value(c.Player.Peer, c.Pool),
+                LowerIsBetter: defined.LowerIsBetter);
         }
 
         if (withScores && Scores.TryGetValue(key, out var score))
@@ -119,26 +143,32 @@ internal static class PlayerColumns
 
             return PlayerAttributes.Visible.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } attribute
                 ? new PlayerColumn(
-                    AttributePrefix + attribute.Name, c => Round(c.Player.Attribute(attribute.Name)?.Value), [], NeedsAttributes: true)
+                    AttributePrefix + attribute.Name, c => Round(c.Player.Attribute(attribute.Name)?.Value), [], NeedsAttributes: true,
+                    Numeric: c => c.Player.Attribute(attribute.Name)?.Value)
                 : null;
         }
 
         // A sum of metrics ("interceptionsPer90+blocksPer90"): the total, empty when he lacks any part.
         if (key.Contains('+', StringComparison.Ordinal))
         {
-            var parts = key.Split('+', StringSplitOptions.TrimEntries).Select(PercentileMetrics.Resolve).ToList();
+            var parts = key.Split('+', StringSplitOptions.TrimEntries)
+                .Select(part => derived is not null && derived.TryGetValue(part, out var defined) ? defined : PercentileMetrics.Resolve(part)).ToList();
 
             return parts.Count > 1 && parts.All(p => p is not null)
                 ? new PlayerColumn(
                     string.Join('+', parts.Select(p => p!.Key)),
                     c => Sum(parts!, c),
-                    parts.SelectMany(p => GroupsOf(p!)).Distinct().ToList())
+                    parts.SelectMany(p => GroupsOf(p!)).Distinct().ToList(),
+                    Numeric: c => Total(parts!, c),
+                    LowerIsBetter: parts.All(p => p!.LowerIsBetter))
                 : null;
         }
 
         if (PercentileMetrics.Resolve(key) is { } metric)
         {
-            return new PlayerColumn(metric.Key, c => Round(metric.Value(c.Player.Peer, c.Pool)), GroupsOf(metric));
+            return new PlayerColumn(
+                metric.Key, c => Round(metric.Value(c.Player.Peer, c.Pool)), GroupsOf(metric), Numeric: c => metric.Value(c.Player.Peer, c.Pool),
+                LowerIsBetter: metric.LowerIsBetter);
         }
 
         // A usage number or a season total: no per-90 rule, but a fine thing to read in a table.
@@ -153,6 +183,11 @@ internal static class PlayerColumns
 
     private static double? Sum(List<MetricSpec?> parts, PlayerRowContext c)
     {
+        return Round(Total(parts, c));
+    }
+
+    private static double? Total(List<MetricSpec?> parts, PlayerRowContext c)
+    {
         double total = 0;
 
         foreach (var part in parts)
@@ -165,12 +200,17 @@ internal static class PlayerColumns
             total += value;
         }
 
-        return Round(total);
+        return total;
     }
 
-    /// <summary>The stat groups a metric reads: its own, or all of them for a composite (which can add up any).</summary>
+    /// <summary>The stat groups a metric reads: its own, or all of them for a composite (which can add up any); a derived metric's are its parts'.</summary>
     public static IReadOnlyCollection<PlayerStatGroup> GroupsOf(MetricSpec metric)
     {
+        if (metric.Parts is { } parts)
+        {
+            return parts.SelectMany(GroupsOf).Distinct().ToList();
+        }
+
         return metric.Group == PercentileMetrics.CompositeGroup
             ? AllGroups
             : PlayerStatKeys.Resolve(metric.Key)?.Group is { } group ? [group] : AllGroups;

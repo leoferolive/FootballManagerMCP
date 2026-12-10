@@ -69,6 +69,9 @@ internal static class PlayerStatConstants
             new(PlayerStatKeys.Shooting.PenaltiesTaken, "PenaltiesTaken"),
             new(PlayerStatKeys.Shooting.PenaltiesScored, "PenaltiesScored"),
             new(PlayerStatKeys.Shooting.GoalsOutsideBox, "GoalsOutsideBox"),
+            new(PlayerStatKeys.Shooting.GoalsOutsideBoxPer90, "GoalsOutsideBox", PerNinety: true),
+            new(PlayerStatKeys.Shooting.PenaltiesTakenPer90, "PenaltiesTaken", PerNinety: true),
+            new(PlayerStatKeys.Shooting.PenaltiesScoredPer90, "PenaltiesScored", PerNinety: true),
             new(PlayerStatKeys.Shooting.GoalsFromDirectFreeKicks, "GoalsFromDfks"),
             new(PlayerStatKeys.Shooting.FreeKickShots, "FreeKickShots")
         ],
@@ -122,7 +125,8 @@ internal static class PlayerStatConstants
             new(PlayerStatKeys.Aerial.HeaderAttemptsPer90, "HeaderAttempts", PerNinety: true),
             new(PlayerStatKeys.Aerial.HeadersCompletedPer90, "HeaderCompleted", PerNinety: true),
             new(PlayerStatKeys.Aerial.HeaderCompletionPercentage, "HeaderCompletionPercentage"),
-            new(PlayerStatKeys.Aerial.KeyHeaders, "KeyHeaders")
+            new(PlayerStatKeys.Aerial.KeyHeaders, "KeyHeaders"),
+            new(PlayerStatKeys.Aerial.KeyHeadersPer90, "KeyHeaders", PerNinety: true)
         ],
         [PlayerStatGroup.Physical] =
         [
@@ -136,6 +140,9 @@ internal static class PlayerStatConstants
             new(PlayerStatKeys.Goalkeeping.SavesHeld, "SavesHeld"),
             new(PlayerStatKeys.Goalkeeping.SavesParried, "SavesParried"),
             new(PlayerStatKeys.Goalkeeping.SavesTipped, "SavesTipped"),
+            new(PlayerStatKeys.Goalkeeping.SavesHeldPer90, "SavesHeld", PerNinety: true),
+            new(PlayerStatKeys.Goalkeeping.SavesParriedPer90, "SavesParried", PerNinety: true),
+            new(PlayerStatKeys.Goalkeeping.SavesTippedPer90, "SavesTipped", PerNinety: true),
             new(PlayerStatKeys.Goalkeeping.SavePercentage, "TotalSavePercentage"),
             new(PlayerStatKeys.Goalkeeping.ExpectedSavePercentage, "TotalExpectedSavePercentage"),
             new(PlayerStatKeys.Goalkeeping.ExpectedGoalsPrevented, "ExpectedGoalsPrevented"),

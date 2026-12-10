@@ -28,8 +28,10 @@ public static class FunctionScoresTools
                  "those are scored, others in notFound. Per player: rank, score, coverage, estimated, components {key, raw, normalized, z}; " +
                  "weights are in profile. format 'json', 'table' (columns + rows) or 'csv' (the text itself: header, ';' separator, '.' " +
                  "decimal, LF, '# ' warning lines; no file) with columns: rank, name, age, club, minutes, score, coverage, id, wage, " +
-                 "value, rating, any metric/sum, attr.<Attribute> (default: rank, name, age, club, minutes, score and the profile's " +
-                 "components). With pool 'players', a player found through the game's search box can retype the query already in the " +
+                 "value, rating, any metric/sum, a derived metric, attr.<Attribute> (default: rank, name, age, club, minutes, score and the profile's " +
+                 "components). derived defines YOUR own metrics as weighted sums of catalogue metrics (an index of a spreadsheet is data of the " +
+                 "request, never code of the server). columnPercentiles adds '<key>.pct' after each numeric column: his percentile among the " +
+                 "pool's scored players, 0-100, higher always better: one call gives a spreadsheet-style view (value + place in the pool per column). With pool 'players', a player found through the game's search box can retype the query already in the " +
                  "search_database box (screen state only); a player the game can't read his league for is skipped with a warning (search_database him, then retry). The first league read of a game date takes tens of seconds; search reads up to readLimit players in full.")]
     public static async Task<string> GetFunctionScores(
         IHttpClientFactory httpFactory,
@@ -65,6 +67,10 @@ public static class FunctionScoresTools
         string? format = null,
         [Description("For table and csv: the keys to write.")]
         List<string>? columns = null,
+        [Description("Metrics YOU define: {\"Flair\": {\"chancesCreatedPer90\": 0.45, \"expectedAssistsPer90\": 0.15}}, a weighted sum (weights may be negative, not 0) of catalogue metrics, usable by its name as a profile key, in a sum, in caps/floors/invert and as a column. A player needs every part. At most 20 metrics of 30 parts; a name is letters, digits and '_' and not a stat, composite or column name.")]
+        Dictionary<string, Dictionary<string, double>>? derived = null,
+        [Description("For table and csv: after each numeric column (metric, sum, derived, attr.*, rating) a '<key>.pct' column: his percentile 0-100 among the pool's scored players (same minutes and position cut), higher always better (less-is-better metrics and invert keys are flipped), the equivalent of a spreadsheet's colour scale. invert may name a column that is not in the profile.")]
+        bool columnPercentiles = false,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -105,6 +111,14 @@ public static class FunctionScoresTools
             Add("columns", column);
         }
 
+        foreach (var (name, weights) in derived ?? [])
+        {
+            foreach (var (metric, weight) in weights)
+            {
+                Add("derived", $"{name}:{metric}:{weight.ToString("R", CultureInfo.InvariantCulture)}");
+            }
+        }
+
         Add("pool", pool);
         Add("competition", competition);
         Add("positionGroup", positionGroup);
@@ -118,6 +132,11 @@ public static class FunctionScoresTools
         if (refresh)
         {
             parts.Add("refresh=true");
+        }
+
+        if (columnPercentiles)
+        {
+            parts.Add("columnPercentiles=true");
         }
 
         var response = await http.GetAsync($"/api/v1/functionscores?{string.Join('&', parts)}", cancellationToken);

@@ -163,8 +163,10 @@
     },
     "properties": {
       "caps": "object|null",
+      "columnPercentiles": "boolean",
       "columns": "array|null",
       "competition": "string|null",
+      "derived": "object|null",
       "floors": "object|null",
       "format": "string|null",
       "invert": "array|null",

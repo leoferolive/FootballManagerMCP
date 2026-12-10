@@ -35,6 +35,11 @@ public interface IFunctionScoresService
 /// <param name="Format">json (default), table or csv.</param>
 /// <param name="Columns">For table and csv: the keys to write, as for get_scouted_players plus score, rank, coverage.</param>
 /// <param name="ReadLimit">For the search pool: how many of the ranked results are read in full, 1-200 (default 200).</param>
+/// <param name="Derived">
+/// Metrics the caller defines: {name: {catalogue metric: weight}}, a weighted sum (weights may be negative) usable by its name as a profile key,
+/// in a sum, in caps/floors/invert and as a column. The weights are the caller's: the server holds no index.
+/// </param>
+/// <param name="ColumnPercentiles">For table and csv: after each column that is a metric, sum, derived metric, attribute or the rating, a "&lt;key&gt;.pct" column with his percentile (0-100, higher always better) among the pool's scored players.</param>
 public sealed record FunctionScoresQuery(
     IReadOnlyDictionary<string, double> Profile,
     IReadOnlyList<int>? Players = null,
@@ -51,7 +56,9 @@ public sealed record FunctionScoresQuery(
     bool Refresh = false,
     string? Format = null,
     IReadOnlyList<string>? Columns = null,
-    int? ReadLimit = null);
+    int? ReadLimit = null,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>>? Derived = null,
+    bool ColumnPercentiles = false);
 
 // The score of a player is the sum of weight x normalised value over the profile's components that have a value, divided by the
 // weights that were present, times 100: a component he has no number for is left out and the rest renormalised (never a zero),
@@ -62,6 +69,10 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
 {
     public const int MaxProfile = 40;
     public const int MaxPlayers = 200;
+
+    /// <summary>Most metrics a request can define, and most metrics in one.</summary>
+    public const int MaxDerived = 20;
+    public const int MaxDerivedParts = 30;
 
     /// <summary>Most ids of the players pool: each can cost a search typed into the game's search box.</summary>
     public const int MaxPoolPlayers = 20;
@@ -87,7 +98,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
 
     private sealed record Checked(
         List<Entry> Entries, PoolKind Pool, Mode Mode, PositionGroup? Group, int MinMinutes, int Limit, OutputFormat Format,
-        List<PlayerColumn>? Columns, List<int>? Players);
+        List<PlayerColumn>? Columns, List<int>? Players, bool ColumnPercentiles, HashSet<string> Inverted);
 
     private sealed record Loaded(
         List<ScorePlayer> Players, PeerPool Context, string? Competition, string? Date, List<string> Warnings);
@@ -121,7 +132,10 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         var mode = ParseMode(query.Normalization, errors);
         var pool = ParsePool(query.Pool, errors);
         PositionGroup? group = null;
-        var entries = ReadProfile(query, mode, errors);
+        var derived = ReadDerived(query.Derived, errors);
+        var inverted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var looseInverts = new List<(string Given, string Key)>();
+        var entries = ReadProfile(query, mode, derived, inverted, looseInverts, errors);
 
         if (query.PositionGroup is { } text)
         {
@@ -154,8 +168,9 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         // Team context (the player's own club's squad) only exists where whole squads are read.
         if (pool is PoolKind.Search or PoolKind.Shortlist or PoolKind.Recommendations)
         {
-            var needTeam = entries.SelectMany(e => e.Metrics ?? []).Where(m => PercentileMetrics.TeamContextNames.Contains(m.Key)).Select(m => m.Key)
-                .Distinct().ToList();
+            var needTeam = entries.SelectMany(e => e.Metrics ?? []).SelectMany(PercentileMetrics.Leaves)
+                .Concat(derived.Values.SelectMany(PercentileMetrics.Leaves))
+                .Where(m => PercentileMetrics.TeamContextNames.Contains(m.Key)).Select(m => m.Key).Distinct().ToList();
 
             if (needTeam.Count > 0)
             {
@@ -217,12 +232,17 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
             {
                 errors.Add(new ValidationError("columns", ["columns goes with format table or csv."]));
             }
+
+            if (query.ColumnPercentiles)
+            {
+                errors.Add(new ValidationError("columnPercentiles", ["columnPercentiles goes with format table or csv."]));
+            }
         }
         else
         {
             var resolved = PlayerColumns.Resolve(
                 query.Columns is { Count: > 0 } ? query.Columns : DefaultColumns(entries), withScores: true,
-                teamContext: pool is not (PoolKind.Search or PoolKind.Shortlist or PoolKind.Recommendations));
+                teamContext: pool is not (PoolKind.Search or PoolKind.Shortlist or PoolKind.Recommendations), derived: derived);
 
             if (resolved.IsFailed)
             {
@@ -234,9 +254,18 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
             }
         }
 
+        // An inverted key outside the profile only means something for the percentile of a column of the table.
+        foreach (var (asked, key) in looseInverts)
+        {
+            if (!query.ColumnPercentiles || columns is null || !columns.Any(c => c.Key.Equals(key, StringComparison.OrdinalIgnoreCase)))
+            {
+                errors.Add(new ValidationError("profile", [$"invert {asked}: not in the profile" + (query.ColumnPercentiles ? " or the columns." : " (with columnPercentiles it can be a column).")]));
+            }
+        }
+
         return errors.Count > 0
             ? Result.Fail<Checked>(errors)
-            : Result.Ok(new Checked(entries, pool, mode, group, minutes, limit, format.Value, columns, ids));
+            : Result.Ok(new Checked(entries, pool, mode, group, minutes, limit, format.Value, columns, ids, query.ColumnPercentiles, inverted));
     }
 
     private static List<string> DefaultColumns(List<Entry> entries)
@@ -275,7 +304,93 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         return PoolKind.League;
     }
 
-    private static List<Entry> ReadProfile(FunctionScoresQuery query, Mode mode, List<ValidationError> errors)
+    // The metrics the caller defined: {name: {metric: weight}} as metrics of their own. A name is free (letters, digits and _, not a
+    // metric, stat, column or score of the catalogue), a part is a metric of the catalogue with a weight that isn't zero.
+    private static Dictionary<string, MetricSpec> ReadDerived(IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>>? given, List<ValidationError> errors)
+    {
+        var derived = new Dictionary<string, MetricSpec>(StringComparer.OrdinalIgnoreCase);
+        var problems = new List<string>();
+
+        if (given is { Count: > MaxDerived })
+        {
+            problems.Add($"Define at most {MaxDerived} metrics.");
+            given = null;
+        }
+
+        foreach (var (name, weights) in given ?? new Dictionary<string, IReadOnlyDictionary<string, double>>())
+        {
+            var key = name.Trim();
+
+            if (key.Length == 0 || !char.IsLetter(key[0]) || !key.All(c => char.IsLetterOrDigit(c) || c == '_'))
+            {
+                problems.Add($"{name}: a derived name starts with a letter and has only letters, digits and '_'.");
+                continue;
+            }
+
+            if (PlayerColumns.IsReserved(key) || PercentileMetrics.Resolve(key) is not null || PlayerStatKeys.Resolve(key) is not null)
+            {
+                problems.Add($"{name}: that name is already a column, stat, composite or the rating; choose another.");
+                continue;
+            }
+
+            if (derived.ContainsKey(key))
+            {
+                problems.Add($"{name}: defined twice.");
+                continue;
+            }
+
+            if (weights.Count == 0 || weights.Count > MaxDerivedParts)
+            {
+                problems.Add($"{name}: give 1 to {MaxDerivedParts} metrics with their weights.");
+                continue;
+            }
+
+            var parts = new List<(MetricSpec Metric, double Weight)>();
+            var bad = false;
+
+            foreach (var (part, weight) in weights)
+            {
+                if (!double.IsFinite(weight) || weight == 0)
+                {
+                    problems.Add($"{name}: the weight of {part} must be a number other than 0.");
+                    bad = true;
+                }
+                else if (PercentileMetrics.Resolve(part) is not { } metric)
+                {
+                    problems.Add(
+                        PercentileMetrics.IsTotal(part)
+                            ? $"{name}: '{part}' is a season total or a usage number; use its per-90 form."
+                            : $"{name}: '{part}' is not a metric of the catalogue (a stat key or a composite).");
+                    bad = true;
+                }
+                else if (parts.Any(p => p.Metric.Key == metric.Key))
+                {
+                    problems.Add($"{name}: '{part}' twice.");
+                    bad = true;
+                }
+                else
+                {
+                    parts.Add((metric, weight));
+                }
+            }
+
+            if (!bad)
+            {
+                derived[key] = PercentileMetrics.Derived(key, parts);
+            }
+        }
+
+        if (problems.Count > 0)
+        {
+            errors.Add(new ValidationError("derived", problems));
+        }
+
+        return derived;
+    }
+
+    private static List<Entry> ReadProfile(
+        FunctionScoresQuery query, Mode mode, Dictionary<string, MetricSpec> derived, HashSet<string> inverted,
+        List<(string Given, string Key)> looseInverts, List<ValidationError> errors)
     {
         var entries = new List<Entry>();
         var problems = new List<string>();
@@ -307,7 +422,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
                 continue;
             }
 
-            var entry = ResolveKey(key, weight, out var problem);
+            var entry = ResolveKey(key, weight, derived, out var problem);
 
             if (entry is null)
             {
@@ -326,7 +441,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         // Where less is better though the catalogue doesn't say so: flipped for every normalization, once.
         foreach (var key in query.Invert ?? [])
         {
-            var named = ResolveKey(key, 1, out var problem);
+            var named = ResolveKey(key, 1, derived, out var problem);
             var index = named is null ? -1 : entries.FindIndex(e => e.Key == named.Key);
 
             if (named is null)
@@ -335,18 +450,21 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
             }
             else if (index < 0)
             {
-                problems.Add($"invert {key}: not in the profile.");
+                // Not a component: it may be a column whose percentile is flipped, which the columns decide.
+                looseInverts.Add((key, named.Key));
+                inverted.Add(named.Key);
             }
             else
             {
                 entries[index] = entries[index] with { LowerIsBetter = true };
+                inverted.Add(named.Key);
             }
         }
 
         if (mode == Mode.Cap)
         {
-            var caps = Named(query.Caps, "caps", entries, problems);
-            var floors = Named(query.Floors, "floors", entries, problems);
+            var caps = Named(query.Caps, "caps", entries, derived, problems);
+            var floors = Named(query.Floors, "floors", entries, derived, problems);
 
             for (var i = 0; i < entries.Count; i++)
             {
@@ -378,13 +496,14 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
     }
 
     // The numbers per profile key (caps, floors), by the key's canonical name.
-    private static Dictionary<string, double> Named(IReadOnlyDictionary<string, double>? given, string what, List<Entry> entries, List<string> problems)
+    private static Dictionary<string, double> Named(
+        IReadOnlyDictionary<string, double>? given, string what, List<Entry> entries, Dictionary<string, MetricSpec> derived, List<string> problems)
     {
         var named = new Dictionary<string, double>();
 
         foreach (var (key, number) in given ?? new Dictionary<string, double>())
         {
-            var entry = ResolveKey(key, 1, out var problem);
+            var entry = ResolveKey(key, 1, derived, out var problem);
 
             if (entry is null)
             {
@@ -407,7 +526,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         return named;
     }
 
-    private static Entry? ResolveKey(string key, double weight, out string? problem)
+    private static Entry? ResolveKey(string key, double weight, Dictionary<string, MetricSpec> derived, out string? problem)
     {
         var name = key.Trim();
         problem = null;
@@ -438,7 +557,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
 
         foreach (var part in parts)
         {
-            if (PercentileMetrics.Resolve(part) is { } metric)
+            if ((derived.TryGetValue(part, out var defined) ? defined : PercentileMetrics.Resolve(part)) is { } metric)
             {
                 metrics.Add(metric);
                 continue;
@@ -447,7 +566,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
             problem = PercentileMetrics.IsTotal(part)
                 ? $"{key}: '{part}' is a season total or a usage number, which grows with the minutes played; use its per-90 form."
                 : $"{key}: '{part}' is not a metric. Use a stat key such as 'pressuresCompletedPer90' or 'defending.interceptionsPer90', a composite " +
-                  $"({string.Join(", ", PercentileMetrics.CompositeNames)}), a sum 'a+b' of them, 'attr.<Attribute>' or 'rating'.";
+                  $"({string.Join(", ", PercentileMetrics.CompositeNames)}), a metric you define in derived, a sum 'a+b' of them, 'attr.<Attribute>' or 'rating'.";
             return null;
         }
 
@@ -765,7 +884,8 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         else
         {
             var byId = candidates.ToDictionary(c => c.Player.Id, c => c.Player);
-            report.Table = PlayerColumns.Build(request.Columns!, listed.Select(p => new PlayerRowContext(byId[p.PlayerId], loaded.Context, p)));
+            var tableColumns = request.ColumnPercentiles ? WithPercentiles(request, population, loaded.Context, report.Warnings) : request.Columns!;
+            report.Table = PlayerColumns.Build(tableColumns, listed.Select(p => new PlayerRowContext(byId[p.PlayerId], loaded.Context, p)));
 
             var attributeColumns = request.Columns!.Where(c => c.NeedsAttributes).Select(c => c.Key[PlayerColumns.AttributePrefix.Length..]).ToList();
 
@@ -776,6 +896,40 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         }
 
         return report;
+    }
+
+    // After each numeric column its "<key>.pct": where his number stands among the pool's scored players (the ones who made the minutes and
+    // the position cut), 0-100 and higher always better, the way the sheets' colour scale and arrows read a column against its rows.
+    private static List<PlayerColumn> WithPercentiles(Checked request, List<ScorePlayer> population, PeerPool context, List<string> warnings)
+    {
+        var columns = new List<PlayerColumn>();
+        var thin = false;
+
+        foreach (var column in request.Columns!)
+        {
+            columns.Add(column);
+
+            if (column.Numeric is not { } numeric)
+            {
+                continue;
+            }
+
+            var values = population.Select(p => numeric(new PlayerRowContext(p, context, null))).OfType<double>().ToList();
+            var lower = column.LowerIsBetter || request.Inverted.Contains(column.Key);
+            thin |= values.Count < MinValues;
+
+            columns.Add(new PlayerColumn(
+                $"{column.Key}.pct",
+                row => values.Count >= MinValues && numeric(row) is { } value ? Math.Round(PercentileMath.Rank(values, value, lower), 1) : null,
+                column.Groups, column.NeedsAttributes, column.NeedsContract, column.NeedsUsage));
+        }
+
+        if (thin)
+        {
+            warnings.Add($"A column has fewer than {MinValues} values in the pool, so its percentile column is empty.");
+        }
+
+        return columns;
     }
 
     private static bool HasUncapped(Checked request)

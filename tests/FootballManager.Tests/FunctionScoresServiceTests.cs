@@ -90,10 +90,12 @@ public class FunctionScoresServiceTests
     private static FunctionScoresQuery Q(
         Dictionary<string, double> profile, string? pool = "squad", string? normalization = null, Dictionary<string, double>? caps = null,
         Dictionary<string, double>? floors = null, List<string>? invert = null, List<int>? players = null, int? minMinutes = null,
-        string? format = null, List<string>? columns = null, string? positionGroup = null, string? competition = null, int? limit = null)
+        string? format = null, List<string>? columns = null, string? positionGroup = null, string? competition = null, int? limit = null,
+        Dictionary<string, Dictionary<string, double>>? derived = null, bool columnPercentiles = false)
     {
         return new FunctionScoresQuery(
-            profile, players, pool, competition, positionGroup, minMinutes, normalization, caps, floors, invert, limit, Format: format, Columns: columns);
+            profile, players, pool, competition, positionGroup, minMinutes, normalization, caps, floors, invert, limit, Format: format, Columns: columns,
+            Derived: derived?.ToDictionary(d => d.Key, d => (IReadOnlyDictionary<string, double>)d.Value), ColumnPercentiles: columnPercentiles);
     }
 
     private async Task<FunctionScoreReport> Ok(FunctionScoresQuery query)
@@ -932,6 +934,102 @@ public class FunctionScoresServiceTests
         }
     }
 
+    // ---- the skill's Allan FCL views (allanFcl of the real presets.json): every view runs as one call
+
+    private static string SkillPresetsPath([CallerFilePath] string path = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, "..", "..", "skills", "fm-moneyball-recruitment", "presets.json"));
+
+    public static TheoryData<string> AllanViews
+    {
+        get
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(SkillPresetsPath()));
+            return new TheoryData<string>(document.RootElement.GetProperty("allanFcl").GetProperty("views").EnumerateObject().Select(v => v.Name));
+        }
+    }
+
+    // A column of a view is a key, a sum of keys or a derived metric of the section; a column worked out by hand is left to the client.
+    private static (List<string> Columns, List<string> Extra) AllanColumns(JsonElement view)
+    {
+        List<string> Keys(string property) => !view.TryGetProperty(property, out var list) ? [] : list.EnumerateArray()
+            .Where(c => !c.TryGetProperty("byHand", out _))
+            .Select(c => c.TryGetProperty("key", out var key) ? key.GetString()! : c.TryGetProperty("derived", out var name) ? name.GetString()!
+                : string.Join('+', c.GetProperty("sum").EnumerateArray().Select(s => s.GetString())))
+            .ToList();
+
+        return (Keys("columns"), Keys("extra"));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllanViews))]
+    public async Task An_allan_view_of_the_skill_is_one_table_call_with_a_percentile_per_column(string id)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(SkillPresetsPath()));
+        var section = document.RootElement.GetProperty("allanFcl");
+        var view = section.GetProperty("views").GetProperty(id);
+
+        var derived = section.GetProperty("derived").EnumerateObject().ToDictionary(
+            d => d.Name, d => d.Value.GetProperty("parts").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetDouble()));
+        var profile = view.GetProperty("rank").GetProperty("profile").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetDouble());
+        var (columns, extra) = AllanColumns(view);
+
+        Assert.InRange(columns.Count, 5, PlayerColumns.MaxColumns);
+        Assert.InRange(extra.Count, 0, PlayerColumns.MaxColumns);
+
+        // Every stat of the domain, so each read of the view has a number.
+        var stats = PlayerStatKeys.Names.SelectMany(g => g.Value).ToList();
+        var players = Enumerable.Range(1, 6).Select(i => Pl(i, 1500, 5 + i * 0.5, PitchPosition.DC,
+            stats.Select(s => (s, s.EndsWith("Percentage", StringComparison.Ordinal) ? 40.0 + i * 3 : i * 0.7 + 0.1)).ToArray())).ToList();
+        Squad(players);
+
+        foreach (var set in new[] { columns, extra }.Where(s => s.Count > 0))
+        {
+            var report = await Ok(Q(profile, format: "table", columns: set, columnPercentiles: true, derived: derived, minMinutes: 900));
+
+            Assert.Equal(6, report.Scored);
+            Assert.Equal(set.Count, report.Table!.Columns.Count(c => !c.EndsWith(".pct", StringComparison.Ordinal)));
+            Assert.All(report.Table.Columns.Where(c => c.EndsWith(".pct", StringComparison.Ordinal)), c => Assert.Contains(c[..^4], report.Table.Columns));
+            Assert.All(derived.Keys.Where(set.Contains), name => Assert.Contains($"{name}.pct", report.Table.Columns));
+
+            if (set.Contains("rating"))
+            {
+                Assert.Contains("rating.pct", report.Table.Columns, StringComparer.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void The_allan_section_keeps_the_users_dashboard_profiles_and_gives_the_sheets_thresholds_and_indices_as_data()
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(SkillPresetsPath()));
+        var root = document.RootElement;
+        var section = root.GetProperty("allanFcl");
+
+        Assert.Equal(9, root.GetProperty("profiles").GetArrayLength());
+        Assert.Equal(
+            ["am", "b2b", "cb", "dm", "fb", "fw", "gk", "overall", "team"], section.GetProperty("views").EnumerateObject().Select(v => v.Name).Order());
+
+        var bands = section.GetProperty("bands");
+        Assert.Equal(6.6, bands.GetProperty("rating").GetProperty("red").GetDouble());
+        Assert.Equal(7.0, bands.GetProperty("rating").GetProperty("green").GetDouble());
+        Assert.Equal(23, bands.GetProperty("age").GetProperty("green").GetDouble());
+        Assert.Equal(30, bands.GetProperty("age").GetProperty("red").GetDouble());
+
+        // The sheet's indices: ICO's eight weights, ER = 0.4 IPO + 0.6 IVO (its parts added up).
+        double Weight(string index, string metric) => section.GetProperty("derived").GetProperty(index).GetProperty("parts").GetProperty(metric).GetDouble();
+        Assert.Equal(8, section.GetProperty("derived").GetProperty("ico").GetProperty("parts").EnumerateObject().Count());
+        Assert.Equal(5, Weight("ico", "chancesCreatedPer90"));
+        Assert.Equal(0.4 * Weight("ipo", "goalsPer90") + 0.6 * Weight("ivo", "goalsPer90"), Weight("er", "goalsPer90"), 9);
+        Assert.Equal(0.4 * Weight("ipo", "nonPenaltyExpectedGoalsPer90"), Weight("er", "nonPenaltyExpectedGoalsPer90"), 9);
+        Assert.Equal(0.6 * Weight("ivo", "shotsPer90"), Weight("er", "shotsPer90"), 9);
+        Assert.Equal(0.4 * Weight("ipo", "shotsOnTargetPer90") + 0.6 * Weight("ivo", "shotsOnTargetPer90"), Weight("er", "shotsOnTargetPer90"), 9);
+
+        // The position groups of the views are real ones, and wingers and strikers share the tab.
+        var groups = section.GetProperty("views").EnumerateObject().SelectMany(v => v.Value.GetProperty("positionGroups").EnumerateArray()).Select(g => g.GetString()!);
+        Assert.All(groups, g => Assert.True(Enum.TryParse<PositionGroup>(g, out _), g));
+        Assert.Equal(["ST", "W"], section.GetProperty("views").GetProperty("fw").GetProperty("positionGroups").EnumerateArray().Select(g => g.GetString()));
+    }
+
     // ---- the scouted list's table
 
     [Fact]
@@ -983,6 +1081,193 @@ public class FunctionScoresServiceTests
         var plan = ScoutedPlayerTables.Plan("table", null).Value!;
         Assert.Equal(["id", "name", "age", "club", "positions", "grade", "wage", "value"], plan.Columns.Select(c => c.Key));
         Assert.Empty(plan.StatGroups);
+    }
+
+    // ---- derived: a weighted sum of metrics, defined by the request (the server holds no index)
+
+    [Fact]
+    public async Task A_derived_metric_is_the_weighted_sum_the_request_defines_and_scores_like_any_component()
+    {
+        Squad(Five());
+
+        // tackles 1..5, interceptions 1..5: 1 x tackles + 2 x interceptions = 3, 6, 9, 12, 15.
+        var report = await Ok(Q(
+            new() { ["Duo"] = 1 }, derived: new() { ["Duo"] = new() { [Tackles] = 1, [Interceptions] = 2 } }, format: "table",
+            columns: ["name", "Duo", "score"]));
+
+        Assert.Equal(["name", "Duo", "score"], report.Table!.Columns);
+        Assert.Equal(["Player 5", 15.0, 90.0], report.Table.Rows[0]);
+        Assert.Equal(["Player 1", 3.0, 10.0], report.Table.Rows[4]);
+        Assert.Equal("metric", report.Profile.Single().Kind);
+    }
+
+    [Fact]
+    public async Task A_derived_weight_may_be_negative_and_a_derived_can_be_a_column_without_being_in_the_profile()
+    {
+        Squad(Five());
+
+        // Possession lost 5..1 minus 2 x tackles 1..5: 3, 0, -3, -6, -9 (the sign comes from the request).
+        var report = await Ok(Q(
+            new() { [Tackles] = 1 }, derived: new() { ["Net"] = new() { [Lost] = 1, [Tackles] = -2 } }, format: "table", columns: ["name", "Net"]));
+
+        Assert.Equal(["Player 5", -9.0], report.Table!.Rows[0]);
+        Assert.Equal(["Player 1", 3.0], report.Table.Rows[4]);
+    }
+
+    [Fact]
+    public async Task A_derived_player_without_a_part_has_no_value_and_is_not_scored_zero()
+    {
+        var players = Five();
+        players[2] = Pl(3, 1500, 6.5, PitchPosition.DC, (Tackles, 3));
+        Squad(players);
+
+        var report = await Ok(Q(
+            new() { ["Duo"] = 1, [Tackles] = 1 }, derived: new() { ["Duo"] = new() { [Tackles] = 1, [Interceptions] = 1 } }));
+
+        var three = By(report, 3);
+        Assert.Equal(["Duo"], three.Missing);
+        Assert.True(three.Coverage < 1);
+        Assert.NotNull(three.Score);
+    }
+
+    [Fact]
+    public async Task A_derived_metric_can_be_inverted_capped_and_floored_like_a_catalogue_one()
+    {
+        Squad(Five());
+
+        var report = await Ok(Q(
+            new() { ["Duo"] = 1 }, derived: new() { ["Duo"] = new() { [Tackles] = 1, [Interceptions] = 2 } }, normalization: "cap",
+            caps: new() { ["Duo"] = 20 }, floors: new() { ["Duo"] = 0 }));
+
+        Assert.Equal(75, By(report, 5).Score);
+
+        var inverted = await Ok(Q(
+            new() { ["Duo"] = 1 }, derived: new() { ["Duo"] = new() { [Tackles] = 1, [Interceptions] = 2 } }, invert: ["Duo"]));
+
+        Assert.Equal(90, By(inverted, 1).Score);
+    }
+
+    [Theory]
+    [InlineData("Duo", "nope", 1)]
+    [InlineData("Duo", Tackles, 0)]
+    [InlineData("Duo", "attr.Passing", 1)]
+    [InlineData("Duo", "rating", 1)]
+    [InlineData(Tackles, Interceptions, 1)]
+    [InlineData("a+b", Interceptions, 1)]
+    [InlineData("a b", Interceptions, 1)]
+    [InlineData("score", Interceptions, 1)]
+    [InlineData("attr.X", Interceptions, 1)]
+    public async Task A_derived_metric_must_have_a_free_name_and_real_catalogue_metrics_with_weights_not_zero(string name, string metric, double weight)
+    {
+        Squad(Five());
+
+        var result = await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }, derived: new() { [name] = new() { [metric] = weight } }));
+
+        Assert.True(result.HasError<ValidationError>());
+    }
+
+    [Fact]
+    public async Task A_derived_metric_needs_at_least_one_part_and_is_limited_in_number()
+    {
+        Squad(Five());
+
+        Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }, derived: new() { ["Empty"] = new() }))).HasError<ValidationError>());
+
+        var many = Enumerable.Range(0, FunctionScoresService.MaxDerived + 1).ToDictionary(i => $"D{i}", _ => new Dictionary<string, double> { [Tackles] = 1 });
+        Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }, derived: many))).HasError<ValidationError>());
+    }
+
+    [Fact]
+    public async Task A_derived_metric_brings_the_stat_groups_of_its_parts_to_the_read()
+    {
+        Squad(Five());
+
+        await Ok(Q(new() { ["Duo"] = 1 }, derived: new() { ["Duo"] = new() { [Tackles] = 1, ["shotsPer90"] = 1 } }));
+
+        await _squad.Received().GetSquadAsync(
+            Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Is<IReadOnlyCollection<string>?>(g => g != null && g.Contains("defending") && g.Contains("shooting")),
+            Arg.Any<IReadOnlyCollection<int>?>(), Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    // ---- column percentiles: the sheet's colour scale (a place in the pool), one column per column
+
+    [Fact]
+    public async Task Column_percentiles_add_a_pct_column_after_each_numeric_column_over_the_whole_scored_pool()
+    {
+        Squad(Five());
+
+        // Listed: the best 2; the percentile is over all 5 (the pool), never over the listed rows.
+        var report = await Ok(Q(
+            new() { [Tackles] = 1 }, format: "table", columns: ["name", Tackles, "age", "rating"], limit: 2, columnPercentiles: true));
+
+        Assert.Equal(["name", Tackles, $"{Tackles}.pct", "age", "rating", "rating.pct"], report.Table!.Columns);
+        Assert.Equal(2, report.Table.Rows.Count);
+        Assert.Equal(["Player 5", 5.0, 90.0, 25, 7.5, 90.0], report.Table.Rows[0]);
+        Assert.Equal(["Player 4", 4.0, 70.0, 24, 7.0, 70.0], report.Table.Rows[1]);
+    }
+
+    [Fact]
+    public async Task Column_percentiles_flip_where_less_is_better_and_for_inverted_keys()
+    {
+        Squad(Five());
+
+        // Possession lost is 5..1 and less is better: the player who loses it once is the best of the five. The player with the
+        // most interceptions is the worst once they're inverted (the key needn't be in the profile when it's a column).
+        var report = await Ok(Q(
+            new() { [Tackles] = 1 }, format: "table", columns: ["name", Lost, Interceptions], columnPercentiles: true, invert: [Interceptions]));
+
+        var five = report.Table!.Rows.Single(r => (string)r[0]! == "Player 5");
+        Assert.Equal(["Player 5", 1.0, 90.0, 5.0, 10.0], five);
+    }
+
+    [Fact]
+    public async Task An_inverted_key_that_is_neither_in_the_profile_nor_a_column_is_still_refused()
+    {
+        Squad(Five());
+
+        Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }, invert: [Interceptions]))).HasError<ValidationError>());
+        Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }, format: "table", columns: ["name"], columnPercentiles: true, invert: [Interceptions]))).HasError<ValidationError>());
+    }
+
+    [Fact]
+    public async Task Column_percentiles_cover_derived_columns_and_attributes_and_leave_missing_values_empty()
+    {
+        var players = Five();
+        players[4].Attributes = [Attr("Passing", 10, 10)];
+        players[0].Attributes = [Attr("Passing", 20, 20)];
+        Squad(players);
+
+        var report = await Ok(Q(
+            new() { [Tackles] = 1 }, derived: new() { ["Duo"] = new() { [Tackles] = 1, [Interceptions] = 1 } }, format: "table",
+            columns: ["name", "Duo", "attr.Passing"], columnPercentiles: true));
+
+        Assert.Equal(["name", "Duo", "Duo.pct", "attr.Passing", "attr.Passing.pct"], report.Table!.Columns);
+        var five = report.Table.Rows.Single(r => (string)r[0]! == "Player 5");
+        Assert.Equal(["Player 5", 10.0, 90.0, 10.0, 25.0], five);
+        Assert.Null(report.Table.Rows.Single(r => (string)r[0]! == "Player 3")[4]);
+    }
+
+    [Fact]
+    public async Task Column_percentiles_follow_the_minutes_cut_of_the_pool_and_reach_the_csv()
+    {
+        var players = Five();
+        players.Add(Pl(6, 100, 9, PitchPosition.DC, (Tackles, 50)));
+        Squad(players);
+
+        // The sixth has 100 minutes (under the 900 default): not in the pool, so he doesn't move the others' percentiles.
+        var report = await Ok(Q(new() { [Tackles] = 1 }, format: "csv", columns: ["name", Tackles], columnPercentiles: true));
+
+        Assert.Equal(["name", Tackles, $"{Tackles}.pct"], report.Table!.Columns);
+        Assert.Equal(["Player 5", 5.0, 90.0], report.Table.Rows[0]);
+        Assert.StartsWith($"name;{Tackles};{Tackles}.pct\n", PlayerTableCsv.Write(report.Table));
+    }
+
+    [Fact]
+    public async Task Column_percentiles_need_a_table_or_csv()
+    {
+        Squad(Five());
+
+        Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }, columnPercentiles: true))).HasError<ValidationError>());
     }
 
     [Fact]
