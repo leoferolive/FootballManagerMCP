@@ -55,4 +55,35 @@ internal sealed class BridgeActivityOfferDto
 
     [JsonPropertyName(TransferConstants.OfferPlayerName)]
     public string? PlayerName { get; set; }
+
+    [JsonPropertyName(TransferConstants.OfferCanAccept)]
+    public bool? CanAccept { get; set; }
+
+    [JsonPropertyName(TransferConstants.OfferCanStall)]
+    public bool? CanStall { get; set; }
+
+    // The terms' columns of the activity screen: text, "-" or "" when empty (see TransferConstants).
+    [JsonPropertyName(TransferConstants.OfferFeeNote)]
+    public string? FeeNote { get; set; }
+
+    [JsonPropertyName(TransferConstants.OfferClauses1)]
+    public string? Clauses1 { get; set; }
+
+    [JsonPropertyName(TransferConstants.OfferClauses2)]
+    public string? Clauses2 { get; set; }
+
+    [JsonPropertyName(TransferConstants.OfferOptions1)]
+    public string? Options1 { get; set; }
+
+    [JsonPropertyName(TransferConstants.OfferOptions2)]
+    public string? Options2 { get; set; }
+
+    [JsonPropertyName(TransferConstants.OfferDuration)]
+    public string? Duration { get; set; }
+
+    [JsonPropertyName(TransferConstants.OfferTermsSummary)]
+    public string? TermsSummary { get; set; }
+
+    [JsonPropertyName(TransferConstants.OfferHiddenClauses)]
+    public int? HiddenClauses { get; set; }
 }
