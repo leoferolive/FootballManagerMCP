@@ -1016,6 +1016,19 @@ public class TacticsBridgeClientTests
     }
 
     [Fact]
+    public async Task A_kind_of_set_piece_the_game_sends_no_list_for_is_a_warning_of_its_own()
+    {
+        var game = new Game();
+        game.Edit("set-pieces-takers-left", answer => answer["items"]!.AsArray().RemoveAt(4));
+
+        var setPieces = await game.Client().GetSetPiecesAsync();
+
+        Assert.Null(setPieces.Takers!.FreeKickLong);
+        Assert.NotNull(setPieces.Takers.Corners);
+        Assert.Contains(setPieces.Warnings, warning => warning.StartsWith("freeKickLong takers unavailable", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task The_set_pieces_map_to_the_response_leaving_out_what_the_game_didnt_name()
     {
         var setPieces = await new Game().Client().GetSetPiecesAsync();

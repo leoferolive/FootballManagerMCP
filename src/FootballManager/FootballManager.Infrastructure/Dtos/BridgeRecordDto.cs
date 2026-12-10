@@ -9,8 +9,8 @@ internal sealed class BridgeRecordDto<TValues> where TValues : new()
     /// <summary>The record read, e.g. the player of a squad row.</summary>
     public BridgeReferenceDto? Source { get; set; }
 
-    /// <summary>The context values this item was read with, when the request fanned out over one (each=Name:from:to).</summary>
-    public Dictionary<string, long>? Context { get; set; }
+    /// <summary>The context values this item was read with, when the request fanned out over one (each=Name:from:to), or the item itself as a reference when it fanned out over a list (itemAs=); read numbers only.</summary>
+    public Dictionary<string, System.Text.Json.JsonElement>? Context { get; set; }
 
     public TValues Values { get; set; } = new();
     public List<string>? Pending { get; set; }

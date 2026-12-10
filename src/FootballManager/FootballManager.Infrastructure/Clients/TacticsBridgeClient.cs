@@ -172,6 +172,19 @@ internal sealed class TacticsBridgeClient(
                 ThrowIns = Sides(leftTakers, rightTakers, ThrowInsType, Resolve)
             };
 
+            foreach (var (kind, sides) in new[]
+                     {
+                         ("corners", takers.Corners), ("freeKickDirect", takers.FreeKickDirect), ("freeKickWide", takers.FreeKickWide),
+                         ("freeKickLong", takers.FreeKickLong), ("throwIns", takers.ThrowIns)
+                     })
+            {
+                if (sides is null && !(takers.Corners is null && takers.FreeKickDirect is null && takers.FreeKickWide is null
+                                       && takers.FreeKickLong is null && takers.ThrowIns is null))
+                {
+                    warnings.Add($"{kind} takers unavailable: the game sent no list for them on both sides.");
+                }
+            }
+
             if (new[] { takers.Corners, takers.FreeKickDirect, takers.FreeKickWide, takers.FreeKickLong, takers.ThrowIns }.All(sides => sides is null))
             {
                 warnings.Add(TakersUnavailable);
@@ -249,9 +262,10 @@ internal sealed class TacticsBridgeClient(
 
         foreach (var item in list.Items)
         {
-            if (item.Context?.GetValueOrDefault(TacticConstants.SetPieceType) is { } type && item.Values.Takers is { } listed)
+            if (item.Context is { } context && context.TryGetValue(TacticConstants.SetPieceType, out var type)
+                && type.ValueKind == System.Text.Json.JsonValueKind.Number && type.TryGetInt32(out var kind) && item.Values.Takers is { } listed)
             {
-                takers[(int)type] = listed;
+                takers[kind] = listed;
             }
         }
 

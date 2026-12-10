@@ -36,7 +36,7 @@ internal static class TacticConstants
     // Set pieces. The captains are properties of the team (answered with the game on any screen). The rest is read from the
     // tactic's SetPiece record (Team.Tactic.SetPiece with Boolean:true and the user's manager and team), which 27.2.0
     // answered with the Set Pieces screen closed (checked after it had been opened once in the session; a cold session is
-    // not tested). Earlier probes on Team, Team.Tactic and Human stayed pending: that was the wrong base.
+    // not tested). Earlier probes on Team, Team.Tactic and Human stayed pending; the base may have been the cause (hypothesis: the screen had also been opened since).
     public const string SetPieceBase = Tactic + ".SetPiece";
     public const string SetPieceResponsibility = "SetPieceResponsibilites"; // sic, the game's spelling
     public const string SetPiecePenaltyTakers = "SetPiecePenaltyTakersList";

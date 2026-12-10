@@ -30,7 +30,7 @@ public static class TacticsTools
                  "screen has been opened, team instructions come as the game's property names (and only the main ones), " +
                  "which set_tactic may not accept. Returns an error when the game " +
                  "isn't running or no save is loaded. The whole answer is about 23 KB and takes a couple of seconds: slot " +
-                 "and includeRoleOptions narrow it, the second by about 14 KB. includeSetPieces adds 'setPieces' (see that parameter), six small reads made together, about 0.3 s and 20 KB in all. " +
+                 "and includeRoleOptions narrow it, the second by about 14 KB. includeSetPieces adds 'setPieces' (see that parameter), six small reads made together, about 0.3 s and ~20 KB transferred from the game (the answer itself adds only a few KB). " +
                  "set_tactic doesn't write set pieces yet.")]
     public static async Task<string> GetTactics(
         IHttpClientFactory httpFactory,
@@ -47,8 +47,8 @@ public static class TacticsTools
                      "taker; and 'takers' for corners, freeKickDirect (within shooting range), freeKickWide, freeKickLong and throwIns " +
                      "(one list for all three thirds: the game keeps one), each with left and right lists in the game's order. " +
                      "A person has gameIndex always, and id and name when they are in the first-team squad or the user's manager; " +
-                     "others (youth, reserves) come with gameIndex only and a warning. Six small reads together (about 0.3 s, 20 KB " +
-                     "with the squad); a part the game doesn't send is a warning and the rest still comes. Seen on 27.2.0 with the " +
+                     "others (youth, reserves) come with gameIndex only and a warning. Six small reads together (about 0.3 s, ~20 KB " +
+                     "transferred from the game, a few KB in the answer); an empty taker list may mean none is set or that the game decides (unknown); a part the game doesn't send is a warning and the rest still comes. Seen on 27.2.0 with the " +
                      "Set Pieces screen closed but opened once in the session; a cold session is not tested. Left = pitch side 0 " +
                      "(assumed, not verified in the game's screen). False (the default) leaves it out.")]
         bool includeSetPieces = false,
