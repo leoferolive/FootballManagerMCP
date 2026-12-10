@@ -13,8 +13,8 @@ public static class LiveMatchNotes
         "the events timeline and commentary",
         "the minute of a goal or a card (goals, assists and cards are only counted per player)",
         "whether the match is paused (the clock moving between two reads is the only sign)",
-        "substitutions and stoppages remaining (the game shows them only with the tactics panel open)",
-        "who a substitute replaced, and tactical changes made during the match (formation, roles, instructions)",
-        "team talk and touchline shouts"
+        "who a substitute replaced, and when the tactic was changed during the match (only what it is now is given, in tactic)",
+        "player instructions of the tactic in use (tactic has the team instructions, formation and roles)",
+        "team talk and touchline shouts (nothing was ever seen in the game's record of them)"
     ];
 }

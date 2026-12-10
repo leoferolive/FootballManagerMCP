@@ -39,12 +39,99 @@ public class LiveMatchTests
         var match = await Client(game).GetLiveMatchAsync();
 
         // Whether a match is on, the match, and the three lists.
-        Assert.Equal(5, game.Paths.Count);
-        Assert.DoesNotContain(game.Paths, path => path.Contains("base=")
+        Assert.Equal(5, MatchPaths(game).Count);
+
+        // And the tactic in use, which is its own reads: the game's names, the tactic as a whole, the shape and lineup of
+        // each phase, the team instructions, and the names of the options the game lists none for.
+        Assert.Equal(9, game.Paths.Count - MatchPaths(game).Count);
+        Assert.DoesNotContain(MatchPaths(game), path => path.Contains("base=")
             && !path.Contains("props=IsDuringMatch"));
         Assert.True(match.InMatch);
         Assert.Null(match.Message);
         Assert.Empty(match.Warnings);
+    }
+
+    [Fact]
+    public async Task The_tactic_in_use_in_the_match_is_read_from_the_matchs_own_tactic()
+    {
+        var game = new LiveGame("minute-55");
+        var match = await Client(game).GetLiveMatchAsync();
+        var tactic = match.Tactic!;
+
+        Assert.Empty(match.Warnings);
+        Assert.Equal("Cautious", tactic.Mentality);
+        Assert.Equal("Cautelosa", tactic.MentalityName);
+        Assert.Equal(5, tactic.SubstitutionsRemaining);
+        Assert.Equal(3, tactic.StoppagesRemaining);
+        Assert.Equal("4-1-2-3 MD Com Extremos", tactic.FormationInPossession!.Name);
+        Assert.Equal("4-4-2 Losango Sem Extremos", tactic.FormationOutOfPossession!.Name);
+        Assert.NotNull(tactic.FormationInPossession.Key);
+
+        // The eleven, in slot order, each with a position and role in both phases (they differ between the phases).
+        Assert.Equal(11, tactic.Lineup.Count);
+        Assert.Equal("Lauro", tactic.Lineup[0].Player);
+        Assert.Equal("GK", tactic.Lineup[0].InPossession!.Position!.Code);
+        Assert.All(tactic.Lineup, slot => Assert.NotNull(slot.OutOfPossession?.Position));
+        Assert.Contains(tactic.Lineup, slot => slot.InPossession!.Position != slot.OutOfPossession!.Position);
+        Assert.Equal("AttackTransitionCounter", tactic.TeamInstructions["AttackingTransition"]);
+        Assert.Contains("TeamWidth", tactic.TeamInstructions.Keys);
+
+        // Read from the match's tactic with the user's contexts, never from the saved one.
+        Assert.All(game.Paths.Where(path => path.Contains("base=Tactic")), path => Assert.Contains("contexts=true", path));
+        Assert.DoesNotContain(game.Paths, path => path.Contains("Team.Tactic"));
+    }
+
+    [Fact]
+    public async Task A_tactic_the_game_does_not_answer_is_a_warning_and_the_rest_of_the_match_is_given()
+    {
+        var match = await Client(new LiveGame("minute-55", tacticRefused: true)).GetLiveMatchAsync();
+
+        Assert.Null(match.Tactic);
+        Assert.Equal(2, match.HomeGoals);
+        Assert.Contains(match.Warnings, warning => warning.StartsWith("The tactic in use in the match couldn't be read"));
+    }
+
+    [Fact]
+    public async Task Without_the_instruction_catalog_the_rest_of_the_tactic_is_kept_and_the_instructions_are_a_warning()
+    {
+        var match = await Client(new LiveGame("minute-55", instructionCatalogRefused: true)).GetLiveMatchAsync();
+        var tactic = match.Tactic!;
+
+        Assert.Equal("Cautious", tactic.Mentality);
+        Assert.Equal(5, tactic.SubstitutionsRemaining);
+        Assert.Equal("4-1-2-3 MD Com Extremos", tactic.FormationInPossession!.Name);
+        Assert.Equal(11, tactic.Lineup.Count);
+        Assert.Empty(tactic.TeamInstructions);
+        Assert.Contains(match.Warnings, warning => warning.StartsWith("The team instructions in use in the match couldn't be read"));
+        Assert.DoesNotContain(match.Warnings, warning => warning.StartsWith("The tactic in use in the match couldn't be read"));
+    }
+
+    [Fact]
+    public async Task A_light_poll_without_players_does_not_read_the_tactic()
+    {
+        var game = new LiveGame("minute-55");
+        var match = await Client(game).GetLiveMatchAsync(includePlayers: false);
+
+        Assert.Null(match.Tactic);
+        Assert.DoesNotContain(game.Paths, path => path.Contains("base=Tactic"));
+    }
+
+    [Fact]
+    public void The_response_carries_the_tactic_and_no_longer_lists_it_as_unavailable()
+    {
+        var domain = new LiveMatchBuilder().Match();
+        domain.Tactic = new LiveMatchTactic
+        {
+            Mentality = "Cautious",
+            SubstitutionsRemaining = 5,
+            Lineup = [new LiveMatchLineupSlot { Slot = 0, Player = "Lauro", InPossession = new LiveMatchRole { Position = PositionMasks.ToPosition(1), Role = "Keeper" } }]
+        };
+
+        var response = domain.Adapt<LiveMatchResponse>();
+
+        Assert.Equal("Cautious", response.Tactic!.Mentality);
+        Assert.Equal("GK", response.Tactic.Lineup![0].InPossession!.Position);
+        Assert.DoesNotContain(response.Unavailable!, line => line.StartsWith("substitutions and stoppages"));
     }
 
     [Fact]
@@ -311,7 +398,7 @@ public class LiveMatchTests
         // game was asked once whether it was busy before the many reads.
         Assert.Equal(46 + 23 + 23, oneByOne.Paths.Count(path => path.Contains("base=Match")));
         Assert.Equal(1, oneByOne.ContinueReads);
-        Assert.Equal(5 + 92 + 1, oneByOne.Paths.Count);
+        Assert.Equal(5 + 92 + 1, MatchPaths(oneByOne).Count);
         Assert.Contains(oneByOne.Paths, path => Uri.UnescapeDataString(path).Contains("base=MatchPlayers[45].player"));
         Assert.Contains(oneByOne.Paths, path => Uri.UnescapeDataString(path).Contains("base=MatchAwayTeamPlayers[22]&"));
     }
@@ -836,7 +923,10 @@ public class LiveMatchTests
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(game) { BaseAddress = new Uri("http://localhost:5121") });
 
-        return new LiveMatchBridgeClient(new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState()))
+        var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
+        var vocabulary = new GameVocabulary(bridge);
+
+        return new LiveMatchBridgeClient(bridge, vocabulary, new TeamInstructionReader(bridge, vocabulary))
         {
             SlowPathDeadline = slowPathDeadline ?? TimeSpan.FromSeconds(20)
         };
@@ -848,6 +938,15 @@ public class LiveMatchTests
     private static JsonObject Raw(string name) =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(FixturesDirectory(), name + ".json"), Encoding.UTF8))!.AsObject();
 
+    // The reads of the match and its players, apart from the tactic's and the game's names for it.
+    private static List<string> MatchPaths(LiveGame game) => game.Paths
+        .Where(path => !path.StartsWith("/enums") && !path.StartsWith("/instructions") && !path.StartsWith("/names")
+            && !path.Contains("base=Tactic"))
+        .ToList();
+
+    private static string TacticsFixtures([CallerFilePath] string path = "") =>
+        Path.Combine(Path.GetDirectoryName(path)!, "Fixtures", "Tactics");
+
     private static string FixturesDirectory([CallerFilePath] string path = "") =>
         Path.Combine(Path.GetDirectoryName(path)!, "Fixtures", "LiveMatch");
 
@@ -858,7 +957,8 @@ public class LiveMatchTests
     private sealed class LiveGame(
         string harvest, bool? duringMatch = true, HttpStatusCode matchStatus = HttpStatusCode.OK, string continueState = "CanContinue",
         ListsAnswer listsAnswer = ListsAnswer.Items, JsonObject? data = null, string matchError = "The game didn't send 'Match' in time.",
-        HttpStatusCode flagStatus = HttpStatusCode.OK, TimeSpan? itemDelay = null, string? failingItem = null, bool emptyMatch = false) : HttpMessageHandler
+        HttpStatusCode flagStatus = HttpStatusCode.OK, TimeSpan? itemDelay = null, string? failingItem = null, bool emptyMatch = false,
+        bool tacticRefused = false, bool instructionCatalogRefused = false) : HttpMessageHandler
     {
         private readonly JsonObject _data = data ?? Harvest(harvest);
         private readonly object _lock = new();
@@ -927,6 +1027,23 @@ public class LiveMatchTests
                 return (HttpStatusCode.OK, "{\"values\":{\"IsDuringMatch\":" + value + "}}");
             }
 
+            if (instructionCatalogRefused && query.StartsWith("/instructions"))
+            {
+                return (HttpStatusCode.InternalServerError, "The game didn't send 'Instructions' in time (its tactics screen isn't open).");
+            }
+
+            if (query.StartsWith("/enums") || query.StartsWith("/instructions") || query.StartsWith("/names"))
+            {
+                return (HttpStatusCode.OK, File.ReadAllText(Path.Combine(TacticsFixtures(), query.StartsWith("/enums") ? "enums.json" : query.StartsWith("/names") ? "names.json" : "instructions.json"), Encoding.UTF8));
+            }
+
+            if (query.Contains("base=Tactic"))
+            {
+                return tacticRefused
+                    ? (HttpStatusCode.InternalServerError, "The game didn't send 'Tactic' in time (or it isn't a record).")
+                    : (HttpStatusCode.OK, TacticRead(query));
+            }
+
             if (matchStatus != HttpStatusCode.OK && !query.Contains("base=") && !query.Contains("list="))
             {
                 return (matchStatus, matchError);
@@ -958,6 +1075,37 @@ public class LiveMatchTests
             }
 
             return (HttpStatusCode.OK, ListRead(query));
+        }
+
+        // The match's own tactic, as the plugin answered it with the user's manager and team passed as contexts.
+        private static string TacticRead(string query)
+        {
+            var tactic = Raw("match-tactic");
+            var phase = query.Contains("InPossession:true") ? "true" : "false";
+
+            if (query.Contains("each=TeamInstructionID"))
+            {
+                var items = new JsonArray(tactic["teamInstructions"]!.AsArray().Select((values, id) => (JsonNode)new JsonObject
+                {
+                    ["values"] = values!.DeepClone(),
+                    ["context"] = new JsonObject { ["TeamInstructionID"] = id }
+                }).ToArray());
+
+                return new JsonObject { ["count"] = items.Count, ["items"] = items }.ToJsonString();
+            }
+
+            if (query.Contains("each=TeamSelectionIndex"))
+            {
+                var items = new JsonArray(tactic["lineup"]![phase]!.AsArray().Select((values, index) => (JsonNode)new JsonObject
+                {
+                    ["values"] = values!.DeepClone(),
+                    ["context"] = new JsonObject { ["TeamSelectionIndex"] = index }
+                }).ToArray());
+
+                return new JsonObject { ["count"] = items.Count, ["items"] = items }.ToJsonString();
+            }
+
+            return Record(query.Contains("FormationName") ? tactic["formation"]![phase]!.AsObject().DeepClone().AsObject() : tactic["whole"]!.AsObject().DeepClone().AsObject(), null);
         }
 
         // The Match: the raw wide read's context, with the harvest's clock, period and score over it.

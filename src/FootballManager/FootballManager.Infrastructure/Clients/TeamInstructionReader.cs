@@ -10,11 +10,17 @@ namespace FootballManager.Infrastructure.Clients;
 // tactic holds. The tactic holds an option as its property id, read per instruction id.
 internal sealed class TeamInstructionReader(GameBridge bridge, GameVocabulary vocabulary)
 {
-    public async Task<List<TeamInstructionOptions>> ReadAsync(CancellationToken cancellationToken)
+    public Task<List<TeamInstructionOptions>> ReadAsync(CancellationToken cancellationToken)
+    {
+        return ReadAsync(BridgeQuery.OnActiveTactic(), cancellationToken);
+    }
+
+    /// <summary>The same read of another tactic: <paramref name="tactic"/> is the query on it, e.g. the match's own.</summary>
+    public async Task<List<TeamInstructionOptions>> ReadAsync(BridgeQuery tactic, CancellationToken cancellationToken)
     {
         var catalog = vocabulary.TeamInstructionsAsync(cancellationToken);
         var values = bridge.GetListAsync<BridgeInstructionValueDto>(
-            BridgeQuery.OnActiveTactic()
+            tactic
                 .Each(TacticConstants.TeamInstructionId, 0, TacticConstants.TeamInstructionIdCount - 1)
                 .Props([TacticConstants.SelectedTeamInstruction]),
             cancellationToken,

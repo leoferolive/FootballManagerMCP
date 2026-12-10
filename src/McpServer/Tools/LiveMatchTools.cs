@@ -21,8 +21,12 @@ public static class LiveMatchTools
                  "distance, saves). Each team also has its numbers summed from its players' (the game keeps no team " +
                  "totals live, so team possession is NOT available: don't quote one) and its cards counted. The " +
                  "'unavailable' list says what can't be read live (possession, the events timeline, the minute of a " +
-                 "goal or card, whether the match is paused, substitutions remaining, who replaced whom, team talk); " +
-                 "don't invent them. With no match in progress it answers normally with inMatch false and a message " +
+                 "goal or card, whether the match is paused, who replaced whom, team talk and shouts); " +
+                 "don't invent them. The 'tactic' block is the tactic the user's team plays NOW (mentality, the formation " +
+                 "in and out of possession, team instructions, the eleven's positions and roles, substitutions and " +
+                 "stoppages remaining): get_tactics only has the one saved before the match, so use 'tactic' for a " +
+                 "match in progress (left out when the game doesn't answer it, with a warning, and from a light poll " +
+                 "with includePlayers false). With no match in progress it answers normally with inMatch false and a message " +
                  "(not an error); it does the same when the game has a match but its match screen isn't open. " +
                  "To follow a match, call it no more than once every 10-15 seconds of real time (10 is the floor): " +
                  "the game simulates fast, so the minute can move more than a minute per second at high speed. " +
