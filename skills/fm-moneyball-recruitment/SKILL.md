@@ -480,7 +480,7 @@ conditions: names in the game's language, minute steps, Or/And, what is and is n
    interestType / interestLevel; the variant's override wins) and its `conditions` (already in the tool's argument shape; drop the metadata keys `note`
    and `phaseMin`; take `Minutos`'s `min` from `phaseMin` by how far the season is: `midSeason` 1000, `endOfSeason` 2000). It is a dry run by default: it validates the
    labels against the game, plans, and returns what the user's search holds now, conditions included. Show them that, and the division labels the editor
-   offers (the recipe's are pt-PT guesses to confirm; also check the league names with `get_competitions` for the fallback).
+   offers (the recipe's Série B and C labels were seen live, Série A is presumed: confirm it; also check the league names with `get_competitions` for the fallback).
 2. **Apply the search only, after the user agrees.** Applying conditions is not verified yet (#185), so apply with `search` and without `conditions`. Applying replaces
    the user's rules and quick filters; what it does with conditions they added by hand is not verified (`keepExistingConditions` is not enabled): say so, and have them check the
    filter editor in the game afterwards.

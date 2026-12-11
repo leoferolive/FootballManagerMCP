@@ -234,11 +234,11 @@
       {
        "condition": "Divisão",
        "values": [
-        "Brasileirão Série A",
-        "Brasileirão Série B",
-        "Brasileirão Série C"
+        "Campeonato Brasileiro Série A",
+        "Campeonato Brasileiro Série B",
+        "Campeonato Brasileiro Série C"
        ],
-       "note": "Labels exactly as the filter editor lists them in the game's language (pt-PT here); confirm with the dry run and get_competitions."
+       "note": "Labels exactly as the filter editor lists them (pt-PT). Série B and C were seen live (ids 107191 / 107192); Série A is presumed, confirm it with the dry run. The add option is 'Divisão'; the row it creates is shown as 'Divisão em que Joga'."
       },
       {
        "condition": "Minutos",
@@ -252,9 +252,9 @@
       }
      ],
      "divisions": [
-      "Brasileirão Série A",
-      "Brasileirão Série B",
-      "Brasileirão Série C"
+      "Campeonato Brasileiro Série A",
+      "Campeonato Brasileiro Série B",
+      "Campeonato Brasileiro Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -302,11 +302,11 @@
       {
        "condition": "Divisão",
        "values": [
-        "Brasileirão Série A",
-        "Brasileirão Série B",
-        "Brasileirão Série C"
+        "Campeonato Brasileiro Série A",
+        "Campeonato Brasileiro Série B",
+        "Campeonato Brasileiro Série C"
        ],
-       "note": "Labels exactly as the filter editor lists them in the game's language (pt-PT here); confirm with the dry run and get_competitions."
+       "note": "Labels exactly as the filter editor lists them (pt-PT). Série B and C were seen live (ids 107191 / 107192); Série A is presumed, confirm it with the dry run. The add option is 'Divisão'; the row it creates is shown as 'Divisão em que Joga'."
       },
       {
        "condition": "Minutos",
@@ -320,9 +320,9 @@
       }
      ],
      "divisions": [
-      "Brasileirão Série A",
-      "Brasileirão Série B",
-      "Brasileirão Série C"
+      "Campeonato Brasileiro Série A",
+      "Campeonato Brasileiro Série B",
+      "Campeonato Brasileiro Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -370,11 +370,11 @@
       {
        "condition": "Divisão",
        "values": [
-        "Brasileirão Série A",
-        "Brasileirão Série B",
-        "Brasileirão Série C"
+        "Campeonato Brasileiro Série A",
+        "Campeonato Brasileiro Série B",
+        "Campeonato Brasileiro Série C"
        ],
-       "note": "Labels exactly as the filter editor lists them in the game's language (pt-PT here); confirm with the dry run and get_competitions."
+       "note": "Labels exactly as the filter editor lists them (pt-PT). Série B and C were seen live (ids 107191 / 107192); Série A is presumed, confirm it with the dry run. The add option is 'Divisão'; the row it creates is shown as 'Divisão em que Joga'."
       },
       {
        "condition": "Minutos",
@@ -388,9 +388,9 @@
       }
      ],
      "divisions": [
-      "Brasileirão Série A",
-      "Brasileirão Série B",
-      "Brasileirão Série C"
+      "Campeonato Brasileiro Série A",
+      "Campeonato Brasileiro Série B",
+      "Campeonato Brasileiro Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -435,11 +435,11 @@
       {
        "condition": "Divisão",
        "values": [
-        "Brasileirão Série A",
-        "Brasileirão Série B",
-        "Brasileirão Série C"
+        "Campeonato Brasileiro Série A",
+        "Campeonato Brasileiro Série B",
+        "Campeonato Brasileiro Série C"
        ],
-       "note": "Labels exactly as the filter editor lists them in the game's language (pt-PT here); confirm with the dry run and get_competitions."
+       "note": "Labels exactly as the filter editor lists them (pt-PT). Série B and C were seen live (ids 107191 / 107192); Série A is presumed, confirm it with the dry run. The add option is 'Divisão'; the row it creates is shown as 'Divisão em que Joga'."
       },
       {
        "condition": "Minutos",
@@ -453,9 +453,9 @@
       }
      ],
      "divisions": [
-      "Brasileirão Série A",
-      "Brasileirão Série B",
-      "Brasileirão Série C"
+      "Campeonato Brasileiro Série A",
+      "Campeonato Brasileiro Série B",
+      "Campeonato Brasileiro Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -500,11 +500,11 @@
       {
        "condition": "Divisão",
        "values": [
-        "Brasileirão Série A",
-        "Brasileirão Série B",
-        "Brasileirão Série C"
+        "Campeonato Brasileiro Série A",
+        "Campeonato Brasileiro Série B",
+        "Campeonato Brasileiro Série C"
        ],
-       "note": "Labels exactly as the filter editor lists them in the game's language (pt-PT here); confirm with the dry run and get_competitions."
+       "note": "Labels exactly as the filter editor lists them (pt-PT). Série B and C were seen live (ids 107191 / 107192); Série A is presumed, confirm it with the dry run. The add option is 'Divisão'; the row it creates is shown as 'Divisão em que Joga'."
       },
       {
        "condition": "Minutos",
@@ -518,9 +518,9 @@
       }
      ],
      "divisions": [
-      "Brasileirão Série A",
-      "Brasileirão Série B",
-      "Brasileirão Série C"
+      "Campeonato Brasileiro Série A",
+      "Campeonato Brasileiro Série B",
+      "Campeonato Brasileiro Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -565,11 +565,11 @@
       {
        "condition": "Divisão",
        "values": [
-        "Brasileirão Série A",
-        "Brasileirão Série B",
-        "Brasileirão Série C"
+        "Campeonato Brasileiro Série A",
+        "Campeonato Brasileiro Série B",
+        "Campeonato Brasileiro Série C"
        ],
-       "note": "Labels exactly as the filter editor lists them in the game's language (pt-PT here); confirm with the dry run and get_competitions."
+       "note": "Labels exactly as the filter editor lists them (pt-PT). Série B and C were seen live (ids 107191 / 107192); Série A is presumed, confirm it with the dry run. The add option is 'Divisão'; the row it creates is shown as 'Divisão em que Joga'."
       },
       {
        "condition": "Minutos",
@@ -583,9 +583,9 @@
       }
      ],
      "divisions": [
-      "Brasileirão Série A",
-      "Brasileirão Série B",
-      "Brasileirão Série C"
+      "Campeonato Brasileiro Série A",
+      "Campeonato Brasileiro Série B",
+      "Campeonato Brasileiro Série C"
      ],
      "pool": "search",
      "rank": "view",
