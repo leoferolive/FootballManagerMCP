@@ -809,14 +809,14 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         var players = list.Value.Players.Select(ScorePlayer.From).ToList();
 
         // Free agents and players who haven't played come with no minutes (and no club), in any of the scouting pools (search, shortlist,
-        // recommendations): the stat components leave them out (no value, lower coverage); attribute and rating components still score them.
+        // recommendations): the stat components leave them out (no value, lower coverage); attribute components still score them (an unplayed player has no rating either).
         var unplayed = players.Count(p => p.Minutes <= 0);
 
         if (unplayed > 0)
         {
             warnings.Add(
                 $"{unplayed} of the {players.Count} players read have no minutes this season (no club, or yet to play), so no stats: " +
-                $"{(request.MinMinutes > 0 ? "the minutes cut-off leaves them out" : "they are left out of the stat-based components (no value, lower coverage; only attribute and rating components score them); ask for a minMinutes to leave them out of the pool")}.");
+                $"{(request.MinMinutes > 0 ? "the minutes cut-off leaves them out" : "they are left out of the stat-based components (no value, lower coverage; only attribute components score them, there is no rating either); ask for a minMinutes to leave them out of the pool")}.");
         }
 
         var context = new PeerPool("scouting", null, 0, [], [], [], []);
