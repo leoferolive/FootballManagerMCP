@@ -395,6 +395,8 @@ nenhum peso (regra do épico #63): as visões e as funções de atributo prontas
   atributos) e que jogam `positionGroup`, se dado (para jogadores observados vale a posição em que os olheiros o avaliam melhor). Sem
   `players` todo o pool é pontuado e os `limit` melhores (50) são listados, com ranking sobre todos; com `players` quem não está no
   pool vem em `notFound`.
+  Quem não tem minutos na temporada (sem clube, ou ainda sem jogar) fica fora dos componentes de estatística (sem valor, cobertura menor,
+  sem entrar na distribuição de quem jogou); só os componentes de atributo pontuam esse jogador. `minMinutes` acima de 0 o tira do pool.
 - **Formato.** `format` `json` (padrão), `table` (`columns` + `rows`, sem objetos aninhados) ou `csv` (o próprio texto: linha de
   cabeçalho, separador `;`, decimal com ponto, fim de linha LF, campos com `;` ou aspas entre aspas duplas; avisos no fim em linhas
   `# `; nada é gravado em disco). `columns`: `rank`, `name`, `age`, `club`, `minutes`, `score`, `coverage`, `id`, `wage`, `value`,

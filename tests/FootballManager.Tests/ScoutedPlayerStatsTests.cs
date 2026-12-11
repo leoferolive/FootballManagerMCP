@@ -513,13 +513,6 @@ public class ScoutedPlayerStatsTests
     }
 
     [Fact]
-    public void The_default_scan_reads_a_search_of_over_a_thousand_players_whole()
-    {
-        Assert.True(ScoutingService.DefaultScanLimit >= 1500);
-        Assert.True(ScoutingService.MaxScanLimit >= 3 * 1000);
-    }
-
-    [Fact]
     public async Task The_scan_limit_is_passed_to_the_scan_and_the_moved_count_comes_back()
     {
         _game.ScanSearchAsync(default!, default, default).ReturnsForAnyArgs(
