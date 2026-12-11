@@ -46,6 +46,9 @@ public class LiveMatchLineupSlot
     public string? Player { get; set; }
     public LiveMatchRole? InPossession { get; set; }
     public LiveMatchRole? OutOfPossession { get; set; }
+
+    /// <summary>True when the game sent no position or role for the slot and no substitute explains it (data mid-update, #143). Null otherwise.</summary>
+    public bool? Uncertain { get; set; }
 }
 
 public class LiveMatchRole

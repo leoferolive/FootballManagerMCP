@@ -116,6 +116,20 @@ internal static class LiveMatches
         var lineup = new List<LiveMatchLineupSlot>();
         var withoutRole = new List<string>();
         var elsewhere = new List<string>();
+        var midUpdate = new List<string>();
+
+        static bool Blank(LiveMatchLineupSlot slot) => slot.InPossession is null && slot.OutOfPossession is null;
+
+        // A slot with no position or role whose named player nobody replaced: the game's tactic already changed and the players
+        // list hasn't yet (a read in the middle of a substitution, #143), so the name is probably of a player who is leaving.
+        void Flag(LiveMatchLineupSlot slot)
+        {
+            if (Blank(slot))
+            {
+                slot.Uncertain = true;
+                midUpdate.Add($"{slot.Slot} ({slot.Player})");
+            }
+        }
 
         foreach (var slot in tactic.Lineup)
         {
@@ -129,12 +143,14 @@ internal static class LiveMatches
                     continue;
                 }
 
+                Flag(slot);
                 lineup.Add(slot);
                 continue;
             }
 
             if (string.Equals(named, holder.Name, StringComparison.OrdinalIgnoreCase))
             {
+                Flag(slot);
                 lineup.Add(slot);
                 continue;
             }
@@ -148,7 +164,7 @@ internal static class LiveMatches
 
             slot.Player = holder.Name;
 
-            if (slot.InPossession is null && slot.OutOfPossession is null)
+            if (Blank(slot))
             {
                 slot.InPossession = holder.Position is { } position ? new LiveMatchRole { Position = position } : null;
                 withoutRole.Add($"{slot.Slot} ({holder.Name})");
@@ -164,6 +180,14 @@ internal static class LiveMatches
             warnings.Add(
                 $"The game sent no position or role for the lineup slot(s) {string.Join(", ", withoutRole)}, held by a substitute. "
                 + "The player is the one on the pitch there now; the position shown is his in possession and the role is missing.");
+        }
+
+        if (midUpdate.Count > 0)
+        {
+            warnings.Add(
+                $"The game sent no position or role for the lineup slot(s) {string.Join(", ", midUpdate)} and no substitute holds them: "
+                + "the tactic and the players list disagree, probably because a substitution is in progress. The player named may be leaving. "
+                + "The data is mid-update: ask again.");
         }
 
         if (elsewhere.Count > 0)

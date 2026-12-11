@@ -982,6 +982,23 @@ public class LiveMatchTests
         Assert.NotNull(lineup[5].OutOfPossession?.Role);
     }
 
+    // #143: a read in the middle of a substitution: the tactic's slot is blank but the players list still has the player who is
+    // leaving on the pitch there, so nothing explains the blank slot.
+    [Fact]
+    public async Task A_blank_slot_nobody_replaced_is_flagged_uncertain_with_a_warning_to_ask_again()
+    {
+        var data = Harvest("minute-55");
+        var named = data["HomeStats"]!.AsArray()[4]!["Player.Name"]!.GetValue<string>();
+
+        var match = await Client(new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4))).GetLiveMatchAsync();
+        var slot = match.Tactic!.Lineup[4];
+
+        Assert.Equal(named, slot.Player);
+        Assert.True(slot.Uncertain);
+        Assert.Contains(match.Warnings, warning => warning.Contains("mid-update") && warning.Contains("4 (" + named + ")"));
+        Assert.Null(match.Tactic.Lineup[5].Uncertain);
+    }
+
     [Fact]
     public async Task A_slot_the_game_does_answer_for_keeps_its_position_and_role_whoever_holds_it()
     {
