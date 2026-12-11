@@ -12,4 +12,7 @@ internal sealed class BridgeReferenceDto
     public string? Type { get; set; }
 
     public int? Index { get; set; }
+
+    /// <summary>The ids that identify a record without a database index, e.g. a filter rule's Type and Index.</summary>
+    public Dictionary<string, System.Text.Json.JsonElement>? Ids { get; set; }
 }

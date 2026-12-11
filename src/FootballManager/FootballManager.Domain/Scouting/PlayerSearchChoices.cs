@@ -11,4 +11,7 @@ public class PlayerSearchChoices
 
     /// <summary>The scouts' grades, best first ("A+" to "F").</summary>
     public List<string> Grades { get; set; } = [];
+
+    /// <summary>The conditions the filter editor can add, by the game's name (a name twice is ambiguous).</summary>
+    public List<string> Conditions { get; set; } = [];
 }

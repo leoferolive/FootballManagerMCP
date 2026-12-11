@@ -22,4 +22,13 @@ public class RunPlayerSearchRequest
 
     /// <summary>"A+" to "F".</summary>
     public string? MinScoutingGrade { get; set; }
+
+    /// <summary>
+    /// Conditions of the game's filter editor (minutes, division, value, ...), by the game's names. Not enabled yet:
+    /// apply with conditions is refused (#185); a dry run validates and plans them.
+    /// </summary>
+    public List<SearchCondition>? Conditions { get; set; }
+
+    /// <summary>Keeps the conditions the search already holds (not enabled yet: apply with it is refused, #185).</summary>
+    public bool? KeepExistingConditions { get; set; }
 }

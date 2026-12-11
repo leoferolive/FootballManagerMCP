@@ -7,4 +7,11 @@ internal sealed class BridgeFilterItemDto
 
     // Role masks use all 64 bits, "any" is often 2^32 - 1.
     public decimal? Id { get; set; }
+
+    // A value that groups others (a continent, a nation) carries its own fields in RowData and its values in ChildList.
+    public BridgeFilterItemDto? RowData { get; set; }
+    public List<BridgeFilterItemDto>? ChildList { get; set; }
+
+    // A condition option's own record (its text and id), sent back as it is when the option is added.
+    public System.Text.Json.JsonElement? PropertyValue { get; set; }
 }

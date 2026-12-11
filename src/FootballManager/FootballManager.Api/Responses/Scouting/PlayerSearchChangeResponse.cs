@@ -1,5 +1,7 @@
 using FootballManager.Api.Responses.Writes;
 
+using FootballManager.Domain.Scouting;
+
 namespace FootballManager.Api.Responses.Scouting;
 
 public class PlayerSearchChangeResponse : PlannedWriteResponse
@@ -16,6 +18,9 @@ public class PlayerSearchChangeResponse : PlannedWriteResponse
 
     /// <summary>How many players it found; null for a dry run.</summary>
     public int? Total { get; set; }
+
+    /// <summary>Each condition asked for, Done or Failed by what the game holds after; null for a dry run.</summary>
+    public List<SearchStep>? Steps { get; set; }
 
     public List<string>? Notes { get; set; }
 }
