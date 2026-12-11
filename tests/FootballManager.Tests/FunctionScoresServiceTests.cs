@@ -563,6 +563,36 @@ public class FunctionScoresServiceTests
             Arg.Any<CancellationToken>());
     }
 
+    // #192: free agents and unplayed youths come with no minutes and no club; they were scored as if read, without a word.
+    [Fact]
+    public async Task The_search_pool_warns_how_many_players_read_have_no_stats_this_season()
+    {
+        var list = new ScoutedPlayerList
+        {
+            Source = ScoutingSource.Search,
+            Total = 6,
+            Scanned = 6,
+            Players = Enumerable.Range(1, 6).Select(i => new ScoutedPlayer
+            {
+                Id = 100 + i,
+                Name = $"Free {i}",
+                Age = 20,
+                Club = i <= 4 ? null : "Gama",
+                StatGroups = i <= 4 ? Detail(0) : Detail(1000, (Tackles, i)),
+                BestPosition = new TacticalPosition(PitchPosition.DC)
+            }).ToList()
+        };
+        _scouting.GetPlayersAsync(
+                Arg.Any<ScoutingSource>(), Arg.Any<int?>(), Arg.Any<FocusPool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int?>(),
+                Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<int?>(), Arg.Any<string?>(), Arg.Any<int?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Ok(list));
+
+        var report = await Ok(new FunctionScoresQuery(new Dictionary<string, double> { [Tackles] = 1 }, null, "search", MinMinutes: 0));
+
+        var warning = Assert.Single(report.Warnings, w => w.Contains("no minutes this season", StringComparison.Ordinal));
+        Assert.StartsWith("4 of the 6 players read", warning, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_game_not_answering_is_an_error()
     {

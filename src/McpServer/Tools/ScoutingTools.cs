@@ -56,7 +56,7 @@ public static class ScoutingTools
                  "statGroups, drop whoever hasn't played enough with minMinutes (900 is a fair floor) and order by a stat " +
                  "with sortBy: e.g. run_player_search for the position and age, then source 'search' with " +
                  "statGroups ['defending', 'pressing'], minMinutes 900, sortBy 'defending.possessionWonPer90', limit 20 " +
-                 "ranks the search's first 500 results (scanLimit, up to 1000) and returns the best 20 in full. The stats are the game's, " +
+                 "ranks the search's first 2000 results (scanLimit, up to 5000) and returns the best 20 in full. The stats are the game's, " +
                  "all competitive matches for the club together, and aren't masked by scouting: a player the scouts have " +
                  "never seen has them too (his attributes and values still follow the fog of war). Leagues the game " +
                  "doesn't track in detail show as usage.detailed false with no pressing, passing, physical or defending " +
@@ -116,8 +116,8 @@ public static class ScoutingTools
                      "the search holds), then reads the best 'limit' (50 by default) in full; slower the more results " +
                      "it reads (timings not measured yet). Without it, lists keep their grade order.")]
         string? sortBy = null,
-        [Description("For a ranked search (minMinutes or sortBy), how many of its first results to rank, 1 to 1000 " +
-                     "(500 by default). A search holding more than that is ranked on its first results only: narrow it " +
+        [Description("For a ranked search (minMinutes or sortBy), how many of its first results to rank, 1 to 5000 " +
+                     "(2000 by default). A search holding more than that is ranked on its first results only: narrow it " +
                      "with run_player_search or raise this.")]
         int? scanLimit = null,
         [Description("'json' (default), 'table' (a lean {columns, rows} with the columns asked for, no nested objects) or 'csv' (the " +

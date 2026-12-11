@@ -51,7 +51,7 @@ Settle these before calling anything, asking the user for what is missing:
    `source: "search"` and `limit`. It replaces the filters the user's search screen holds: say what it held. Rows have
    scouting data (value and wage ranges, foot, grade); add `statGroups`, `minMinutes` (900) and `sortBy` (e.g.
    `defending.possessionWonPer90`; a leading `-` for lowest first) to get per-90 numbers and rank the search's first
-   `scanLimit` results (500 by default, up to 1000; `scanned` vs `total` says how much was covered; `moved` counts
+   `scanLimit` results (2000 by default, up to 5000; `scanned` vs `total` says how much was covered; `moved` counts
    players who shifted in the search meanwhile). Stats are the game's, not hidden by scouting; `usage.detailed: false`
    is missing data, not zero. Sorting by a per-90 rate or a percentage without `minMinutes` applies a 450-minute floor (totals such as `saves` get none).
 3. **The scouts' lists: `get_scouted_players`** with `source: "recommendations"`, `"shortlist"` or `"focus"`

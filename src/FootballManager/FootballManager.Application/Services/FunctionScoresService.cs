@@ -30,7 +30,7 @@ public interface IFunctionScoresService
 /// <param name="Floors">For cap: the value that scores zero, per profile key (default 0; rating 5): the component is (x - floor) / (cap - floor), 0 to 1.</param>
 /// <param name="Invert">Keys where less is better though the catalogue doesn't say so (for every normalization); the ones it flips already stay flipped once.</param>
 /// <param name="Limit">Most players listed when the whole pool is scored (1-200, default 50).</param>
-/// <param name="ScanLimit">For the search pool: how many of its results to rank before the best 200 are read (1-1000, default 500).</param>
+/// <param name="ScanLimit">For the search pool: how many of its results to rank before the best 200 are read (1-5000, default 2000).</param>
 /// <param name="Refresh">For the league pool: read the clubs again even if they were read on this game date.</param>
 /// <param name="Format">json (default), table or csv.</param>
 /// <param name="Columns">For table and csv: the keys to write, as for get_scouted_players plus score, rank, coverage.</param>
@@ -807,6 +807,17 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         }
 
         var players = list.Value.Players.Select(ScorePlayer.From).ToList();
+
+        // Free agents and players who haven't played come with no minutes (and no club): their stats are empty, not read badly.
+        var unplayed = players.Count(p => p.Minutes <= 0);
+
+        if (unplayed > 0)
+        {
+            warnings.Add(
+                $"{unplayed} of the {players.Count} players read have no minutes this season (no club, or yet to play), so no stats: " +
+                $"{(request.MinMinutes > 0 ? "the minutes cut-off leaves them out" : "their stat-based scores are empty; ask for a minMinutes to leave them out")}.");
+        }
+
         var context = new PeerPool("scouting", null, 0, [], [], [], []);
         return Result.Ok(new Loaded(players, context, null, null, warnings));
     }

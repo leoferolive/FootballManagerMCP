@@ -46,10 +46,10 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
     public const int MaxLimit = 200;
 
     /// <summary>How many results of the search a ranking (a minutes cut-off or a sort) reads when not told; the rest stay unranked.</summary>
-    public const int DefaultScanLimit = 500;
+    public const int DefaultScanLimit = 2000;
 
     /// <summary>The most results of the search a ranking can read.</summary>
-    public const int MaxScanLimit = 1000;
+    public const int MaxScanLimit = 5000;
 
     /// <summary>The minutes a sort by a per-90 stat or percentage holds players to when no cut-off is given: a rate over fewer says little.</summary>
     public const int DefaultSortFloor = 450;
@@ -223,6 +223,17 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
                 .Take(limit ?? (scan ? DefaultSearchLimit : int.MaxValue))
                 .ToList();
 
+            var warnings = new List<string>(page.Warnings ?? []);
+
+            // The scan reads the search in the game's order (not by minutes): what lies past its window is never ranked.
+            if (scan && scanned is { } read && total is { } size && read < size)
+            {
+                warnings.Insert(
+                    0,
+                    $"Only the first {read} of the {size} results of the search were ranked, in the game's order (not by minutes): " +
+                    $"players past them were not read. Pass scanLimit (up to {MaxScanLimit}) to rank more of the search.");
+            }
+
             return Result.Ok(new ScoutedPlayerList
             {
                 Source = source,
@@ -235,7 +246,7 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
                 Moved = scan ? page.Moved : (int?)null,
                 Scanned = scanned,
                 Players = players,
-                Warnings = page.Warnings,
+                Warnings = warnings.Count > 0 ? warnings : null,
                 HiddenDataMasked = includeHidden && players.Count > 0 && !players.Any(p => p.HasHiddenValues)
             });
         }

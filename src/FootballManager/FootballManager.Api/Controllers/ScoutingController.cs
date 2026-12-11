@@ -56,7 +56,7 @@ public class ScoutingController(
     /// minMinutes holds players to 450 minutes (minMinutes=0 lifts that). For the search this ranks its first scanLimit
     /// results, then reads the best "limit" in full.
     /// </param>
-    /// <param name="scanLimit">For a ranked search, how many of its results to rank (1-1000, 500 by default).</param>
+    /// <param name="scanLimit">For a ranked search, how many of its results to rank (1-5000, 2000 by default).</param>
     /// <param name="format">json (default), table (a header and rows of the columns) or csv (the same as text, ';' between fields, '.' as the decimal separator).</param>
     /// <param name="columns">
     /// For table and csv (repeat the parameter): name, age, club, wage, ..., 'attr.&lt;Attribute&gt;' or any stat key or composite; the stat groups and

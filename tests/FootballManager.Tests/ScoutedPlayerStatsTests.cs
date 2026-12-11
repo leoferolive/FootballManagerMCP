@@ -451,6 +451,40 @@ public class ScoutedPlayerStatsTests
         Assert.Equal("scanLimit", Assert.IsType<ValidationError>(result.Errors.Single()).PropertyName);
     }
 
+    // #192: a search of 1218 free agents whose played minutes sit past the first 500 in the game's order came back empty, without a word.
+    [Fact]
+    public async Task A_scan_that_stops_short_of_the_search_says_so_and_how_to_widen_it()
+    {
+        _game.ScanSearchAsync(default!, default, default).ReturnsForAnyArgs(
+            new ScoutedSearchScan { Total = 1218, Rows = [new ScoutedSearchRow(0, 1, Player("a", 0).StatGroups), new ScoutedSearchRow(1, 2, Player("b", 0).StatGroups)] });
+        Page();
+
+        var list = (await Service().GetPlayersAsync(ScoutingSource.Search, minMinutes: 1000)).Value;
+
+        var warning = Assert.Single(list.Warnings!, w => w.Contains("scanLimit", StringComparison.Ordinal));
+        Assert.Contains("2 of the 1218", warning, StringComparison.Ordinal);
+        Assert.Contains(ScoutingService.MaxScanLimit.ToString(System.Globalization.CultureInfo.InvariantCulture), warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_scan_that_covers_the_whole_search_adds_no_warning()
+    {
+        _game.ScanSearchAsync(default!, default, default).ReturnsForAnyArgs(
+            new ScoutedSearchScan { Total = 2, Rows = [new ScoutedSearchRow(0, 1, Player("a", 1500).StatGroups), new ScoutedSearchRow(1, 2, Player("b", 0).StatGroups)] });
+        Page(Player("a", 1500, id: 1));
+
+        var list = (await Service().GetPlayersAsync(ScoutingSource.Search, minMinutes: 1000)).Value;
+
+        Assert.DoesNotContain(list.Warnings ?? [], w => w.Contains("scanLimit", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_default_scan_reads_a_search_of_over_a_thousand_players_whole()
+    {
+        Assert.True(ScoutingService.DefaultScanLimit >= 1500);
+        Assert.True(ScoutingService.MaxScanLimit >= 3 * 1000);
+    }
+
     [Fact]
     public async Task The_scan_limit_is_passed_to_the_scan_and_the_moved_count_comes_back()
     {
