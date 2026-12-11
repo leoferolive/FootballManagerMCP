@@ -195,7 +195,11 @@ public class WriteLatchCallSiteTests
 
         foreach (var writer in new[] { "PropertyWriter.SetAsync", "EventSender.SendAsync", "NativeEventSender.SendAsync", "MessageCard.ReplyAsync", "LineupMover.MoveAsync", "LineupPicker.PickAsync" })
         {
-            Assert.Matches(@"await using var latch = await (WriteGuard\.AcquireAsync|AcquireIfSendingAsync)\([^;]*;\s*(return await |var [^;]*;\s*return await )" + Regex.Escape(writer) + @"\((?s:.*?)latch\)", bridge);
+            Assert.Matches(@"await using var latch = await (WriteGuard\.AcquireAsync|AcquireIfSendingAsync)\([^;]*;\s*(return await |var [^;]*;\s*return await )" + Regex.Escape(writer) + @"\([^;]*\blatch\);", bridge);
         }
+
+        // /continue acquires its own latch (with the ContinueRule) and verifies it right before the press.
+        var continueButton = string.Join('\n', Lines("Session/ContinueButton.cs"));
+        Assert.Matches(@"await using var latch = dryRun \? WriteLatch\.None : await WriteGuard\.AcquireAsync\([^;]*new ContinueRule\(", continueButton);
     }
 }
