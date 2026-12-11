@@ -344,25 +344,15 @@ internal sealed class WriteLatch : IAsyncDisposable
 
         var live = WriteGuard.LiveMatchOf(_reads);
 
-        var reason = WriteRules.Revalidate(
+        var (context, own) = WriteGuard.FixturesOf(_reads);
+        var reason = WriteRules.LatchRefusal(
             state.Received ? state.Value as string : null,
             live.Live,
             _expectedDate,
             date.Received ? date.Value as string : null,
             live.DuringUnanswered,
-            live.NoFixture);
-
-        if (reason is null && _continueRule is not null)
-        {
-            var (context, own) = WriteGuard.FixturesOf(_reads);
-            reason = WriteRules.ContinueRefusal(
-                state.Received ? state.Value as string : null,
-                live.Live,
-                date.Received ? date.Value as string : null,
-                context,
-                own,
-                _continueRule.ExpectState);
-        }
+            live.NoFixture,
+            _continueRule is null ? null : (_continueRule.ExpectState, context, own));
 
         if (reason is not null)
         {
