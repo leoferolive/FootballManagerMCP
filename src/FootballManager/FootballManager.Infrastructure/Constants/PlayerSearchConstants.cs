@@ -32,6 +32,16 @@ internal static class PlayerSearchConstants
     public const string MinValues = "MinItems";
     public const string MaxValues = "MaxItems";
 
+    // The filter editor's conditions: the list the editor holds (the standing rules that are on included), the
+    // add-condition list (options in groups), and a condition's own operator.
+    public const string CompareRules = Filter + ".CompareRules";
+    public const string PossibleConditions = "PossibleConditions";
+    public const string Operator = "LogicalOperatorSelection";
+    public static readonly string[] ConditionState = [Name, Enabled, Comparison, MinValue, MaxValue, Value, Operator];
+
+    public const uint Is = 1;
+    public const uint IsNot = 2;
+
     public static readonly string[] RuleState = [Enabled, Name, Comparison, Value, MinValue, MaxValue, ValueText];
 
     // Events on the search. Store keeps a copy of the filter's rules; restoring with true applies the filter as it now

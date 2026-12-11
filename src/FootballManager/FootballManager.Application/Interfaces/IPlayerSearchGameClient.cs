@@ -14,6 +14,9 @@ public interface IPlayerSearchGameClient
     /// <summary>What the search's rules can take.</summary>
     Task<PlayerSearchChoices> GetChoicesAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>The conditions the filter editor can add, by the game's name (read only when conditions are asked for).</summary>
+    Task<List<string>> GetConditionNamesAsync(CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Replaces the search's rules and quick filters with <paramref name="criteria"/>, sets its interest when given, and
     /// runs it. <paramref name="current"/> is what it held, put back should the game refuse part of it.

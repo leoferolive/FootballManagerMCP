@@ -15,6 +15,8 @@ namespace FootballManager.Infrastructure.Clients;
 // bound while its event goes, as the screen's editor keeps the rules it shows.
 internal sealed class PlayerSearchBridgeClient(GameBridge bridge) : IPlayerSearchGameClient
 {
+    private readonly SearchConditionEditor _conditions = new(bridge);
+
     public async Task<PlayerSearchFilters> GetFiltersAsync(CancellationToken cancellationToken = default)
     {
         var state = bridge.GetRecordAsync<BridgeSearchStateDto>(
@@ -26,14 +28,31 @@ internal sealed class PlayerSearchBridgeClient(GameBridge bridge) : IPlayerSearc
             .Select(kind => ReadRuleAsync(kind, PlayerSearchConstants.RuleState, cancellationToken))
             .ToList();
 
-        await Task.WhenAll(Task.WhenAll(quickFilters), Task.WhenAll(rules), state);
+        var held = ReadConditionsAsync(cancellationToken);
 
-        return new BridgeSearchFiltersDto
+        await Task.WhenAll(Task.WhenAll(quickFilters), Task.WhenAll(rules), state, held);
+
+        var all = rules.Select(read => read.Result).ToList();
+        var filters = new BridgeSearchFiltersDto
         {
             State = (await state).Values,
             QuickFilters = quickFilters.Select(read => read.Result).Where(read => read.On).Select(read => read.Filter).ToList(),
-            Rules = rules.Select(read => read.Result).Where(rule => rule.Enabled == true).ToList()
+            Rules = all.Where(rule => rule.Enabled == true).ToList()
         }.Adapt<PlayerSearchFilters>();
+
+        // The conditions added in the editor are read one by one; the game's count beyond the rules only has the rest.
+        // Best effort: when the game doesn't answer, the count stays as it was and the filters say the conditions weren't read.
+        if (await held is { } heldRules)
+        {
+            filters.Conditions = SearchConditionEditor.Conditions(heldRules, StandingNames(all));
+            filters.OtherConditions = filters.OtherConditions - filters.Conditions.Count is > 0 and var other ? other : null;
+        }
+        else
+        {
+            filters.ConditionsUnread = true;
+        }
+
+        return filters;
     }
 
     public async Task<PlayerSearchChoices> GetChoicesAsync(CancellationToken cancellationToken = default)
@@ -47,8 +66,19 @@ internal sealed class PlayerSearchBridgeClient(GameBridge bridge) : IPlayerSearc
         return new BridgeSearchChoicesDto { Age = await age, Position = await position, Grade = await grade }.Adapt<PlayerSearchChoices>();
     }
 
+    public async Task<List<string>> GetConditionNamesAsync(CancellationToken cancellationToken = default)
+    {
+        return (await _conditions.OptionsAsync(cancellationToken)).Select(option => option.Name!).ToList();
+    }
+
     public async Task RunAsync(PlayerSearchCriteria criteria, PlayerSearchFilters current, CancellationToken cancellationToken = default)
     {
+        // Writing the editor's conditions isn't verified against the game (#185): nothing is sent for them.
+        if (criteria.Conditions.Count > 0 || criteria.KeepExistingConditions)
+        {
+            throw new GameRejectedException("Setting the filter editor's conditions isn't verified against the game; nothing was sent.");
+        }
+
         await SearchEventAsync(PlayerSearchConstants.StoreEvent, null, cancellationToken);
 
         try
@@ -67,6 +97,18 @@ internal sealed class PlayerSearchBridgeClient(GameBridge bridge) : IPlayerSearc
         {
             await PutBackAsync(current);
             throw;
+        }
+    }
+
+    private async Task<List<SearchConditionEditor.Held>?> ReadConditionsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _conditions.ReadAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is GameUnavailableException or GameRejectedException)
+        {
+            return null;
         }
     }
 
@@ -134,6 +176,11 @@ internal sealed class PlayerSearchBridgeClient(GameBridge bridge) : IPlayerSearc
             await RuleEventAsync(SearchRuleKind.ScoutingGrade, PlayerSearchConstants.MinValueEvent,
                 $"@{PlayerSearchConstants.MinValues}[{PlayerSearchConstants.Name}={grade}]", cancellationToken);
         }
+    }
+
+    private static HashSet<string> StandingNames(IEnumerable<BridgeSearchRuleDto> rules)
+    {
+        return rules.Select(rule => rule.Name).OfType<string>().ToHashSet();
     }
 
     // The type first: a new type takes the level the search had.

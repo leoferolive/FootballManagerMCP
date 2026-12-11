@@ -17,5 +17,8 @@ public class PlayerSearchChange
     /// <summary>How many players the search found; null for a dry run.</summary>
     public int? Total { get; set; }
 
+    /// <summary>Each condition asked for, Done or Failed by what the game holds after; null for a dry run.</summary>
+    public List<SearchStep>? Steps { get; set; }
+
     public List<string> Notes { get; set; } = [];
 }

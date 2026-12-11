@@ -326,9 +326,13 @@ public class MappingConfig
         // A search request leaves out what it doesn't filter on.
         config.NewConfig<RunPlayerSearchRequest, PlayerSearchCriteria>()
             .Map(dest => dest.QuickFilters, src => src.QuickFilters ?? new List<SearchQuickFilter>())
-            .Map(dest => dest.Positions, src => src.Positions ?? new List<PitchPosition>());
+            .Map(dest => dest.Positions, src => src.Positions ?? new List<PitchPosition>())
+            .Map(dest => dest.Conditions, src => src.Conditions ?? new List<SearchCondition>())
+            .Map(dest => dest.KeepExistingConditions, src => src.KeepExistingConditions == true);
 
         config.NewConfig<PlayerSearchCriteria, PlayerSearchCriteriaResponse>()
+            .Map(dest => dest.Conditions, src => src.Conditions.Count > 0 ? src.Conditions : null)
+            .Map(dest => dest.KeepExistingConditions, src => src.KeepExistingConditions ? true : (bool?)null)
             .Map(dest => dest.QuickFilters, src => src.QuickFilters.Count > 0 ? src.QuickFilters : null)
             .Map(dest => dest.Positions, src => src.Positions.Count > 0 ? src.Positions : null);
 
