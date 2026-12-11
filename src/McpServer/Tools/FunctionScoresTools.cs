@@ -28,7 +28,7 @@ public static class FunctionScoresTools
                  "those are scored, others in notFound. Per player: rank, score, coverage, estimated, components {key, raw, normalized, z}; " +
                  "weights are in profile. format 'json', 'table' (columns + rows) or 'csv' (the text itself: header, ';' separator, '.' " +
                  "decimal, LF, '# ' warning lines; no file) with columns: rank, name, age, club, minutes, score, coverage, id, wage, " +
-                 "value, rating, any metric/sum, a derived metric, attr.<Attribute> (default: rank, name, age, club, minutes, score and the profile's " +
+                 "value, rating, valueMin/valueMax/valueMid (the value range as numbers, user's currency), wageAmount (raw GBP/week; price metrics: less is better, usable in derived and ratios), any metric/sum, a derived metric, a ratio, attr.<Attribute> (default: rank, name, age, club, minutes, score and the profile's " +
                  "components). derived defines YOUR own metrics as weighted sums of catalogue metrics (an index of a spreadsheet is data of the " +
                  "request, never code of the server). columnPercentiles adds '<key>.pct' after each numeric column: his percentile among the " +
                  "pool's scored players, 0-100, higher always better: one call gives a spreadsheet-style view (value + place in the pool per column). With pool 'players', a player found through the game's search box can retype the query already in the " +
@@ -71,6 +71,12 @@ public static class FunctionScoresTools
         Dictionary<string, Dictionary<string, double>>? derived = null,
         [Description("For table and csv: after each numeric column (metric, sum, derived, attr.*, rating) a '<key>.pct' column: his percentile 0-100 among the pool's scored players (same minutes and position cut), higher always better (less-is-better metrics and invert keys are flipped), the equivalent of a spreadsheet's colour scale. invert may name a column that is not in the profile.")]
         bool columnPercentiles = false,
+        [Description("Ratios YOU define: {\"bang\": \"er/valueMid*1000000\"}, 'numerator/denominator' or '.../denominator*scale', each side a catalogue metric, a price metric (valueMin, valueMax, valueMid, wageAmount), rating or a derived metric. Usable by its name as a profile key, in caps/floors/invert and as a column (with .pct). A player missing a side, or with a 0 denominator, has no value. More is better when the sides agree (a metric over a price); when they disagree use invert. This is the cost-benefit mechanism: the performance index of a view over the price; no weights in the server. At most 20.")]
+        Dictionary<string, string>? ratios = null,
+        [Description("Leave out of the pool players whose value (valueMid: the middle of the game's value range as a number in the USER'S currency, parsed from its text; the game gives no raw value) is above this, e.g. the transfer budget remaining from get_finances' display. Players with no value read stay. Percentiles are then among the affordable ones.")]
+        double? maxValue = null,
+        [Description("Leave out of the pool players whose wage (wageAmount, raw pounds sterling per week like wageRaw, e.g. get_finances' remaining wage budget raw) is above this. Players with no wage read stay.")]
+        double? maxWage = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -119,6 +125,13 @@ public static class FunctionScoresTools
             }
         }
 
+        foreach (var (name, expression) in ratios ?? [])
+        {
+            Add("ratios", $"{name}:{expression}");
+        }
+
+        Add("maxValue", maxValue?.ToString("R", CultureInfo.InvariantCulture));
+        Add("maxWage", maxWage?.ToString("R", CultureInfo.InvariantCulture));
         Add("pool", pool);
         Add("competition", competition);
         Add("positionGroup", positionGroup);

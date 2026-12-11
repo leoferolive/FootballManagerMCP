@@ -32,6 +32,7 @@ public class FunctionScoresController(IFunctionScoresService scores) : Controlle
         var caps = Pairs(request.Caps, "caps", errors);
         var floors = Pairs(request.Floors, "floors", errors);
         var derived = Defined(request.Derived, errors);
+        var ratios = Ratios(request.Ratios, errors);
 
         var result = errors.Count > 0
             ? Result.Fail<FunctionScoreReport>(errors)
@@ -39,7 +40,7 @@ public class FunctionScoresController(IFunctionScoresService scores) : Controlle
                 new FunctionScoresQuery(
                     profile, request.Players, request.Pool, request.Competition, request.PositionGroup, request.MinMinutes,
                     request.Normalization, caps, floors, request.Invert, request.Limit, request.ScanLimit, request.Refresh,
-                    request.Format, request.Columns, request.ReadLimit, derived, request.ColumnPercentiles),
+                    request.Format, request.Columns, request.ReadLimit, derived, request.ColumnPercentiles, ratios, request.MaxValue, request.MaxWage),
                 cancellationToken);
 
         if (result.IsSuccess && result.Value.Table is { } table)
@@ -119,6 +120,33 @@ public class FunctionScoresController(IFunctionScoresService scores) : Controlle
         }
 
         return derived.ToDictionary(d => d.Key, d => (IReadOnlyDictionary<string, double>)d.Value);
+    }
+
+    // "name:numerator/denominator[*scale]": the name before the first colon.
+    private static Dictionary<string, string>? Ratios(List<string>? items, List<ValidationError> errors)
+    {
+        if (items is not { Count: > 0 })
+        {
+            return null;
+        }
+
+        var ratios = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var item in items)
+        {
+            var first = item.IndexOf(':', StringComparison.Ordinal);
+
+            if (first <= 0 || first == item.Length - 1)
+            {
+                errors.Add(new ValidationError("ratios", [$"'{item}' isn't 'name:numerator/denominator'."]));
+            }
+            else if (!ratios.TryAdd(item[..first].Trim(), item[(first + 1)..].Trim()))
+            {
+                errors.Add(new ValidationError("ratios", [$"'{item[..first].Trim()}' is given twice."]));
+            }
+        }
+
+        return ratios;
     }
 
     // "key:number", the number after the last colon (keys have none, but 'attr.X' and 'a+b' are fine). A '+' that reached here as a
