@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.RegularExpressions;
 using FootballManager.Plugin.Writes;
 
@@ -118,15 +119,12 @@ public class WriteLatchCallSiteTests
 
     private static string FindPluginRoot()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        // The repo root is stamped into the test assembly at build (see the csproj); the binaries may sit outside the repo.
+        var root = typeof(WriteLatchCallSiteTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(a => a.Key == "RepoRoot").Value
+            ?? throw new InvalidOperationException("RepoRoot metadata missing");
 
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MCPFM.slnx")))
-        {
-            dir = dir.Parent;
-        }
-
-        Assert.NotNull(dir);
-        return Path.Combine(dir.FullName, "src", "Plugin", "FootballManager.Plugin");
+        return Path.Combine(root, "src", "Plugin", "FootballManager.Plugin");
     }
 
     private static string[] Lines(string relative) => File.ReadAllLines(Path.Combine(PluginRoot, relative));
