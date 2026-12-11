@@ -57,7 +57,7 @@ public static class FunctionScoresTools
         List<string>? invert = null,
         [Description("Most players listed when the whole pool is scored, 1-200 (default 50).")]
         int? limit = null,
-        [Description("For the search pool: how many of its results to rank before the best 200 are read, 1-1000 (default 500).")]
+        [Description("For the search pool: how many of its results to rank before the best 200 are read, 1-5000 (default 2000).")]
         int? scanLimit = null,
         [Description("For the search pool: how many of the ranked results are read in full, 1-200 (default 200).")]
         int? readLimit = null,

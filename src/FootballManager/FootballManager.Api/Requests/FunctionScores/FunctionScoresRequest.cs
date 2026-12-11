@@ -41,7 +41,7 @@ public class FunctionScoresRequest
     /// <summary>Most players listed when the whole pool is scored, 1-200 (50 by default).</summary>
     public int? Limit { get; set; }
 
-    /// <summary>For the search pool: how many of its results to rank, 1-1000 (500 by default).</summary>
+    /// <summary>For the search pool: how many of its results to rank, 1-5000 (2000 by default).</summary>
     public int? ScanLimit { get; set; }
 
     /// <summary>For the league pool: read the clubs again even if read on this game date.</summary>

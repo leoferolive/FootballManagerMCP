@@ -563,6 +563,135 @@ public class FunctionScoresServiceTests
             Arg.Any<CancellationToken>());
     }
 
+    // #192: free agents and unplayed youths come with no minutes and no club; they were scored as if read, without a word.
+    [Fact]
+    public async Task The_search_pool_warns_how_many_players_read_have_no_stats_this_season()
+    {
+        var list = new ScoutedPlayerList
+        {
+            Source = ScoutingSource.Search,
+            Total = 6,
+            Scanned = 6,
+            Players = Enumerable.Range(1, 6).Select(i => new ScoutedPlayer
+            {
+                Id = 100 + i,
+                Name = $"Free {i}",
+                Age = 20,
+                Club = i <= 4 ? null : "Gama",
+                StatGroups = i <= 4 ? Detail(0) : Detail(1000, (Tackles, i)),
+                BestPosition = new TacticalPosition(PitchPosition.DC)
+            }).ToList()
+        };
+        _scouting.GetPlayersAsync(
+                Arg.Any<ScoutingSource>(), Arg.Any<int?>(), Arg.Any<FocusPool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int?>(),
+                Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<int?>(), Arg.Any<string?>(), Arg.Any<int?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Ok(list));
+
+        var report = await Ok(new FunctionScoresQuery(new Dictionary<string, double> { [Tackles] = 1 }, null, "search", MinMinutes: 0));
+
+        var warning = Assert.Single(report.Warnings, w => w.Contains("no minutes this season", StringComparison.Ordinal));
+        Assert.StartsWith("4 of the 6 players read", warning, StringComparison.Ordinal);
+    }
+
+    // #192 (review): the game reads an unplayed player's stats as 0; scored, that 0 sat in the distribution and inflated those who played.
+    [Fact]
+    public async Task Players_without_minutes_are_left_out_of_the_stat_components_and_do_not_bend_the_distribution()
+    {
+        ScoutingList(Enumerable.Range(1, 10).Select(i => new ScoutedPlayer
+        {
+            Id = 100 + i,
+            Name = $"Player {i}",
+            Age = 20,
+            Club = i <= 4 ? null : "Gama",
+            StatGroups = i <= 4 ? Detail(0, (Tackles, 0)) : Detail(1000, (Tackles, i - 4)),
+            BestPosition = new TacticalPosition(PitchPosition.DC)
+        }).ToList());
+
+        var report = await Ok(new FunctionScoresQuery(new Dictionary<string, double> { [Tackles] = 1 }, null, "search", MinMinutes: 0));
+
+        // Played: 1..6 tackles, scored among themselves alone (percentile of 6 values: 1 -> 8.33, 6 -> 91.67), not among ten with four zeros.
+        Assert.Equal(10, report.PoolSize);
+        Assert.Equal(8.33, By(report, 105).Score);
+        Assert.Equal(91.67, By(report, 110).Score);
+        Assert.All(report.Players.Where(p => p.PlayerId <= 104), p =>
+        {
+            Assert.Null(p.Score);
+            Assert.Equal(0, p.Coverage);
+            Assert.Equal([Tackles], p.Missing);
+            Assert.NotNull(p.Excluded);
+        });
+        Assert.Equal(1, By(report, 110).Coverage);
+        Assert.Contains(report.Warnings, w => w.StartsWith("4 of the 10 players read", StringComparison.Ordinal) && w.Contains("left out of the stat-based components", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_minutes_cut_off_takes_players_without_minutes_out_of_the_pool_size_too()
+    {
+        ScoutingList(Enumerable.Range(1, 5).Select(i => new ScoutedPlayer
+        {
+            Id = 100 + i,
+            Name = $"Player {i}",
+            Age = 20,
+            Club = "Gama",
+            StatGroups = i <= 2 ? Detail(0, (Tackles, 0)) : Detail(1000, (Tackles, i)),
+            BestPosition = new TacticalPosition(PitchPosition.DC)
+        }).ToList());
+
+        var report = await Ok(new FunctionScoresQuery(new Dictionary<string, double> { [Tackles] = 1 }, null, "search", MinMinutes: 900));
+
+        Assert.Equal(3, report.PoolSize);
+        Assert.Equal(16.67, By(report, 103).Score);
+        Assert.Equal(83.33, By(report, 105).Score);
+    }
+
+    [Fact]
+    public async Task In_the_squad_a_player_without_minutes_is_not_scored_on_stats_but_still_on_attributes()
+    {
+        var players = Five();
+        players[0] = Pl(1, 0, null, PitchPosition.DC, (Tackles, 0));
+        players[0].Attributes = [Attr("Passing", 10, 10)];
+        foreach (var p in players.Skip(1))
+        {
+            p.Attributes = [Attr("Passing", 12, 12)];
+        }
+
+        Squad(players);
+
+        var stats = await Ok(Q(new() { [Tackles] = 1 }, minMinutes: 0));
+        Assert.Null(By(stats, 1).Score);
+        Assert.Equal(0, By(stats, 1).Coverage);
+        Assert.Equal(87.5, By(stats, 5).Score);
+        Assert.Equal(5, stats.PoolSize);
+
+        var attributes = await Ok(Q(new() { ["attr.Passing"] = 1 }, minMinutes: 0));
+        Assert.NotNull(By(attributes, 1).Score);
+        Assert.Equal(1, By(attributes, 1).Coverage);
+    }
+
+    // Codex (#194): a price comes from his contract, so a player without minutes keeps it on a price-only profile.
+    [Fact]
+    public async Task A_player_without_minutes_keeps_his_price_component()
+    {
+        var players = Priced();
+        players[0] = Pl(1, 0, null, PitchPosition.DC, (Tackles, 0));
+        players[0].Contract = new PlayerContract { Value = "10K R$ - 20K R$", Wage = new MoneyValue { Amount = 1000, Display = "x" } };
+        Squad(players);
+
+        var report = await Ok(Q(new() { ["wageAmount"] = 1 }, minMinutes: 0));
+
+        Assert.NotNull(By(report, 1).Score);
+        Assert.Equal(1, By(report, 1).Coverage);
+    }
+
+    private void ScoutingList(List<ScoutedPlayer> players)
+    {
+        var list = new ScoutedPlayerList { Source = ScoutingSource.Search, Total = players.Count, Scanned = players.Count, Players = players };
+        _scouting.GetPlayersAsync(
+                Arg.Any<ScoutingSource>(), Arg.Any<int?>(), Arg.Any<FocusPool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int?>(),
+                Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<int?>(), Arg.Any<string?>(), Arg.Any<int?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Ok(list));
+    }
+
     [Fact]
     public async Task The_game_not_answering_is_an_error()
     {

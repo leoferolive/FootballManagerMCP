@@ -30,7 +30,7 @@ public interface IFunctionScoresService
 /// <param name="Floors">For cap: the value that scores zero, per profile key (default 0; rating 5): the component is (x - floor) / (cap - floor), 0 to 1.</param>
 /// <param name="Invert">Keys where less is better though the catalogue doesn't say so (for every normalization); the ones it flips already stay flipped once.</param>
 /// <param name="Limit">Most players listed when the whole pool is scored (1-200, default 50).</param>
-/// <param name="ScanLimit">For the search pool: how many of its results to rank before the best 200 are read (1-1000, default 500).</param>
+/// <param name="ScanLimit">For the search pool: how many of its results to rank before the best 200 are read (1-5000, default 2000).</param>
 /// <param name="Refresh">For the league pool: read the clubs again even if they were read on this game date.</param>
 /// <param name="Format">json (default), table or csv.</param>
 /// <param name="Columns">For table and csv: the keys to write, as for get_scouted_players plus score, rank, coverage.</param>
@@ -807,6 +807,18 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         }
 
         var players = list.Value.Players.Select(ScorePlayer.From).ToList();
+
+        // Free agents and players who haven't played come with no minutes (and no club), in any of the scouting pools (search, shortlist,
+        // recommendations): the stat components leave them out (no value, lower coverage); attribute components still score them (an unplayed player has no rating either).
+        var unplayed = players.Count(p => p.Minutes <= 0);
+
+        if (unplayed > 0)
+        {
+            warnings.Add(
+                $"{unplayed} of the {players.Count} players read have no minutes this season (no club, or yet to play), so no stats: " +
+                $"{(request.MinMinutes > 0 ? "the minutes cut-off leaves them out" : "they are left out of the stat-based components (no value, lower coverage; only attribute components score them, there is no rating either); ask for a minMinutes to leave them out of the pool")}.");
+        }
+
         var context = new PeerPool("scouting", null, 0, [], [], [], []);
         return Result.Ok(new Loaded(players, context, null, null, warnings));
     }
@@ -1144,6 +1156,14 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
             case "attribute":
                 return player.Attribute(entry.Attribute!);
             default:
+                // A player without minutes has no season stats (the game reads them as 0, not as missing): leave him out of the stat
+                // components, as the percentiles do, instead of scoring that 0 and bending the distribution of those who played.
+                // Price metrics come from his contract, not the season stats, so they stay (a metric made only of price leaves).
+                if (player.Minutes <= 0 && !entry.Metrics!.All(m => PercentileMetrics.Leaves(m).All(leaf => leaf.Group == PercentileMetrics.PriceGroup)))
+                {
+                    return null;
+                }
+
                 double total = 0;
 
                 foreach (var metric in entry.Metrics!)

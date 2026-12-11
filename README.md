@@ -395,6 +395,8 @@ nenhum peso (regra do épico #63): as visões e as funções de atributo prontas
   atributos) e que jogam `positionGroup`, se dado (para jogadores observados vale a posição em que os olheiros o avaliam melhor). Sem
   `players` todo o pool é pontuado e os `limit` melhores (50) são listados, com ranking sobre todos; com `players` quem não está no
   pool vem em `notFound`.
+  Quem não tem minutos na temporada (sem clube, ou ainda sem jogar) fica fora dos componentes de estatística (sem valor, cobertura menor,
+  sem entrar na distribuição de quem jogou); só os componentes de atributo pontuam esse jogador. `minMinutes` acima de 0 o tira do pool.
 - **Formato.** `format` `json` (padrão), `table` (`columns` + `rows`, sem objetos aninhados) ou `csv` (o próprio texto: linha de
   cabeçalho, separador `;`, decimal com ponto, fim de linha LF, campos com `;` ou aspas entre aspas duplas; avisos no fim em linhas
   `# `; nada é gravado em disco). `columns`: `rank`, `name`, `age`, `club`, `minutes`, `score`, `coverage`, `id`, `wage`, `value`,
@@ -512,8 +514,8 @@ não muda:
   jogou 20 minutos lidera qualquer ranking); `minMinutes: 0` tira o piso. O corte aplicado volta em `minMinutes`.
   Ordenar por número de uso (`minutes`, ...) ou por um total (`saves`, `cleanSheets`, `expectedGoalsPrevented`,
   `goalMistakes`, `keyHeaders`, ...) não tem piso.
-- Na **busca** (`source: "search"`), `minMinutes` ou `sortBy` ranqueiam os primeiros `scanLimit` resultados (500 por
-  padrão, até 1000), não só os 50 do padrão: o MCPFM lê esses resultados em páginas de 100 com apenas o id, os minutos e o
+- Na **busca** (`source: "search"`), `minMinutes` ou `sortBy` ranqueiam os primeiros `scanLimit` resultados (2000 por
+  padrão, até 5000), não só os 50 do padrão: o MCPFM lê esses resultados em páginas de 100 com apenas o id, os minutos e o
   grupo do `sortBy` (sem `sortBy`, a nota do olheiro, para trazer os mais bem avaliados acima do corte), ordena e só então lê por completo os melhores `limit` (50 por padrão, até 200), com todos os
   `statGroups` pedidos. Cada um é lido pela posição em que o ranking o viu; posições próximas (até 5 posições entre elas) viram
   uma leitura só, e se a busca mudou e o jogador saiu do lugar ele é procurado pelo id (no máximo 10 buscas por id; os demais fora do lugar contam
@@ -526,7 +528,7 @@ não muda:
 - **Peso.** Só quem pede recebe: cada grupo custa uns 0,15 KB por jogador, como no elenco. Combine com `limit`.
 
 Exemplo: `get_scouted_players(source: "search", statGroups: ["defending","pressing"], minMinutes: 900,
-sortBy: "defending.possessionWonPer90", limit: 20)` devolve os 20 melhores da busca (entre os primeiros 500 resultados).
+sortBy: "defending.possessionWonPer90", limit: 20)` devolve os 20 melhores da busca (entre os primeiros 2000 resultados).
 
 Todas as ferramentas declaram *anotações MCP* (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) e
 um título, que o `tools/list` devolve ao cliente. Veja a classificação em [Segurança](#segurança).
