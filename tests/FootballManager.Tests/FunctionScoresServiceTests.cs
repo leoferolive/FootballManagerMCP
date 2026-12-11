@@ -1332,6 +1332,7 @@ public class FunctionScoresServiceTests
     [InlineData("Bad", "tacklesCompletedPer90")]
     [InlineData("Bad", "nope/valueMid")]
     [InlineData("Bad", "tacklesCompletedPer90/valueMid*0")]
+    [InlineData("Bad", "tacklesCompletedPer90/valueMid*-1")]
     [InlineData("Bad", "tacklesCompletedPer90/valueMid/blocksPer90")]
     [InlineData("score", "tacklesCompletedPer90/valueMid")]
     [InlineData("valueMid", "tacklesCompletedPer90/blocksPer90")]

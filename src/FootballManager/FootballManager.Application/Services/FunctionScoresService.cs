@@ -383,9 +383,9 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
             var sides = new[] { match.Groups["a"].Value.Trim(), match.Groups["b"].Value.Trim() }
                 .Select(side => derived.TryGetValue(side, out var defined) ? defined : side.Equals(RatingKey, StringComparison.OrdinalIgnoreCase) ? PercentileMetrics.Rating() : PercentileMetrics.Resolve(side)).ToList();
 
-            if (sides.Any(side => side is null) || !double.IsFinite(scale) || scale == 0)
+            if (sides.Any(side => side is null) || !double.IsFinite(scale) || scale <= 0)
             {
-                problems.Add($"{name}: '{expression}' needs two metrics (a catalogue stat or composite, valueMin / valueMax / valueMid / wageAmount, a derived metric, or rating) and a scale other than 0.");
+                problems.Add($"{name}: '{expression}' needs two metrics (a catalogue stat or composite, valueMin / valueMax / valueMid / wageAmount, a derived metric, or rating) and a scale above 0 (a negative one would reverse the direction).");
                 continue;
             }
 
