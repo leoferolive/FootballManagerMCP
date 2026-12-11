@@ -459,11 +459,45 @@ public class ScoutedPlayerStatsTests
             new ScoutedSearchScan { Total = 1218, Rows = [new ScoutedSearchRow(0, 1, Player("a", 0).StatGroups), new ScoutedSearchRow(1, 2, Player("b", 0).StatGroups)] });
         Page();
 
-        var list = (await Service().GetPlayersAsync(ScoutingSource.Search, minMinutes: 1000)).Value;
+        var list = (await Service().GetPlayersAsync(ScoutingSource.Search, minMinutes: 1000, scanLimit: 2)).Value;
 
         var warning = Assert.Single(list.Warnings!, w => w.Contains("scanLimit", StringComparison.Ordinal));
         Assert.Contains("2 of the 1218", warning, StringComparison.Ordinal);
         Assert.Contains(ScoutingService.MaxScanLimit.ToString(System.Globalization.CultureInfo.InvariantCulture), warning, StringComparison.Ordinal);
+    }
+
+    // At the most a scan reads, raising scanLimit can't help: only a narrower search can.
+    [Fact]
+    public async Task A_scan_at_the_most_it_reads_says_to_narrow_the_search()
+    {
+        _game.ScanSearchAsync(default!, default, default).ReturnsForAnyArgs(
+            new ScoutedSearchScan
+            {
+                Total = 9000,
+                Rows = [.. Enumerable.Range(0, ScoutingService.MaxScanLimit).Select(i => new ScoutedSearchRow(i, i + 1, Player("a", 0).StatGroups))]
+            });
+        Page();
+
+        var list = (await Service().GetPlayersAsync(ScoutingSource.Search, minMinutes: 1000, scanLimit: ScoutingService.MaxScanLimit)).Value;
+
+        var warning = Assert.Single(list.Warnings!, w => w.Contains($"{ScoutingService.MaxScanLimit} of the 9000", StringComparison.Ordinal));
+        Assert.Contains("narrow the search", warning, StringComparison.Ordinal);
+        Assert.DoesNotContain("Pass scanLimit", warning, StringComparison.Ordinal);
+    }
+
+    // A scan that ends before its limit and the total (the search shrank meanwhile) isn't helped by a wider scanLimit.
+    [Fact]
+    public async Task A_scan_cut_short_by_the_search_does_not_ask_for_a_wider_scan_limit()
+    {
+        _game.ScanSearchAsync(default!, default, default).ReturnsForAnyArgs(
+            new ScoutedSearchScan { Total = 1218, Rows = [new ScoutedSearchRow(0, 1, Player("a", 0).StatGroups), new ScoutedSearchRow(1, 2, Player("b", 0).StatGroups)] });
+        Page();
+
+        var list = (await Service().GetPlayersAsync(ScoutingSource.Search, minMinutes: 1000)).Value;
+
+        var warning = Assert.Single(list.Warnings!, w => w.Contains("2 of the 1218", StringComparison.Ordinal));
+        Assert.Contains("shorter than it said", warning, StringComparison.Ordinal);
+        Assert.DoesNotContain("Pass scanLimit", warning, StringComparison.Ordinal);
     }
 
     [Fact]

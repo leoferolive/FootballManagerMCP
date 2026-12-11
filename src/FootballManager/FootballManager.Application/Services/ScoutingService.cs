@@ -228,10 +228,18 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
             // The scan reads the search in the game's order (not by minutes): what lies past its window is never ranked.
             if (scan && scanned is { } read && total is { } size && read < size)
             {
+                // Raising scanLimit only helps when the scan stopped at it, and only up to the most a scan reads.
+                var asked = scanLimit ?? DefaultScanLimit;
+                var hint = read < Math.Min(asked, size)
+                    ? "The search came back shorter than it said (it may have changed meanwhile): run the read again."
+                    : asked < MaxScanLimit
+                        ? $"Pass scanLimit (up to {MaxScanLimit}) to rank more of the search, or narrow it with run_player_search."
+                        : $"{MaxScanLimit} is the most a scan reads: narrow the search with run_player_search.";
+
                 warnings.Insert(
                     0,
                     $"Only the first {read} of the {size} results of the search were ranked, in the game's order (not by minutes): " +
-                    $"players past them were not read. Pass scanLimit (up to {MaxScanLimit}) to rank more of the search.");
+                    $"players past them were not read. {hint}");
             }
 
             return Result.Ok(new ScoutedPlayerList
