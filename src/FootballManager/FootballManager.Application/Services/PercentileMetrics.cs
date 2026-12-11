@@ -285,8 +285,8 @@ internal static class PercentileMetrics
     }
 
     /// <summary>
-    /// Goals without penalties / shots without penalties, as a fraction. The shots are the game's shots (a penalty is taken
-    /// to be one of them); none when he took no shot besides penalties.
+    /// Goals without penalties / shots without penalties, as a fraction. The shots are the game's shots (a penalty counts as one of them: verified live,
+    /// #163); none when he took no shot besides penalties.
     /// </summary>
     public static double? NonPenaltyConversionOf(PeerPlayer player)
     {

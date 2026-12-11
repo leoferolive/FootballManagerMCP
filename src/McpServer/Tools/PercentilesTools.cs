@@ -42,7 +42,7 @@ public static class PercentilesTools
                  "defensiveActionShare = his combined actions per 90 over the team's total in a match (the squad's season " +
                  "totals over its matches, matches = all minutes / 990), so 0.1 = a tenth of what the team does, league " +
                  "reads only, like relativeDefensiveActions; nonPenaltyConversion = (goals - penalties scored) / (shots - " +
-                 "penalties taken), assuming the game counts penalties as shots; allanEffortScore = a HEURISTIC from the Allan FCL " +
+                 "penalties taken); the game counts penalties as shots (verified live, #163: they are in shotAttempts, and their xG in expectedGoals); allanEffortScore = a HEURISTIC from the Allan FCL " +
                  "spreadsheet (Box-To-Box 'Placar de Esforco') that mixes season TOTALS and a per-90 RATE: distance km / 100 x 10 + (km per 90) / 12 x 10 + " +
                  "pressures attempted / 100 x 10 + pressures completed / 50 x 10 + tackles won x 10 + key tackles / 0.1 x 10 " +
                  "- goal mistakes x 10, so the total terms (the tackle ones dominate) grow with minutes (compare players with similar " +
