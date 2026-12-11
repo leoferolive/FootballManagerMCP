@@ -668,6 +668,21 @@ public class FunctionScoresServiceTests
         Assert.Equal(1, By(attributes, 1).Coverage);
     }
 
+    // Codex (#194): a price comes from his contract, so a player without minutes keeps it on a price-only profile.
+    [Fact]
+    public async Task A_player_without_minutes_keeps_his_price_component()
+    {
+        var players = Priced();
+        players[0] = Pl(1, 0, null, PitchPosition.DC, (Tackles, 0));
+        players[0].Contract = new PlayerContract { Value = "10K R$ - 20K R$", Wage = new MoneyValue { Amount = 1000, Display = "x" } };
+        Squad(players);
+
+        var report = await Ok(Q(new() { ["wageAmount"] = 1 }, minMinutes: 0));
+
+        Assert.NotNull(By(report, 1).Score);
+        Assert.Equal(1, By(report, 1).Coverage);
+    }
+
     private void ScoutingList(List<ScoutedPlayer> players)
     {
         var list = new ScoutedPlayerList { Source = ScoutingSource.Search, Total = players.Count, Scanned = players.Count, Players = players };

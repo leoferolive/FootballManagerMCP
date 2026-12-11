@@ -1158,7 +1158,8 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
             default:
                 // A player without minutes has no season stats (the game reads them as 0, not as missing): leave him out of the stat
                 // components, as the percentiles do, instead of scoring that 0 and bending the distribution of those who played.
-                if (player.Minutes <= 0)
+                // Price metrics come from his contract, not the season stats, so they stay (a metric made only of price leaves).
+                if (player.Minutes <= 0 && !entry.Metrics!.All(m => PercentileMetrics.Leaves(m).All(leaf => leaf.Group == PercentileMetrics.PriceGroup)))
                 {
                     return null;
                 }
