@@ -929,6 +929,104 @@ public class FunctionScoresServiceTests
         }
     }
 
+    // ---- recipes: named searches as data (issue #188)
+
+    private static readonly string[] SearchPositions = ["GK", "DR", "DC", "DL", "WBR", "WBL", "DM", "MR", "MC", "ML", "AMR", "AMC", "AML", "ST"];
+
+    private static readonly string[] QuickFilters =
+    [
+        "TransferListed", "ListedForLoan", "OutOfContract", "ContractExpiring", "HomeGrown", "Unhappy", "TwoFooted", "Goalkeepers", "Defenders",
+        "Midfielders", "Attackers", "HighKnowledge", "NoWorkPermitNeeded"
+    ];
+
+    public static TheoryData<string> AllanRecipes
+    {
+        get
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(SkillPresetsPath()));
+            return new TheoryData<string>(document.RootElement.GetProperty("allanFcl").GetProperty("recipes").GetProperty("list").EnumerateArray().Select(r => r.GetProperty("id").GetString()!));
+        }
+    }
+
+    [Fact]
+    public void The_recipes_ship_the_brazil_searches_and_a_young_variant()
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(SkillPresetsPath()));
+        var recipes = document.RootElement.GetProperty("allanFcl").GetProperty("recipes");
+
+        Assert.Equal(
+            ["Avançados Brasil", "Pontas Brasil", "Laterais Brasil", "Volantes Brasil", "Zagueiros Brasil", "Goleiros Brasil"],
+            recipes.GetProperty("list").EnumerateArray().Select(r => r.GetProperty("name").GetString()));
+        Assert.Equal(23, recipes.GetProperty("variants")[0].GetProperty("override").GetProperty("search").GetProperty("maxAge").GetInt32());
+        Assert.Equal("Jovens", recipes.GetProperty("variants")[0].GetProperty("name").GetString());
+        Assert.True(recipes.GetProperty("fromCurrentSearch").TryGetProperty("template", out _));
+
+        var striker = recipes.GetProperty("list")[0];
+        Assert.Equal(["ST"], striker.GetProperty("search").GetProperty("positions").EnumerateArray().Select(p => p.GetString()));
+        Assert.Equal(29, striker.GetProperty("search").GetProperty("maxAge").GetInt32());
+        Assert.Equal(3, striker.GetProperty("divisions").GetArrayLength());
+    }
+
+    [Theory]
+    [MemberData(nameof(AllanRecipes))]
+    public async Task A_recipe_is_data_the_tools_accept_and_its_cost_benefit_ratio_runs(string id)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(SkillPresetsPath()));
+        var section = document.RootElement.GetProperty("allanFcl");
+        var recipe = section.GetProperty("recipes").GetProperty("list").EnumerateArray().Single(r => r.GetProperty("id").GetString() == id);
+        var view = section.GetProperty("views").GetProperty(recipe.GetProperty("view").GetString()!);
+
+        // Who to look for: only values run_player_search takes.
+        var viewGroups = view.GetProperty("positionGroups").EnumerateArray().Select(g => g.GetString()).ToList();
+        var groups = recipe.GetProperty("positionGroups").EnumerateArray().Select(g => g.GetString()).ToList();
+        Assert.NotEmpty(groups);
+        Assert.All(groups, g => Assert.Contains(g, viewGroups));
+
+        var search = recipe.GetProperty("search");
+        var positions = search.GetProperty("positions").EnumerateArray().Select(p => p.GetString()!).ToList();
+        Assert.NotEmpty(positions);
+        Assert.All(positions, p => Assert.Contains(p, SearchPositions));
+        Assert.All(groups, g => Assert.Contains(positions, p => PositionGroups.Of(Enum.Parse<PitchPosition>(p, true)).ToString() == g));
+        Assert.InRange(search.GetProperty("maxAge").GetInt32(), 15, 45);
+        Assert.All(search.GetProperty("quickFilters").EnumerateArray(), f => Assert.Contains(f.GetString(), QuickFilters));
+        Assert.Contains(search.GetProperty("interestType").GetString(), new[] { "TransferOrLoan", "TransferOnly", "LoanOnly", "NotConsidered" });
+        Assert.Contains(search.GetProperty("interestLevel").GetString(), new[] { "Interested", "SlightInterest", "Doubtful" });
+
+        // The conditions: data with a field and an operator, none written by the server yet, the minutes cut taken from the section's phases.
+        var minutes = section.GetProperty("minMinutes");
+        foreach (var condition in recipe.GetProperty("conditions").EnumerateArray())
+        {
+            Assert.True(condition.TryGetProperty("field", out _) && condition.TryGetProperty("op", out _));
+            Assert.False(condition.GetProperty("writable").GetBoolean());
+
+            if (condition.TryGetProperty("phase", out var phase))
+            {
+                Assert.All(phase.EnumerateObject(), p => Assert.True(minutes.TryGetProperty(p.Value.GetString()!, out var cut) && cut.GetInt32() >= 900));
+            }
+        }
+
+        Assert.Equal(["competition", "minutes"], recipe.GetProperty("conditions").EnumerateArray().Select(c => c.GetProperty("field").GetString()).Order());
+
+        // Where to rank and the value for money: the ratio is the one the call takes, over the view's performance metric.
+        var cost = recipe.GetProperty("costBenefit");
+        var derived = section.GetProperty("derived").EnumerateObject().ToDictionary(
+            d => d.Name, d => d.Value.GetProperty("parts").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetDouble()));
+        var ratios = cost.GetProperty("ratios").EnumerateObject().ToDictionary(r => r.Name, r => r.Value.GetString()!);
+        var performance = cost.GetProperty("performance").GetString()!;
+        Assert.All(ratios.Values, r => Assert.StartsWith(performance + "/", r, StringComparison.Ordinal));
+
+        var players = Priced();
+        Squad(players);
+        var columns = new List<string> { "name" };
+        columns.AddRange(ratios.Keys);
+        columns.AddRange(cost.GetProperty("columns").EnumerateArray().Select(c => c.GetString()!));
+
+        var profile = view.GetProperty("rank").GetProperty("profile").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetDouble());
+        var report = await Ok(Q(profile, format: "table", columns: columns, columnPercentiles: true, derived: derived.Where(d => d.Key == performance).ToDictionary(d => d.Key, d => d.Value), ratios: ratios, minMinutes: 900));
+
+        Assert.All(ratios.Keys, name => Assert.Contains($"{name}.pct", report.Table!.Columns));
+    }
+
     [Fact]
     public void The_allan_section_has_no_weighted_presets_and_gives_the_sheets_thresholds_and_indices_as_data()
     {

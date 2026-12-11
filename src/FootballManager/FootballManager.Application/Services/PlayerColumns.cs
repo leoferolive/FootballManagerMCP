@@ -212,7 +212,7 @@ internal static class PlayerColumns
             return parts.SelectMany(GroupsOf).Distinct().ToList();
         }
 
-        if (metric.Group == PercentileMetrics.PriceGroup)
+        if (metric.Group is PercentileMetrics.PriceGroup or PercentileMetrics.RatingGroup)
         {
             return [];
         }

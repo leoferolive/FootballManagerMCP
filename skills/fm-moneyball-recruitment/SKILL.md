@@ -452,3 +452,55 @@ man-of-the-match per 90.
 **Time Estatisticas** is a per-player table of the XI plus a block that adds the XI's columns up: use `pool: "squad"` with
 `players` = the XI's ids and the `team` view; add the block by hand (`views.team.teamBlock`), saying it is the sheet's sum of
 per-90 figures and not the team's real total.
+
+### Recipes (named searches, issue #188)
+
+`allanFcl.recipes.list` holds named search recipes as **data**: "Avançados Brasil" (ST, up to 29), "Pontas Brasil" (W: AML, AMR, ML, MR),
+"Laterais Brasil" (FB), "Volantes Brasil" (DM), "Zagueiros Brasil" (CB), "Goleiros Brasil" (GK, up to 33), all over the Brazilian divisions A, B
+and C, plus the **"Jovens"** variant in `recipes.variants` (the recipe's `search.maxAge` becomes 23: "Avançados Brasil Jovens"). A recipe is
+`{search, conditions, divisions, pool, rank, costBenefit}` (`recipes.format` describes each). It holds no weight and no score: the view's `rank`
+and the user's cuts are all there is.
+
+When the user asks for a recipe by name ("busca Avançados Brasil", "Pontas Brasil Jovens"):
+1. **Dry run first.** `run_player_search` with the recipe's `search` (positions, positionFamiliarity, minAge / maxAge, quickFilters, interestType /
+   interestLevel; the variant's override wins). It is a dry run by default and returns what the user's search holds now. **Applying it replaces the
+   user's filters, hand-added conditions included**: show them what theirs held and apply only after they agree (the tool's plan token rules).
+2. **Conditions.** `recipe.conditions` are what the game's filter editor would add (competition in the three divisions; minutes >= the cut). While
+   condition writes are gated (#185) they have `writable: false`: tell the user exactly which to add by hand in the game's filter editor
+   (divisions; minutes at least `minMinutes.midSeasonMax` (1000) from mid-season, `minMinutes.endOfSeason` (2000) near the end, by the recipe's `phase` and how
+   far the season is), then wait for them. **Or** use the fallback: `pool: "league"`, one call per `recipe.divisions` (`competition` = each, names as
+   `get_competitions` gives them), `positionGroup` and the same `minMinutes`; filter the age in the table (the league pool has no age filter) and say so.
+3. **Score and read.** `get_function_scores` with `pool: "search"` (after the user's conditions are in place), `positionGroup` = the recipe's group, the
+   view's columns, `columnPercentiles: true`, the view's `rank.profile` and `derived` as in "The call" above; for the search pool leave `minMinutes`
+   at the cut. Present as above, naming the pool and the cut. Add the cost-benefit columns below when the user asks for value for money (or always,
+   as the last block, when a budget is set).
+
+**A recipe from the current search.** "Salva esta busca como receita": read the user's current filters (`get_scouting`, or the `before` of a
+`run_player_search` **dry run**, never an apply) and write the recipe as text to paste, from `recipes.fromCurrentSearch.template`: `quickFilters`,
+interest type and level from the filters; positions, ages and grade from the rules (the game's labels in its language: map each to the tool's value); and
+`filters.otherConditions`, which is only a **count** of conditions added in the filter editor (not read one by one yet): say "N conditions not read",
+ask the user to list them, and put what they say in `conditions` with `writable: false`. Name the recipe as they say, pick the view from the positions,
+and give them the text; nothing is stored by the server.
+
+### Value for money (cost-benefit, issue #189)
+
+"Avançados Brasil custo-benefício": the sheet's performance index of the view **over what the player costs**, with price columns as numbers.
+- Price columns of `get_function_scores`: `valueMin`, `valueMax`, `valueMid` (the numbers in the game's value range text, e.g. "10m R$ - 25m R$", **in the
+  user's currency**; the game gives no raw value; "m" is mil in pt-PT, "M" millions) and `wageAmount` (raw **GBP per week**, as `wageRaw`; in the shortlist /
+  search / recommendations pools it is the wage the scouts say he'd ask). Less is better, so their `.pct` is flipped (cheap = high). A player with no value or wage read has none.
+- `ratios` is the generic mechanism, with no weights in the server: `{name: "a/b"}` or `"a/b*scale"`, each side a catalogue metric, a price column, `rating` or a
+  `derived` metric. The recipe's `costBenefit.ratios` is `{"custoBeneficio": "er/valueMid*1000000"}`: the view's index (`er` for fw, `ico` for am, `rating` otherwise) per million
+  of the user's currency. Pass the `derived` parts the index needs as usual; the ratio is a column (`custoBeneficio`, with `custoBeneficio.pct`) and can be the `profile` to rank by it.
+  A metric over a price is "more is better"; a price over a metric is "less is better"; if the parts disagree it is "more is better" (use `invert`).
+- A second reading, with no ratio: both percentiles side by side (`er.pct` against `valueMid.pct` or `wageAmount.pct`): high on both = good and cheap; the difference is yours to work out (show the arithmetic once).
+- **Budget.** Call `get_finances` first: the remaining **transfer** budget (its display figure is in the user's currency, the unit of `valueMid`) becomes `maxValue`, and the
+  remaining **wage** budget (use its raw amount, GBP per week, the unit of `wageAmount`; the same weekly basis the display shows per month in some saves) becomes
+  `maxWage`. They cut the pool: players with a known value or wage above it are out (percentiles are then among the affordable), players with none read stay (flag them).
+  Say which budget and which figure you used; if the user gives their own limits, use those.
+
+Example, "Avançados Brasil custo-benefício" (mid-season, the user's conditions in place):
+`get_function_scores` with `pool: "search"`, `positionGroup: "ST"`, `minMinutes: 1000`, `profile: {"custoBeneficio": 1}`, `derived` = the `er`, `ipo`, `ivo`, `flairFw`
+and `npGoals` parts, `ratios: {"custoBeneficio": "er/valueMid*1000000"}`, `maxValue` = the remaining transfer budget, `maxWage` = the remaining wage budget (raw),
+`format: "table"`, `columnPercentiles: true`, `columns` = `name`, `age`, `club`, `minutes`, `rating`, `er`, `valueMin`, `valueMax`, `valueMid`, `wageAmount`, `custoBeneficio`.
+Present: the table sorted by `custoBeneficio`, each with its percentile, the budget used, and the caveats: ER is the author's index; the value is a range (say which end you used:
+`valueMid`); the ratio rewards cheap players with a thin pool of minutes; the squad itself is read by `get_squad_cost_benefit` (#60), not by this.

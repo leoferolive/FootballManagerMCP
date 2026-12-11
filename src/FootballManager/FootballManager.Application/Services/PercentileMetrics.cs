@@ -213,6 +213,16 @@ internal static class PercentileMetrics
         });
     }
 
+    /// <summary>The season's average match rating as a metric, for a ratio's side (more is better); not a catalogue metric.</summary>
+    public static MetricSpec Rating()
+    {
+        return new MetricSpec(
+            "rating", RatingGroup, false,
+            (player, _) => (player.AverageRating ?? player.Detail?.Usage.AverageRating) is > 0 and var rating ? rating : null);
+    }
+
+    public const string RatingGroup = "rating";
+
     /// <summary>
     /// A metric the CALLER defines as the ratio of two metrics (numerator / denominator x scale, none when either is missing or the denominator is 0),
     /// e.g. a performance index over a price: "er / valueMid". The direction follows the parts (a metric where more is better over a price where less is

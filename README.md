@@ -412,7 +412,7 @@ nenhum peso (regra do épico #63): as visões e as funções de atributo prontas
   **na moeda do usuário** (não em libras; "m" em pt-PT é mil, "M" milhões), e `wageAmount` é o salário bruto em **libras por semana** (o mesmo
   de `wageRaw`; no pool de listas, o salário que ele pediria). São métricas de "menos é melhor" (percentil invertido), usáveis como coluna, em
   `derived`, `caps`/`floors`/`invert` e em `ratios`. `ratios: {nome: "a/b"}` (ou `"a/b*escala"`) define uma métrica **sua** como razão de duas
-  métricas (catálogo, preço ou `derived`): nenhuma é peso nem índice do servidor, só a operação. Métrica sobre preço é "mais é melhor"; se as
+  métricas (catálogo, preço, `rating` ou `derived`): nenhuma é peso nem índice do servidor, só a operação. Métrica sobre preço é "mais é melhor"; se as
   partes discordarem, mais é melhor (use `invert`). Jogador sem uma das partes, ou com denominador 0, fica sem valor. Pela API:
   `ratios=nome:a/b*escala`. `maxValue` e `maxWage` tiram do pool quem custa mais (valor médio / salário; quem não tem preço lido fica), para usar
   o orçamento restante de `get_finances`. Exemplo: `derived` com o `er` do Allan + `ratios: {"custo": "er/valueMid*1000000"}`.
@@ -429,6 +429,11 @@ nenhum peso (regra do épico #63): as visões e as funções de atributo prontas
   (`relativeDefensiveActions`, `attackingActionShare`, `defensiveActionShare`) só nos pools `league`, `players` e `squad`; nos
   de listas é recusada, e `allanEffortScore` traz o aviso de heurística. Pesos negativos só existem dentro de `derived`; no
   `profile`, use peso positivo numa métrica de "menos é melhor" (`goalMistakesPer90` já é invertida).
+- **Receitas de busca (#188).** `allanFcl.recipes` do `presets.json` traz receitas nomeadas como dado: "Avançados Brasil", "Pontas Brasil",
+  "Laterais Brasil", "Volantes Brasil", "Zagueiros Brasil", "Goleiros Brasil" e a variante "Jovens" (até 23 anos). Cada uma tem `search`
+  (o que `run_player_search` grava hoje), `conditions` (o que o editor de filtros acrescentaria: divisões e minutos por fase da temporada;
+  `writable: false` até o #185), `costBenefit` e a visão Allan. O fluxo (dry run, avisar das condições a pôr à mão, ou cair no pool `league`
+  por divisão) e a "receita a partir da busca atual" (texto para colar, sem gravar nada no servidor) estão na skill, seção 13.
 - **Limites.** A primeira leitura de liga de uma data leva dezenas de segundos; o pool `search` lê até 200 jogadores por inteiro.
   `get_player_percentiles` ainda não aceita `pool`.
 
