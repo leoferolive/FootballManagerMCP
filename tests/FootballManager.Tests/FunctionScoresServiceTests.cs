@@ -5,6 +5,7 @@ using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
 using FootballManager.Application.Services;
+using FootballManager.Domain.Common;
 using FootballManager.Domain.FunctionScores;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Scouting;
@@ -91,11 +92,12 @@ public class FunctionScoresServiceTests
         Dictionary<string, double> profile, string? pool = "squad", string? normalization = null, Dictionary<string, double>? caps = null,
         Dictionary<string, double>? floors = null, List<string>? invert = null, List<int>? players = null, int? minMinutes = null,
         string? format = null, List<string>? columns = null, string? positionGroup = null, string? competition = null, int? limit = null,
-        Dictionary<string, Dictionary<string, double>>? derived = null, bool columnPercentiles = false)
+        Dictionary<string, Dictionary<string, double>>? derived = null, bool columnPercentiles = false, Dictionary<string, string>? ratios = null)
     {
         return new FunctionScoresQuery(
             profile, players, pool, competition, positionGroup, minMinutes, normalization, caps, floors, invert, limit, Format: format, Columns: columns,
-            Derived: derived?.ToDictionary(d => d.Key, d => (IReadOnlyDictionary<string, double>)d.Value), ColumnPercentiles: columnPercentiles);
+            Derived: derived?.ToDictionary(d => d.Key, d => (IReadOnlyDictionary<string, double>)d.Value), ColumnPercentiles: columnPercentiles,
+            Ratios: ratios);
     }
 
     private async Task<FunctionScoreReport> Ok(FunctionScoresQuery query)
@@ -1090,6 +1092,187 @@ public class FunctionScoresServiceTests
             new() { ["Duo"] = 1 }, derived: new() { ["Duo"] = new() { [Tackles] = 1, [Interceptions] = 2 } }, invert: ["Duo"]));
 
         Assert.Equal(90, By(inverted, 1).Score);
+    }
+
+    // ---- price columns, ratios and the budget cut (cost-benefit)
+
+    // Five players, tackles 1..5; the value range "<i*10>K R$ - <i*10+10>K R$" so the middle is i*10+5 thousand, and a weekly wage of i * 1000.
+    private static List<Player> Priced()
+    {
+        var players = Five();
+
+        foreach (var player in players)
+        {
+            player.Contract = new PlayerContract
+            {
+                Value = $"{player.Id * 10}K R$ - {player.Id * 10 + 10}K R$",
+                Wage = new MoneyValue { Amount = player.Id * 1000, Display = "x" }
+            };
+        }
+
+        return players;
+    }
+
+    [Theory]
+    [InlineData("40K € - 55K €", 40000, 55000)]
+    [InlineData("7,76M € - 9,21M €", 7760000, 9210000)]
+    [InlineData("10m R$ - 25m R$", 10000, 25000)]
+    [InlineData("0 €", 0, 0)]
+    [InlineData("165.000 R$", 165000, 165000)]
+    [InlineData("1,5 mil R$ - 2 mil R$", 1500, 2000)]
+    [InlineData("2,5B R$", 2500000000, 2500000000)]
+    public void The_value_text_is_read_as_a_range_of_numbers(string text, double min, double max)
+    {
+        Assert.Equal((min, max), PlayerPrice.ParseRange(text));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("N/D")]
+    [InlineData("-")]
+    public void A_value_text_without_numbers_has_no_range(string? text)
+    {
+        Assert.Null(PlayerPrice.ParseRange(text));
+    }
+
+    [Fact]
+    public async Task Value_and_wage_are_numeric_columns_with_a_percentile_where_cheaper_is_better()
+    {
+        Squad(Priced());
+
+        var report = await Ok(Q(
+            new() { [Tackles] = 1 }, format: "table", columns: ["name", "valueMin", "valueMax", "valueMid", "wageAmount"], columnPercentiles: true));
+
+        var columns = report.Table!.Columns;
+        var five = report.Table.Rows.Single(r => (string?)r[0] == "Player 5");
+        var one = report.Table.Rows.Single(r => (string?)r[0] == "Player 1");
+
+        Assert.Equal(50000.0, five[columns.IndexOf("valueMin")]);
+        Assert.Equal(60000.0, five[columns.IndexOf("valueMax")]);
+        Assert.Equal(55000.0, five[columns.IndexOf("valueMid")]);
+        Assert.Equal(5000.0, five[columns.IndexOf("wageAmount")]);
+        Assert.Equal(10.0, five[columns.IndexOf("valueMid.pct")]);
+        Assert.Equal(90.0, one[columns.IndexOf("wageAmount.pct")]);
+    }
+
+    [Fact]
+    public async Task A_ratio_is_a_metric_over_a_price_and_a_column_with_a_percentile()
+    {
+        Squad(Priced());
+
+        // Tackles 1..5 over the middle of the value (15, 25, ..., 55 thousand), per million.
+        var report = await Ok(Q(
+            new() { ["Bang"] = 1 }, ratios: new() { ["Bang"] = $"{Tackles}/valueMid*1000000" }, format: "table",
+            columns: ["name", "Bang"], columnPercentiles: true));
+
+        var one = report.Table!.Rows.Single(r => (string?)r[0] == "Player 1");
+        Assert.Equal(1 / 15000.0 * 1000000, Convert.ToDouble(one[1]), 2);
+        Assert.Contains("Bang.pct", report.Table.Columns);
+
+        // 1/15, 2/25, 3/35, 4/45, 5/55 grow, so the last is the best value for money: more is better when a metric is over a price.
+        Assert.Equal("Player 5", report.Table.Rows[0][0]);
+        Assert.False(report.Profile.Single().LowerIsBetter);
+    }
+
+    [Fact]
+    public async Task A_ratio_can_use_a_derived_metric_and_a_price_inverted_by_the_direction_of_its_parts()
+    {
+        Squad(Priced());
+
+        var derived = new Dictionary<string, Dictionary<string, double>> { ["Duo"] = new() { [Tackles] = 1, [Interceptions] = 2 } };
+        var report = await Ok(Q(new() { ["Duo"] = 1 }, derived: derived, ratios: new() { ["Cost"] = "valueMid/Duo" }, format: "table", columns: ["name", "Cost"], columnPercentiles: true));
+
+        // Value over performance (3, 6, 9, 12, 15 points): a price over a metric, so less is better: the cheapest per point has the top percentile.
+        var five = report.Table!.Rows.Single(r => (string?)r[0] == "Player 5");
+        Assert.Equal(55000 / 15.0, Convert.ToDouble(five[1]), 3);
+        Assert.Equal(90.0, five[report.Table.Columns.IndexOf("Cost.pct")]);
+    }
+
+    [Fact]
+    public async Task A_ratio_with_a_zero_denominator_or_a_missing_part_has_no_value()
+    {
+        var players = Priced();
+        players[0].Contract!.Wage = new MoneyValue { Amount = 0 };
+        players[1].Contract = null;
+        Squad(players);
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, ratios: new() { ["Per"] = $"{Tackles}/wageAmount" }, format: "table", columns: ["name", "Per"]));
+
+        Assert.Null(report.Table!.Rows.Single(r => (string?)r[0] == "Player 1")[1]);
+        Assert.Null(report.Table.Rows.Single(r => (string?)r[0] == "Player 2")[1]);
+        Assert.NotNull(report.Table.Rows.Single(r => (string?)r[0] == "Player 3")[1]);
+    }
+
+    [Theory]
+    [InlineData("Bad", "tacklesCompletedPer90")]
+    [InlineData("Bad", "nope/valueMid")]
+    [InlineData("Bad", "tacklesCompletedPer90/valueMid*0")]
+    [InlineData("Bad", "tacklesCompletedPer90/valueMid/blocksPer90")]
+    [InlineData("score", "tacklesCompletedPer90/valueMid")]
+    [InlineData("valueMid", "tacklesCompletedPer90/blocksPer90")]
+    [InlineData("a b", "tacklesCompletedPer90/valueMid")]
+    public async Task A_ratio_needs_a_free_name_and_two_known_metrics(string name, string expression)
+    {
+        Squad(Priced());
+
+        var result = await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }, ratios: new() { [name] = expression }));
+
+        Assert.True(result.HasError<ValidationError>());
+    }
+
+    [Fact]
+    public async Task A_price_is_a_metric_a_derived_metric_and_the_profile_can_use()
+    {
+        Squad(Priced());
+
+        var report = await Ok(Q(
+            new() { ["wageAmount"] = 1 }, derived: new() { ["Mix"] = new() { [Tackles] = 1, ["valueMid"] = -0.0001 } }, format: "table", columns: ["name", "Mix"]));
+
+        Assert.Equal("Player 1", report.Table!.Rows[0][0]);
+        Assert.True(report.Profile.Single().LowerIsBetter);
+    }
+
+    [Fact]
+    public async Task The_budget_cuts_players_dearer_than_maxValue_or_maxWage_and_keeps_those_with_no_price()
+    {
+        var players = Priced();
+        players[4].Contract = null;
+        Squad(players);
+
+        var byValue = await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }) with { MaxValue = 36000 });
+        Assert.True(byValue.IsSuccess);
+        Assert.Equal([1, 2, 3, 5], byValue.Value.Players.Select(p => p.PlayerId).Order());
+
+        var byWage = await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }) with { MaxWage = 2000 });
+        Assert.Equal([1, 2, 5], byWage.Value.Players.Select(p => p.PlayerId).Order());
+        Assert.Equal(3, byWage.Value.PoolSize);
+
+        Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }) with { MaxValue = -1 })).HasError<ValidationError>());
+    }
+
+    [Fact]
+    public async Task The_value_and_wage_of_a_scouted_player_stand_in_for_his_contract()
+    {
+        var scouted = Enumerable.Range(1, 5).Select(i => new ScoutedPlayer
+        {
+            Id = i,
+            Name = $"Alvo {i}",
+            Age = 20 + i,
+            Value = $"{i}M € - {i + 1}M €",
+            MinWage = new MoneyValue { Amount = i * 500 },
+            StatGroups = Detail(1500, (Tackles, i))
+        }).ToList();
+        _scouting.GetPlayersAsync(
+                Arg.Any<ScoutingSource>(), Arg.Any<int?>(), Arg.Any<FocusPool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int?>(),
+                Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<int?>(), Arg.Any<string?>(), Arg.Any<int?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Ok(new ScoutedPlayerList { Players = scouted, Total = 5 }));
+
+        var report = await Ok(Q(new() { [Tackles] = 1 }, pool: "shortlist", format: "table", columns: ["name", "valueMid", "wageAmount"]));
+
+        var three = report.Table!.Rows.Single(r => (string?)r[0] == "Alvo 3");
+        Assert.Equal(3500000.0, three[1]);
+        Assert.Equal(1500.0, three[2]);
     }
 
     [Theory]

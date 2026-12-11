@@ -61,7 +61,7 @@ internal static class PlayerColumns
     public static string Describe(bool withScores)
     {
         return string.Join(", ", Basic.Keys.Concat(withScores ? Scores.Keys : []))
-               + ", 'attr.<Attribute>' (e.g. attr.Passing; 1-20, the middle of a range), and any stat or composite of get_player_percentiles"
+               + ", valueMin / valueMax / valueMid (numbers from the value range's text, in the user's currency) and wageAmount (raw GBP per week), 'attr.<Attribute>' (e.g. attr.Passing; 1-20, the middle of a range), and any stat or composite of get_player_percentiles"
                + " or get_scouted_players' statGroups (e.g. 'pressuresCompletedPer90', 'defending.interceptionsPer90', 'minutes')";
     }
 
@@ -128,8 +128,8 @@ internal static class PlayerColumns
         if (derived is not null && derived.TryGetValue(key, out var defined))
         {
             return new PlayerColumn(
-                defined.Key, c => Round(defined.Value(c.Player.Peer, c.Pool)), GroupsOf(defined), Numeric: c => defined.Value(c.Player.Peer, c.Pool),
-                LowerIsBetter: defined.LowerIsBetter);
+                defined.Key, c => Round(defined.Value(c.Player.Peer, c.Pool)), GroupsOf(defined), NeedsContract: PercentileMetrics.ReadsPrice(defined),
+                Numeric: c => defined.Value(c.Player.Peer, c.Pool), LowerIsBetter: defined.LowerIsBetter);
         }
 
         if (withScores && Scores.TryGetValue(key, out var score))
@@ -159,6 +159,7 @@ internal static class PlayerColumns
                     string.Join('+', parts.Select(p => p!.Key)),
                     c => Sum(parts!, c),
                     parts.SelectMany(p => GroupsOf(p!)).Distinct().ToList(),
+                    NeedsContract: parts.Any(p => PercentileMetrics.ReadsPrice(p!)),
                     Numeric: c => Total(parts!, c),
                     LowerIsBetter: parts.All(p => p!.LowerIsBetter))
                 : null;
@@ -167,8 +168,8 @@ internal static class PlayerColumns
         if (PercentileMetrics.Resolve(key) is { } metric)
         {
             return new PlayerColumn(
-                metric.Key, c => Round(metric.Value(c.Player.Peer, c.Pool)), GroupsOf(metric), Numeric: c => metric.Value(c.Player.Peer, c.Pool),
-                LowerIsBetter: metric.LowerIsBetter);
+                metric.Key, c => Round(metric.Value(c.Player.Peer, c.Pool)), GroupsOf(metric), NeedsContract: PercentileMetrics.ReadsPrice(metric),
+                Numeric: c => metric.Value(c.Player.Peer, c.Pool), LowerIsBetter: metric.LowerIsBetter);
         }
 
         // A usage number or a season total: no per-90 rule, but a fine thing to read in a table.
@@ -209,6 +210,11 @@ internal static class PlayerColumns
         if (metric.Parts is { } parts)
         {
             return parts.SelectMany(GroupsOf).Distinct().ToList();
+        }
+
+        if (metric.Group == PercentileMetrics.PriceGroup)
+        {
+            return [];
         }
 
         return metric.Group == PercentileMetrics.CompositeGroup

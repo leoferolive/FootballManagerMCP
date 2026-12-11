@@ -407,6 +407,15 @@ nenhum peso (regra do épico #63): as visões e as funções de atributo prontas
   tem letras, dígitos e `_` e não pode ser uma estatística, composta ou coluna existente). Ela vale pelo nome como chave do `profile`, em
   somas, em `caps`/`floors`/`invert` e como coluna: um índice de planilha (Flair, ICO, IVO) é dado do pedido, nunca código do servidor.
   Mais é melhor, a não ser que você a ponha em `invert`. Pela API: `derived=nome:métrica:peso`, um parâmetro por parte.
+- **Preço como número e custo-benefício (`valueMin`/`valueMax`/`valueMid`/`wageAmount`, `ratios`, `maxValue`/`maxWage`).** O jogo só
+  dá o valor do jogador como texto ("10m R$ - 25m R$", faixa dos olheiros): `valueMin`, `valueMax` e `valueMid` são os números lidos desse texto,
+  **na moeda do usuário** (não em libras; "m" em pt-PT é mil, "M" milhões), e `wageAmount` é o salário bruto em **libras por semana** (o mesmo
+  de `wageRaw`; no pool de listas, o salário que ele pediria). São métricas de "menos é melhor" (percentil invertido), usáveis como coluna, em
+  `derived`, `caps`/`floors`/`invert` e em `ratios`. `ratios: {nome: "a/b"}` (ou `"a/b*escala"`) define uma métrica **sua** como razão de duas
+  métricas (catálogo, preço ou `derived`): nenhuma é peso nem índice do servidor, só a operação. Métrica sobre preço é "mais é melhor"; se as
+  partes discordarem, mais é melhor (use `invert`). Jogador sem uma das partes, ou com denominador 0, fica sem valor. Pela API:
+  `ratios=nome:a/b*escala`. `maxValue` e `maxWage` tiram do pool quem custa mais (valor médio / salário; quem não tem preço lido fica), para usar
+  o orçamento restante de `get_finances`. Exemplo: `derived` com o `er` do Allan + `ratios: {"custo": "er/valueMid*1000000"}`.
 - **Percentil por coluna (`columnPercentiles`, #181).** Com `format` `table` ou `csv`, depois de cada coluna numérica (métrica,
   soma, `derived`, `attr.*`, `rating`) vem `<chave>.pct`: o percentil de 0 a 100 do jogador entre os jogadores pontuados do pool (o
   mesmo corte de minutos e de posição; sempre "maior é melhor", com as métricas de "menos é melhor" e as chaves de `invert`

@@ -58,4 +58,18 @@ public class FunctionScoresControllerTests
         Assert.Null(_query);
         Assert.NotNull(twice);
     }
+
+    [Fact]
+    public async Task Ratios_and_the_budget_cuts_reach_the_service_and_a_malformed_ratio_is_refused_before_it()
+    {
+        await Get(new FunctionScoresRequest { Profile = ["goalsPer90:1"], Ratios = ["bang:er/valueMid*1000000"], MaxValue = 5000000, MaxWage = 40000 });
+        Assert.Equal("er/valueMid*1000000", _query!.Ratios!["bang"]);
+        Assert.Equal(5000000, _query.MaxValue);
+        Assert.Equal(40000, _query.MaxWage);
+
+        _query = null;
+        var bad = await Get(new FunctionScoresRequest { Profile = ["goalsPer90:1"], Ratios = ["nocolon", "a:b", "a:c"] });
+        Assert.Null(_query);
+        Assert.NotNull(bad);
+    }
 }

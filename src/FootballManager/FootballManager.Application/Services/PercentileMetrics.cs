@@ -36,6 +36,26 @@ internal static class PercentileMetrics
     /// <summary>The group of a metric the caller defined as a weighted sum of catalogue metrics (see <see cref="Derived"/>).</summary>
     public const string DerivedGroup = "derived";
 
+    /// <summary>The group of the price metrics (what a player costs): value and wage as numbers.</summary>
+    public const string PriceGroup = "price";
+
+    public const string ValueMin = "valueMin";
+    public const string ValueMax = "valueMax";
+    public const string ValueMid = "valueMid";
+    public const string WageAmount = "wageAmount";
+
+    /// <summary>
+    /// What a player costs, as numbers (less is better): the low, high and middle of the game's value range (the user's currency, parsed from its
+    /// text: the game gives no raw number) and the wage (raw pounds per week, as wageRaw). They need his contract.
+    /// </summary>
+    public static IReadOnlyList<string> PriceNames { get; } = [ValueMin, ValueMax, ValueMid, WageAmount];
+
+    /// <summary>Whether a metric, or any part of a derived one, is a price.</summary>
+    public static bool ReadsPrice(MetricSpec spec)
+    {
+        return Leaves(spec).Any(leaf => leaf.Group == PriceGroup);
+    }
+
     public static IReadOnlyList<string> CompositeNames { get; } =
     [
         DefensiveActionsPer90, RelativeDefensiveActions, EffortPer90, GoalsMinusExpectedGoalsPer90,
@@ -158,6 +178,11 @@ internal static class PercentileMetrics
     {
         var name = key.Trim();
 
+        if (PriceNames.FirstOrDefault(c => c.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } price)
+        {
+            return Price(price);
+        }
+
         if (CompositeNames.FirstOrDefault(c => c.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } composite)
         {
             return Composite(composite);
@@ -175,6 +200,33 @@ internal static class PercentileMetrics
             Camel(stat.Group.ToString()!),
             stat.LowerIsBetter,
             (player, _) => stat.ValueOf(player.Detail));
+    }
+
+    private static MetricSpec Price(string name)
+    {
+        return new MetricSpec(name, PriceGroup, true, (player, _) => name switch
+        {
+            ValueMin => PlayerPrice.ParseRange(player.Contract?.Value)?.Min,
+            ValueMax => PlayerPrice.ParseRange(player.Contract?.Value)?.Max,
+            ValueMid => PlayerPrice.ParseRange(player.Contract?.Value) is { } range ? (range.Min + range.Max) / 2 : null,
+            _ => player.Contract?.Wage?.Amount is { } wage ? (double)wage : null
+        });
+    }
+
+    /// <summary>
+    /// A metric the CALLER defines as the ratio of two metrics (numerator / denominator x scale, none when either is missing or the denominator is 0),
+    /// e.g. a performance index over a price: "er / valueMid". The direction follows the parts (a metric where more is better over a price where less is
+    /// better is a "more is better" ratio); when the parts disagree it is "more is better" (use invert). No weights, no index: only the operation.
+    /// </summary>
+    public static MetricSpec Ratio(string name, MetricSpec numerator, MetricSpec denominator, double scale)
+    {
+        var agree = !numerator.LowerIsBetter == denominator.LowerIsBetter;
+
+        return new MetricSpec(
+            name, DerivedGroup, agree && numerator.LowerIsBetter,
+            (player, pool) => numerator.Value(player, pool) is { } top && denominator.Value(player, pool) is { } bottom && bottom != 0
+                && top / bottom * scale is var ratio && double.IsFinite(ratio) ? ratio : null,
+            [numerator, denominator]);
     }
 
     // Per 90, from the game's own totals; each needs every stat it adds up, or the player has no number.

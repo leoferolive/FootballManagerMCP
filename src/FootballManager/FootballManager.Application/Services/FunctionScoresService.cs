@@ -39,6 +39,13 @@ public interface IFunctionScoresService
 /// Metrics the caller defines: {name: {catalogue metric: weight}}, a weighted sum (weights may be negative) usable by its name as a profile key,
 /// in a sum, in caps/floors/invert and as a column. The weights are the caller's: the server holds no index.
 /// </param>
+/// <param name="Ratios">
+/// Metrics the caller defines as a ratio: {name: "numerator/denominator"} or "numerator/denominator*scale", each side a catalogue metric, a price metric
+/// (valueMin, valueMax, valueMid, wageAmount) or a derived metric. Usable like a derived one (profile key, caps, invert, column, percentile). The
+/// operation is the server's, the metrics are the caller's: no weights.
+/// </param>
+/// <param name="MaxValue">Leave out of the pool players whose value (the middle of the game's range, valueMid) is above this; players with no value read stay.</param>
+/// <param name="MaxWage">Leave out of the pool players whose wage (wageAmount, raw GBP per week) is above this; players with no wage read stay.</param>
 /// <param name="ColumnPercentiles">For table and csv: after each column that is a metric, sum, derived metric, attribute or the rating, a "&lt;key&gt;.pct" column with his percentile (0-100, higher always better) among the pool's scored players.</param>
 public sealed record FunctionScoresQuery(
     IReadOnlyDictionary<string, double> Profile,
@@ -58,7 +65,10 @@ public sealed record FunctionScoresQuery(
     IReadOnlyList<string>? Columns = null,
     int? ReadLimit = null,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>>? Derived = null,
-    bool ColumnPercentiles = false);
+    bool ColumnPercentiles = false,
+    IReadOnlyDictionary<string, string>? Ratios = null,
+    double? MaxValue = null,
+    double? MaxWage = null);
 
 // The score of a player is the sum of weight x normalised value over the profile's components that have a value, divided by the
 // weights that were present, times 100: a component he has no number for is left out and the rest renormalised (never a zero),
@@ -98,7 +108,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
 
     private sealed record Checked(
         List<Entry> Entries, PoolKind Pool, Mode Mode, PositionGroup? Group, int MinMinutes, int Limit, OutputFormat Format,
-        List<PlayerColumn>? Columns, List<int>? Players, bool ColumnPercentiles, HashSet<string> Inverted);
+        List<PlayerColumn>? Columns, List<int>? Players, bool ColumnPercentiles, HashSet<string> Inverted, double? MaxValue = null, double? MaxWage = null);
 
     private sealed record Loaded(
         List<ScorePlayer> Players, PeerPool Context, string? Competition, string? Date, List<string> Warnings);
@@ -133,6 +143,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         var pool = ParsePool(query.Pool, errors);
         PositionGroup? group = null;
         var derived = ReadDerived(query.Derived, errors);
+        ReadRatios(query.Ratios, derived, errors);
         var inverted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var looseInverts = new List<(string Given, string Key)>();
         var entries = ReadProfile(query, mode, derived, inverted, looseInverts, errors);
@@ -212,6 +223,11 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
             errors.Add(new ValidationError("minMinutes", [$"minMinutes runs from 0 to {PercentilesService.MaxMinMinutes}."]));
         }
 
+        if (query.MaxValue is < 0 || query.MaxWage is < 0 || query.MaxValue is { } v && !double.IsFinite(v) || query.MaxWage is { } w && !double.IsFinite(w))
+        {
+            errors.Add(new ValidationError("maxValue", ["maxValue and maxWage are amounts of 0 or more."]));
+        }
+
         var limit = query.Limit ?? DefaultLimit;
 
         if (limit is < 1 or > MaxPlayers)
@@ -265,7 +281,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
 
         return errors.Count > 0
             ? Result.Fail<Checked>(errors)
-            : Result.Ok(new Checked(entries, pool, mode, group, minutes, limit, format.Value, columns, ids, query.ColumnPercentiles, inverted));
+            : Result.Ok(new Checked(entries, pool, mode, group, minutes, limit, format.Value, columns, ids, query.ColumnPercentiles, inverted, query.MaxValue, query.MaxWage));
     }
 
     private static List<string> DefaultColumns(List<Entry> entries)
@@ -302,6 +318,73 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
 
         errors.Add(new ValidationError("pool", [$"'{text}' isn't a pool. Use {string.Join(", ", Enum.GetNames<PoolKind>().Select(n => n.ToLowerInvariant()))}."]));
         return PoolKind.League;
+    }
+
+    // The budget cuts: a known value or wage above the cap leaves the pool; one the game didn't give stays (the answer can't say he's dear).
+    private static bool WithinBudget(ScorePlayer player, Checked request)
+    {
+        var value = PercentileMetrics.Resolve(PercentileMetrics.ValueMid)!.Value(player.Peer, null!);
+        var wage = PercentileMetrics.Resolve(PercentileMetrics.WageAmount)!.Value(player.Peer, null!);
+
+        return (request.MaxValue is not { } maxValue || value is not { } v || v <= maxValue) && (request.MaxWage is not { } maxWage || wage is not { } w || w <= maxWage);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex RatioPattern = new(
+        @"^\s*(?<a>[^/*]+?)\s*/\s*(?<b>[^/*]+?)\s*(?:\*\s*(?<k>[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?))?\s*$",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    // The ratios the caller defined: {name: "a/b"} or "a/b*scale", each side a catalogue metric, a price metric or a metric defined before (derived first).
+    private static void ReadRatios(IReadOnlyDictionary<string, string>? given, Dictionary<string, MetricSpec> derived, List<ValidationError> errors)
+    {
+        var problems = new List<string>();
+
+        if (given is { Count: > MaxDerived })
+        {
+            problems.Add($"Define at most {MaxDerived} ratios.");
+            given = null;
+        }
+
+        foreach (var (name, expression) in given ?? new Dictionary<string, string>())
+        {
+            var key = name.Trim();
+
+            if (key.Length == 0 || !char.IsLetter(key[0]) || !key.All(c => char.IsLetterOrDigit(c) || c == '_'))
+            {
+                problems.Add($"{name}: a ratio name starts with a letter and has only letters, digits and '_'.");
+                continue;
+            }
+
+            if (PlayerColumns.IsReserved(key) || PercentileMetrics.Resolve(key) is not null || PlayerStatKeys.Resolve(key) is not null || derived.ContainsKey(key))
+            {
+                problems.Add($"{name}: that name is already a column, stat, composite, derived metric or the rating; choose another.");
+                continue;
+            }
+
+            var match = RatioPattern.Match(expression ?? string.Empty);
+
+            if (!match.Success)
+            {
+                problems.Add($"{name}: '{expression}' isn't 'numerator/denominator' (optionally '*scale').");
+                continue;
+            }
+
+            var scale = match.Groups["k"].Success ? double.Parse(match.Groups["k"].Value, CultureInfo.InvariantCulture) : 1;
+            var sides = new[] { match.Groups["a"].Value.Trim(), match.Groups["b"].Value.Trim() }
+                .Select(side => derived.TryGetValue(side, out var defined) ? defined : PercentileMetrics.Resolve(side)).ToList();
+
+            if (sides.Any(side => side is null) || !double.IsFinite(scale) || scale == 0)
+            {
+                problems.Add($"{name}: '{expression}' needs two metrics (a catalogue stat or composite, valueMin / valueMax / valueMid / wageAmount, or a derived metric) and a scale other than 0.");
+                continue;
+            }
+
+            derived[key] = PercentileMetrics.Ratio(key, sides[0]!, sides[1]!, scale);
+        }
+
+        if (problems.Count > 0)
+        {
+            errors.Add(new ValidationError("ratios", problems));
+        }
     }
 
     // The metrics the caller defined: {name: {metric: weight}} as metrics of their own. A name is free (letters, digits and _, not a
@@ -648,7 +731,8 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         return (
             groups,
             request.Entries.Any(e => e.Kind == "attribute") || (request.Columns?.Any(c => c.NeedsAttributes) ?? false),
-            request.Columns?.Any(c => c.NeedsContract) ?? false);
+            (request.Columns?.Any(c => c.NeedsContract) ?? false) || request.MaxValue is not null || request.MaxWage is not null
+            || request.Entries.Any(e => e.Metrics?.Any(PercentileMetrics.ReadsPrice) == true));
     }
 
     private async Task<Result<Loaded>> LoadSquadAsync(Checked request, CancellationToken cancellationToken)
@@ -767,7 +851,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
             report.Warnings.Add(PercentileMetrics.AllanEffortWarning);
         }
 
-        bool Eligible(ScorePlayer p) => p.Minutes >= request.MinMinutes && (request.Group is not { } g || p.Peer.Groups.Contains(g));
+        bool Eligible(ScorePlayer p) => p.Minutes >= request.MinMinutes && (request.Group is not { } g || p.Peer.Groups.Contains(g)) && WithinBudget(p, request);
 
         var population = loaded.Players.Where(Eligible).ToList();
         report.PoolSize = population.Count;

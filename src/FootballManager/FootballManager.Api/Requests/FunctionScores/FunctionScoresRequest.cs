@@ -62,6 +62,18 @@ public class FunctionScoresRequest
     /// </summary>
     public List<string>? Derived { get; set; }
 
+    /// <summary>
+    /// Ratios defined by the caller: "name:numerator/denominator" or "name:numerator/denominator*scale" (repeat the parameter), each side a catalogue metric,
+    /// a price metric (valueMin, valueMax, valueMid, wageAmount) or a derived metric; usable like a derived metric. E.g. "bang:er/valueMid*1000000".
+    /// </summary>
+    public List<string>? Ratios { get; set; }
+
+    /// <summary>Leave out of the pool players whose value (valueMid, the user's currency) is above this; players with no value read stay.</summary>
+    public double? MaxValue { get; set; }
+
+    /// <summary>Leave out of the pool players whose wage (wageAmount, raw GBP per week) is above this; players with no wage read stay.</summary>
+    public double? MaxWage { get; set; }
+
     /// <summary>For table and csv: after each metric column a "&lt;key&gt;.pct" column with his percentile (0-100, higher always better) among the scored pool.</summary>
     public bool ColumnPercentiles { get; set; }
 }

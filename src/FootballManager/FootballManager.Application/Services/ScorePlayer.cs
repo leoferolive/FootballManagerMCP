@@ -51,13 +51,35 @@ internal sealed record ScorePlayer(
         var groups = player.BestPosition is { } best ? new List<PositionGroup> { PositionGroups.Of(best.Position) } : [];
         var peer = new PeerPlayer(
             player.Id, player.Name, -1, player.Club ?? string.Empty, groups, groups.Count > 0 ? groups[0] : null,
-            player.StatGroups?.Usage.Minutes ?? 0, player.StatGroups, player.Age, player.Contract, player.ClubWageUnanswered);
+            player.StatGroups?.Usage.Minutes ?? 0, player.StatGroups, player.Age, PriceContract(player), player.ClubWageUnanswered);
 
         return new ScorePlayer(
             peer, player.Attributes, Positive(player.StatGroups?.Usage.AverageRating), Nation: player.Nation, Positions: player.Positions,
             WageText: player.Wage, WageRaw: player.MinWage?.Amount,
             Grade: player.Grade, GradeLabel: player.GradeLabel, ValueText: player.Value,
             BestPosition: player.BestPosition is { } position ? position.Code : null, BestRole: player.BestRole);
+    }
+
+    // The price metrics read the peer's contract: a scouted player's value text and wage demand (what the columns value and wageRaw show) stand in
+    // for the ones his contract lacks.
+    private static PlayerContract? PriceContract(ScoutedPlayer player)
+    {
+        if (player.Value is null && player.MinWage is null)
+        {
+            return player.Contract;
+        }
+
+        return new PlayerContract
+        {
+            Status = player.Contract?.Status,
+            Type = player.Contract?.Type,
+            EndDate = player.Contract?.EndDate,
+            Wage = player.Contract?.Wage ?? player.MinWage,
+            FullWage = player.Contract?.FullWage,
+            Value = player.Contract?.Value ?? player.Value,
+            AskingPrice = player.Contract?.AskingPrice,
+            TransferStatus = player.Contract?.TransferStatus
+        };
     }
 
     private static double? Positive(double? rating)
