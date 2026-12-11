@@ -153,6 +153,22 @@ internal static class WriteRules
         return DateChange(expectedDate, currentDate);
     }
 
+    // What WriteLatch.Verify decides from the values it read: Revalidate, then, for /continue (continueCheck given),
+    // ContinueRefusal. Pure, so the last-moment check is testable without the game. Returns why the write must stop, or null.
+    public static string? LatchRefusal(
+        string? continueState, bool? liveMatch, string? expectedDate, string? currentDate, bool duringUnanswered, bool noFixture,
+        (string? ExpectState, FixtureDay Context, FixtureDay Own)? continueCheck)
+    {
+        var reason = Revalidate(continueState, liveMatch, expectedDate, currentDate, duringUnanswered, noFixture);
+
+        if (reason is null && continueCheck is { } check)
+        {
+            reason = ContinueRefusal(continueState, liveMatch, currentDate, check.Context, check.Own, check.ExpectState);
+        }
+
+        return reason;
+    }
+
     // /continue has a rule of its own on top of Evaluate: the allow-list lets the pre-match steps through for edits, but
     // a Continue from them enters the match (seen live: from SubmitTeam the next click already starts it, and at the
     // opening whistle the state is CanContinue with IsDuringMatch true). Pressing it must never start the user's match.

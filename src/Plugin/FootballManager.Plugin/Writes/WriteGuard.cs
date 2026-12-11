@@ -344,25 +344,23 @@ internal sealed class WriteLatch : IAsyncDisposable
 
         var live = WriteGuard.LiveMatchOf(_reads);
 
-        var reason = WriteRules.Revalidate(
+        // The fixtures are read only for /continue, as before LatchRefusal existed: other writes never touch them.
+        (string? ExpectState, WriteRules.FixtureDay Context, WriteRules.FixtureDay Own)? continueCheck = null;
+
+        if (_continueRule is not null)
+        {
+            var (context, own) = WriteGuard.FixturesOf(_reads);
+            continueCheck = (_continueRule.ExpectState, context, own);
+        }
+
+        var reason = WriteRules.LatchRefusal(
             state.Received ? state.Value as string : null,
             live.Live,
             _expectedDate,
             date.Received ? date.Value as string : null,
             live.DuringUnanswered,
-            live.NoFixture);
-
-        if (reason is null && _continueRule is not null)
-        {
-            var (context, own) = WriteGuard.FixturesOf(_reads);
-            reason = WriteRules.ContinueRefusal(
-                state.Received ? state.Value as string : null,
-                live.Live,
-                date.Received ? date.Value as string : null,
-                context,
-                own,
-                _continueRule.ExpectState);
-        }
+            live.NoFixture,
+            continueCheck);
 
         if (reason is not null)
         {
