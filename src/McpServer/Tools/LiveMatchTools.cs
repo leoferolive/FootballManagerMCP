@@ -26,7 +26,9 @@ public static class LiveMatchTools
                  "in and out of possession, team instructions, the lineup's positions and roles, substitutions and " +
                  "stoppages remaining). In the lineup a slot taken by a substitute shows the player on the pitch now with " +
                  "his position in possession only (no role, no out-of-possession entry; a warning says so), and the " +
-                 "slot of a player sent off and not replaced is left out (fewer than eleven): get_tactics only has the one saved before the match, so use 'tactic' for a " +
+                 "slot of a player sent off and not replaced is left out (fewer than eleven). A slot with no position or role " +
+                 "and no substitute (uncertain: true, plus a warning) means the tactic and the players list disagree mid-substitution: " +
+                 "the player named may be leaving, so ask again in a few seconds. get_tactics only has the one saved before the match, so use 'tactic' for a " +
                  "match in progress (left out when the game doesn't answer it, with a warning, and from a light poll " +
                  "with includePlayers false). With no match in progress it answers normally with inMatch false and a message " +
                  "(not an error); it does the same when the game has a match but its match screen isn't open. " +

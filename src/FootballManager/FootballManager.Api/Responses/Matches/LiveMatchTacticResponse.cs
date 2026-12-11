@@ -42,6 +42,9 @@ public class LiveMatchLineupSlotResponse
     public string? Player { get; set; }
     public LiveMatchRoleResponse? InPossession { get; set; }
     public LiveMatchRoleResponse? OutOfPossession { get; set; }
+
+    /// <summary>True when the game sent no position or role for the slot and no substitute explains it (the tactic and the players list disagree: ask again). Left out otherwise.</summary>
+    public bool? Uncertain { get; set; }
 }
 
 public class LiveMatchRoleResponse
