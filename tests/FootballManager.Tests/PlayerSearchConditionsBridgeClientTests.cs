@@ -32,15 +32,18 @@ public class PlayerSearchConditionsBridgeClientTests
     private readonly PlayerSearchBridgeClient _client;
     private readonly RouteHandler _plugin;
     private bool _rulesTimeOut;
+    private bool _rulesPending;
 
     public PlayerSearchConditionsBridgeClientTests()
     {
+        FootballManager.Infrastructure.Mappings.MapsterSetup.Ensure();
         _plugin = new RouteHandler(path =>
         {
             var url = Uri.UnescapeDataString(path);
             return url switch
             {
-                _ when url.Contains("CompareRules", StringComparison.Ordinal) => Rules,
+                _ when url.Contains("CompareRules", StringComparison.Ordinal) =>
+                    _rulesPending ? Rules.Replace("\"values\":{\"Name\":\"Minutos\"", "\"pending\":[\"Name\"],\"values\":{\"Name\":\"Minutos\"") : Rules,
                 _ when url.Contains("PossibleConditions", StringComparison.Ordinal) => Options,
                 _ when url.Contains("MinItems", StringComparison.Ordinal) => """{"source":{"$ref":"R"},"values":{"MinItems":[{"Name":"0","ID":0},{"Name":"18","ID":18}]}}""",
                 _ when url.Contains("EditFilterString", StringComparison.Ordinal) => """{"source":{"$ref":"S"},"values":{"EditFilterString":"Edit (4)"}}""",
@@ -103,5 +106,16 @@ public class PlayerSearchConditionsBridgeClientTests
             () => _client.RunAsync(new PlayerSearchCriteria { KeepExistingConditions = true }, new PlayerSearchFilters()));
 
         Assert.DoesNotContain(_plugin.Paths, path => path.StartsWith("/native", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_conditions_read_with_properties_the_game_left_pending_is_not_taken_for_the_filters_state()
+    {
+        _rulesPending = true;
+
+        var filters = await _client.GetFiltersAsync();
+
+        Assert.True(filters.ConditionsUnread);
+        Assert.Empty(filters.Conditions);
     }
 }

@@ -34,6 +34,13 @@ internal sealed class SearchConditionEditor(GameBridge bridge)
                 .List(PlayerSearchConstants.CompareRules).WithHumanAndTeam().Props(PlayerSearchConstants.ConditionState),
             cancellationToken, gapsExpected: true);
 
+        // A rule whose properties the game left pending or refused would read as missing or disabled: an incomplete read
+        // isn't taken for the filter's state.
+        if (list.Items.Any(item => item.Pending is { Count: > 0 } || item.Errors is { Count: > 0 }))
+        {
+            throw new GameUnavailableException("The game didn't answer every property of the filter's conditions.");
+        }
+
         return list.Items.Select((item, position) => new Held(position, IdOf(item.Source, "Type"), IdOf(item.Source, "Index"), item.Values)).ToList();
     }
 
