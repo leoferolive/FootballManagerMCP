@@ -1015,7 +1015,13 @@ public class FunctionScoresServiceTests
             }
         }
 
-        Assert.Equal(recipe.GetProperty("divisions").EnumerateArray().Select(d => d.GetString()), conditions.Single(c => c.GetProperty("condition").GetString() == "Divisão").GetProperty("values").EnumerateArray().Select(d => d.GetString()));
+
+        // Two lists on purpose: divisions are league-pool competition names, the condition's values are the editor's labels.
+        var editor = conditions.Single(c => c.GetProperty("condition").GetString() == "Divisão").GetProperty("values").EnumerateArray().Select(v => v.GetString()!).ToList();
+        var leagueNames = recipe.GetProperty("divisions").EnumerateArray().Select(v => v.GetString()!).ToList();
+        Assert.All(editor, v => Assert.Matches("^Campeonato Brasileiro Série [ABC]$", v));
+        Assert.All(leagueNames, v => Assert.Matches("^Brasileirão Série [ABC]$", v));
+        Assert.NotEqual(editor, leagueNames);
         Assert.Equal("sideBySide", recipe.GetProperty("costBenefit").GetProperty("defaultReading").GetString());
 
         // Where to rank and the value for money: the ratio is the one the call takes, over the view's performance metric.
@@ -1367,7 +1373,8 @@ public class FunctionScoresServiceTests
         Assert.Equal(3, byWage.Value.PoolSize);
 
         Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }) with { MaxValue = -1 })).HasError<ValidationError>());
-        Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }) with { MaxWage = -1 })).Errors.OfType<ValidationError>().Any(e => e.PropertyName == "maxWage"));
+        var wage = await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }) with { MaxWage = -1 });
+        Assert.Contains(wage.Errors.OfType<ValidationError>(), e => e.PropertyName == "maxWage");
 
         // The player with no price is kept, and the answer says so.
         Assert.Contains(byValue.Value.Warnings, w => w.StartsWith("1 player(s) in the pool have no value/wage read and were kept", StringComparison.Ordinal));

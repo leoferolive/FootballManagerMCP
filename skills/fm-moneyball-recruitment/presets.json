@@ -159,7 +159,7 @@
    "format": {
     "search": "The arguments of run_player_search other than conditions: positions, positionFamiliarity, minAge, maxAge, quickFilters, interestType, interestLevel, minScoutingGrade. Applying replaces the search's rules and quick filters; what happens to conditions the user added by hand is not verified (keepExistingConditions is not enabled): always dry run first and say so.",
     "conditions": "What the game's filter editor holds on top of 'search', in the SHAPE of run_player_search's 'conditions' argument: {condition, min, max, values, compare, operator}, with the game's names in its display language ('Minutos', 'Divisão') and the editor's minute steps (0/1000/.../5000). Pass them straight to a dry run (drop the metadata keys 'note' and 'phaseMin'). 'phaseMin' gives the minutes step by season phase (midSeason / endOfSeason). Applying conditions is not verified against the game (#185): the flow applies the search without them and the user adds them by hand.",
-    "divisions": "The competitions of the league fallback and the values of the 'Divisão' condition: the filter editor's exact labels in the game's language (confirm with the dry run) and get_competitions names for the league pool.",
+    "divisions": "Only for the league-pool fallback: the competition names get_competitions gives (the 'competition' argument is matched accent-insensitively by exact or contained name, so 'Brasileirão Série B' works and the editor's 'Campeonato Brasileiro Série B' does not). The editor's labels are separate, in conditions[].values.",
     "pool": "'search' (the game's search results, scoring the first scanLimit and reading readLimit) is the default; 'league' (fallback, one call per division) when the conditions can't be set.",
     "rank": "'view': the view's own rank.profile (allanFcl.views.<view>.rank).",
     "costBenefit": "performance (the rank metric), ratios (get_function_scores 'ratios': name -> 'a/b*scale'), columns (the numeric price columns), budget (the maxValue / maxWage sources: get_finances), defaultReading ('sideBySide': performance percentile beside price percentile; the ratio is price-dominated). See SKILL section 13, 'Value for money'."
@@ -252,9 +252,9 @@
       }
      ],
      "divisions": [
-      "Campeonato Brasileiro Série A",
-      "Campeonato Brasileiro Série B",
-      "Campeonato Brasileiro Série C"
+      "Brasileirão Série A",
+      "Brasileirão Série B",
+      "Brasileirão Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -320,9 +320,9 @@
       }
      ],
      "divisions": [
-      "Campeonato Brasileiro Série A",
-      "Campeonato Brasileiro Série B",
-      "Campeonato Brasileiro Série C"
+      "Brasileirão Série A",
+      "Brasileirão Série B",
+      "Brasileirão Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -388,9 +388,9 @@
       }
      ],
      "divisions": [
-      "Campeonato Brasileiro Série A",
-      "Campeonato Brasileiro Série B",
-      "Campeonato Brasileiro Série C"
+      "Brasileirão Série A",
+      "Brasileirão Série B",
+      "Brasileirão Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -453,9 +453,9 @@
       }
      ],
      "divisions": [
-      "Campeonato Brasileiro Série A",
-      "Campeonato Brasileiro Série B",
-      "Campeonato Brasileiro Série C"
+      "Brasileirão Série A",
+      "Brasileirão Série B",
+      "Brasileirão Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -518,9 +518,9 @@
       }
      ],
      "divisions": [
-      "Campeonato Brasileiro Série A",
-      "Campeonato Brasileiro Série B",
-      "Campeonato Brasileiro Série C"
+      "Brasileirão Série A",
+      "Brasileirão Série B",
+      "Brasileirão Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -583,9 +583,9 @@
       }
      ],
      "divisions": [
-      "Campeonato Brasileiro Série A",
-      "Campeonato Brasileiro Série B",
-      "Campeonato Brasileiro Série C"
+      "Brasileirão Série A",
+      "Brasileirão Série B",
+      "Brasileirão Série C"
      ],
      "pool": "search",
      "rank": "view",
