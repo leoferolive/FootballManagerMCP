@@ -992,20 +992,31 @@ public class FunctionScoresServiceTests
         Assert.Contains(search.GetProperty("interestType").GetString(), new[] { "TransferOrLoan", "TransferOnly", "LoanOnly", "NotConsidered" });
         Assert.Contains(search.GetProperty("interestLevel").GetString(), new[] { "Interested", "SlightInterest", "Doubtful" });
 
-        // The conditions: data with a field and an operator, none written by the server yet, the minutes cut taken from the section's phases.
+        // The conditions: the shape of run_player_search's conditions argument, the editor's minute steps, the minutes step by phase from the section.
         var minutes = section.GetProperty("minMinutes");
-        foreach (var condition in recipe.GetProperty("conditions").EnumerateArray())
-        {
-            Assert.True(condition.TryGetProperty("field", out _) && condition.TryGetProperty("op", out _));
-            Assert.False(condition.GetProperty("writable").GetBoolean());
+        var steps = new[] { 0, 1000, 2000, 3000, 4000, 5000 };
+        var conditions = recipe.GetProperty("conditions").EnumerateArray().ToList();
+        Assert.Equal(["Divisão", "Minutos"], conditions.Select(c => c.GetProperty("condition").GetString()).Order());
 
-            if (condition.TryGetProperty("phase", out var phase))
+        foreach (var condition in conditions)
+        {
+            Assert.All(condition.EnumerateObject(), p => Assert.Contains(p.Name, new[] { "condition", "min", "max", "values", "compare", "operator", "note", "phaseMin" }));
+
+            if (condition.TryGetProperty("min", out var min))
             {
-                Assert.All(phase.EnumerateObject(), p => Assert.True(minutes.TryGetProperty(p.Value.GetString()!, out var cut) && cut.GetInt32() >= 900));
+                Assert.Contains(min.GetInt32(), steps);
+            }
+
+            if (condition.TryGetProperty("phaseMin", out var phase))
+            {
+                Assert.All(phase.EnumerateObject(), p => Assert.Contains(p.Value.GetInt32(), steps));
+                Assert.Equal(minutes.GetProperty("midSeasonMax").GetInt32(), phase.GetProperty("midSeason").GetInt32());
+                Assert.Equal(minutes.GetProperty("endOfSeason").GetInt32(), phase.GetProperty("endOfSeason").GetInt32());
             }
         }
 
-        Assert.Equal(["competition", "minutes"], recipe.GetProperty("conditions").EnumerateArray().Select(c => c.GetProperty("field").GetString()).Order());
+        Assert.Equal(recipe.GetProperty("divisions").EnumerateArray().Select(d => d.GetString()), conditions.Single(c => c.GetProperty("condition").GetString() == "Divisão").GetProperty("values").EnumerateArray().Select(d => d.GetString()));
+        Assert.Equal("sideBySide", recipe.GetProperty("costBenefit").GetProperty("defaultReading").GetString());
 
         // Where to rank and the value for money: the ratio is the one the call takes, over the view's performance metric.
         var cost = recipe.GetProperty("costBenefit");
@@ -1219,6 +1230,10 @@ public class FunctionScoresServiceTests
     [InlineData("165.000 R$", 165000, 165000)]
     [InlineData("1,5 mil R$ - 2 mil R$", 1500, 2000)]
     [InlineData("2,5B R$", 2500000000, 2500000000)]
+    [InlineData("1.500m R$", 1500000, 1500000)]
+    [InlineData("10m R$ \u2013 25m R$", 10000, 25000)]
+    [InlineData("10m R$-25m R$", 10000, 25000)]
+    [InlineData("10m R$ \u2014 25m R$", 10000, 25000)]
     public void The_value_text_is_read_as_a_range_of_numbers(string text, double min, double max)
     {
         Assert.Equal((min, max), PlayerPrice.ParseRange(text));
@@ -1229,6 +1244,11 @@ public class FunctionScoresServiceTests
     [InlineData("")]
     [InlineData("N/D")]
     [InlineData("-")]
+    [InlineData("10 mi R$")]
+    [InlineData("1,2 bi R$")]
+    [InlineData("1,500M R$")]
+    [InlineData("10m R$ - 25m R$ - 30m R$")]
+    [InlineData("10m R$ - muito")]
     public void A_value_text_without_numbers_has_no_range(string? text)
     {
         Assert.Null(PlayerPrice.ParseRange(text));
@@ -1347,6 +1367,22 @@ public class FunctionScoresServiceTests
         Assert.Equal(3, byWage.Value.PoolSize);
 
         Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }) with { MaxValue = -1 })).HasError<ValidationError>());
+        Assert.True((await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }) with { MaxWage = -1 })).Errors.OfType<ValidationError>().Any(e => e.PropertyName == "maxWage"));
+
+        // The player with no price is kept, and the answer says so.
+        Assert.Contains(byValue.Value.Warnings, w => w.StartsWith("1 player(s) in the pool have no value/wage read and were kept", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_player_asked_for_by_id_and_cut_by_the_budget_is_listed_with_the_reason()
+    {
+        Squad(Priced());
+
+        var result = await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }, players: [1, 5]) with { MaxValue = 36000 });
+
+        Assert.True(result.IsSuccess);
+        Assert.Contains("maxValue", By(result.Value, 5).Excluded);
+        Assert.Null(By(result.Value, 1).Excluded);
     }
 
     [Fact]

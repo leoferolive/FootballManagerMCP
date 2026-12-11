@@ -223,9 +223,14 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
             errors.Add(new ValidationError("minMinutes", [$"minMinutes runs from 0 to {PercentilesService.MaxMinMinutes}."]));
         }
 
-        if (query.MaxValue is < 0 || query.MaxWage is < 0 || query.MaxValue is { } v && !double.IsFinite(v) || query.MaxWage is { } w && !double.IsFinite(w))
+        if (query.MaxValue is < 0 || query.MaxValue is { } v && !double.IsFinite(v))
         {
-            errors.Add(new ValidationError("maxValue", ["maxValue and maxWage are amounts of 0 or more."]));
+            errors.Add(new ValidationError("maxValue", ["maxValue is an amount of 0 or more."]));
+        }
+
+        if (query.MaxWage is < 0 || query.MaxWage is { } w && !double.IsFinite(w))
+        {
+            errors.Add(new ValidationError("maxWage", ["maxWage is an amount of 0 or more."]));
         }
 
         var limit = query.Limit ?? DefaultLimit;
@@ -321,10 +326,15 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
     }
 
     // The budget cuts: a known value or wage above the cap leaves the pool; one the game didn't give stays (the answer can't say he's dear).
+    private static double? Price(string metric, ScorePlayer player)
+    {
+        return PercentileMetrics.Resolve(metric)!.Value(player.Peer, null!);
+    }
+
     private static bool WithinBudget(ScorePlayer player, Checked request)
     {
-        var value = PercentileMetrics.Resolve(PercentileMetrics.ValueMid)!.Value(player.Peer, null!);
-        var wage = PercentileMetrics.Resolve(PercentileMetrics.WageAmount)!.Value(player.Peer, null!);
+        var value = Price(PercentileMetrics.ValueMid, player);
+        var wage = Price(PercentileMetrics.WageAmount, player);
 
         return (request.MaxValue is not { } maxValue || value is not { } v || v <= maxValue) && (request.MaxWage is not { } maxWage || wage is not { } w || w <= maxWage);
     }
@@ -333,7 +343,8 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         @"^\s*(?<a>[^/*]+?)\s*/\s*(?<b>[^/*]+?)\s*(?:\*\s*(?<k>[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?))?\s*$",
         System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    // The ratios the caller defined: {name: "a/b"} or "a/b*scale", each side a catalogue metric, a price metric or a metric defined before (derived first).
+    // The ratios the caller defined: {name: "a/b"} or "a/b*scale", each side a catalogue metric, a price metric or a derived metric. A side naming another ratio
+    // is read only if that ratio comes earlier in the dictionary (the caller's order); otherwise it is an unknown metric. Prefer derived for chains.
     private static void ReadRatios(IReadOnlyDictionary<string, string>? given, Dictionary<string, MetricSpec> derived, List<ValidationError> errors)
     {
         var problems = new List<string>();
@@ -856,6 +867,16 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         var population = loaded.Players.Where(Eligible).ToList();
         report.PoolSize = population.Count;
 
+        if (request.MaxValue is not null || request.MaxWage is not null)
+        {
+            var kept = population.Count(p => (request.MaxValue is not null && Price(PercentileMetrics.ValueMid, p) is null) || (request.MaxWage is not null && Price(PercentileMetrics.WageAmount, p) is null));
+
+            if (kept > 0)
+            {
+                report.Warnings.Add($"{kept} player(s) in the pool have no value/wage read and were kept despite maxValue/maxWage: check their price by hand.");
+            }
+        }
+
         var distributions = request.Entries.ToDictionary(
             e => e.Key,
             e => new Distribution(population.Select(p => Raw(e, p, loaded.Context)?.Value).OfType<double>().ToList()));
@@ -1032,8 +1053,13 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
 
     private static string ExcludedReason(ScorePlayer player, Checked request)
     {
-        return player.Minutes < request.MinMinutes
-            ? $"{player.Minutes} minutes this season, under the {request.MinMinutes} asked for."
+        if (player.Minutes < request.MinMinutes)
+        {
+            return $"{player.Minutes} minutes this season, under the {request.MinMinutes} asked for.";
+        }
+
+        return !WithinBudget(player, request)
+            ? "His value or wage is above the maxValue / maxWage asked for."
             : $"He can't play {request.Group} (as far as the game says).";
     }
 

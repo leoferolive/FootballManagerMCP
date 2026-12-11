@@ -432,7 +432,7 @@ nenhum peso (regra do épico #63): as visões e as funções de atributo prontas
 - **Receitas de busca (#188).** `allanFcl.recipes` do `presets.json` traz receitas nomeadas como dado: "Avançados Brasil", "Pontas Brasil",
   "Laterais Brasil", "Volantes Brasil", "Zagueiros Brasil", "Goleiros Brasil" e a variante "Jovens" (até 23 anos). Cada uma tem `search`
   (o que `run_player_search` grava hoje), `conditions` (o que o editor de filtros acrescentaria: divisões e minutos por fase da temporada;
-  `writable: false` até o #185), `costBenefit` e a visão Allan. O fluxo (dry run, avisar das condições a pôr à mão, ou cair no pool `league`
+  aplicadas à mão até o #185 ser verificado), `costBenefit` e a visão Allan. O fluxo (dry run, avisar das condições a pôr à mão, ou cair no pool `league`
   por divisão) e a "receita a partir da busca atual" (texto para colar, sem gravar nada no servidor) estão na skill, seção 13.
 - **Limites.** A primeira leitura de liga de uma data leva dezenas de segundos; o pool `search` lê até 200 jogadores por inteiro.
   `get_player_percentiles` ainda não aceita `pool`.

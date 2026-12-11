@@ -157,12 +157,12 @@
   "recipes": {
    "about": "Named search recipes (issue #188): DATA the skill executes (SKILL.md section 13, 'Recipes'). Nothing here is a weight or a score; the server holds none. A recipe = who to look for (search), what the filter editor would add (conditions), where to rank them (pool, view, rank) and how to read value for money (costBenefit).",
    "format": {
-    "search": "The arguments of run_player_search that are writable today: positions, positionFamiliarity, minAge, maxAge, quickFilters, interestType, interestLevel, minScoutingGrade. APPLYING it replaces the user's search filters (also their hand-added conditions): always dry run first and tell the user what theirs held.",
-    "conditions": "What the game's filter editor would hold on top of 'search'. Each {field, op, value | values | from + phase}. 'writable: false' while condition writes stay gated (#185): the skill tells the user which to add by hand, or uses 'fallback'. 'from: minMinutes' + 'phase' takes the cut from allanFcl.minMinutes by how far the season is (midSeason -> midSeasonMax 1000, endOfSeason -> 2000).",
-    "divisions": "The competitions of the league fallback (names in the user's game language: confirm with get_competitions).",
+    "search": "The arguments of run_player_search other than conditions: positions, positionFamiliarity, minAge, maxAge, quickFilters, interestType, interestLevel, minScoutingGrade. Applying replaces the search's rules and quick filters; what happens to conditions the user added by hand is not verified (keepExistingConditions is not enabled): always dry run first and say so.",
+    "conditions": "What the game's filter editor holds on top of 'search', in the SHAPE of run_player_search's 'conditions' argument: {condition, min, max, values, compare, operator}, with the game's names in its display language ('Minutos', 'Divisão') and the editor's minute steps (0/1000/.../5000). Pass them straight to a dry run (drop the metadata keys 'note' and 'phaseMin'). 'phaseMin' gives the minutes step by season phase (midSeason / endOfSeason). Applying conditions is not verified against the game (#185): the flow applies the search without them and the user adds them by hand.",
+    "divisions": "The competitions of the league fallback and the values of the 'Divisão' condition: the filter editor's exact labels in the game's language (confirm with the dry run) and get_competitions names for the league pool.",
     "pool": "'search' (the game's search results, scoring the first scanLimit and reading readLimit) is the default; 'league' (fallback, one call per division) when the conditions can't be set.",
     "rank": "'view': the view's own rank.profile (allanFcl.views.<view>.rank).",
-    "costBenefit": "performance (the rank metric), ratios (get_function_scores 'ratios': name -> 'a/b*scale'), columns (the numeric price columns), budget (the maxValue / maxWage sources: get_finances). See SKILL section 13, 'Value for money'."
+    "costBenefit": "performance (the rank metric), ratios (get_function_scores 'ratios': name -> 'a/b*scale'), columns (the numeric price columns), budget (the maxValue / maxWage sources: get_finances), defaultReading ('sideBySide': performance percentile beside price percentile; the ratio is price-dominated). See SKILL section 13, 'Value for money'."
    },
    "fromCurrentSearch": {
     "about": "A recipe written from the user's CURRENT search, as text to paste (no server storage). Read it with get_scouting (the search's filters) or a run_player_search dry run (its 'before'), never by applying.",
@@ -171,7 +171,7 @@
      "interestType": "filters.interestType",
      "interestLevel": "filters.interestLevel",
      "search.positions / ages / minScoutingGrade": "filters.rules (kind, name, comparison, value: the game's labels in its language: map each to the matching run_player_search argument)",
-     "conditions": "filters.otherConditions is only a COUNT of the filter editor's conditions (they aren't read one by one yet): say 'N conditions not read', ask the user to list them, or put them in 'conditions' with writable false"
+     "conditions": "filters.conditions[] (name, comparison, min, max, value, operator: copy into the recipe's conditions in the run_player_search argument shape, game-language names as read). Ask the user only when filters.conditionsUnread is true or filters.otherConditions > 0 (leftovers the game didn't let us read): then say 'N conditions not read' and ask them to list them."
     },
     "template": {
      "id": "minhaBusca",
@@ -187,7 +187,16 @@
       "interestType": null,
       "interestLevel": null
      },
-     "conditions": [],
+     "conditions": [
+      {
+       "condition": "<name as read>",
+       "compare": "<AtLeast|AtMost|Between|NotBetween|Is|IsNot>",
+       "min": null,
+       "max": null,
+       "values": [],
+       "operator": "And"
+      }
+     ],
      "pool": "search",
      "rank": "view",
      "costBenefit": {
@@ -223,32 +232,29 @@
      },
      "conditions": [
       {
-       "field": "competition",
-       "op": "in",
+       "condition": "Divisão",
        "values": [
-        "Brasileirao Serie A",
-        "Brasileirao Serie B",
-        "Brasileirao Serie C"
+        "Brasileirão Série A",
+        "Brasileirão Série B",
+        "Brasileirão Série C"
        ],
-       "writable": false,
-       "fallback": "pool league, one call per division in 'divisions' (competition = each)"
+       "note": "Labels exactly as the filter editor lists them in the game's language (pt-PT here); confirm with the dry run and get_competitions."
       },
       {
-       "field": "minutes",
-       "op": ">=",
-       "from": "minMinutes",
-       "phase": {
-        "midSeason": "midSeasonMax",
-        "endOfSeason": "endOfSeason"
+       "condition": "Minutos",
+       "compare": "AtLeast",
+       "min": 1000,
+       "phaseMin": {
+        "midSeason": 1000,
+        "endOfSeason": 2000
        },
-       "writable": false,
-       "fallback": "get_function_scores minMinutes (the same cut, applied by the server)"
+       "note": "min 1000 is the mid-season value; near the end of the season use phaseMin.endOfSeason (2000). The editor takes only the steps 0/1000/.../5000. 'phaseMin' is metadata for the skill: drop it before passing the object as a run_player_search condition."
       }
      ],
      "divisions": [
-      "Brasileirao Serie A",
-      "Brasileirao Serie B",
-      "Brasileirao Serie C"
+      "Brasileirão Série A",
+      "Brasileirão Série B",
+      "Brasileirão Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -267,7 +273,8 @@
        "maxValue": "get_finances transferBudget.remaining (display currency, as valueMid)",
        "maxWage": "get_finances wageBudget.remaining raw (GBP per week, as wageAmount)"
       },
-      "note": "Performance = the view's rank metric: 'er' (fw) and 'ico' (am) are the sheet's indices (give their derived parts), anything else ranks by the match rating, so the ratio is rating / value; read the ratio as a place in the pool, not as a grade."
+      "note": "Default reading: the view's performance percentile beside the price percentile (<performance>.pct against valueMid.pct / wageAmount.pct). The ratio is secondary: it is dominated by price (a rating over a value is roughly 'cheapest first', since ratings barely vary and values vary a lot), so say so when you sort by it. Performance = the view's rank metric: 'er' (fw) and 'ico' (am) are the sheet's indices (give their derived parts), anything else is the match rating.",
+      "defaultReading": "sideBySide"
      }
     },
     {
@@ -293,32 +300,29 @@
      },
      "conditions": [
       {
-       "field": "competition",
-       "op": "in",
+       "condition": "Divisão",
        "values": [
-        "Brasileirao Serie A",
-        "Brasileirao Serie B",
-        "Brasileirao Serie C"
+        "Brasileirão Série A",
+        "Brasileirão Série B",
+        "Brasileirão Série C"
        ],
-       "writable": false,
-       "fallback": "pool league, one call per division in 'divisions' (competition = each)"
+       "note": "Labels exactly as the filter editor lists them in the game's language (pt-PT here); confirm with the dry run and get_competitions."
       },
       {
-       "field": "minutes",
-       "op": ">=",
-       "from": "minMinutes",
-       "phase": {
-        "midSeason": "midSeasonMax",
-        "endOfSeason": "endOfSeason"
+       "condition": "Minutos",
+       "compare": "AtLeast",
+       "min": 1000,
+       "phaseMin": {
+        "midSeason": 1000,
+        "endOfSeason": 2000
        },
-       "writable": false,
-       "fallback": "get_function_scores minMinutes (the same cut, applied by the server)"
+       "note": "min 1000 is the mid-season value; near the end of the season use phaseMin.endOfSeason (2000). The editor takes only the steps 0/1000/.../5000. 'phaseMin' is metadata for the skill: drop it before passing the object as a run_player_search condition."
       }
      ],
      "divisions": [
-      "Brasileirao Serie A",
-      "Brasileirao Serie B",
-      "Brasileirao Serie C"
+      "Brasileirão Série A",
+      "Brasileirão Série B",
+      "Brasileirão Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -337,7 +341,8 @@
        "maxValue": "get_finances transferBudget.remaining (display currency, as valueMid)",
        "maxWage": "get_finances wageBudget.remaining raw (GBP per week, as wageAmount)"
       },
-      "note": "Performance = the view's rank metric: 'er' (fw) and 'ico' (am) are the sheet's indices (give their derived parts), anything else ranks by the match rating, so the ratio is rating / value; read the ratio as a place in the pool, not as a grade."
+      "note": "Default reading: the view's performance percentile beside the price percentile (<performance>.pct against valueMid.pct / wageAmount.pct). The ratio is secondary: it is dominated by price (a rating over a value is roughly 'cheapest first', since ratings barely vary and values vary a lot), so say so when you sort by it. Performance = the view's rank metric: 'er' (fw) and 'ico' (am) are the sheet's indices (give their derived parts), anything else is the match rating.",
+      "defaultReading": "sideBySide"
      }
     },
     {
@@ -363,32 +368,29 @@
      },
      "conditions": [
       {
-       "field": "competition",
-       "op": "in",
+       "condition": "Divisão",
        "values": [
-        "Brasileirao Serie A",
-        "Brasileirao Serie B",
-        "Brasileirao Serie C"
+        "Brasileirão Série A",
+        "Brasileirão Série B",
+        "Brasileirão Série C"
        ],
-       "writable": false,
-       "fallback": "pool league, one call per division in 'divisions' (competition = each)"
+       "note": "Labels exactly as the filter editor lists them in the game's language (pt-PT here); confirm with the dry run and get_competitions."
       },
       {
-       "field": "minutes",
-       "op": ">=",
-       "from": "minMinutes",
-       "phase": {
-        "midSeason": "midSeasonMax",
-        "endOfSeason": "endOfSeason"
+       "condition": "Minutos",
+       "compare": "AtLeast",
+       "min": 1000,
+       "phaseMin": {
+        "midSeason": 1000,
+        "endOfSeason": 2000
        },
-       "writable": false,
-       "fallback": "get_function_scores minMinutes (the same cut, applied by the server)"
+       "note": "min 1000 is the mid-season value; near the end of the season use phaseMin.endOfSeason (2000). The editor takes only the steps 0/1000/.../5000. 'phaseMin' is metadata for the skill: drop it before passing the object as a run_player_search condition."
       }
      ],
      "divisions": [
-      "Brasileirao Serie A",
-      "Brasileirao Serie B",
-      "Brasileirao Serie C"
+      "Brasileirão Série A",
+      "Brasileirão Série B",
+      "Brasileirão Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -407,7 +409,8 @@
        "maxValue": "get_finances transferBudget.remaining (display currency, as valueMid)",
        "maxWage": "get_finances wageBudget.remaining raw (GBP per week, as wageAmount)"
       },
-      "note": "Performance = the view's rank metric: 'er' (fw) and 'ico' (am) are the sheet's indices (give their derived parts), anything else ranks by the match rating, so the ratio is rating / value; read the ratio as a place in the pool, not as a grade."
+      "note": "Default reading: the view's performance percentile beside the price percentile (<performance>.pct against valueMid.pct / wageAmount.pct). The ratio is secondary: it is dominated by price (a rating over a value is roughly 'cheapest first', since ratings barely vary and values vary a lot), so say so when you sort by it. Performance = the view's rank metric: 'er' (fw) and 'ico' (am) are the sheet's indices (give their derived parts), anything else is the match rating.",
+      "defaultReading": "sideBySide"
      }
     },
     {
@@ -430,32 +433,29 @@
      },
      "conditions": [
       {
-       "field": "competition",
-       "op": "in",
+       "condition": "Divisão",
        "values": [
-        "Brasileirao Serie A",
-        "Brasileirao Serie B",
-        "Brasileirao Serie C"
+        "Brasileirão Série A",
+        "Brasileirão Série B",
+        "Brasileirão Série C"
        ],
-       "writable": false,
-       "fallback": "pool league, one call per division in 'divisions' (competition = each)"
+       "note": "Labels exactly as the filter editor lists them in the game's language (pt-PT here); confirm with the dry run and get_competitions."
       },
       {
-       "field": "minutes",
-       "op": ">=",
-       "from": "minMinutes",
-       "phase": {
-        "midSeason": "midSeasonMax",
-        "endOfSeason": "endOfSeason"
+       "condition": "Minutos",
+       "compare": "AtLeast",
+       "min": 1000,
+       "phaseMin": {
+        "midSeason": 1000,
+        "endOfSeason": 2000
        },
-       "writable": false,
-       "fallback": "get_function_scores minMinutes (the same cut, applied by the server)"
+       "note": "min 1000 is the mid-season value; near the end of the season use phaseMin.endOfSeason (2000). The editor takes only the steps 0/1000/.../5000. 'phaseMin' is metadata for the skill: drop it before passing the object as a run_player_search condition."
       }
      ],
      "divisions": [
-      "Brasileirao Serie A",
-      "Brasileirao Serie B",
-      "Brasileirao Serie C"
+      "Brasileirão Série A",
+      "Brasileirão Série B",
+      "Brasileirão Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -474,7 +474,8 @@
        "maxValue": "get_finances transferBudget.remaining (display currency, as valueMid)",
        "maxWage": "get_finances wageBudget.remaining raw (GBP per week, as wageAmount)"
       },
-      "note": "Performance = the view's rank metric: 'er' (fw) and 'ico' (am) are the sheet's indices (give their derived parts), anything else ranks by the match rating, so the ratio is rating / value; read the ratio as a place in the pool, not as a grade."
+      "note": "Default reading: the view's performance percentile beside the price percentile (<performance>.pct against valueMid.pct / wageAmount.pct). The ratio is secondary: it is dominated by price (a rating over a value is roughly 'cheapest first', since ratings barely vary and values vary a lot), so say so when you sort by it. Performance = the view's rank metric: 'er' (fw) and 'ico' (am) are the sheet's indices (give their derived parts), anything else is the match rating.",
+      "defaultReading": "sideBySide"
      }
     },
     {
@@ -497,32 +498,29 @@
      },
      "conditions": [
       {
-       "field": "competition",
-       "op": "in",
+       "condition": "Divisão",
        "values": [
-        "Brasileirao Serie A",
-        "Brasileirao Serie B",
-        "Brasileirao Serie C"
+        "Brasileirão Série A",
+        "Brasileirão Série B",
+        "Brasileirão Série C"
        ],
-       "writable": false,
-       "fallback": "pool league, one call per division in 'divisions' (competition = each)"
+       "note": "Labels exactly as the filter editor lists them in the game's language (pt-PT here); confirm with the dry run and get_competitions."
       },
       {
-       "field": "minutes",
-       "op": ">=",
-       "from": "minMinutes",
-       "phase": {
-        "midSeason": "midSeasonMax",
-        "endOfSeason": "endOfSeason"
+       "condition": "Minutos",
+       "compare": "AtLeast",
+       "min": 1000,
+       "phaseMin": {
+        "midSeason": 1000,
+        "endOfSeason": 2000
        },
-       "writable": false,
-       "fallback": "get_function_scores minMinutes (the same cut, applied by the server)"
+       "note": "min 1000 is the mid-season value; near the end of the season use phaseMin.endOfSeason (2000). The editor takes only the steps 0/1000/.../5000. 'phaseMin' is metadata for the skill: drop it before passing the object as a run_player_search condition."
       }
      ],
      "divisions": [
-      "Brasileirao Serie A",
-      "Brasileirao Serie B",
-      "Brasileirao Serie C"
+      "Brasileirão Série A",
+      "Brasileirão Série B",
+      "Brasileirão Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -541,7 +539,8 @@
        "maxValue": "get_finances transferBudget.remaining (display currency, as valueMid)",
        "maxWage": "get_finances wageBudget.remaining raw (GBP per week, as wageAmount)"
       },
-      "note": "Performance = the view's rank metric: 'er' (fw) and 'ico' (am) are the sheet's indices (give their derived parts), anything else ranks by the match rating, so the ratio is rating / value; read the ratio as a place in the pool, not as a grade."
+      "note": "Default reading: the view's performance percentile beside the price percentile (<performance>.pct against valueMid.pct / wageAmount.pct). The ratio is secondary: it is dominated by price (a rating over a value is roughly 'cheapest first', since ratings barely vary and values vary a lot), so say so when you sort by it. Performance = the view's rank metric: 'er' (fw) and 'ico' (am) are the sheet's indices (give their derived parts), anything else is the match rating.",
+      "defaultReading": "sideBySide"
      }
     },
     {
@@ -564,32 +563,29 @@
      },
      "conditions": [
       {
-       "field": "competition",
-       "op": "in",
+       "condition": "Divisão",
        "values": [
-        "Brasileirao Serie A",
-        "Brasileirao Serie B",
-        "Brasileirao Serie C"
+        "Brasileirão Série A",
+        "Brasileirão Série B",
+        "Brasileirão Série C"
        ],
-       "writable": false,
-       "fallback": "pool league, one call per division in 'divisions' (competition = each)"
+       "note": "Labels exactly as the filter editor lists them in the game's language (pt-PT here); confirm with the dry run and get_competitions."
       },
       {
-       "field": "minutes",
-       "op": ">=",
-       "from": "minMinutes",
-       "phase": {
-        "midSeason": "midSeasonMax",
-        "endOfSeason": "endOfSeason"
+       "condition": "Minutos",
+       "compare": "AtLeast",
+       "min": 1000,
+       "phaseMin": {
+        "midSeason": 1000,
+        "endOfSeason": 2000
        },
-       "writable": false,
-       "fallback": "get_function_scores minMinutes (the same cut, applied by the server)"
+       "note": "min 1000 is the mid-season value; near the end of the season use phaseMin.endOfSeason (2000). The editor takes only the steps 0/1000/.../5000. 'phaseMin' is metadata for the skill: drop it before passing the object as a run_player_search condition."
       }
      ],
      "divisions": [
-      "Brasileirao Serie A",
-      "Brasileirao Serie B",
-      "Brasileirao Serie C"
+      "Brasileirão Série A",
+      "Brasileirão Série B",
+      "Brasileirão Série C"
      ],
      "pool": "search",
      "rank": "view",
@@ -608,7 +604,8 @@
        "maxValue": "get_finances transferBudget.remaining (display currency, as valueMid)",
        "maxWage": "get_finances wageBudget.remaining raw (GBP per week, as wageAmount)"
       },
-      "note": "Performance = the view's rank metric: 'er' (fw) and 'ico' (am) are the sheet's indices (give their derived parts), anything else ranks by the match rating, so the ratio is rating / value; read the ratio as a place in the pool, not as a grade."
+      "note": "Default reading: the view's performance percentile beside the price percentile (<performance>.pct against valueMid.pct / wageAmount.pct). The ratio is secondary: it is dominated by price (a rating over a value is roughly 'cheapest first', since ratings barely vary and values vary a lot), so say so when you sort by it. Performance = the view's rank metric: 'er' (fw) and 'ico' (am) are the sheet's indices (give their derived parts), anything else is the match rating.",
+      "defaultReading": "sideBySide"
      }
     }
    ],
