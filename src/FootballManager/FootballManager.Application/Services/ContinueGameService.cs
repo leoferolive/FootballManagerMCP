@@ -57,7 +57,8 @@ public class ContinueGameService(
     IMatchesGameClient matches,
     ILogger<ContinueGameService>? logger = null,
     ContinueTimings? timings = null,
-    TimeProvider? time = null) : IContinueGameService
+    TimeProvider? time = null,
+    ILineupGameClient? lineup = null) : IContinueGameService
 {
     public const int DefaultMaxPresses = 30;
     public const int MaxPressesLimit = 100;
@@ -174,6 +175,8 @@ public class ContinueGameService(
                 run.Notes.Add("The game is busy now: ask again when it is idle (state CanContinue).");
             }
 
+            await AddLineupWarningAsync(run, before, cancellationToken);
+
             return Result.Ok(run);
         }
 
@@ -214,6 +217,7 @@ public class ContinueGameService(
         }
 
         await AddWhatHappenedAsync(run, clock);
+        await AddLineupWarningAsync(run, run.After, cancellationToken);
 
         if (cancellationToken.IsCancellationRequested && run.Presses > 0)
         {
@@ -506,6 +510,37 @@ public class ContinueGameService(
             }
 
             return null;
+        }
+    }
+
+    // A warning, never a stop: with the next match today or tomorrow (where the run ends, or where a dry run starts) the
+    // starting eleven is read once; empty or incomplete says to apply it again, as the game clears it after some matches.
+    private async Task AddLineupWarningAsync(ContinueRun run, FlowSnapshot at, CancellationToken cancellationToken)
+    {
+        // Busy (e.g. a run that ended in ProcessingTimeout) or in the match itself: the read would only wait out its limit.
+        if (at.LiveMatch is true || ContinueRules.IsBusy(at) || at.State is { } state && ContinueRules.MatchFlowStates.Contains(state))
+        {
+            return;
+        }
+
+        // Optional: a cancelled request skips it, so it can't discard a completed run or bypass the cancelled-writes log.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        try
+        {
+            var warning = await LineupWarnings.CheckAsync(lineup, at.Date, at.NextMatchDate, TimeSpan.FromSeconds(3), cancellationToken);
+
+            if (warning is not null)
+            {
+                run.Warnings.Add(warning);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && run.Presses > 0)
+        {
+            // Cancelled during the read after clicks were made: keep the recorded outcome.
         }
     }
 

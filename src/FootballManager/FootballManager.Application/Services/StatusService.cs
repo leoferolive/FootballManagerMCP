@@ -23,8 +23,13 @@ public interface IStatusService
     Task<CompatibilityReport> GetCompatibilityAsync(CancellationToken cancellationToken = default);
 }
 
-public class StatusService(IStatusGameClient gameClient, IGameIdsClient idsClient, KnownGameVersions knownVersions) : IStatusService
+public class StatusService(
+    IStatusGameClient gameClient, IGameIdsClient idsClient, KnownGameVersions knownVersions, ILineupGameClient? lineupClient = null) : IStatusService
 {
+    // The status is called often: the selection is read (one small list read) only with a match today or tomorrow and the
+    // game idle, and it gives up quickly (an unanswered read says nothing).
+    private static readonly TimeSpan LineupTimeout = TimeSpan.FromSeconds(3);
+
     public GameStatus BusyStatus()
     {
         return new GameStatus
@@ -74,6 +79,12 @@ public class StatusService(IStatusGameClient gameClient, IGameIdsClient idsClien
             warnings.Add(readings.TeamWarning);
         }
 
+        if (loaded && readings.Team is not null && readings.LiveMatch is false && !IsBusy(readings.ContinueState)
+            && await LineupWarnings.CheckAsync(lineupClient, readings.Date, readings.NextMatchDate, LineupTimeout, cancellationToken) is { } lineupWarning)
+        {
+            warnings.Add(lineupWarning);
+        }
+
         return new GameStatus
         {
             Plugin = readings.Plugin,
@@ -86,6 +97,12 @@ public class StatusService(IStatusGameClient gameClient, IGameIdsClient idsClien
             Compatibility = compatibility,
             Warnings = warnings
         };
+    }
+
+    // Busy or in the match itself: no point reading the selection then.
+    private static bool IsBusy(string? state)
+    {
+        return state is "Processing" or "Saving" or "NeedHumanManagerAndSaving" || state is { } flow && ContinueRules.MatchFlowStates.Contains(flow);
     }
 
     public async Task<CompatibilityReport> GetCompatibilityAsync(CancellationToken cancellationToken = default)

@@ -53,6 +53,9 @@ public class ContinueRun
 
     public List<string> Notes { get; set; } = [];
 
+    /// <summary>Things the user should act on, e.g. the next match has no starting eleven selected.</summary>
+    public List<string> Warnings { get; set; } = [];
+
     /// <summary>The dry run's one step "advance", or the clicks: planned, done, refused or not confirmed.</summary>
     public StepCounts Counts => new()
     {

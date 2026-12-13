@@ -23,6 +23,9 @@ public static class GameFlowTools
                  "(from the eve the click leads to match day, and the dry run says so); until=date goes up to date " +
                  "(yyyy-MM-dd, at most 60 days ahead) as a ceiling. Messages unread before it began don't stop it, but a " +
                  "click may open them and mark them read. " +
+                 "With the next match today or tomorrow (where the run ends, or the dry run starts) it reads the starting eleven once and, " +
+                 "when it is empty or incomplete (the game clears it after some matches), puts a warning in warnings (it never stops for it): " +
+                 "tell the user and re-apply the lineup with set_tactic before the match. " +
                  "The answer has before and after (date, Continue state, unread messages, mustRespond, next match), " +
                  "presses, stoppedBecause (a name like NewMessage, MustRespond, MatchDay, MatchFlow, " +
                  "UnknownState, NoEffect, ProcessingTimeout, MaxPresses, TargetDate) with stopDetail, the newMessages " +

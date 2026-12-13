@@ -60,4 +60,7 @@ public class ContinueGameResponse : PlannedWriteResponse
     public List<MatchSummaryResponse>? Results { get; set; }
 
     public List<string>? Notes { get; set; }
+
+    /// <summary>What the user should act on, e.g. the next match (today or tomorrow) has no starting eleven selected: apply it again with set_tactic.</summary>
+    public List<string>? Warnings { get; set; }
 }
