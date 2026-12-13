@@ -523,11 +523,24 @@ public class ContinueGameService(
             return;
         }
 
-        var warning = await LineupWarnings.CheckAsync(lineup, at.Date, at.NextMatchDate, TimeSpan.FromSeconds(3), cancellationToken);
-
-        if (warning is not null)
+        // Optional: a cancelled request skips it, so it can't discard a completed run or bypass the cancelled-writes log.
+        if (cancellationToken.IsCancellationRequested)
         {
-            run.Warnings.Add(warning);
+            return;
+        }
+
+        try
+        {
+            var warning = await LineupWarnings.CheckAsync(lineup, at.Date, at.NextMatchDate, TimeSpan.FromSeconds(3), cancellationToken);
+
+            if (warning is not null)
+            {
+                run.Warnings.Add(warning);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && run.Presses > 0)
+        {
+            // Cancelled during the read after clicks were made: keep the recorded outcome.
         }
     }
 
