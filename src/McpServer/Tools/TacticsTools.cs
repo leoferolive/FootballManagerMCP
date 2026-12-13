@@ -40,7 +40,7 @@ public static class TacticsTools
                  "Set pieces are written with set_set_pieces. The active tactic also carries the matchday squad's bench: 'bench' lists the " +
                  "substitutes in the order of the bench's places (index 11 on, playerId and playerName, the ids set_tactic's bench takes in " +
                  "that order, so a read can be written back); an empty place has only its index, an empty list means no substitute is " +
-                 "selected (with a warning), and null means the game didn't answer (a warning says so). 'noLineupSelected' is true when " +
+                 "selected (with a warning), and 'bench' left out means the game didn't answer (a warning says so). 'noLineupSelected' is true when " +
                  "the game holds no player for any of the eleven slots (no selection for the match; their names are empty because " +
                  "of that, with a warning): pick them with set_tactic lineup. The bench costs two more reads of the game (one when no " +
                  "place is filled); there is no need for set_tactic's dry run to see who is on it.")]

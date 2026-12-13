@@ -598,6 +598,19 @@ public class TacticsBridgeClientTests
     }
 
     [Fact]
+    public async Task A_bench_dropdown_the_game_leaves_out_is_null_with_a_warning_not_an_empty_bench()
+    {
+        var game = new Game();
+        game.BenchUnanswered();
+
+        var tactics = await game.Client().GetTacticsAsync();
+
+        Assert.Null(tactics.Active!.Bench);
+        Assert.DoesNotContain(TacticsBridgeClient.EmptyBenchWarning, tactics.Warnings);
+        Assert.Contains(tactics.Warnings, warning => warning.StartsWith("bench unavailable", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_lineup_with_no_player_in_any_slot_says_there_is_no_selection()
     {
         var game = new Game();
@@ -1276,6 +1289,12 @@ public class TacticsBridgeClientTests
         public void Bench(int?[] people)
         {
             _bench = BenchRows(people);
+        }
+
+        // The record answers, but without the dropdown (the game left the property out).
+        public void BenchUnanswered()
+        {
+            _bench = new JsonObject { ["values"] = new JsonObject() };
         }
 
         private static JsonNode BenchRows(int?[] people)

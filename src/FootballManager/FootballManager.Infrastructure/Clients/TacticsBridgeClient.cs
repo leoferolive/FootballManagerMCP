@@ -119,7 +119,11 @@ internal sealed class TacticsBridgeClient(
                 .Props([TacticConstants.SelectionDropdown]),
             cancellationToken);
 
-        var places = ((await selection).Values.Rows ?? [])
+        // A dropdown the game left out is unknown, not an empty bench.
+        var rows = (await selection).Values.Rows
+            ?? throw new GameUnavailableException("the game didn't send the matchday squad's places.");
+
+        var places = rows
             .Select(row => row.RowData)
             .OfType<BridgeSelectionPlaceDto>()
             .Where(place => place.Index >= TacticConstants.FirstBenchIndex)
