@@ -54,6 +54,9 @@ internal sealed class BridgeQuery
     /// <summary>Reads only the list's first <paramref name="take"/> items; the answer's total is the whole list's size.</summary>
     public BridgeQuery Take(int take) => Add("take", Format(take));
 
+    /// <summary>How long the plugin waits for the game's answers before sending what it has (the rest as pending).</summary>
+    public BridgeQuery AnswerTimeout(int milliseconds) => Add("timeoutMs", Format(milliseconds));
+
     /// <summary>Starts the list's page after its first <paramref name="skip"/> items.</summary>
     public BridgeQuery Skip(int skip) => Add("skip", Format(skip));
 

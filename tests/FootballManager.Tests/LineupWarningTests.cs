@@ -78,7 +78,11 @@ public class LineupWarningTests
     [Fact]
     public void Only_answered_places_count_and_a_missing_answer_is_unknown()
     {
-        static BridgeRecordDto<BridgeLineupSlotDto> Slot(int? id) => new() { Values = new BridgeLineupSlotDto { PlayerId = id } };
+        // An empty place: the player answered as null (its id then pending in the game; here left out).
+        static BridgeRecordDto<BridgeLineupSlotDto> Slot(int? id) => new()
+        {
+            Values = new BridgeLineupSlotDto { PlayerId = id, Player = System.Text.Json.JsonDocument.Parse(id is null ? "null" : "{}").RootElement.Clone() }
+        };
 
         Assert.Equal(0, LineupBridgeClient.Count(Enumerable.Range(0, 11).Select(_ => Slot(null)).ToList()));
         Assert.Equal(10, LineupBridgeClient.Count(Enumerable.Range(0, 11).Select(i => Slot(i == 3 ? null : 100 + i)).ToList()));
@@ -86,11 +90,52 @@ public class LineupWarningTests
         Assert.Null(LineupBridgeClient.Count(Enumerable.Range(0, 5).Select(_ => Slot(null)).ToList()));
 
         var pending = Enumerable.Range(0, 11).Select(_ => Slot(null)).ToList();
-        pending[2].Pending = [TacticConstants.LineupPlayerId];
+        pending[2].Values.Player = default;
+        pending[2].Pending = [TacticConstants.LineupPlayer, TacticConstants.LineupPlayerId];
         Assert.Null(LineupBridgeClient.Count(pending));
 
         var errored = Enumerable.Range(0, 11).Select(_ => Slot(null)).ToList();
-        errored[0].Errors = new Dictionary<string, string> { [TacticConstants.LineupPlayerId] = "x" };
+        errored[0].Errors = new Dictionary<string, string> { [TacticConstants.LineupPlayer] = "x", [TacticConstants.LineupPlayerId] = "x" };
         Assert.Null(LineupBridgeClient.Count(errored));
+    }
+
+    // The game never answers a property through an empty record (WriteGuard): an empty slot's id is pending while the slot's
+    // player itself comes as null or the game's null reference. That is empty, not unknown.
+    [Fact]
+    public void An_empty_slot_is_its_player_answered_as_no_record_with_the_id_pending()
+    {
+        static BridgeRecordDto<BridgeLineupSlotDto> Empty(string player) => new()
+        {
+            Values = new BridgeLineupSlotDto { Player = System.Text.Json.JsonDocument.Parse(player).RootElement.Clone() },
+            Pending = [TacticConstants.LineupPlayerId]
+        };
+
+        static BridgeRecordDto<BridgeLineupSlotDto> Filled(int id) => new()
+        {
+            Values = new BridgeLineupSlotDto
+            {
+                Player = System.Text.Json.JsonDocument.Parse("""{"$ref":"Person","index":1}""").RootElement.Clone(),
+                PlayerId = id
+            }
+        };
+
+        var nullPlayers = Enumerable.Range(0, 11).Select(_ => Empty("null")).ToList();
+        Assert.Equal(0, LineupBridgeClient.Count(nullPlayers));
+
+        var mixed = Enumerable.Range(0, 11).Select(i => i < 9 ? Filled(100 + i) : Empty("""{"$type":"SI.Bindable.NullReference"}""")).ToList();
+        Assert.Equal(9, LineupBridgeClient.Count(mixed));
+
+        // The player itself unanswered too: unknown.
+        var bothPending = Enumerable.Range(0, 11).Select(_ => Empty("null")).ToList();
+        bothPending[4].Pending = [TacticConstants.LineupPlayer, TacticConstants.LineupPlayerId];
+        Assert.Null(LineupBridgeClient.Count(bothPending));
+
+        // A player record whose id didn't come: unknown, not empty.
+        var noId = Enumerable.Range(0, 11).Select(i => Filled(100 + i)).ToList();
+        Assert.Equal(11, LineupBridgeClient.Count(noId));
+
+        noId[7].Values.PlayerId = null;
+        noId[7].Pending = [TacticConstants.LineupPlayerId];
+        Assert.Null(LineupBridgeClient.Count(noId));
     }
 }

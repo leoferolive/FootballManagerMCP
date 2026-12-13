@@ -517,7 +517,8 @@ public class ContinueGameService(
     // starting eleven is read once; empty or incomplete says to apply it again, as the game clears it after some matches.
     private async Task AddLineupWarningAsync(ContinueRun run, FlowSnapshot at, CancellationToken cancellationToken)
     {
-        if (at.LiveMatch is true || at.State is { } state && ContinueRules.MatchFlowStates.Contains(state))
+        // Busy (e.g. a run that ended in ProcessingTimeout) or in the match itself: the read would only wait out its limit.
+        if (at.LiveMatch is true || ContinueRules.IsBusy(at) || at.State is { } state && ContinueRules.MatchFlowStates.Contains(state))
         {
             return;
         }
