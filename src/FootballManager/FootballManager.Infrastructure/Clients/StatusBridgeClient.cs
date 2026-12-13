@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Status;
 using FootballManager.Infrastructure.Constants;
@@ -15,8 +16,10 @@ namespace FootballManager.Infrastructure.Clients;
 // short: a closed game, a plugin that doesn't answer or a game too busy to answer (a processing Continue keeps its
 // main thread) leave that part out instead of failing the whole status. It uses the plugin's HTTP client directly
 // because /status may be text (a plugin older than ?format=json), not JSON, and because the other clients' errors would make this one fail.
-internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, ILogger<StatusBridgeClient> logger, OwnTeamState ownTeamState) : IStatusGameClient
+internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, ILogger<StatusBridgeClient> logger, GameBridge bridge) : IStatusGameClient
 {
+    private OwnTeamState ownTeamState => bridge.OwnTeamState;
+
     // The continue root isn't one of BridgeQuery's: the Continue button's own state.
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -59,6 +62,20 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
 
     private async Task ReadCareerAsync(HttpClient http, GameReadings readings, CancellationToken cancellationToken)
     {
+        // A status asked after a failed restore is where the user's team is tried again (nothing else would, as the status reads
+        // go straight to the plugin): when it still can't be put back the career isn't read (fails closed).
+        if (ownTeamState.IsLost)
+        {
+            try
+            {
+                await OwnTeam.EnsureAsync(bridge, cancellationToken);
+            }
+            catch (GameUnavailableException exception)
+            {
+                logger.LogDebug(exception, "The user's team couldn't be put back for the status.");
+            }
+        }
+
         var date = TryGetAsync<BridgeGameDateDto>(http, BridgeQuery.FromGame().Props([StatusConstants.GameDate]).ToString(), cancellationToken);
         var flow = TryGetAsync<BridgeContinueDto>(http, StatusConstants.ContinueQuery, cancellationToken);
         var writeCheck = ReadWriteCheckAsync(http, cancellationToken);
