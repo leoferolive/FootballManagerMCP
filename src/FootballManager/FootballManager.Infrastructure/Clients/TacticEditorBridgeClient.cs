@@ -184,9 +184,22 @@ internal sealed class TacticEditorBridgeClient(
             .Where(group => group.Group is not null && group.GroupId is not null && InPhase(group, inPossession))
             .ToDictionary(group => group.Group!, group =>
             {
-                var value = held.ElementAtOrDefault(group.GroupId!.Value)?.Values;
+                var row = held.ElementAtOrDefault(group.GroupId!.Value);
+
+                // A value the game didn't answer or rejected is unknown, not "not set": say so rather than report it empty.
+                if (row is { Pending.Count: > 0 } or { Errors.Count: > 0 })
+                {
+                    throw new GameUnavailableException($"the game did not answer the instruction group '{group.Group}'.");
+                }
+
+                var value = row?.Values;
                 return new PlayerInstructionSetting(PlayerInstructionKey(group, value?.PlayerInstruction), value?.PlayerInstructionLocked == true);
             });
+    }
+
+    public async Task<List<PlayerInstructionGroup>> GetPlayerInstructionGroupsAsync(CancellationToken cancellationToken = default)
+    {
+        return (await vocabulary.PlayerInstructionsAsync(cancellationToken)).Where(group => group.Group is not null).Adapt<List<PlayerInstructionGroup>>();
     }
 
     public async Task SwitchSlotAsync(int slot, CancellationToken cancellationToken = default)

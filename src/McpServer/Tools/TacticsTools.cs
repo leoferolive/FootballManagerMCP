@@ -30,7 +30,13 @@ public static class TacticsTools
                  "screen has been opened, team instructions come as the game's property names (and only the main ones), " +
                  "which set_tactic may not accept. Returns an error when the game " +
                  "isn't running or no save is loaded. The whole answer is about 23 KB and takes a couple of seconds: slot " +
-                 "and includeRoleOptions narrow it, the second by about 14 KB. includeSetPieces adds 'setPieces' (see that parameter), six small reads made together, about 0.3 s and ~20 KB transferred from the game (the answer itself adds only a few KB). " +
+                 "and includeRoleOptions narrow it, the second by about 14 KB. Each lineup slot of the active tactic also carries, in " +
+                 "'inPossession' and 'outOfPossession', 'instructions': the player instruction groups of that phase that have an option " +
+                 "set (by the user or the role) or are locked, each with groupKey/groupLabel, optionKey/optionLabel (keys are the ones " +
+                 "set_tactic and get_tactic_options use; absent = not set) and locked (true when the role or position fixes the group, " +
+                 "so it changes only with the role). A group not listed is not set; an empty list means none is. 'instructions' is " +
+                 "absent for a slot whose read failed (a warning says so). They cost 22 more reads of the game (a few at a time, " +
+                 "about a second); includePlayerInstructions=false skips them. includeSetPieces adds 'setPieces' (see that parameter), six small reads made together, about 0.3 s and ~20 KB transferred from the game (the answer itself adds only a few KB). " +
                  "Set pieces are written with set_set_pieces.")]
     public static async Task<string> GetTactics(
         IHttpClientFactory httpFactory,
@@ -57,6 +63,9 @@ public static class TacticsTools
                      "its instruction and the options the spot offers), which set_set_pieces targets. About twenty reads of the game " +
                      "(a few seconds, ~100 KB transferred). False (the default) leaves it out.")]
         bool includeSetPieceRoutines = false,
+        [Description("False leaves out each lineup slot's 'instructions' (the player instructions in and out of possession, " +
+                     "with 'locked'), saving 22 reads of the game. True (the default) includes them for the active tactic.")]
+        bool includePlayerInstructions = true,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -81,6 +90,11 @@ public static class TacticsTools
         if (includeSetPieceRoutines)
         {
             query.Add("includeSetPieceRoutines=true");
+        }
+
+        if (!includePlayerInstructions)
+        {
+            query.Add("includePlayerInstructions=false");
         }
 
         var response = await http.GetAsync(query.Count == 0 ? "/api/v1/tactics" : $"/api/v1/tactics?{string.Join('&', query)}", cancellationToken);

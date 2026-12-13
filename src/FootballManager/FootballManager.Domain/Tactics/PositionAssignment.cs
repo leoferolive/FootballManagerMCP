@@ -16,4 +16,11 @@ public class PositionAssignment
 
     /// <summary>Every role available at the position with the player's rating in it, best first.</summary>
     public List<RoleRating> RoleOptions { get; set; } = [];
+
+    /// <summary>
+    /// The slot's player instructions in this phase: only the groups with an option set (by the user or the role) or
+    /// locked; a group left out is not set. Null when not read (not the active tactic, left out on request, or the read
+    /// failed: see the tactics' warnings).
+    /// </summary>
+    public List<PlayerInstructionState>? Instructions { get; set; }
 }

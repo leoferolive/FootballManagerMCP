@@ -26,15 +26,17 @@ public class TacticsController(ITacticsService tacticsService, ITacticEditingSer
     /// <param name="includeRoleOptions">False leaves out each lineup position's rating in every other role (about 14 KB for a full squad).</param>
     /// <param name="includeSetPieces">True adds the captain and vice-captain (one more read).</param>
     /// <param name="includeSetPieceRoutines">With includeSetPieces: also the attacking routines of each kind, spot by spot (about twenty reads).</param>
+    /// <param name="includePlayerInstructions">False leaves out each lineup slot's player instructions in both phases (22 more reads of the game, a few at a time).</param>
     [HttpGet]
     public async Task<Results<Ok<TeamTacticsResponse>, ProblemHttpResult>> GetAsync(
         [FromQuery] int? slot = null,
         [FromQuery] bool includeRoleOptions = true,
         [FromQuery] bool includeSetPieces = false,
         [FromQuery] bool includeSetPieceRoutines = false,
+        [FromQuery] bool includePlayerInstructions = true,
         CancellationToken cancellationToken = default)
     {
-        var result = await tacticsService.GetTacticsAsync(slot, includeRoleOptions, includeSetPieces, includeSetPieceRoutines, cancellationToken);
+        var result = await tacticsService.GetTacticsAsync(slot, includeRoleOptions, includeSetPieces, includeSetPieceRoutines, includePlayerInstructions, cancellationToken);
         return result.ToGetResult<TeamTactics, TeamTacticsResponse>(t => t.Adapt<TeamTacticsResponse>());
     }
 
