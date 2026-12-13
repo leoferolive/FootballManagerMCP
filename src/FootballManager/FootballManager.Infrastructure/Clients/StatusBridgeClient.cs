@@ -68,7 +68,7 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
         var career = ownTeamState.IsLost
             ? Task.FromResult<BridgeRecordDto<BridgeCareerDto>?>(null)
             : TryGetAsync<BridgeCareerDto>(
-                http, BridgeQuery.FromHuman().Props([StatusConstants.TeamName, StatusConstants.NextFixture, StatusConstants.LiveMatch]).ToString(),
+                http, BridgeQuery.FromHuman().Props([StatusConstants.TeamName, StatusConstants.TeamId, StatusConstants.OwnTeamId, StatusConstants.NextFixture, StatusConstants.LiveMatch]).ToString(),
                 cancellationToken);
 
         await Task.WhenAll(date, flow, career, writeCheck);
@@ -111,8 +111,21 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
         {
             readings.Unanswered.Add("the team and live match");
         }
+        else if (careerRecord.Values is { TeamId: { } current, OwnTeamId: { } own } && current != own)
+        {
+            // The game's current team isn't the user's (a team read left it, or a read the client gave up on was applied late):
+            // nothing of it is reported as the user's, and the next request puts the user's back before it reaches the game.
+            ownTeamState.IsLost = true;
+            readings.TeamWarning = $"The game's current team is {careerRecord.Values.Team}, not the user's own: it is put back " +
+                "before the next request. Ask again; nothing of the career is reported until then.";
+        }
         else
         {
+            if (careerRecord.Values is not { TeamId: not null, OwnTeamId: not null } && ownTeamState.FirstUnverifiable())
+            {
+                logger.LogWarning("The game didn't answer Team.UniqueId / Club.MainTeam.UniqueId: whether the user's team is the current one can't be verified.");
+            }
+
             readings.Team = careerRecord.Values.Team;
             readings.LiveMatch = LiveMatchOf(careerRecord);
         }

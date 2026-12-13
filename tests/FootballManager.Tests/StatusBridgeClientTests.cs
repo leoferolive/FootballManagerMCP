@@ -122,6 +122,34 @@ public class StatusBridgeClientTests
         Assert.DoesNotContain(paths, path => path.Contains("root=Human"));
     }
 
+    // Another team is the game's current one (a read applied late): not reported as the user's, flagged for healing.
+    [Fact]
+    public async Task A_current_team_that_isnt_the_users_is_not_reported_and_is_flagged_for_healing()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Avai\",\"Team.UniqueId\":9,\"Club.MainTeam.UniqueId\":1,\"Team.NextFixture.IsLiveMatch\":false}}";
+        var state = new OwnTeamState();
+
+        var readings = await ClientFor(path => Answer(path, career), state).ReadAsync();
+
+        Assert.Null(readings.Team);
+        Assert.Null(readings.LiveMatch);
+        Assert.Contains("Avai", readings.TeamWarning);
+        Assert.True(state.IsLost);
+    }
+
+    [Fact]
+    public async Task The_users_team_being_current_is_reported_without_a_warning()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.UniqueId\":1,\"Club.MainTeam.UniqueId\":1,\"Team.NextFixture.IsLiveMatch\":false}}";
+        var state = new OwnTeamState();
+
+        var readings = await ClientFor(path => Answer(path, career), state).ReadAsync();
+
+        Assert.Equal("Ituano", readings.Team);
+        Assert.Null(readings.TeamWarning);
+        Assert.False(state.IsLost);
+    }
+
     // IsDuringMatch timed out in the plugin: the fixture flag's false is not "no match", so the status says unknown.
     [Fact]
     public async Task A_plugin_that_got_no_IsDuringMatch_answer_makes_the_live_match_unknown()

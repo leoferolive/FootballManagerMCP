@@ -215,6 +215,19 @@ public class StatusServiceTests
     }
 
     [Fact]
+    public async Task A_current_team_that_isnt_the_users_is_a_warning()
+    {
+        var readings = Running();
+        readings.Team = null;
+        readings.TeamWarning = "The game's current team is Avai, not the user's own.";
+
+        var status = await StatusOf(readings);
+
+        Assert.Null(status.Career!.Team);
+        Assert.Contains("The game's current team is Avai, not the user's own.", status.Warnings);
+    }
+
+    [Fact]
     public async Task The_plugins_own_session_warning_is_passed_on()
     {
         var readings = Running();

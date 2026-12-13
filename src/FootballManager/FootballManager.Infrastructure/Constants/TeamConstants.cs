@@ -8,6 +8,7 @@ namespace FootballManager.Infrastructure.Constants;
 internal static class TeamConstants
 {
     public const string OwnTeam = "Club.MainTeam";
+    public const string OwnTeamIdPath = OwnTeam + ".UniqueId";
 
     // The club's players on loan elsewhere: they are not in the squad list but the game lets the user read them.
     public const string OutOnLoan = "Club.PlayersOutOnLoan";

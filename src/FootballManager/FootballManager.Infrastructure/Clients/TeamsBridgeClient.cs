@@ -186,14 +186,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             ? known
             : throw new ArgumentException($"Team {teamId} isn't in the user's league or competitions.", nameof(teamId));
 
-        try
-        {
-            return await ReadSeasonAsync(teamId, team, statGroups, cancellationToken);
-        }
-        finally
-        {
-            await OwnTeam.RestoreAsync(bridge);
-        }
+        return await OwnTeam.ReadOtherTeamAsync(bridge, () => ReadSeasonAsync(teamId, team, statGroups, cancellationToken));
     }
 
     // One read: the squad's rows with every stat group, read the way get_team reads a squad (the team as context, the season's
@@ -211,52 +204,50 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             ? known
             : throw new ArgumentException($"Team {teamId} isn't in the user's league or competitions.", nameof(teamId));
 
+        return await OwnTeam.ReadOtherTeamAsync(bridge, () => ReadSquadAsync(teamId, team, cancellationToken));
+    }
+
+    private async Task<List<Player>> ReadSquadAsync(int teamId, TeamPlace team, CancellationToken cancellationToken)
+    {
         var groups = Enum.GetValues<PlayerStatGroup>();
 
-        try
+        // A path through a player's place is positional and the game's search can replace what it leads to: the team there must
+        // be the one asked for, or the club fails (and its squad is never kept as another's).
+        if (team.Via is not null)
         {
-            // A path through a player's place is positional and the game's search can replace what it leads to: the team there must
-            // be the one asked for, or the club fails (and its squad is never kept as another's).
-            if (team.Via is not null)
+            var at = await bridge.GetRecordAsync<BridgeTeamDto>(
+                OnTeam(team).Base(team.Path).Props([GameConstants.UniqueId]), cancellationToken);
+
+            if (at.Values.Id != teamId)
             {
-                var at = await bridge.GetRecordAsync<BridgeTeamDto>(
-                    OnTeam(team).Base(team.Path).Props([GameConstants.UniqueId]), cancellationToken);
-
-                if (at.Values.Id != teamId)
-                {
-                    throw new Application.Exceptions.GameUnavailableException(
-                        $"The path to {team.Name} no longer leads to it (the game's search has moved on).");
-                }
+                throw new Application.Exceptions.GameUnavailableException(
+                    $"The path to {team.Name} no longer leads to it (the game's search has moved on).");
             }
-
-            var squad = await bridge.GetListAsync<BridgePlayerDto>(
-                OnTeam(team)
-                    .List($"{team.Path}.{TeamConstants.Players}")
-                    .Props(SquadPathsFor(groups).Concat(ContractConstants.CostProperties).Distinct()),
-                cancellationToken,
-                gapsExpected: true);
-
-            // One empty row (the game busy processing) spoils a peer pool: the club is read as failed, not as short.
-            var identity = await ListIdentity.RequireAsync(bridge, squad.Items, $"players of {team.Name}", tolerateSome: false, cancellationToken);
-
-            // The contract (the wage this player's club pays, the whole contract's wage, the end, the value) comes with each
-            // player, for the cost of a candidate. A path the game left pending or rejected stays null: unknown, not zero.
-            return identity.Kept
-                .Select(row =>
-                {
-                    var player = row.Values.BuildAdapter().AddParameters(MappingConfig.StatGroupsParameter, groups).AdaptToType<Player>();
-                    var unanswered = (row.Pending ?? []).Concat((IEnumerable<string>?)row.Errors?.Keys ?? []).ToList();
-                    player.Contract = row.Values.Adapt<PlayerContract>();
-                    player.ContractIncomplete = unanswered.Intersect(ContractConstants.CostProperties).Any();
-                    player.ClubWageUnanswered = unanswered.Contains(ContractConstants.Wage);
-                    return player;
-                })
-                .ToList();
         }
-        finally
-        {
-            await OwnTeam.RestoreAsync(bridge);
-        }
+
+        var squad = await bridge.GetListAsync<BridgePlayerDto>(
+            OnTeam(team)
+                .List($"{team.Path}.{TeamConstants.Players}")
+                .Props(SquadPathsFor(groups).Concat(ContractConstants.CostProperties).Distinct()),
+            cancellationToken,
+            gapsExpected: true);
+
+        // One empty row (the game busy processing) spoils a peer pool: the club is read as failed, not as short.
+        var identity = await ListIdentity.RequireAsync(bridge, squad.Items, $"players of {team.Name}", tolerateSome: false, cancellationToken);
+
+        // The contract (the wage this player's club pays, the whole contract's wage, the end, the value) comes with each
+        // player, for the cost of a candidate. A path the game left pending or rejected stays null: unknown, not zero.
+        return identity.Kept
+            .Select(row =>
+            {
+                var player = row.Values.BuildAdapter().AddParameters(MappingConfig.StatGroupsParameter, groups).AdaptToType<Player>();
+                var unanswered = (row.Pending ?? []).Concat((IEnumerable<string>?)row.Errors?.Keys ?? []).ToList();
+                player.Contract = row.Values.Adapt<PlayerContract>();
+                player.ContractIncomplete = unanswered.Intersect(ContractConstants.CostProperties).Any();
+                player.ClubWageUnanswered = unanswered.Contains(ContractConstants.Wage);
+                return player;
+            })
+            .ToList();
     }
 
     public async Task<DateOnly?> GetGameDateAsync(CancellationToken cancellationToken = default)

@@ -30,6 +30,8 @@ internal static class StatusConstants
     public const string ContinueState = "State";
 
     public const string TeamName = "Team.Name";
+    public const string TeamId = "Team.UniqueId";
+    public const string OwnTeamId = "Club.MainTeam.UniqueId";
     public const string NextFixture = "Team.NextFixture";
     public const string LiveMatch = "Team.NextFixture.IsLiveMatch";
 

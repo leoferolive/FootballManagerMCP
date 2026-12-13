@@ -13,6 +13,9 @@ public class GameReadings
     /// <summary>The plugin's own caveat about the save session (e.g. an investigation save is loaded).</summary>
     public string? SaveWarning { get; set; }
 
+    /// <summary>Set when the game's current team isn't the user's: the career wasn't reported.</summary>
+    public string? TeamWarning { get; set; }
+
     public DateOnly? Date { get; set; }
     public string? Team { get; set; }
     public string? ContinueState { get; set; }
