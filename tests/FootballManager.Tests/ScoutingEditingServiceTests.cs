@@ -534,6 +534,7 @@ public class ScoutingEditingServiceTests
         var message = Messages(await _editing.ScoutPlayerAsync(PlayerId, null, ScoutingDuration.OneWeek, apply: false));
 
         Assert.Contains("already being scouted", message);
+        await _scouting.DidNotReceiveWithAnyArgs().GetBudgetAsync(default);
         Assert.DoesNotContain("exhausted", message);
         await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);
     }
