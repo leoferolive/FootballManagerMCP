@@ -18,4 +18,24 @@ public class ActiveTacticResponse
     public Dictionary<string, string?> TeamInstructions { get; set; } = [];
 
     public List<LineupPositionResponse> Lineup { get; set; } = [];
+
+    /// <summary>True when the game has no player picked for any of the eleven slots (no selection): their names are empty because there is no selection.</summary>
+    public bool NoLineupSelected { get; set; }
+
+    /// <summary>
+    /// The substitutes in the bench's order, as set_tactic's bench takes them (playerIds in this order); empty when none is picked;
+    /// null when the game didn't answer (a warning says so).
+    /// </summary>
+    public List<BenchPlaceResponse>? Bench { get; set; }
+}
+
+public class BenchPlaceResponse
+{
+    /// <summary>The game's matchday squad index: 11 for the first bench place, one more for each next.</summary>
+    public int Index { get; set; }
+
+    /// <summary>Absent for an empty place.</summary>
+    public int? PlayerId { get; set; }
+
+    public string? PlayerName { get; set; }
 }

@@ -542,6 +542,7 @@ public class TacticsBridgeClientTests
                 "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true,InPossession:false,PositionMask:*,TeamSelectionIndex:*] first=PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable",
                 "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true,InPossession:false] first=FormationName",
                 "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true,InPossession:true,PositionMask:*,TeamSelectionIndex:*] first=PlayerFromTeamSelectionIndex.PositionalAbilitiesRoleTable",
+                "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true,InPossession:true,TeamSelectionIndex:*] first=TeamSelectionIndexDropdown",
                 "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true,InPossession:true] first=FormationName",
                 "/get root=Human base=Team.Tactic contexts=true ctx=[Boolean:true] first=CurrentTacticSlot",
                 "/get root=Human base=Team.Tactic each=TacticIndex:0:2 contexts=true ctx=[Boolean:true,TacticalEffectivenessComparisonPeriod:0] first=TacticalEffectivenessForTacticSlot.OverallEffectiveness",
@@ -553,9 +554,84 @@ public class TacticsBridgeClientTests
                 "/get root=Human list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players contexts=true ctx=[Boolean:true,TacticIndex:0,TacticalEffectivenessComparisonPeriod:0] first=Player.UniqueId",
                 "/get root=Human list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players contexts=true ctx=[Boolean:true,TacticIndex:1,TacticalEffectivenessComparisonPeriod:0] first=Player.UniqueId",
                 "/get root=Human list=Team.Tactic.TacticalEffectivenessForTacticSlot.Players contexts=true ctx=[Boolean:true,TacticIndex:2,TacticalEffectivenessComparisonPeriod:0] first=Player.UniqueId",
-                "/instructions ctx=[] first="
+                "/instructions ctx=[] first=",
+                "/squad contexts=true ctx=[] first=Name"
             ],
             game.Routes);
+    }
+
+    [Fact]
+    public async Task The_bench_comes_with_the_active_tactic_in_the_places_order_with_the_squads_ids_and_names()
+    {
+        var active = (await new Game().Client().GetTacticsAsync()).Active!;
+
+        Assert.False(active.NoLineupSelected);
+        Assert.Equal(
+            [(11, 2000000011, "Jogador Um"), (12, 2000000013, "Jogador Tres"), (13, (int?)null, (string?)null)],
+            active.Bench!.Select(place => (place.Index, place.PlayerId, place.PlayerName)));
+    }
+
+    [Fact]
+    public async Task A_bench_with_nobody_picked_is_an_empty_list_with_a_warning_and_no_squad_read()
+    {
+        var game = new Game();
+        game.Bench([null, null, null]);
+
+        var tactics = await game.Client().GetTacticsAsync();
+
+        Assert.Empty(tactics.Active!.Bench!);
+        Assert.Contains(TacticsBridgeClient.EmptyBenchWarning, tactics.Warnings);
+        Assert.DoesNotContain(game.Requests, request => request.StartsWith("/squad", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_bench_the_game_does_not_answer_is_null_with_a_warning_and_the_rest_still_comes()
+    {
+        var game = new Game();
+        game.FailProps("TeamSelectionIndexDropdown");
+
+        var tactics = await game.Client().GetTacticsAsync();
+
+        Assert.Null(tactics.Active!.Bench);
+        Assert.Equal(11, tactics.Active.Lineup.Count);
+        Assert.Contains(tactics.Warnings, warning => warning.StartsWith("bench unavailable", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_bench_dropdown_the_game_leaves_out_is_null_with_a_warning_not_an_empty_bench()
+    {
+        var game = new Game();
+        game.BenchUnanswered();
+
+        var tactics = await game.Client().GetTacticsAsync();
+
+        Assert.Null(tactics.Active!.Bench);
+        Assert.DoesNotContain(TacticsBridgeClient.EmptyBenchWarning, tactics.Warnings);
+        Assert.Contains(tactics.Warnings, warning => warning.StartsWith("bench unavailable", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_lineup_with_no_player_in_any_slot_says_there_is_no_selection()
+    {
+        var game = new Game();
+
+        foreach (var fixture in new[] { "lineup-in-possession", "lineup-out-of-possession" })
+        {
+            game.Edit(fixture, json =>
+            {
+                foreach (var item in json["items"]!.AsArray())
+                {
+                    var values = item!["values"]!.AsObject();
+                    values.Remove("PlayerFromTeamSelectionIndex.UniqueId");
+                    values.Remove("PlayerFromTeamSelectionIndex.Name");
+                }
+            });
+        }
+
+        var tactics = await game.Client().GetTacticsAsync();
+
+        Assert.True(tactics.Active!.NoLineupSelected);
+        Assert.Contains(TacticsBridgeClient.NoLineupSelectedWarning, tactics.Warnings);
     }
 
     [Fact]
@@ -1206,6 +1282,33 @@ public class TacticsBridgeClientTests
 
         private bool _playersUnavailable;
 
+        // The matchday squad's bench places by selection index (11 on): the person's database index, or null for an empty place.
+        // Defaults to the first and third players of the squad fixture, and an empty third place.
+        private JsonNode _bench = BenchRows([1001, 1003, null]);
+
+        public void Bench(int?[] people)
+        {
+            _bench = BenchRows(people);
+        }
+
+        // The record answers, but without the dropdown (the game left the property out).
+        public void BenchUnanswered()
+        {
+            _bench = new JsonObject { ["values"] = new JsonObject() };
+        }
+
+        private static JsonNode BenchRows(int?[] people)
+        {
+            var rows = new JsonArray(people.Select((person, i) => (JsonNode)new JsonObject
+            {
+                ["rowData"] = person is { } index
+                    ? new JsonObject { ["index"] = 11 + i, ["player"] = new JsonObject { ["$ref"] = "Person", ["index"] = index } }
+                    : new JsonObject { ["index"] = 11 + i }
+            }).ToArray());
+
+            return new JsonObject { ["values"] = new JsonObject { ["TeamSelectionIndexDropdown"] = rows } };
+        }
+
         private static bool HasPeriod(Dictionary<string, string> contexts)
         {
             return contexts.GetValueOrDefault("TacticalEffectivenessComparisonPeriod") == "0";
@@ -1303,6 +1406,7 @@ public class TacticsBridgeClientTests
             return props switch
             {
                 "Team.Name" => Ok("team"),
+                "TeamSelectionIndexDropdown" => (HttpStatusCode.OK, _bench.ToJsonString()),
                 "Name,UniqueId" when query["base"] is null => Ok("set-pieces-manager"),
                 _ when props.StartsWith("CurrentSetPieceRoutine.", StringComparison.Ordinal) => Ok("set-pieces-routine"),
                 _ when props.StartsWith("SetPieceResponsibilites", StringComparison.Ordinal) => Ok("set-pieces-admin"),

@@ -1,3 +1,5 @@
+using FootballManager.Domain.Tactics.Editing;
+
 namespace FootballManager.Domain.Tactics;
 
 /// <summary>
@@ -27,4 +29,16 @@ public class ActiveTactic
     public Dictionary<string, string?> TeamInstructions { get; set; } = [];
 
     public List<LineupPosition> Lineup { get; set; } = [];
+
+    /// <summary>
+    /// True when the game holds no player for any of the eleven slots (no selection for the next match), so the lineup's
+    /// players are empty rather than unread.
+    /// </summary>
+    public bool NoLineupSelected { get; set; }
+
+    /// <summary>
+    /// The substitutes' places in the matchday squad's order (index 11 on), the order set_tactic's bench takes; empty
+    /// when none is picked; null when the read failed (a warning says so).
+    /// </summary>
+    public List<BenchPlace>? Bench { get; set; }
 }
