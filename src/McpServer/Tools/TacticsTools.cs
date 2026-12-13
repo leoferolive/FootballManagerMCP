@@ -37,7 +37,13 @@ public static class TacticsTools
                  "so it changes only with the role). A group not listed is not set; an empty list means none is. 'instructions' is " +
                  "absent for a slot whose read failed (a warning says so). They cost 22 more reads of the game (a few at a time, " +
                  "about a second); includePlayerInstructions=false skips them. includeSetPieces adds 'setPieces' (see that parameter), six small reads made together, about 0.3 s and ~20 KB transferred from the game (the answer itself adds only a few KB). " +
-                 "Set pieces are written with set_set_pieces.")]
+                 "Set pieces are written with set_set_pieces. The active tactic also carries the matchday squad's bench: 'bench' lists the " +
+                 "substitutes in the order of the bench's places (index 11 on, playerId and playerName, the ids set_tactic's bench takes in " +
+                 "that order, so a read can be written back); an empty place has only its index, an empty list means no substitute is " +
+                 "selected (with a warning), and null means the game didn't answer (a warning says so). 'noLineupSelected' is true when " +
+                 "the game holds no player for any of the eleven slots (no selection for the match; their names are empty because " +
+                 "of that, with a warning): pick them with set_tactic lineup. The bench costs two more reads of the game (one when no " +
+                 "place is filled); there is no need for set_tactic's dry run to see who is on it.")]
     public static async Task<string> GetTactics(
         IHttpClientFactory httpFactory,
         [Description("Only this tactic slot (1-3): it alone is evaluated and listed (about 3 KB, and the game rates only " +

@@ -8,6 +8,7 @@ using FootballManager.Domain.Tactics.Effectiveness;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Tactics;
+using FootballManager.Infrastructure.Dtos.Tactics.Editing;
 using FootballManager.Infrastructure.Dtos.Tactics.Effectiveness;
 using FootballManager.Infrastructure.Mappings;
 using Mapster;
@@ -43,8 +44,9 @@ internal sealed class TacticsBridgeClient(
         var lineup = wantsActive ? LineupAsync(cancellationToken) : null;
         var activePositions = wantsActive ? null : ActivePositionsAsync(cancellationToken);
         var slots = SlotsAsync(settings, slot, cancellationToken);
+        var bench = wantsActive ? Attempt("bench", () => BenchAsync(cancellationToken), cancellationToken) : null;
 
-        await Task.WhenAll(new Task?[] { keys, team, inPossessionFormation, outOfPossessionFormation, instructions, lineup, activePositions, slots }
+        await Task.WhenAll(new Task?[] { keys, team, inPossessionFormation, outOfPossessionFormation, instructions, lineup, activePositions, slots, bench }
             .OfType<Task>());
 
         var names = await keys;
@@ -55,6 +57,7 @@ internal sealed class TacticsBridgeClient(
             : lineupPositions.ToDictionary(position => position.Index, position => position.InPossession.Position);
 
         ActiveTactic? active = null;
+        var warnings = read.Warnings;
 
         if (wantsActive)
         {
@@ -73,8 +76,26 @@ internal sealed class TacticsBridgeClient(
                 Style = style?.DisplayValue,
                 StyleKey = Key(names.Styles, style?.PropertyValue),
                 TeamInstructions = await instructions!,
-                Lineup = lineupPositions!
+                Lineup = lineupPositions!,
+                NoLineupSelected = lineupPositions!.Count > 0 && lineupPositions.All(position => position.PlayerId is null),
+                Bench = (await bench!).Value
             };
+
+            warnings = [.. warnings];
+
+            if (active.NoLineupSelected)
+            {
+                warnings.Add(NoLineupSelectedWarning);
+            }
+
+            if ((await bench!).Failure is { } failure)
+            {
+                warnings.Add(failure);
+            }
+            else if (active.Bench is { Count: 0 })
+            {
+                warnings.Add(EmptyBenchWarning);
+            }
         }
 
         return new TeamTactics
@@ -83,8 +104,45 @@ internal sealed class TacticsBridgeClient(
             Slots = ResolvePositions(read.Slots, read.ActiveLabels, actual),
             Active = active,
             RecommendedStyles = RecommendedStyles(settings, names.Styles),
-            Warnings = read.Warnings
+            Warnings = warnings
         };
+    }
+
+    // The matchday squad's bench places (selection index 11 on), each with the first-team player the game holds there.
+    // An empty list when no place has a player.
+    private async Task<List<BenchPlace>> BenchAsync(CancellationToken cancellationToken)
+    {
+        var selection = bridge.GetRecordAsync<BridgeSelectionDto>(
+            OnTactic()
+                .Context(TacticConstants.InPossession, true)
+                .Context(TacticConstants.TeamSelectionIndex, 0L)
+                .Props([TacticConstants.SelectionDropdown]),
+            cancellationToken);
+
+        var places = ((await selection).Values.Rows ?? [])
+            .Select(row => row.RowData)
+            .OfType<BridgeSelectionPlaceDto>()
+            .Where(place => place.Index >= TacticConstants.FirstBenchIndex)
+            .OrderBy(place => place.Index)
+            .ToList();
+
+        if (places.All(place => place.Player?.Index is null))
+        {
+            return [];
+        }
+
+        // The squad by database index, which is how the places name their players.
+        var squad = await bridge.GetSquadAsync<BridgePersonNameDto>([GameConstants.Name, GameConstants.UniqueId], cancellationToken);
+        var byDatabaseIndex = squad.Items
+            .Where(player => player.Source?.Index is not null)
+            .GroupBy(player => player.Source!.Index!.Value)
+            .ToDictionary(group => group.Key, group => group.First().Values);
+
+        return places
+            .Select(place => place.Player?.Index is { } index && byDatabaseIndex.TryGetValue(index, out var player)
+                ? new BenchPlace { Index = place.Index!.Value, PlayerId = player.UniqueId, PlayerName = player.Name }
+                : new BenchPlace { Index = place.Index!.Value })
+            .ToList();
     }
 
     // The captains, who is responsible for set pieces, the penalty takers and the takers of every other set piece. Six reads,
@@ -296,6 +354,12 @@ internal sealed class TacticsBridgeClient(
             Categories = [.. Categories(dto.InTheBox, "inTheBox"), .. Categories(dto.OutOfTheBox, "outOfTheBox")]
         };
     }
+
+    public const string NoLineupSelectedWarning =
+        "no lineup selected: the game holds no player for the eleven slots (their names are empty because there is no selection, not because the read failed); pick them with set_tactic lineup.";
+
+    public const string EmptyBenchWarning =
+        "the bench is empty: no substitutes are selected (set_tactic bench takes up to the bench's places).";
 
     public const string CaptainsUnavailable = "captain or vice-captain unavailable: the game didn't send them (the team may have none).";
     public const string ResponsibilityUnavailable = "responsibility unavailable: the game didn't send it.";
