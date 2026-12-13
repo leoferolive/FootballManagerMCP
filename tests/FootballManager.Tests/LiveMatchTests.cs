@@ -1058,6 +1058,45 @@ public class LiveMatchTests
         Assert.Contains("contexts=true", game.Paths.Single(path => Uri.UnescapeDataString(path).Contains("ref=Tactic:Tactic")));
     }
 
+    // A role mask past 2^53 (slot 6's, 72057594037927936 = 2^56) must be read whole, not through a double.
+    [Fact]
+    public async Task A_substitutes_role_mask_past_two_to_the_53_is_read_exactly()
+    {
+        var data = Harvest("minute-55");
+        Change(data, "H", off: 4, on: 14, minute: 63, onMask: Mr, zeroed: true);
+        WithTacticRef(data, on: 14, minute: 63, rows =>
+        {
+            var row = rows.Single(row => row!["values"]!["player.PlayerTeamSelectionIndex"]!.GetValue<int>() == 19)!["values"]!;
+            row["player.Position"] = 2098176UL;
+            row["player.PositionRole"] = 72057594037927936UL;
+        });
+
+        var match = await Client(new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4))).GetLiveMatchAsync();
+
+        Assert.NotNull(match.Tactic!.Lineup[6].InPossession!.Role);
+        Assert.Equal(match.Tactic.Lineup[6].InPossession!.Role, match.Tactic.Lineup[4].InPossession!.Role);
+        Assert.Equal(match.Tactic.Lineup[6].InPossession!.Position!.Code, match.Tactic.Lineup[4].InPossession!.Position!.Code);
+    }
+
+    // His row with a position but the role sent as false (as the game does for players with no role): his position, the role
+    // said missing, not claimed.
+    [Fact]
+    public async Task A_substitutes_row_with_no_role_gives_his_position_and_says_the_role_is_missing()
+    {
+        var data = Harvest("minute-55");
+        Change(data, "H", off: 4, on: 14, minute: 63, onMask: Mr, zeroed: true);
+        WithTacticRef(data, on: 14, minute: 63, rows =>
+            rows.Single(row => row!["values"]!["player.PlayerTeamSelectionIndex"]!.GetValue<int>() == 19)!["values"]!["player.PositionRole"] = false);
+
+        var match = await Client(new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4))).GetLiveMatchAsync();
+        var slot = match.Tactic!.Lineup[4];
+
+        Assert.Equal(match.Tactic.Lineup[7].InPossession!.Position!.Code, slot.InPossession!.Position!.Code);
+        Assert.Null(slot.InPossession.Role);
+        Assert.Contains(match.Warnings, warning => warning.Contains("no position or role for the lineup slot(s) 4"));
+        Assert.DoesNotContain(match.Warnings, warning => warning.Contains("are held by a substitute: his position and role"));
+    }
+
     [Fact]
     public async Task The_other_slots_are_as_the_game_said_when_the_substitutes_row_is_read()
     {

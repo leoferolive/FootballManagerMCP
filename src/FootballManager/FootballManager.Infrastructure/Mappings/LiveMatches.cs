@@ -172,8 +172,9 @@ internal static class LiveMatches
 
             if (Blank(slot) && SubstituteOf(substituteRoles, holder) is { } own)
             {
+                // His own row's position is where he plays now; a role the game didn't name (or sent as false) is said missing as before.
                 slot.InPossession = new LiveMatchRole { Position = own.Role.Position, Role = own.Role.Role };
-                filled.Add($"{slot.Slot} ({holder.Name})");
+                (own.Role.Role is null ? withoutRole : filled).Add($"{slot.Slot} ({holder.Name})");
             }
             else if (Blank(slot))
             {
