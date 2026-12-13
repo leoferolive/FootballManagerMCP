@@ -67,6 +67,19 @@ internal static class LiveMatchConstants
         CameOnMinute, CameOffMinute
     ];
 
+    // What the match players' list answers with the match's Tactic as a reference ("ref=Tactic:Tactic", with the contexts), #143:
+    // each player's own position and role with the ball (the same bits as the lineup slots' PositionValue and RoleValue), which
+    // the lineup slot of a substitute doesn't have (it is zeroed). Without the reference the game leaves them pending. Both teams
+    // are listed: the user's own players have a PlayerTeamSelectionIndex of 0 or more (bench included), the opponent's are -1.
+    public const string PlayerPosition = "Position";
+    public const string PlayerRole = "PositionRole";
+    public const string SubbedOff = "MatchWasSubbedOff";
+
+    public static readonly string[] SubstituteProps =
+    [
+        PlayerName, PlayerPosition, PlayerRole, "PlayerTeamSelectionIndex", SubbedOn, SubbedOff, CameOnMinute, CameOffMinute
+    ];
+
     // A player's numbers (PlayerMatchStats): the mask is the position bits of PositionMasks, with the slot's side.
     public const string StatsName = "Player.Name";
     public const string StatsPosition = "Position";

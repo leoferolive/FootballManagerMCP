@@ -1,0 +1,70 @@
+{
+ "count": 5,
+ "items": [
+  {
+   "values": {
+    "player.Person.Name": "Zeca Prado",
+    "player.Position": 1,
+    "player.PositionRole": 1,
+    "player.PlayerTeamSelectionIndex": 0,
+    "player.MatchWasSubbedOn": false,
+    "player.MatchWasSubbedOff": false,
+    "player.IsSub": false,
+    "player.CameOnMinute": 0,
+    "player.CameOffMinute": 0
+   }
+  },
+  {
+   "values": {
+    "player.Person.Name": "Otavio Lemos",
+    "player.Position": 0,
+    "player.PositionRole": false,
+    "player.PlayerTeamSelectionIndex": 7,
+    "player.MatchWasSubbedOn": false,
+    "player.MatchWasSubbedOff": true,
+    "player.IsSub": false,
+    "player.CameOnMinute": 0,
+    "player.CameOffMinute": 45
+   }
+  },
+  {
+   "values": {
+    "player.Person.Name": "Dionisio Faria",
+    "player.Position": 1049600,
+    "player.PositionRole": 512,
+    "player.PlayerTeamSelectionIndex": 19,
+    "player.MatchWasSubbedOn": true,
+    "player.MatchWasSubbedOff": false,
+    "player.IsSub": false,
+    "player.CameOnMinute": 45,
+    "player.CameOffMinute": 0
+   }
+  },
+  {
+   "values": {
+    "player.Person.Name": "Evaldo Cunha",
+    "player.Position": 16384,
+    "player.PositionRole": 2048,
+    "player.PlayerTeamSelectionIndex": -1,
+    "player.MatchWasSubbedOn": true,
+    "player.MatchWasSubbedOff": false,
+    "player.IsSub": false,
+    "player.CameOnMinute": 57,
+    "player.CameOffMinute": 0
+   }
+  },
+  {
+   "values": {
+    "player.Person.Name": "Rogerio Alves",
+    "player.Position": 0,
+    "player.PositionRole": false,
+    "player.PlayerTeamSelectionIndex": 22,
+    "player.MatchWasSubbedOn": false,
+    "player.MatchWasSubbedOff": false,
+    "player.IsSub": true,
+    "player.CameOnMinute": 0,
+    "player.CameOffMinute": 0
+   }
+  }
+ ]
+}

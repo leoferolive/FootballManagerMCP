@@ -25,7 +25,8 @@ public static class LiveMatchTools
                  "don't invent them. The 'tactic' block is the tactic the user's team plays NOW (mentality, the formation " +
                  "in and out of possession, team instructions, the lineup's positions and roles, substitutions and " +
                  "stoppages remaining). In the lineup a slot taken by a substitute shows the player on the pitch now with " +
-                 "his position in possession only (no role, no out-of-possession entry; a warning says so), and the " +
+                 "his position and role in possession, read from his own match player row (no out-of-possession entry: " +
+                 "the game gives no source for it; a warning says so; if that row can't be read the role is missing too), and the " +
                  "slot of a player sent off and not replaced is left out (fewer than eleven). A slot with no position or role " +
                  "and no substitute (uncertain: true, plus a warning) means the tactic and the players list disagree mid-substitution: " +
                  "the player named may be leaving, so ask again in a few seconds. get_tactics only has the one saved before the match, so use 'tactic' for a " +
@@ -34,8 +35,8 @@ public static class LiveMatchTools
                  "(not an error); it does the same when the game has a match but its match screen isn't open. " +
                  "To follow a match, call it no more than once every 10-15 seconds of real time (10 is the floor): " +
                  "the game simulates fast, so the minute can move more than a minute per second at high speed. " +
-                 "Each call reads the game several times: normally five small reads (the game's flag, the match, " +
-                 "the 46 match players, and each side's players' numbers). If the game won't answer a list in one " +
+                 "Each call reads the game several times: normally six small reads (the game's flag, the match, " +
+                 "the 46 match players, each side's players' numbers, and the match players again for the substitutes' roles). If the game won't answer a list in one " +
                  "go, the items are read one by one (around a hundred small reads, within a 20 s deadline), which " +
                  "is slow, and the answer's warnings say so; if the deadline runs out, the usual result is an error (the answer can't be trusted, ask again), not a partial answer. A full answer is about 10-15 KB (46 players). " +
                  "includePlayers=false skips the match players list and the players in the answer (score, clock, " +
