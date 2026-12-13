@@ -20,6 +20,9 @@ internal sealed class BridgeCareerDto
     [JsonPropertyName(StatusConstants.NextFixture)]
     public JsonElement? NextFixture { get; set; }
 
+    [JsonPropertyName(StatusConstants.NextFixtureDate)]
+    public string? NextFixtureDate { get; set; }
+
     [JsonPropertyName(StatusConstants.LiveMatch)]
     public bool? LiveMatch { get; set; }
 }

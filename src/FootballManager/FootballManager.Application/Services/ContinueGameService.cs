@@ -57,7 +57,8 @@ public class ContinueGameService(
     IMatchesGameClient matches,
     ILogger<ContinueGameService>? logger = null,
     ContinueTimings? timings = null,
-    TimeProvider? time = null) : IContinueGameService
+    TimeProvider? time = null,
+    ILineupGameClient? lineup = null) : IContinueGameService
 {
     public const int DefaultMaxPresses = 30;
     public const int MaxPressesLimit = 100;
@@ -174,6 +175,8 @@ public class ContinueGameService(
                 run.Notes.Add("The game is busy now: ask again when it is idle (state CanContinue).");
             }
 
+            await AddLineupWarningAsync(run, before, cancellationToken);
+
             return Result.Ok(run);
         }
 
@@ -214,6 +217,7 @@ public class ContinueGameService(
         }
 
         await AddWhatHappenedAsync(run, clock);
+        await AddLineupWarningAsync(run, run.After, cancellationToken);
 
         if (cancellationToken.IsCancellationRequested && run.Presses > 0)
         {
@@ -506,6 +510,23 @@ public class ContinueGameService(
             }
 
             return null;
+        }
+    }
+
+    // A warning, never a stop: with the next match today or tomorrow (where the run ends, or where a dry run starts) the
+    // starting eleven is read once; empty or incomplete says to apply it again, as the game clears it after some matches.
+    private async Task AddLineupWarningAsync(ContinueRun run, FlowSnapshot at, CancellationToken cancellationToken)
+    {
+        if (at.LiveMatch is true || at.State is { } state && ContinueRules.MatchFlowStates.Contains(state))
+        {
+            return;
+        }
+
+        var warning = await LineupWarnings.CheckAsync(lineup, at.Date, at.NextMatchDate, TimeSpan.FromSeconds(3), cancellationToken);
+
+        if (warning is not null)
+        {
+            run.Warnings.Add(warning);
         }
     }
 

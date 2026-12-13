@@ -33,6 +33,7 @@ internal static class StatusConstants
     public const string TeamId = "Team.UniqueId";
     public const string OwnTeamId = "Club.MainTeam.UniqueId";
     public const string NextFixture = "Team.NextFixture";
+    public const string NextFixtureDate = "Team.NextFixture.FixtureDate";
     public const string LiveMatch = "Team.NextFixture.IsLiveMatch";
 
     // The game's answer for the fixture of a team with no match left, in place of a fixture.

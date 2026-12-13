@@ -292,7 +292,8 @@ public class MappingConfig
             .Map(dest => dest.StoppedBecause, src => src.StoppedBecause.ToString())
             .Map(dest => dest.NewMessages, src => src.NewMessages.Count > 0 ? src.NewMessages : null)
             .Map(dest => dest.Results, src => src.Results.Count > 0 ? src.Results : null)
-            .Map(dest => dest.Notes, src => src.Notes.Count > 0 ? src.Notes : null);
+            .Map(dest => dest.Notes, src => src.Notes.Count > 0 ? src.Notes : null)
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
     }
 
     // Flags and empty lists that only repeat the usual case are left out, keeping long player lists short.
