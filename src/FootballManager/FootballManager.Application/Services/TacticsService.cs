@@ -87,7 +87,9 @@ public class TacticsService(ITacticsGameClient gameClient, ITacticEditorGameClie
         return Result.Ok(tactics);
     }
 
-    // A failed read leaves that slot's phase without instructions and adds a warning: the rest of the answer stands.
+    // A failed read leaves that slot's phase without instructions and adds a warning: the rest of the answer stands. When
+    // the game stops answering at all (a timeout, no connection), the reads not yet started are skipped: each would wait
+    // out the same timeout, a minute apiece.
     private async Task ReadInstructionsAsync(TeamTactics tactics, ActiveTactic active, CancellationToken cancellationToken)
     {
         List<PlayerInstructionGroup> catalog;
@@ -104,6 +106,8 @@ public class TacticsService(ITacticsGameClient gameClient, ITacticEditorGameClie
 
         var reads = active.Lineup.SelectMany(position => new[] { (position, inPossession: true), (position, inPossession: false) }).ToList();
         var warnings = new System.Collections.Concurrent.ConcurrentBag<string>();
+        var skipped = 0;
+        var gameSilent = false;
 
         await Parallel.ForEachAsync(
             reads,
@@ -111,6 +115,12 @@ public class TacticsService(ITacticsGameClient gameClient, ITacticEditorGameClie
             async (read, token) =>
             {
                 var (position, inPossession) = read;
+
+                if (Volatile.Read(ref gameSilent))
+                {
+                    Interlocked.Increment(ref skipped);
+                    return;
+                }
 
                 try
                 {
@@ -120,13 +130,25 @@ public class TacticsService(ITacticsGameClient gameClient, ITacticEditorGameClie
                 }
                 catch (GameUnavailableException exception) when (!cancellationToken.IsCancellationRequested)
                 {
+                    if (exception.InnerException is OperationCanceledException or HttpRequestException)
+                    {
+                        Volatile.Write(ref gameSilent, true);
+                    }
+
                     warnings.Add($"player instructions of slot {position.Index} ({(inPossession ? "in" : "out of")} possession) unavailable: {exception.Message}");
                 }
             });
 
         tactics.Warnings.AddRange(warnings.Order());
+
+        if (skipped > 0)
+        {
+            tactics.Warnings.Add($"player instructions of {skipped} more slot phases not read: the game stopped answering.");
+        }
     }
 
+    // Only the groups that say something: an option set (by the user or the role) or a lock. A group left out is not set
+    // and free to set; get_tactic_options lists every group.
     private static List<PlayerInstructionState> InstructionStates(
         List<PlayerInstructionGroup> catalog, Dictionary<string, PlayerInstructionSetting> held, bool inPossession)
     {
@@ -135,19 +157,18 @@ public class TacticsService(ITacticsGameClient gameClient, ITacticEditorGameClie
             .Select(group =>
             {
                 var setting = held[group.Key];
-                var option = setting.Option is null || setting.Option == TacticEditingService.NoInstruction
-                    ? null
-                    : group.Options.FirstOrDefault(o => o.Key == setting.Option);
+                var optionKey = setting.Option == TacticEditingService.NoInstruction ? null : setting.Option;
 
                 return new PlayerInstructionState
                 {
                     GroupKey = group.Key,
                     GroupLabel = group.Label,
-                    OptionKey = option?.Key ?? (setting.Option == TacticEditingService.NoInstruction ? null : setting.Option),
-                    OptionLabel = option?.Label,
+                    OptionKey = optionKey,
+                    OptionLabel = optionKey is null ? null : group.Options.FirstOrDefault(o => o.Key == optionKey)?.Label,
                     Locked = setting.Locked
                 };
             })
+            .Where(state => state.OptionKey is not null || state.Locked)
             .ToList();
     }
 

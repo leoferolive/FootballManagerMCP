@@ -220,12 +220,14 @@ public class TacticsServiceTests
         _editor.GetPlayerInstructionGroupsAsync(default).ReturnsForAnyArgs([
             Group("Shooting", "Finalizacao", true, ("ShootMore", "Rematar mais"), ("ShootLess", "Rematar menos")),
             Group("Dribbling", "Drible", true, ("DribbleMore", "Driblar mais")),
+            Group("Crossing", "Cruzamentos", true, ("CrossMore", "Cruzar mais")),
             Group("Marking", "Marcacao", false, ("TightMarking", "Marcar de perto"))
         ]);
         _editor.GetPlayerInstructionsAsync(3, true, Arg.Any<CancellationToken>()).Returns(new Dictionary<string, PlayerInstructionSetting>
         {
             ["Shooting"] = new("ShootMore", false),
             ["Dribbling"] = new("None", true),
+            ["Crossing"] = new("None", false),
             ["Marking"] = new("TightMarking", false)
         });
         _editor.GetPlayerInstructionsAsync(3, false, Arg.Any<CancellationToken>()).Returns(new Dictionary<string, PlayerInstructionSetting>
@@ -235,6 +237,7 @@ public class TacticsServiceTests
 
         var slot = (await _service.GetTacticsAsync()).Value.Active!.Lineup.Single();
 
+        // Crossing is neither set nor locked: left out. Marking belongs to the other phase.
         Assert.Collection(slot.InPossession.Instructions!,
             shooting =>
             {
@@ -293,5 +296,67 @@ public class TacticsServiceTests
         Assert.True(result.IsSuccess);
         Assert.Null(result.Value.Active!.Lineup[0].InPossession.Instructions);
         Assert.Single(result.Value.Warnings);
+    }
+
+    [Fact]
+    public async Task A_phase_with_nothing_set_or_locked_has_an_empty_list_not_null()
+    {
+        ActiveWith(0);
+        _editor.GetPlayerInstructionGroupsAsync(default).ReturnsForAnyArgs([Group("Shooting", "Shooting", true, ("ShootMore", "More"))]);
+        _editor.GetPlayerInstructionsAsync(0, true, Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, PlayerInstructionSetting> { ["Shooting"] = new("None", false) });
+
+        var slot = (await _service.GetTacticsAsync()).Value.Active!.Lineup[0];
+
+        Assert.Empty(slot.InPossession.Instructions!);
+    }
+
+    [Fact]
+    public async Task When_the_game_stops_answering_the_reads_not_started_are_skipped_with_one_warning()
+    {
+        ActiveWith(Enumerable.Range(0, 11).ToArray());
+        _editor.GetPlayerInstructionGroupsAsync(default).ReturnsForAnyArgs([Group("Shooting", "Shooting", true, ("ShootMore", "More"))]);
+        var calls = 0;
+        _editor.GetPlayerInstructionsAsync(default, default, default).ReturnsForAnyArgs<Dictionary<string, PlayerInstructionSetting>>(_ =>
+        {
+            Interlocked.Increment(ref calls);
+            throw new GameUnavailableException("The game didn't answer in time.", new TaskCanceledException());
+        });
+
+        var result = await _service.GetTacticsAsync();
+
+        Assert.True(result.IsSuccess);
+        Assert.True(calls < 22, $"{calls} reads were made");
+        Assert.Contains(result.Value.Warnings, w => w.Contains("stopped answering") && w.Contains($"{22 - calls} more"));
+        Assert.All(result.Value.Active!.Lineup, position => Assert.Null(position.InPossession.Instructions));
+    }
+
+    [Fact]
+    public async Task A_game_error_on_one_slot_does_not_skip_the_others()
+    {
+        ActiveWith(Enumerable.Range(0, 11).ToArray());
+        _editor.GetPlayerInstructionGroupsAsync(default).ReturnsForAnyArgs([Group("Shooting", "Shooting", true, ("ShootMore", "More"))]);
+        _editor.GetPlayerInstructionsAsync(0, true, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new GameUnavailableException("The game couldn't answer (500): gap"));
+
+        var result = await _service.GetTacticsAsync();
+
+        await _editor.ReceivedWithAnyArgs(22).GetPlayerInstructionsAsync(default, default, default);
+        Assert.Single(result.Value.Warnings);
+    }
+
+    [Fact]
+    public async Task A_cancelled_request_is_not_turned_into_warnings()
+    {
+        ActiveWith(0, 1);
+        using var cancellation = new CancellationTokenSource();
+        _editor.GetPlayerInstructionGroupsAsync(default).ReturnsForAnyArgs([Group("Shooting", "Shooting", true, ("ShootMore", "More"))]);
+        _editor.GetPlayerInstructionsAsync(default, default, default).ReturnsForAnyArgs<Dictionary<string, PlayerInstructionSetting>>(_ =>
+        {
+            cancellation.Cancel();
+            throw new OperationCanceledException(cancellation.Token);
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _service.GetTacticsAsync(cancellationToken: cancellation.Token));
     }
 }

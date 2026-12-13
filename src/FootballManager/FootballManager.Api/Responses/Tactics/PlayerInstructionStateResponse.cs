@@ -7,7 +7,7 @@ public class PlayerInstructionStateResponse
 
     public string? GroupLabel { get; set; }
 
-    /// <summary>The option held now, as set_tactic takes it; null when the group is not set.</summary>
+    /// <summary>The option held now, as set_tactic takes it; absent when the group is not set (then it is listed only because it's locked).</summary>
     public string? OptionKey { get; set; }
 
     public string? OptionLabel { get; set; }

@@ -13,7 +13,8 @@ wants, write a tactic into the game with `set_tactic`. Every tool reads the live
 
 1. Call `get_tactics`, always first. It covers the three slots with the game's effectiveness assessment, and the
    active tactic in full: formations, mentality, style, team instructions, and each lineup slot's player, position,
-   role and role rating in both phases.
+   role and role rating in both phases, with its player instructions (`instructions`: only the groups set or locked by
+   the role; a group not listed is not set).
 2. Call `get_matches`, always. It gives the season's record and every match with the shape the team lined up in, so
    results can be tied to the tactic actually used. Match each shape to a slot by its formation (the slots use
    different shapes). Open a few matches with `get_match` when a pattern needs explaining, e.g. the draws, or the
@@ -208,9 +209,10 @@ When the user asks for a tactic to be built or changed in the game:
    only what's left. When the game stopped answering or didn't show a step (Unknown), the text starts with "Not
    confirmed:": check with `get_tactics` before repeating anything. When nothing was written the call returns an error
    with the full report.
-7. **Check** with `get_tactics(slot=N, includeRoleOptions=false)` (N = the slot just set, now the active one; the game's effectiveness rating of it is a useful verdict, and this is lighter than the full answer), and ask the user
+7. **Check** with `get_tactics(slot=N, includeRoleOptions=false)` (N = the slot just set, now the active one; the game's effectiveness rating of it is a useful verdict, and this is lighter than the full answer). Add `includePlayerInstructions=false` when no player instruction changed (it saves 22 reads of the game). Then ask the user
    to confirm on screen.
 
 Lineup rules: to change who plays, list all eleven, each with a position in both phases; otherwise list only the
 players to change. Player instructions replace a phase's whole list, except groups the role or position locks (a
-defensive midfielder always holds position), which keep their option. Leave out instructions a role already gives.
+defensive midfielder always holds position), which keep their option. To add or change one instruction, start from the
+slot's current `instructions` in `get_tactics` (the unlocked ones with an `optionKey`) so the others aren't cleared. Leave out instructions a role already gives.

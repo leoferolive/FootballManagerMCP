@@ -18,6 +18,6 @@ public class PositionAssignmentResponse
 
     public List<RoleRatingResponse> RoleOptions { get; set; } = [];
 
-    /// <summary>The slot's player instructions in this phase, one per group; absent when not read (see includePlayerInstructions and warnings).</summary>
+    /// <summary>The slot's player instructions in this phase: only groups with an option set or locked (a group left out is not set); absent when not read (see includePlayerInstructions and warnings).</summary>
     public List<PlayerInstructionStateResponse>? Instructions { get; set; }
 }

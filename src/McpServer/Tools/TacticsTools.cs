@@ -31,9 +31,10 @@ public static class TacticsTools
                  "which set_tactic may not accept. Returns an error when the game " +
                  "isn't running or no save is loaded. The whole answer is about 23 KB and takes a couple of seconds: slot " +
                  "and includeRoleOptions narrow it, the second by about 14 KB. Each lineup slot of the active tactic also carries, in " +
-                 "'inPossession' and 'outOfPossession', 'instructions': the player instruction groups of that phase, each with " +
-                 "groupKey/groupLabel, optionKey/optionLabel (null = not set; keys are the ones set_tactic and get_tactic_options use) " +
-                 "and locked (true when the role or position fixes the group, so it changes only with the role). 'instructions' is " +
+                 "'inPossession' and 'outOfPossession', 'instructions': the player instruction groups of that phase that have an option " +
+                 "set (by the user or the role) or are locked, each with groupKey/groupLabel, optionKey/optionLabel (keys are the ones " +
+                 "set_tactic and get_tactic_options use; absent = not set) and locked (true when the role or position fixes the group, " +
+                 "so it changes only with the role). A group not listed is not set; an empty list means none is. 'instructions' is " +
                  "absent for a slot whose read failed (a warning says so). They cost 22 more reads of the game (a few at a time, " +
                  "about a second); includePlayerInstructions=false skips them. includeSetPieces adds 'setPieces' (see that parameter), six small reads made together, about 0.3 s and ~20 KB transferred from the game (the answer itself adds only a few KB). " +
                  "Set pieces are written with set_set_pieces.")]

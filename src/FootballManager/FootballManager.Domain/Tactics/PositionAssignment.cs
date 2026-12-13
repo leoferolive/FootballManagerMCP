@@ -18,8 +18,9 @@ public class PositionAssignment
     public List<RoleRating> RoleOptions { get; set; } = [];
 
     /// <summary>
-    /// The slot's player instructions in this phase, one per group the phase has. Null when not read (not the active
-    /// tactic, left out on request, or the read failed: see the tactics' warnings).
+    /// The slot's player instructions in this phase: only the groups with an option set (by the user or the role) or
+    /// locked; a group left out is not set. Null when not read (not the active tactic, left out on request, or the read
+    /// failed: see the tactics' warnings).
     /// </summary>
     public List<PlayerInstructionState>? Instructions { get; set; }
 }
