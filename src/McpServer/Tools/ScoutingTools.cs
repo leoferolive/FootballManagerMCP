@@ -296,7 +296,8 @@ public static class ScoutingTools
                  "costs travel, accommodation and expenses as the scout works, more for each match watched, and the " +
                  "message says so and whether the player is within the scouting network. Show the user both before " +
                  "applying. When the game words its message as a warning (confirmationIsWarning), applying is refused. " +
-                 "An unknown name returns everyone the game offers. Refused while a match is being played." + PlanTokenQuery.ApplyNote)]
+                 "An unknown name returns everyone the game offers. If the game returns an empty scout menu, the message says when " +
+                 "the season's scouting budget is exhausted (the likely reason the game offers no scouting option).Refused while a match is being played." + PlanTokenQuery.ApplyNote)]
     public static async Task<string> ScoutPlayer(
         IHttpClientFactory httpFactory,
         [Description("The player's FM id, from get_scouted_players or search_database.")]
