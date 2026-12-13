@@ -504,7 +504,7 @@ public class ScoutingEditingService(
             // The shortlist pickers name their own empty menu; the scout menu's would read as a missing scout.
             if (action == PlayerMenuAction.AssignScout && menu.Count == 0)
             {
-                return Result.Fail<PlayerScoutingChange>(new ValidationError("playerId", [EmptyScoutMenu(player, await ReadRemainingBudgetAsync(cancellationToken))]));
+                return Result.Fail<PlayerScoutingChange>(new ValidationError("playerId", [await EmptyScoutMenuAsync(player, cancellationToken)]));
             }
 
             var entry = pick(player, menu);
@@ -587,12 +587,12 @@ public class ScoutingEditingService(
     private const string EmptyScoutMenuReason =
         "the game returned an empty scout menu for him (it lists the action but builds no entries; not a missing scout)";
 
-    // The season's scouting budget left, read only to explain an empty menu (#81); null when it can't be read.
-    private async Task<long?> ReadRemainingBudgetAsync(CancellationToken cancellationToken)
+    // The season's scouting budget, read only to explain an empty menu (#81, #204); null when it can't be read.
+    private async Task<ScoutingBudget?> ReadBudgetAsync(CancellationToken cancellationToken)
     {
         try
         {
-            return (await scouting.GetBudgetAsync(cancellationToken)).Remaining;
+            return await scouting.GetBudgetAsync(cancellationToken);
         }
         catch (Exception exception) when (exception is GameUnavailableException or GameRejectedException)
         {
@@ -601,14 +601,24 @@ public class ScoutingEditingService(
         }
     }
 
-    private static string EmptyScoutMenu(ScoutedPlayer player, long? remainingBudget)
+    // The game offers no scout menu for a player already being scouted, so that is checked before blaming the budget (#204).
+    // The budget signal is the season's budget figure (<= 0), not the remaining one, which stays negative while the menu is offered.
+    private async Task<string> EmptyScoutMenuAsync(ScoutedPlayer player, CancellationToken cancellationToken)
     {
-        if (remainingBudget is <= 0)
+        if (player.IsBeingScouted)
+        {
+            return $"The game returned an empty scout menu for {player.Name} because he is already being scouted, so there is " +
+                   "nothing more to assign. Nothing was sent.";
+        }
+
+        var budget = await ReadBudgetAsync(cancellationToken);
+
+        if (budget?.Budget is <= 0)
         {
             return $"The game returned an empty scout menu for {player.Name}, so no scout can be picked, and the scouting budget " +
-                   $"for the season is exhausted (remaining {remainingBudget}, in pounds sterling: the game's raw figure, as " +
-                   "get_scouting gives it, not the currency its screens show). That is the likely reason: the scouting options " +
-                   "should come back next season or if the board raises the scouting budget. Nothing was sent.";
+                   $"for the season is exhausted (budget {budget.Budget}, remaining {budget.Remaining}, in pounds sterling: the " +
+                   "game's raw figures, as get_scouting gives them, not the currency its screens show). That is the likely reason: " +
+                   "the scouting options should come back next season or if the board raises the scouting budget. Nothing was sent.";
         }
 
         return $"The game offers to scout {player.Name} but returned an empty menu for it, so no scout can be picked. " +

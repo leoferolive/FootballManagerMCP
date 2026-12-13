@@ -166,7 +166,7 @@ public class ContinueGameTests
 
     private ContinueGameService Service(
         FakeFlow flow, IInboxGameClient? inbox = null, IMatchesGameClient? matches = null, Microsoft.Extensions.Logging.ILogger<ContinueGameService>? logger = null,
-        ContinueTimings? timings = null)
+        ContinueTimings? timings = null, ILineupGameClient? lineup = null)
     {
         if (inbox is null)
         {
@@ -180,7 +180,7 @@ public class ContinueGameTests
             matches.GetFixturesAsync(default).ReturnsForAnyArgs(Task.FromResult(new TeamFixtures { TeamName = "Real Vilanova" }));
         }
 
-        return new ContinueGameService(flow, inbox, matches, logger, timings ?? Real, _clock);
+        return new ContinueGameService(flow, inbox, matches, logger, timings ?? Real, _clock, lineup);
     }
 
     private static async Task<ContinueRun> RunAsync(ContinueGameService service, string? until = null, string? date = null, int? max = null, bool apply = true)
@@ -188,6 +188,61 @@ public class ContinueGameTests
         var result = await service.ContinueAsync(until, date, max, apply);
         Assert.True(result.IsSuccess, string.Join("; ", result.Errors.Select(e => e.Message)));
         return result.Value;
+    }
+
+    // ---- the starting eleven (#199): a warning, never a stop
+
+    private static ILineupGameClient Selected(int? count)
+    {
+        var client = Substitute.For<ILineupGameClient>();
+        client.CountSelectedAsync(Arg.Any<CancellationToken>()).Returns(count);
+        return client;
+    }
+
+    [Fact]
+    public async Task A_dry_run_the_day_before_a_match_warns_of_an_empty_selection_and_still_plans_to_press()
+    {
+        var flow = new FakeFlow(_clock, S("2028-07-19", next: "2028-07-20"));
+
+        var run = await RunAsync(Service(flow, lineup: Selected(0)), apply: false);
+
+        Assert.Contains("NO starting eleven", Assert.Single(run.Warnings));
+        Assert.Contains("set_tactic", run.Warnings[0]);
+        Assert.Equal(ContinueStop.None, run.StoppedBecause);
+    }
+
+    [Fact]
+    public async Task A_run_ending_on_match_day_warns_of_an_incomplete_selection()
+    {
+        var flow = new FakeFlow(_clock, S("2028-07-19", next: "2028-07-20"), S("2028-07-20", next: "2028-07-20"));
+
+        var run = await RunAsync(Service(flow, lineup: Selected(7)));
+
+        Assert.Equal(ContinueStop.MatchDay, run.StoppedBecause);
+        Assert.Contains("only 7 of 11", Assert.Single(run.Warnings));
+    }
+
+    [Fact]
+    public async Task A_complete_selection_or_a_failed_read_gives_no_warning()
+    {
+        var flowFull = new FakeFlow(_clock, S("2028-07-19", next: "2028-07-20"));
+        var flowUnknown = new FakeFlow(_clock, S("2028-07-19", next: "2028-07-20"));
+        var failing = Substitute.For<ILineupGameClient>();
+        failing.CountSelectedAsync(Arg.Any<CancellationToken>()).Returns<int?>(_ => throw new GameUnavailableException("down"));
+
+        Assert.Empty((await RunAsync(Service(flowFull, lineup: Selected(11)), apply: false)).Warnings);
+        Assert.Empty((await RunAsync(Service(flowUnknown, lineup: Selected(null)), apply: false)).Warnings);
+        Assert.Empty((await RunAsync(Service(new FakeFlow(_clock, S("2028-07-19", next: "2028-07-20")), lineup: failing), apply: false)).Warnings);
+    }
+
+    [Fact]
+    public async Task A_match_days_away_is_not_checked()
+    {
+        var lineup = Selected(0);
+        var run = await RunAsync(Service(new FakeFlow(_clock, S("2028-07-11", next: "2028-07-20")), lineup: lineup), apply: false);
+
+        Assert.Empty(run.Warnings);
+        await lineup.DidNotReceive().CountSelectedAsync(Arg.Any<CancellationToken>());
     }
 
     // ---- the dry run

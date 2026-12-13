@@ -18,6 +18,9 @@ public class GameReadings
 
     public DateOnly? Date { get; set; }
     public string? Team { get; set; }
+
+    /// <summary>The date of the user's next fixture; null when there is none or the game didn't say.</summary>
+    public DateOnly? NextMatchDate { get; set; }
     public string? ContinueState { get; set; }
     public bool? LiveMatch { get; set; }
     public string? MatchPeriod { get; set; }

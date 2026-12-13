@@ -85,7 +85,7 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
         var career = ownTeamState.IsLost
             ? Task.FromResult<BridgeRecordDto<BridgeCareerDto>?>(null)
             : TryGetAsync<BridgeCareerDto>(
-                http, BridgeQuery.FromHuman().Props([StatusConstants.TeamName, StatusConstants.TeamId, StatusConstants.OwnTeamId, StatusConstants.NextFixture, StatusConstants.LiveMatch]).ToString(),
+                http, BridgeQuery.FromHuman().Props([StatusConstants.TeamName, StatusConstants.TeamId, StatusConstants.OwnTeamId, StatusConstants.NextFixture, StatusConstants.NextFixtureDate, StatusConstants.LiveMatch]).ToString(),
                 cancellationToken);
 
         await Task.WhenAll(date, flow, career, writeCheck);
@@ -144,6 +144,14 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
             }
 
             readings.Team = careerRecord.Values.Team;
+
+            if (!(careerRecord.Pending ?? []).Contains(StatusConstants.NextFixtureDate)
+                && !(careerRecord.Errors ?? []).ContainsKey(StatusConstants.NextFixtureDate)
+                && DateOnly.TryParseExact(careerRecord.Values.NextFixtureDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fixtureDay))
+            {
+                readings.NextMatchDate = fixtureDay;
+            }
+
             readings.LiveMatch = LiveMatchOf(careerRecord);
         }
 

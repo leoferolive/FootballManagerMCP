@@ -39,6 +39,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<TeamInstructionReader>();
         services.AddScoped<ISquadGameClient, SquadBridgeClient>();
         services.AddScoped<ITacticsGameClient, TacticsBridgeClient>();
+        services.AddScoped<ILineupGameClient, LineupBridgeClient>();
         services.AddScoped<ITacticEditorGameClient, TacticEditorBridgeClient>();
         services.AddScoped<ISetPieceEditorGameClient, SetPieceEditorBridgeClient>();
         services.AddScoped<IMatchesGameClient, MatchesBridgeClient>();

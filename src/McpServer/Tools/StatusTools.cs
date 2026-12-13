@@ -17,6 +17,8 @@ public static class StatusTools
                  "propose changes; if compatibility.writesTested is false, warn the user before applying any. " +
                  "compatibility.ids says whether the ids MCPFM sends match the game's own names (ok, divergent or " +
                  "unverified, with compatibility.idProblems): if it isn't ok, tell the user before applying changes. " +
+                 "With the user's next match today or tomorrow it also reads the starting eleven (one small read) and, when it is empty or " +
+                 "incomplete (the game clears it after some matches), adds a warning: re-apply the lineup with set_tactic before the match. " +
                  "plugin.reachable null means the game was busy with another request and wasn't asked: call " +
                  "again shortly. Never fails because of the game (closed, no save, busy): it answers with what it knows, and " +
                  "parts it couldn't read are left out. It returns an error only when the MCPFM API itself isn't " +
