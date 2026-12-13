@@ -53,7 +53,7 @@ public class TeamsBridgeClientTests
         var squad = await _teams.GetSquadAsync(2);
 
         // The read, then the user's own team passed back as the current one.
-        Assert.Equal(2, _game.Requests.Count);
+        Assert.Equal(3, _game.Requests.Count);
         var request = _game.Requests[0];
         Assert.Contains("list=Club.MainTeam.Division.TeamList[1].Players", request, StringComparison.Ordinal);
         Assert.Contains("PositionCombined", request, StringComparison.Ordinal);
@@ -121,7 +121,7 @@ public class TeamsBridgeClientTests
 
         Assert.Contains("without a name", exception.Message);
         // The own team is put back all the same.
-        Assert.Contains("ref=team:Club.MainTeam", _game.Requests[^1], StringComparison.Ordinal);
+        Assert.Contains("ref=team:Club.MainTeam", _game.Requests[^2], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -133,8 +133,8 @@ public class TeamsBridgeClientTests
         await _teams.GetSquadAsync(9);
 
         var request = _game.Requests[0];
-        Assert.Contains("ref=team:Club.MainTeam", _game.Requests[^1], StringComparison.Ordinal);
-        Assert.DoesNotContain("FixtureList[0]", _game.Requests[^1], StringComparison.Ordinal);
+        Assert.Contains("ref=team:Club.MainTeam", _game.Requests[^2], StringComparison.Ordinal);
+        Assert.DoesNotContain("FixtureList[0]", _game.Requests[^2], StringComparison.Ordinal);
         Assert.Contains("list=Club.MainTeam.FixtureList[0].Competition.TeamList[2].Players", request, StringComparison.Ordinal);
         Assert.Contains("PreviousAmount", request, StringComparison.Ordinal);
         Assert.Contains("FutureAmount", request, StringComparison.Ordinal);

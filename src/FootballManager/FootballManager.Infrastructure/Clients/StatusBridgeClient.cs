@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Status;
 using FootballManager.Infrastructure.Constants;
@@ -15,8 +16,10 @@ namespace FootballManager.Infrastructure.Clients;
 // short: a closed game, a plugin that doesn't answer or a game too busy to answer (a processing Continue keeps its
 // main thread) leave that part out instead of failing the whole status. It uses the plugin's HTTP client directly
 // because /status may be text (a plugin older than ?format=json), not JSON, and because the other clients' errors would make this one fail.
-internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, ILogger<StatusBridgeClient> logger, OwnTeamState ownTeamState) : IStatusGameClient
+internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, ILogger<StatusBridgeClient> logger, GameBridge bridge) : IStatusGameClient
 {
+    private OwnTeamState ownTeamState => bridge.OwnTeamState;
+
     // The continue root isn't one of BridgeQuery's: the Continue button's own state.
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -59,6 +62,20 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
 
     private async Task ReadCareerAsync(HttpClient http, GameReadings readings, CancellationToken cancellationToken)
     {
+        // A status asked after a failed restore is where the user's team is tried again (nothing else would, as the status reads
+        // go straight to the plugin): when it still can't be put back the career isn't read (fails closed).
+        if (ownTeamState.IsLost)
+        {
+            try
+            {
+                await OwnTeam.EnsureAsync(bridge, cancellationToken);
+            }
+            catch (GameUnavailableException exception)
+            {
+                logger.LogDebug(exception, "The user's team couldn't be put back for the status.");
+            }
+        }
+
         var date = TryGetAsync<BridgeGameDateDto>(http, BridgeQuery.FromGame().Props([StatusConstants.GameDate]).ToString(), cancellationToken);
         var flow = TryGetAsync<BridgeContinueDto>(http, StatusConstants.ContinueQuery, cancellationToken);
         var writeCheck = ReadWriteCheckAsync(http, cancellationToken);
@@ -68,7 +85,7 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
         var career = ownTeamState.IsLost
             ? Task.FromResult<BridgeRecordDto<BridgeCareerDto>?>(null)
             : TryGetAsync<BridgeCareerDto>(
-                http, BridgeQuery.FromHuman().Props([StatusConstants.TeamName, StatusConstants.NextFixture, StatusConstants.LiveMatch]).ToString(),
+                http, BridgeQuery.FromHuman().Props([StatusConstants.TeamName, StatusConstants.TeamId, StatusConstants.OwnTeamId, StatusConstants.NextFixture, StatusConstants.LiveMatch]).ToString(),
                 cancellationToken);
 
         await Task.WhenAll(date, flow, career, writeCheck);
@@ -111,8 +128,21 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
         {
             readings.Unanswered.Add("the team and live match");
         }
+        else if (careerRecord.Values is { TeamId: { } current, OwnTeamId: { } own } && current != own)
+        {
+            // The game's current team isn't the user's (a team read left it, or a read the client gave up on was applied late):
+            // nothing of it is reported as the user's, and the next request puts the user's back before it reaches the game.
+            ownTeamState.IsLost = true;
+            readings.TeamWarning = $"The game's current team is {careerRecord.Values.Team}, not the user's own: it is put back " +
+                "before the next request. Ask again; nothing of the career is reported until then.";
+        }
         else
         {
+            if (careerRecord.Values is not { TeamId: not null, OwnTeamId: not null } && ownTeamState.FirstUnverifiable())
+            {
+                logger.LogWarning("The game didn't answer Team.UniqueId / Club.MainTeam.UniqueId: whether the user's team is the current one can't be verified.");
+            }
+
             readings.Team = careerRecord.Values.Team;
             readings.LiveMatch = LiveMatchOf(careerRecord);
         }

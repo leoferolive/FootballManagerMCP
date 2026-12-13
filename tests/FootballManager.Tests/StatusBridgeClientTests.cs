@@ -36,7 +36,7 @@ public class StatusBridgeClientTests
     {
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(new Plugin(plugin)) { BaseAddress = new Uri("http://localhost:5121") });
-        return new StatusBridgeClient(factory, NullLogger<StatusBridgeClient>.Instance, ownTeam ?? new OwnTeamState());
+        return new StatusBridgeClient(factory, NullLogger<StatusBridgeClient>.Instance, new GameBridge(factory, NullLogger<GameBridge>.Instance, ownTeam ?? new OwnTeamState()));
     }
 
     private static (HttpStatusCode, string) Ok(string body) => (HttpStatusCode.OK, body);
@@ -71,7 +71,7 @@ public class StatusBridgeClientTests
     {
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(new RefusingHandler()) { BaseAddress = new Uri("http://localhost:1") });
-        var client = new StatusBridgeClient(factory, NullLogger<StatusBridgeClient>.Instance, new OwnTeamState());
+        var client = new StatusBridgeClient(factory, NullLogger<StatusBridgeClient>.Instance, new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState()));
 
         var readings = await client.ReadAsync();
 
@@ -103,23 +103,61 @@ public class StatusBridgeClientTests
 
     // The team and live match are read from the human team, which may be another team while a restore is pending.
     [Fact]
-    public async Task While_the_users_team_may_be_lost_the_career_is_not_read()
+    public async Task While_the_users_team_cant_be_put_back_the_career_is_not_read()
     {
         const string career = "{\"values\":{\"Team.Name\":\"Other\",\"Team.NextFixture.IsLiveMatch\":null}}";
-        var paths = new List<string>();
+        var state = new OwnTeamState { IsLost = true };
 
         var readings = await ClientFor(
-            path =>
-            {
-                paths.Add(path);
-                return Answer(path, career);
-            },
-            new OwnTeamState { IsLost = true }).ReadAsync();
+            path => path.Contains("root=Human") ? (HttpStatusCode.InternalServerError, "{}") : Answer(path, career),
+            state).ReadAsync();
 
         Assert.Null(readings.Team);
         Assert.Null(readings.LiveMatch);
         Assert.Contains("the team and live match", readings.Unanswered);
-        Assert.DoesNotContain(paths, path => path.Contains("root=Human"));
+        Assert.True(state.IsLost);
+    }
+
+    // A status asked after a failed restore tries it again: the warning's "ask again" has to work.
+    [Fact]
+    public async Task A_status_after_a_lost_team_puts_it_back_and_reads_the_career()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.UniqueId\":1,\"Club.MainTeam.UniqueId\":1,\"Team.NextFixture.IsLiveMatch\":false}}";
+        var state = new OwnTeamState { IsLost = true };
+
+        var readings = await ClientFor(path => Answer(path, career), state).ReadAsync();
+
+        Assert.False(state.IsLost);
+        Assert.Equal("Ituano", readings.Team);
+        Assert.Null(readings.TeamWarning);
+    }
+
+    // Another team is the game's current one (a read applied late): not reported as the user's, flagged for healing.
+    [Fact]
+    public async Task A_current_team_that_isnt_the_users_is_not_reported_and_is_flagged_for_healing()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Avai\",\"Team.UniqueId\":9,\"Club.MainTeam.UniqueId\":1,\"Team.NextFixture.IsLiveMatch\":false}}";
+        var state = new OwnTeamState();
+
+        var readings = await ClientFor(path => Answer(path, career), state).ReadAsync();
+
+        Assert.Null(readings.Team);
+        Assert.Null(readings.LiveMatch);
+        Assert.Contains("Avai", readings.TeamWarning);
+        Assert.True(state.IsLost);
+    }
+
+    [Fact]
+    public async Task The_users_team_being_current_is_reported_without_a_warning()
+    {
+        const string career = "{\"values\":{\"Team.Name\":\"Ituano\",\"Team.UniqueId\":1,\"Club.MainTeam.UniqueId\":1,\"Team.NextFixture.IsLiveMatch\":false}}";
+        var state = new OwnTeamState();
+
+        var readings = await ClientFor(path => Answer(path, career), state).ReadAsync();
+
+        Assert.Equal("Ituano", readings.Team);
+        Assert.Null(readings.TeamWarning);
+        Assert.False(state.IsLost);
     }
 
     // IsDuringMatch timed out in the plugin: the fixture flag's false is not "no match", so the status says unknown.

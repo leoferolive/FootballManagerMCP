@@ -69,6 +69,11 @@ public class StatusService(IStatusGameClient gameClient, IGameIdsClient idsClien
             warnings.Add($"The game didn't answer in time: {string.Join(", ", readings.Unanswered)}.");
         }
 
+        if (readings.TeamWarning is not null)
+        {
+            warnings.Add(readings.TeamWarning);
+        }
+
         return new GameStatus
         {
             Plugin = readings.Plugin,
