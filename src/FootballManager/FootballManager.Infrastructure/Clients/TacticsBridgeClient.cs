@@ -50,7 +50,8 @@ internal sealed class TacticsBridgeClient(
             .OfType<Task>());
 
         var names = await keys;
-        var lineupPositions = lineup is null ? null : await lineup;
+        (List<LineupPosition> Positions, bool PlayerUnanswered)? lineupRead = lineup is null ? null : await lineup;
+        var lineupPositions = lineupRead?.Positions;
         var read = await slots;
         var actual = lineupPositions is null
             ? await activePositions!
@@ -77,7 +78,7 @@ internal sealed class TacticsBridgeClient(
                 StyleKey = Key(names.Styles, style?.PropertyValue),
                 TeamInstructions = await instructions!,
                 Lineup = lineupPositions!,
-                NoLineupSelected = lineupPositions!.Count > 0 && lineupPositions.All(position => position.PlayerId is null),
+                NoLineupSelected = !lineupRead!.Value.PlayerUnanswered && lineupPositions!.Count > 0 && lineupPositions.All(position => position.PlayerId is null),
                 Bench = (await bench!).Value
             };
 
@@ -86,6 +87,10 @@ internal sealed class TacticsBridgeClient(
             if (active.NoLineupSelected)
             {
                 warnings.Add(NoLineupSelectedWarning);
+            }
+            else if (lineupRead!.Value.PlayerUnanswered && lineupPositions!.All(position => position.PlayerId is null))
+            {
+                warnings.Add(LineupPlayersUnavailable);
             }
 
             if ((await bench!).Failure is { } failure)
@@ -142,9 +147,16 @@ internal sealed class TacticsBridgeClient(
             .GroupBy(player => player.Source!.Index!.Value)
             .ToDictionary(group => group.Key, group => group.First().Values);
 
+        // An occupied place whose player can't be resolved (or whose identity reads are unanswered) is unavailable data, not an empty place.
+        if (places.Any(place => place.Player?.Index is { } index
+            && (!byDatabaseIndex.TryGetValue(index, out var known) || known.UniqueId is null || known.Name is null)))
+        {
+            throw new GameUnavailableException("a bench place holds a player the squad read couldn't resolve.");
+        }
+
         return places
-            .Select(place => place.Player?.Index is { } index && byDatabaseIndex.TryGetValue(index, out var player)
-                ? new BenchPlace { Index = place.Index!.Value, PlayerId = player.UniqueId, PlayerName = player.Name }
+            .Select(place => place.Player?.Index is { } index
+                ? new BenchPlace { Index = place.Index!.Value, PlayerId = byDatabaseIndex[index].UniqueId, PlayerName = byDatabaseIndex[index].Name }
                 : new BenchPlace { Index = place.Index!.Value })
             .ToList();
     }
@@ -361,6 +373,9 @@ internal sealed class TacticsBridgeClient(
 
     public const string NoLineupSelectedWarning =
         "no lineup selected: the game holds no player for the eleven slots (their names are empty because there is no selection, not because the read failed); pick them with set_tactic lineup.";
+
+    public const string LineupPlayersUnavailable =
+        "lineup players unavailable: the game didn't answer the eleven slots' players (the lineup may exist but could not be read); try again.";
 
     public const string EmptyBenchWarning =
         "the bench is empty: no substitutes are selected (set_tactic bench takes up to the bench's places).";
@@ -638,7 +653,7 @@ internal sealed class TacticsBridgeClient(
             .ToDictionary(item => item.index, item => item.position);
     }
 
-    private async Task<List<LineupPosition>> LineupAsync(CancellationToken cancellationToken)
+    private async Task<(List<LineupPosition> Positions, bool PlayerUnanswered)> LineupAsync(CancellationToken cancellationToken)
     {
         var keys = vocabulary.KeysAsync(cancellationToken);
         var inPossession = LineupPhaseAsync(inPossession: true, cancellationToken);
@@ -666,7 +681,11 @@ internal sealed class TacticsBridgeClient(
             };
         });
 
-        return (await Task.WhenAll(positions)).ToList();
+        // A player the game left pending or rejected is unread, not absent.
+        var unanswered = withBall.Concat(withoutBall).Any(item =>
+            item.Pending?.Contains(TacticConstants.LineupPlayerId) == true || item.Errors?.ContainsKey(TacticConstants.LineupPlayerId) == true);
+
+        return ((await Task.WhenAll(positions)).ToList(), unanswered);
     }
 
     private Task<BridgeListDto<BridgeLineupSlotDto>> LineupPhaseAsync(bool inPossession, CancellationToken cancellationToken)
