@@ -10,6 +10,9 @@ namespace FootballManager.Infrastructure.Mappings;
 // Builds the match in progress from what the match screen answers: the match itself, its 46 match players (home side
 // first) and each side's players' numbers. A team's numbers are summed from its players', because the game's own team
 // totals don't move while a match is live.
+/// <summary>The position and role in possession of a player of the user's who came on, from his own match player row (#143).</summary>
+internal sealed record SubstituteRole(string Name, LiveMatchRole Role, int? CameOn);
+
 internal static class LiveMatches
 {
     internal const string NoMatch = "No match is in progress. Start a match (kick-off, or the match screen) and ask again.";
@@ -95,8 +98,10 @@ internal static class LiveMatches
     /// holds (a sent-off player not replaced) is left out; one with no occupant to tell (players not read, or no slot) is kept as
     /// the game said it, unless it names a player who is gone. For a replaced slot the game sent no position or role for, the
     /// position is the occupant's (in possession only, the out-of-possession one isn't known) and the role is missing, said in a warning.
+    /// When the substitute's own row was read (<paramref name="substituteRoles"/>: the match players with the Tactic as reference), the
+    /// in-possession position and role are his, and only the out-of-possession role is missing (no source of it yet), said in a warning.
     /// </summary>
-    public static void AlignLineup(LiveMatch match, List<string> warnings)
+    public static void AlignLineup(LiveMatch match, List<string> warnings, IReadOnlyList<SubstituteRole>? substituteRoles = null)
     {
         var tactic = match.Tactic;
         var side = match.HumanSide switch { Venue.Home => match.Home, Venue.Away => match.Away, _ => null };
@@ -117,6 +122,7 @@ internal static class LiveMatches
         var withoutRole = new List<string>();
         var elsewhere = new List<string>();
         var midUpdate = new List<string>();
+        var filled = new List<string>();
 
         static bool Blank(LiveMatchLineupSlot slot) => slot.InPossession is null && slot.OutOfPossession is null;
 
@@ -164,7 +170,12 @@ internal static class LiveMatches
 
             slot.Player = holder.Name;
 
-            if (Blank(slot))
+            if (Blank(slot) && SubstituteOf(substituteRoles, holder) is { } own)
+            {
+                slot.InPossession = new LiveMatchRole { Position = own.Role.Position, Role = own.Role.Role };
+                filled.Add($"{slot.Slot} ({holder.Name})");
+            }
+            else if (Blank(slot))
             {
                 slot.InPossession = holder.Position is { } position ? new LiveMatchRole { Position = position } : null;
                 withoutRole.Add($"{slot.Slot} ({holder.Name})");
@@ -182,6 +193,13 @@ internal static class LiveMatches
                 + "The player is the one on the pitch there now; the position shown is his in possession and the role is missing.");
         }
 
+        if (filled.Count > 0)
+        {
+            warnings.Add(
+                $"The lineup slot(s) {string.Join(", ", filled)} are held by a substitute: his position and role in possession are those "
+                + "of his own match player (the slot's were zeroed by the game). His role out of possession can't be read yet and is missing.");
+        }
+
         if (midUpdate.Count > 0)
         {
             warnings.Add(
@@ -196,6 +214,15 @@ internal static class LiveMatches
                 $"The game names, in the lineup slot(s) {string.Join(", ", elsewhere)}, a player who is on the pitch in another slot, "
                 + "so the slot's player was not changed; the lineup may not be reliable there.");
         }
+    }
+
+    // The substitute's own row when it is one: he came on and a single row of the user's has his name (one of them is picked by
+    // the slot he holds already, so the name only has to be told from the others'), and, if the minutes are known on both sides, he came on then.
+    private static SubstituteRole? SubstituteOf(IReadOnlyList<SubstituteRole>? roles, LiveMatchPlayer holder)
+    {
+        var same = roles?.Where(role => string.Equals(role.Name, holder.Name, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+
+        return same is [var only] && (only.CameOn is null || holder.MinuteOn is null || only.CameOn == holder.MinuteOn) ? only : null;
     }
 
     /// <summary>The whole minutes of a "mm:ss" clock.</summary>

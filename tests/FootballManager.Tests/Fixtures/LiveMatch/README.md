@@ -46,3 +46,12 @@ the out-of-possession read gave no names, so the in-possession ones are repeated
 (`each=TeamInstructionId:0:30&props=SelectedTeamInstructionOption`). Without `contexts=true` the game answers none of it; it
 answered with the tactics panel closed. Player names are anonymised with the same mapping as the rest. The team instruction ids
 are the game's own; `/enums`, `/instructions` and `/names` are served from `Fixtures/Tactics`.
+
+## `match-players-tactic-ref.json` (#143)
+
+Five rows of `GET /get?root=Match&list=MatchPlayers&ref=Tactic:Tactic&contexts=true&props=player.Person.Name,player.Position,player.PositionRole,player.PlayerTeamSelectionIndex,player.MatchWasSubbedOn,player.MatchWasSubbedOff,player.IsSub,player.CameOnMinute,player.CameOffMinute`,
+taken from `C:\Code\MCPFM-captures\live-match\sub-roles\dump-ANTES.json` (2026-12-13, 27.2.0, second half, after one change at 45'); names invented.
+The full answer has 52 rows (both teams, 26 each). Kept: a starter (`player.PlayerTeamSelectionIndex` 0), the player who left (slot 7: position 0, role `false`,
+`MatchWasSubbedOff`), the substitute who came on (position 1049600, role 512, index 19 = his place on the bench, not the slot), an opponent's substitute who
+came on (index -1: the opponent's players are all -1) and an unused substitute (0/`false`). `LiveMatchTests` rebuilds the whole list around the
+substitute's row, naming him as the harvest's substitute.

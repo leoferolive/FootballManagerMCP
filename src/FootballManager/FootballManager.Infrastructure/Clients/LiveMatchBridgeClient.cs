@@ -11,7 +11,8 @@ using FootballManager.Infrastructure.Mappings;
 namespace FootballManager.Infrastructure.Clients;
 
 // Reads the match in progress through the MCPFM plugin: one read of whether a match is being played, then the match
-// itself and three lists (the match players, and each side's players' numbers) together: five small reads in all (four
+// itself and three lists (the match players, and each side's players' numbers) together, and the match players once more with the Tactic
+// as reference (the substitutes' roles, #143): six small reads in all (four
 // with includePlayers false). Should the game not answer a list's items in one go, they are read one by one, at most
 // IndexedReadsAtOnce at a time across all the lists and within SlowPathDeadline in all; that path is slow and says so.
 internal sealed class LiveMatchBridgeClient(
@@ -100,7 +101,9 @@ internal sealed class LiveMatchBridgeClient(
 
         var tactic = includePlayers ? ReadTacticAsync(cancellationToken) : Task.FromResult<(LiveMatchTactic?, List<string>)>((null, []));
 
-        await Task.WhenAll(players, home, away, tactic);
+        var substitutes = includePlayers ? ReadSubstituteRolesAsync(cancellationToken) : Task.FromResult<List<SubstituteRole>?>(null);
+
+        await Task.WhenAll(players, home, away, tactic, substitutes);
 
         var warnings = new List<string>();
         warnings.AddRange(slow.Warnings);
@@ -115,7 +118,7 @@ internal sealed class LiveMatchBridgeClient(
 
         var built = LiveMatches.Build(match.Values, matchPlayers.All, homeStats, awayStats, warnings);
         built.Tactic = liveTactic;
-        LiveMatches.AlignLineup(built, warnings);
+        LiveMatches.AlignLineup(built, warnings, await substitutes);
         return built;
     }
 
@@ -176,6 +179,57 @@ internal sealed class LiveMatchBridgeClient(
             }
 
             return (null, [$"The tactic in use in the match couldn't be read, so it is missing from the answer. The game said: {exception.Message}"]);
+        }
+    }
+
+    // The position and role (with the ball) of each of the user's players who came on, read from the match players with the match's
+    // Tactic as a reference (#143): the lineup slot of a substitute has them zeroed. One extra list read, not essential: whatever
+    // goes wrong (the game not answering, busy, the keys unread) is no substitute roles, and the lineup is built as without them.
+    private async Task<List<SubstituteRole>?> ReadSubstituteRolesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var keys = await vocabulary.KeysAsync(cancellationToken);
+            var read = await bridge.GetListAsync<BridgeRowValues>(
+                BridgeQuery.FromLiveMatch().List(LiveMatchConstants.Players).Ref(LiveMatchConstants.Tactic, LiveMatchConstants.Tactic)
+                    .WithHumanAndTeam().Props(LiveMatchConstants.SubstituteProps.Select(LiveMatchConstants.OfPlayer)),
+                cancellationToken, gapsExpected: true);
+
+            var found = new List<SubstituteRole>();
+            var names = new List<string>();
+
+            foreach (var item in read.Items)
+            {
+                var row = item.Values;
+                var name = row.Text(LiveMatchConstants.PlayerName);
+
+                // The opponent's players have no place in the user's selection (-1); so have no one here but the user's own.
+                if (string.IsNullOrWhiteSpace(name) || row.Int(LiveMatchConstants.SlotIndex) is not >= 0)
+                {
+                    continue;
+                }
+
+                names.Add(name);
+
+                var bits = row.ULong(LiveMatchConstants.PlayerPosition) ?? 0;
+
+                if (!row.Flag(LiveMatchConstants.SubbedOn) || bits == 0)
+                {
+                    continue;
+                }
+
+                var role = row.ULong(LiveMatchConstants.PlayerRole) is > 0 and var mask ? keys.InPossessionRoles.GetValueOrDefault(mask) : null;
+
+                found.Add(new SubstituteRole(
+                    name, new LiveMatchRole { Position = PositionMasks.ToPosition(bits), Role = role }, row.Int(LiveMatchConstants.CameOnMinute)));
+            }
+
+            // A name twice among the user's own players can't tell whose row is whose: those are left out.
+            return found.Where(sub => names.Count(name => string.Equals(name, sub.Name, StringComparison.OrdinalIgnoreCase)) == 1).ToList();
+        }
+        catch (GameUnavailableException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
         }
     }
 

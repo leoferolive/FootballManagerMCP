@@ -32,14 +32,14 @@ public class LiveMatchTests
     // ---- the client
 
     [Fact]
-    public async Task A_match_in_progress_is_read_in_five_gets_with_no_indexed_reads()
+    public async Task A_match_in_progress_is_read_in_six_gets_with_no_indexed_reads()
     {
         var game = new LiveGame("minute-55");
 
         var match = await Client(game).GetLiveMatchAsync();
 
-        // Whether a match is on, the match, and the three lists.
-        Assert.Equal(5, MatchPaths(game).Count);
+        // Whether a match is on, the match, the three lists, and the match players again with the Tactic as reference (#143).
+        Assert.Equal(6, MatchPaths(game).Count);
 
         // And the tactic in use, which is its own reads: the game's names, the tactic as a whole, the shape and lineup of
         // each phase, the team instructions, and the names of the options the game lists none for.
@@ -398,7 +398,7 @@ public class LiveMatchTests
         // game was asked once whether it was busy before the many reads.
         Assert.Equal(46 + 23 + 23, oneByOne.Paths.Count(path => path.Contains("base=Match")));
         Assert.Equal(1, oneByOne.ContinueReads);
-        Assert.Equal(5 + 92 + 1, MatchPaths(oneByOne).Count);
+        Assert.Equal(6 + 92 + 1, MatchPaths(oneByOne).Count);
         Assert.Contains(oneByOne.Paths, path => Uri.UnescapeDataString(path).Contains("base=MatchPlayers[45].player"));
         Assert.Contains(oneByOne.Paths, path => Uri.UnescapeDataString(path).Contains("base=MatchAwayTeamPlayers[22]&"));
     }
@@ -982,6 +982,153 @@ public class LiveMatchTests
         Assert.NotNull(lineup[5].OutOfPossession?.Role);
     }
 
+    // ---- #143: the substitute's own position and role, from the match players read with the Tactic as reference
+
+    // The answer of `list=MatchPlayers&ref=Tactic:Tactic` rebuilt around the harvest: the opponent's rows first with -1 (as the game
+    // does), then the user's own in his slots (bench from 11), with the substitute (harvest home player `on`) as in the capture's
+    // substitute row, and an opponent's row that carries the same name with another position (to be told apart by the -1).
+    private static void WithTacticRef(JsonObject data, int on, int minute, Action<JsonArray>? edit = null)
+    {
+        var fixture = Raw("match-players-tactic-ref")["items"]!.AsArray();
+        var sub = fixture[2]!["values"]!.AsObject();
+        var home = data["HomeStats"]!.AsArray();
+        var players = data["matchplayers"]!.AsArray();
+        var tactic = Raw("match-tactic")["lineup"]!["true"]!.AsArray();
+        var rows = new JsonArray();
+
+        JsonObject Row(string name, ulong position, JsonNode? role, int index, bool subbedOn, int cameOn) => new()
+        {
+            ["values"] = new JsonObject
+            {
+                ["player.Person.Name"] = name,
+                ["player.Position"] = position,
+                ["player.PositionRole"] = role,
+                ["player.PlayerTeamSelectionIndex"] = index,
+                ["player.MatchWasSubbedOn"] = subbedOn,
+                ["player.MatchWasSubbedOff"] = false,
+                ["player.CameOnMinute"] = cameOn,
+                ["player.CameOffMinute"] = 0
+            }
+        };
+
+        var entrant = players[on]!["Person.Name"]!.GetValue<string>();
+
+        rows.Add(Row("Adversario Um", 1, 1, -1, false, 0));
+        rows.Add(Row(entrant, 16384, 2048, -1, true, minute));
+
+        for (var i = 0; i < home.Count; i++)
+        {
+            var name = players[i]!["Person.Name"]!.GetValue<string>();
+            var slot = home[i]!["PlayerTeamSelectionIndex"]!.GetValue<int>();
+
+            rows.Add(i == on
+                ? Row(entrant, sub["player.Position"]!.GetValue<ulong>(), sub["player.PositionRole"]!.DeepClone(), 19, true, minute)
+                : slot is >= 0 and < 11
+                    ? Row(name, tactic[slot]!["PositionValue"]!.GetValue<ulong>(), tactic[slot]!["RoleValue"]!.DeepClone(), slot, false, 0)
+                    : Row(name, 0, false, 11 + i, false, 0));
+        }
+
+        edit?.Invoke(rows);
+        data["tacticRef"] = rows;
+    }
+
+    [Fact]
+    public async Task A_substitutes_slot_gets_his_own_position_and_role_in_possession_from_the_match_players()
+    {
+        var data = Harvest("minute-55");
+        Change(data, "H", off: 4, on: 14, minute: 63, onMask: Mr, zeroed: true);
+        WithTacticRef(data, on: 14, minute: 63);
+        var entrant = data["HomeStats"]!.AsArray()[14]!["Player.Name"]!.GetValue<string>();
+
+        var game = new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4));
+        var match = await Client(game).GetLiveMatchAsync();
+        var slot = match.Tactic!.Lineup[4];
+
+        // His own row (1049600 / role 512, the same as slot 7's), not the opponent's namesake nor the position the numbers row gave (MR).
+        Assert.Equal(entrant, slot.Player);
+        Assert.Equal(match.Tactic.Lineup[7].InPossession!.Position!.Code, slot.InPossession!.Position!.Code);
+        Assert.NotEqual("MR", slot.InPossession.Position.Code);
+        Assert.NotNull(slot.InPossession.Role);
+        Assert.Equal(match.Tactic.Lineup[7].InPossession!.Role, slot.InPossession.Role);
+        Assert.Null(slot.OutOfPossession);
+        Assert.Null(slot.Uncertain);
+        Assert.DoesNotContain(match.Warnings, warning => warning.Contains("no position or role"));
+        Assert.Contains(match.Warnings, warning => warning.Contains("4 (" + entrant + ")") && warning.Contains("out of possession"));
+        Assert.Equal(1, game.Paths.Count(path => Uri.UnescapeDataString(path).Contains("ref=Tactic:Tactic")));
+        Assert.Contains("contexts=true", game.Paths.Single(path => Uri.UnescapeDataString(path).Contains("ref=Tactic:Tactic")));
+    }
+
+    [Fact]
+    public async Task The_other_slots_are_as_the_game_said_when_the_substitutes_row_is_read()
+    {
+        var data = Harvest("minute-55");
+        Change(data, "H", off: 4, on: 14, minute: 63, onMask: Mr, zeroed: true);
+        var without = await Client(new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4))).GetLiveMatchAsync();
+
+        WithTacticRef(data, on: 14, minute: 63);
+        var with = await Client(new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4))).GetLiveMatchAsync();
+
+        foreach (var slot in Enumerable.Range(0, 11).Where(slot => slot != 4))
+        {
+            Assert.Equal(JsonSerializer.Serialize(without.Tactic!.Lineup[slot], ApiOptions), JsonSerializer.Serialize(with.Tactic!.Lineup[slot], ApiOptions));
+        }
+    }
+
+    [Fact]
+    public async Task A_substitute_whose_name_is_twice_among_the_users_players_is_not_told_from_his_namesake()
+    {
+        var data = Harvest("minute-55");
+        Change(data, "H", off: 4, on: 14, minute: 63, onMask: Mr, zeroed: true);
+        WithTacticRef(data, on: 14, minute: 63, rows =>
+        {
+            var twin = rows.Single(row => row!["values"]!["player.PlayerTeamSelectionIndex"]!.GetValue<int>() == 19)!.DeepClone();
+            twin["values"]!["player.PlayerTeamSelectionIndex"] = 20;
+            rows.Add(twin);
+        });
+
+        var match = await Client(new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4))).GetLiveMatchAsync();
+
+        // As without his row: the numbers row's position, no role.
+        Assert.Equal("MR", match.Tactic!.Lineup[4].InPossession!.Position!.Code);
+        Assert.Null(match.Tactic.Lineup[4].InPossession!.Role);
+        Assert.Contains(match.Warnings, warning => warning.Contains("no position or role for the lineup slot(s) 4"));
+    }
+
+    [Fact]
+    public async Task A_blank_slot_nobody_replaced_stays_uncertain_even_with_the_substitutes_rows_read()
+    {
+        var data = Harvest("minute-55");
+        WithTacticRef(data, on: 14, minute: 63);
+        var named = data["HomeStats"]!.AsArray()[4]!["Player.Name"]!.GetValue<string>();
+
+        var match = await Client(new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4))).GetLiveMatchAsync();
+
+        Assert.True(match.Tactic!.Lineup[4].Uncertain);
+        Assert.Equal(named, match.Tactic.Lineup[4].Player);
+        Assert.Null(match.Tactic.Lineup[4].InPossession);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Without_the_substitutes_rows_the_lineup_is_as_before(bool refusedWithAnError)
+    {
+        var data = Harvest("minute-55");
+        Change(data, "H", off: 4, on: 14, minute: 63, onMask: Mr, zeroed: true);
+
+        if (refusedWithAnError)
+        {
+            data["tacticRefFails"] = true;
+        }
+
+        var match = await Client(new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4))).GetLiveMatchAsync();
+        var entrant = data["HomeStats"]!.AsArray()[14]!["Player.Name"]!.GetValue<string>();
+
+        Assert.Equal("MR", match.Tactic!.Lineup[4].InPossession!.Position!.Code);
+        Assert.Null(match.Tactic.Lineup[4].InPossession!.Role);
+        Assert.Contains(match.Warnings, warning => warning.Contains("no position or role for the lineup slot(s) 4 (" + entrant + ")"));
+    }
+
     // #143: a read in the middle of a substitution: the tactic's slot is blank but the players list still has the player who is
     // leaving on the pitch there, so nothing explains the blank slot.
     [Fact]
@@ -1202,6 +1349,15 @@ public class LiveMatchTests
             if (!query.Contains("base=") && !query.Contains("list="))
             {
                 return (HttpStatusCode.OK, Record(emptyMatch ? new JsonObject() : MatchValues(), null));
+            }
+
+            if (query.Contains("ref=Tactic:Tactic"))
+            {
+                return _data["tacticRef"] is JsonArray rows
+                    ? (HttpStatusCode.OK, new JsonObject { ["count"] = rows.Count, ["items"] = rows.DeepClone() }.ToJsonString())
+                    : _data["tacticRefFails"] is not null
+                        ? (HttpStatusCode.InternalServerError, "The game didn't send 'Tactic' in time.")
+                        : (HttpStatusCode.BadRequest, "Nothing to list.");
             }
 
             var index = IndexOf(query);
