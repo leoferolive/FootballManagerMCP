@@ -489,6 +489,8 @@ public class ScoutingEditingServiceTests
         Assert.Contains("scouting budget for the season is exhausted", message);
         Assert.Contains("-71053", message);
         Assert.Contains("raw figure", message);
+        Assert.Contains("pounds sterling", message);
+        Assert.Contains("likely reason", message);
         Assert.Contains("next season", message);
         Assert.DoesNotContain("player's screen to be open", message);
         await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);

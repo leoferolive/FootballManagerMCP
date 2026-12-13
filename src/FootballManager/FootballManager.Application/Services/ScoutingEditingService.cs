@@ -605,9 +605,10 @@ public class ScoutingEditingService(
     {
         if (remainingBudget is <= 0)
         {
-            return $"The scouting budget for the season is exhausted (remaining {remainingBudget}, the game's raw figure, not a " +
-                   $"converted currency), so the game offers no scouting option for {player.Name} and returned an empty menu. " +
-                   "It returns next season or if the board raises the scouting budget. Nothing was sent.";
+            return $"The game returned an empty scout menu for {player.Name}, so no scout can be picked, and the scouting budget " +
+                   $"for the season is exhausted (remaining {remainingBudget}, in pounds sterling: the game's raw figure, as " +
+                   "get_scouting gives it, not the currency its screens show). That is the likely reason: the scouting options " +
+                   "should come back next season or if the board raises the scouting budget. Nothing was sent.";
         }
 
         return $"The game offers to scout {player.Name} but returned an empty menu for it, so no scout can be picked. " +
