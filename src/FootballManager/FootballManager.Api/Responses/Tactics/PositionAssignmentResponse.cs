@@ -17,4 +17,7 @@ public class PositionAssignmentResponse
     public RatingResponse? Rating { get; set; }
 
     public List<RoleRatingResponse> RoleOptions { get; set; } = [];
+
+    /// <summary>The slot's player instructions in this phase, one per group; absent when not read (see includePlayerInstructions and warnings).</summary>
+    public List<PlayerInstructionStateResponse>? Instructions { get; set; }
 }

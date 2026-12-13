@@ -438,6 +438,7 @@
       "title": "Tactics"
     },
     "properties": {
+      "includePlayerInstructions": "boolean",
       "includeRoleOptions": "boolean",
       "includeSetPieceRoutines": "boolean",
       "includeSetPieces": "boolean",

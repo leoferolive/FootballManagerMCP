@@ -189,6 +189,11 @@ internal sealed class TacticEditorBridgeClient(
             });
     }
 
+    public async Task<List<PlayerInstructionGroup>> GetPlayerInstructionGroupsAsync(CancellationToken cancellationToken = default)
+    {
+        return (await vocabulary.PlayerInstructionsAsync(cancellationToken)).Where(group => group.Group is not null).Adapt<List<PlayerInstructionGroup>>();
+    }
+
     public async Task SwitchSlotAsync(int slot, CancellationToken cancellationToken = default)
     {
         await bridge.WriteAsync<JsonElement>(

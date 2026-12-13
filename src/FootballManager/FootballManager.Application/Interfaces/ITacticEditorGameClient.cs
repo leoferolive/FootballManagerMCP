@@ -23,6 +23,9 @@ public interface ITacticEditorGameClient
     Task<Dictionary<string, PlayerInstructionSetting>> GetPlayerInstructionsAsync(
         int index, bool inPossession, CancellationToken cancellationToken = default);
 
+    /// <summary>Every player instruction group of both phases with its options and labels (read once, then kept).</summary>
+    Task<List<PlayerInstructionGroup>> GetPlayerInstructionGroupsAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Makes <paramref name="slot"/> (1 to 3) the tactic the team plays.</summary>
     Task SwitchSlotAsync(int slot, CancellationToken cancellationToken = default);
 

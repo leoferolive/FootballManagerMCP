@@ -87,7 +87,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 |---|---|---|
 | Estado | `get_game_status` | O estado do jogo e da ponte, sem alterar nada: se o plugin responde, versões do jogo e do plugin, o save aberto, a data e o time da carreira, o estado do Continuar, se há partida ao vivo, se as alterações seriam aceitas e se esta versão do jogo foi testada. Nunca falha: com o jogo fechado ou sem save, devolve o que souber |
 | Elenco | `get_squad` | O seu time principal: posições, condição física, moral, números da temporada; atributos e contratos se pedir; só alguns jogadores (`playerIds`, `positions`) |
-| Táticas | `get_tactics` | Os seus três slots de tática com as avaliações de eficácia do jogo, e a tática ativa completa; um slot só (`slot`) ou sem as notas em outras funções (`includeRoleOptions`) |
+| Táticas | `get_tactics` | Os seus três slots de tática com as avaliações de eficácia do jogo, e a tática ativa completa; um slot só (`slot`) ou sem as notas em outras funções (`includeRoleOptions`); cada posição da tática ativa traz `instructions` (instruções individuais com e sem bola) |
 | | `get_role_fit` | Todas as funções de uma posição, e como cada um dos seus jogadores se sai em cada uma |
 | | `get_tactic_options` | Todos os estilos, mentalidades, formações e instruções que uma tática pode ter |
 | | `set_tactic` | Cria ou altera uma tática num slot: formação, funções, escalação, instruções |
@@ -487,6 +487,7 @@ jogadores, 44 partidas):
 | | `includeUpcoming` | `false` tira os próximos jogos |
 | `get_tactics` | `slot` | 1 a 3: só esse slot é avaliado e listado (cerca de 3 KB em vez de 9 KB, e o jogo não calcula a eficácia dos outros dois). A tática ativa vem completa só se o slot pedido for o ativo; senão `active` é omitido. Slot fora de 1-3 ou que o jogo não tem dá 400 |
 | | `includeRoleOptions` | `false` esvazia `roleOptions` (a nota em cada outra função da posição, cerca de 14 KB dos 23 KB). A função e a nota da posição ficam; para comparar funções use `get_role_fit` |
+| | `includePlayerInstructions` | `true` (padrão) inclui, em `inPossession` e `outOfPossession` de cada posição da tática ativa, `instructions`: por grupo `groupKey`/`groupLabel`, `optionKey`/`optionLabel` (`null` = não definida; as keys são as do `set_tactic`) e `locked` (a função ou posição fixa o grupo). Custa 22 leituras ao jogo (quatro por vez, cerca de 1 s); `false` omite. Se a leitura de uma posição falha, `instructions` fica ausente e entra um aviso em `warnings` |
 | `get_training` | `includePositionOptions` | `true` lista também `positionOptions` (jogadores de linha) e `goalkeeperPositionOptions`: as posições de treino (código FM e rótulo) com as funções com bola (chave e rótulo) que o `set_training` aceita em `position`/`role`. Fica de fora por padrão: a lista que o jogo monta é grande (cerca de 24 KB) |
 | `get_squad` | `playerIds` | só esses jogadores (ids do próprio `get_squad`); ids que não estão no elenco saem em `warnings`, sem erro |
 | | `positions` | só quem joga em alguma dessas posições (códigos FM, como `DL`, `WBL`, `ST`), pelo `positionCodes`; código desconhecido dá 400. Com `playerIds`, as duas condições valem |

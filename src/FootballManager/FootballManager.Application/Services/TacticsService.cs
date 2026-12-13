@@ -3,26 +3,30 @@ using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
 using FootballManager.Domain.Tactics;
+using FootballManager.Domain.Tactics.Editing;
 
 namespace FootballManager.Application.Services;
 
 public interface ITacticsService
 {
     Task<Result<TeamTactics>> GetTacticsAsync(
-        int? slot = null, bool includeRoleOptions = true, bool includeSetPieces = false, bool includeSetPieceRoutines = false, CancellationToken cancellationToken = default);
+        int? slot = null, bool includeRoleOptions = true, bool includeSetPieces = false, bool includeSetPieceRoutines = false, bool includePlayerInstructions = true, CancellationToken cancellationToken = default);
 
     Task<Result<RoleFit>> GetRoleFitAsync(
         string position, bool inPossession, int top = TacticsService.DefaultPlayersPerRole, CancellationToken cancellationToken = default);
 }
 
-public class TacticsService(ITacticsGameClient gameClient) : ITacticsService
+public class TacticsService(ITacticsGameClient gameClient, ITacticEditorGameClient editorClient) : ITacticsService
 {
     public const int DefaultPlayersPerRole = 5;
     public const int MaxPlayersPerRole = 40;
     public const int SlotCount = 3;
 
+    // Each slot and phase is one request to the game; a few at a time keeps the game's UI thread unhurried.
+    private const int InstructionReadParallelism = 4;
+
     public async Task<Result<TeamTactics>> GetTacticsAsync(
-        int? slot = null, bool includeRoleOptions = true, bool includeSetPieces = false, bool includeSetPieceRoutines = false, CancellationToken cancellationToken = default)
+        int? slot = null, bool includeRoleOptions = true, bool includeSetPieces = false, bool includeSetPieceRoutines = false, bool includePlayerInstructions = true, CancellationToken cancellationToken = default)
     {
         if (slot is < 1 or > SlotCount)
         {
@@ -51,6 +55,11 @@ public class TacticsService(ITacticsGameClient gameClient) : ITacticsService
             assignment.RoleOptions = includeRoleOptions ? BestFirst(assignment.RoleOptions, r => r.Rating).ToList() : [];
         }
 
+        if (includePlayerInstructions && tactics.Active is { Lineup.Count: > 0 } active)
+        {
+            await ReadInstructionsAsync(tactics, active, cancellationToken);
+        }
+
         if (includeSetPieces)
         {
             try
@@ -76,6 +85,70 @@ public class TacticsService(ITacticsGameClient gameClient) : ITacticsService
         }
 
         return Result.Ok(tactics);
+    }
+
+    // A failed read leaves that slot's phase without instructions and adds a warning: the rest of the answer stands.
+    private async Task ReadInstructionsAsync(TeamTactics tactics, ActiveTactic active, CancellationToken cancellationToken)
+    {
+        List<PlayerInstructionGroup> catalog;
+
+        try
+        {
+            catalog = await editorClient.GetPlayerInstructionGroupsAsync(cancellationToken);
+        }
+        catch (GameUnavailableException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            tactics.Warnings.Add($"player instructions unavailable: {exception.Message}");
+            return;
+        }
+
+        var reads = active.Lineup.SelectMany(position => new[] { (position, inPossession: true), (position, inPossession: false) }).ToList();
+        var warnings = new System.Collections.Concurrent.ConcurrentBag<string>();
+
+        await Parallel.ForEachAsync(
+            reads,
+            new ParallelOptions { MaxDegreeOfParallelism = InstructionReadParallelism, CancellationToken = cancellationToken },
+            async (read, token) =>
+            {
+                var (position, inPossession) = read;
+
+                try
+                {
+                    var held = await editorClient.GetPlayerInstructionsAsync(position.Index, inPossession, token);
+                    var assignment = inPossession ? position.InPossession : position.OutOfPossession;
+                    assignment.Instructions = InstructionStates(catalog, held, inPossession);
+                }
+                catch (GameUnavailableException exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    warnings.Add($"player instructions of slot {position.Index} ({(inPossession ? "in" : "out of")} possession) unavailable: {exception.Message}");
+                }
+            });
+
+        tactics.Warnings.AddRange(warnings.Order());
+    }
+
+    private static List<PlayerInstructionState> InstructionStates(
+        List<PlayerInstructionGroup> catalog, Dictionary<string, PlayerInstructionSetting> held, bool inPossession)
+    {
+        return catalog
+            .Where(group => group.InPossession == inPossession && held.ContainsKey(group.Key))
+            .Select(group =>
+            {
+                var setting = held[group.Key];
+                var option = setting.Option is null || setting.Option == TacticEditingService.NoInstruction
+                    ? null
+                    : group.Options.FirstOrDefault(o => o.Key == setting.Option);
+
+                return new PlayerInstructionState
+                {
+                    GroupKey = group.Key,
+                    GroupLabel = group.Label,
+                    OptionKey = option?.Key ?? (setting.Option == TacticEditingService.NoInstruction ? null : setting.Option),
+                    OptionLabel = option?.Label,
+                    Locked = setting.Locked
+                };
+            })
+            .ToList();
     }
 
     public async Task<Result<RoleFit>> GetRoleFitAsync(

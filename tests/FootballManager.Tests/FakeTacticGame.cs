@@ -94,6 +94,11 @@ internal sealed class FakeTacticGame : ITacticEditorGameClient
         return Task.FromResult(Instructions.GetValueOrDefault((index, inPossession)) ?? []);
     }
 
+    public Task<List<PlayerInstructionGroup>> GetPlayerInstructionGroupsAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(new List<PlayerInstructionGroup>());
+    }
+
     public Task SwitchSlotAsync(int slot, CancellationToken cancellationToken = default)
     {
         Record("slot", $"{slot}", "slot");
