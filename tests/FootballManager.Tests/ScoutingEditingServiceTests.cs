@@ -488,6 +488,7 @@ public class ScoutingEditingServiceTests
 
         Assert.Contains("scouting budget for the season is exhausted", message);
         Assert.Contains("-71053", message);
+        Assert.Contains("budget -5612", message);
         Assert.Contains("raw figure", message);
         Assert.Contains("pounds sterling", message);
         Assert.Contains("likely reason", message);
@@ -508,6 +509,34 @@ public class ScoutingEditingServiceTests
         Assert.Contains("returned an empty menu", message);
         Assert.DoesNotContain("exhausted", message);
         Assert.DoesNotContain("player's screen to be open", message);
+    }
+
+    [Fact]
+    public async Task An_empty_menu_with_a_positive_budget_but_negative_remaining_keeps_the_neutral_message()
+    {
+        GivePlayer();
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns([]);
+        _scouting.GetBudgetAsync(Arg.Any<CancellationToken>()).Returns(new ScoutingBudget { Budget = 2472, SpentThisSeason = 65441 });
+
+        var message = Messages(await _editing.ScoutPlayerAsync(PlayerId, null, ScoutingDuration.OneWeek, apply: false));
+
+        Assert.Contains("returned an empty menu", message);
+        Assert.DoesNotContain("exhausted", message);
+    }
+
+    [Fact]
+    public async Task An_empty_menu_for_a_player_already_being_scouted_says_so_not_the_budget()
+    {
+        GivePlayer(scouted: true);
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns([]);
+        _scouting.GetBudgetAsync(Arg.Any<CancellationToken>()).Returns(new ScoutingBudget { Budget = -5612, SpentThisSeason = 65441 });
+
+        var message = Messages(await _editing.ScoutPlayerAsync(PlayerId, null, ScoutingDuration.OneWeek, apply: false));
+
+        Assert.Contains("already being scouted", message);
+        await _scouting.DidNotReceiveWithAnyArgs().GetBudgetAsync(default);
+        Assert.DoesNotContain("exhausted", message);
+        await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);
     }
 
     [Fact]
