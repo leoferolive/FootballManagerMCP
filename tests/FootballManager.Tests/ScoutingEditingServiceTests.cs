@@ -471,9 +471,69 @@ public class ScoutingEditingServiceTests
         Assert.True(result.IsFailed);
         Assert.Contains("empty menu", message);
         Assert.Contains("from the player's screen in the game", message);
+        Assert.DoesNotContain("may need the player's screen to be open", message);
         Assert.DoesNotContain("name a scout", message);
         Assert.DoesNotContain("The game offers: ", message);
         await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);
+    }
+
+    [Fact]
+    public async Task An_empty_menu_with_an_exhausted_budget_says_the_budget_is_exhausted()
+    {
+        GivePlayer();
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns([]);
+        _scouting.GetBudgetAsync(Arg.Any<CancellationToken>()).Returns(new ScoutingBudget { Budget = -5612, SpentThisSeason = 65441 });
+
+        var message = Messages(await _editing.ScoutPlayerAsync(PlayerId, null, ScoutingDuration.OneWeek, apply: false));
+
+        Assert.Contains("scouting budget for the season is exhausted", message);
+        Assert.Contains("-71053", message);
+        Assert.Contains("raw figure", message);
+        Assert.Contains("next season", message);
+        Assert.DoesNotContain("player's screen to be open", message);
+        await _editor.DidNotReceiveWithAnyArgs().RunMenuEntryAsync(default, default, default!);
+    }
+
+    [Fact]
+    public async Task An_empty_menu_with_budget_left_keeps_the_neutral_message()
+    {
+        GivePlayer();
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns([]);
+        _scouting.GetBudgetAsync(Arg.Any<CancellationToken>()).Returns(new ScoutingBudget { Budget = 1000, SpentThisSeason = 100 });
+
+        var message = Messages(await _editing.ScoutPlayerAsync(PlayerId, null, ScoutingDuration.OneWeek, apply: false));
+
+        Assert.Contains("returned an empty menu", message);
+        Assert.DoesNotContain("exhausted", message);
+        Assert.DoesNotContain("player's screen to be open", message);
+    }
+
+    [Fact]
+    public async Task An_empty_menu_with_an_unreadable_budget_keeps_the_neutral_message()
+    {
+        GivePlayer();
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns([]);
+        _scouting.GetBudgetAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new GameUnavailableException("down"));
+
+        var result = await _editing.ScoutPlayerAsync(PlayerId, null, ScoutingDuration.OneWeek, apply: false);
+        var message = Messages(result);
+
+        Assert.Contains("returned an empty menu", message);
+        Assert.DoesNotContain("exhausted", message);
+        Assert.DoesNotContain("player's screen to be open", message);
+    }
+
+    [Fact]
+    public async Task A_non_empty_menu_reads_the_budget_only_once_for_the_plan_not_to_explain_an_empty_menu()
+    {
+        GivePlayer();
+        _editor.GetMenuAsync(PlayerId, PlayerMenuAction.AssignScout, Arg.Any<CancellationToken>()).Returns(ScoutMenu());
+        _scouting.GetBudgetAsync(Arg.Any<CancellationToken>()).Returns(new ScoutingBudget { Budget = -1, SpentThisSeason = 5 });
+
+        var result = await _editing.ScoutPlayerAsync(PlayerId, null, ScoutingDuration.OneWeek, apply: false);
+
+        Assert.True(result.IsSuccess);
+        await _scouting.Received(1).GetBudgetAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

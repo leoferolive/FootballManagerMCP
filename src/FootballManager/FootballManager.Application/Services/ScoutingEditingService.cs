@@ -504,7 +504,7 @@ public class ScoutingEditingService(
             // The shortlist pickers name their own empty menu; the scout menu's would read as a missing scout.
             if (action == PlayerMenuAction.AssignScout && menu.Count == 0)
             {
-                return Result.Fail<PlayerScoutingChange>(new ValidationError("playerId", [EmptyScoutMenu(player)]));
+                return Result.Fail<PlayerScoutingChange>(new ValidationError("playerId", [EmptyScoutMenu(player, await ReadRemainingBudgetAsync(cancellationToken))]));
             }
 
             var entry = pick(player, menu);
@@ -587,11 +587,31 @@ public class ScoutingEditingService(
     private const string EmptyScoutMenuReason =
         "the game returned an empty scout menu for him (it lists the action but builds no entries; not a missing scout)";
 
-    private static string EmptyScoutMenu(ScoutedPlayer player)
+    // The season's scouting budget left, read only to explain an empty menu (#81); null when it can't be read.
+    private async Task<long?> ReadRemainingBudgetAsync(CancellationToken cancellationToken)
     {
+        try
+        {
+            return (await scouting.GetBudgetAsync(cancellationToken)).Remaining;
+        }
+        catch (Exception exception) when (exception is GameUnavailableException or GameRejectedException)
+        {
+            logger?.LogDebug(exception, "Couldn't read the scouting budget to explain an empty scout menu");
+            return null;
+        }
+    }
+
+    private static string EmptyScoutMenu(ScoutedPlayer player, long? remainingBudget)
+    {
+        if (remainingBudget is <= 0)
+        {
+            return $"The scouting budget for the season is exhausted (remaining {remainingBudget}, the game's raw figure, not a " +
+                   $"converted currency), so the game offers no scouting option for {player.Name} and returned an empty menu. " +
+                   "It returns next season or if the board raises the scouting budget. Nothing was sent.";
+        }
+
         return $"The game offers to scout {player.Name} but returned an empty menu for it, so no scout can be picked. " +
-               "This is not about the scout named or a missing 'any scout' entry: the game didn't build the menu through the " +
-               "plugin (seen on FM 27.1.1; it may need the player's screen to be open in the game). Assign the scout from the " +
+               "This is not about the scout named or a missing 'any scout' entry. Assign the scout from the " +
                "player's screen in the game instead.";
     }
 
