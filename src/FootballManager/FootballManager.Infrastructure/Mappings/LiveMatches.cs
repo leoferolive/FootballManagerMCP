@@ -38,7 +38,8 @@ internal static class LiveMatches
         IReadOnlyList<BridgeRecordDto<BridgeRowValues>> matchPlayers,
         (IReadOnlyList<BridgeRecordDto<BridgeRowValues>> All, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> Kept) homeStats,
         (IReadOnlyList<BridgeRecordDto<BridgeRowValues>> All, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> Kept) awayStats,
-        List<string> warnings)
+        List<string> warnings,
+        IReadOnlyDictionary<(string Side, string Name, int Number), SeenPosition>? seen = null)
     {
         // The match players run home side first, as many as the home side's numbers list has (a competition may name
         // fewer than 12 substitutes, so it isn't always 23 each); if the lists don't add up to the players, half each.
@@ -56,8 +57,8 @@ internal static class LiveMatches
             }
         }
 
-        var homePlayers = Side("home", matchPlayers.Take(homeCount).ToList(), homeStats.All, warnings);
-        var awayPlayers = Side("away", matchPlayers.Skip(homeCount).ToList(), awayStats.All, warnings);
+        var homePlayers = Side("home", matchPlayers.Take(homeCount).ToList(), homeStats.All, warnings, seen);
+        var awayPlayers = Side("away", matchPlayers.Skip(homeCount).ToList(), awayStats.All, warnings, seen);
 
         bool? humanIsHome = match.InvolvesHumanTeam == false ? null : match.IsHomeTeamHuman;
         var withPlayers = matchPlayers.Count > 0;
@@ -219,7 +220,7 @@ internal static class LiveMatches
 
     // The substitute's own row when it is one: he came on and a single row of the user's has his name (one of them is picked by
     // the slot he holds already, so the name only has to be told from the others'), and, if the minutes are known on both sides, he came on then.
-    private static SubstituteRole? SubstituteOf(IReadOnlyList<SubstituteRole>? roles, LiveMatchPlayer holder)
+    internal static SubstituteRole? SubstituteOf(IReadOnlyList<SubstituteRole>? roles, LiveMatchPlayer holder)
     {
         var same = roles?.Where(role => string.Equals(role.Name, holder.Name, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
 
@@ -257,7 +258,7 @@ internal static class LiveMatches
     // the last resort). A player no row answers for is shown without numbers, and the answer says so.
     private static List<LiveMatchPlayer> Side(
         string side, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> rows, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> stats,
-        List<string> warnings)
+        List<string> warnings, IReadOnlyDictionary<(string Side, string Name, int Number), SeenPosition>? seen)
     {
         var taken = new HashSet<int>();
         var entries = new List<(LiveMatchPlayer Player, int Slot)>();
@@ -289,15 +290,15 @@ internal static class LiveMatches
         }
 
         // One who left should keep his slot's position, but the user's side zeroes the mask of a player substituted off (live
-        // capture, #142), while the AI's keeps it. Where it is gone it is deduced from the slot he held (DeduceFromSlot); one
-        // that can't be deduced, or a sent-off one without it (with his numbers row found), is said in a warning.
-        var noPosition = DeduceFromSlot(entries);
+        // capture, #142), while the AI's keeps it. Where it is gone it is the one last seen (FromLastSeen); one
+        // never seen, or a sent-off one without it (with his numbers row found), is said in a warning.
+        var noPosition = FromLastSeen(entries, side, seen);
 
         if (noPosition.Count > 0)
         {
             warnings.Add(
                 $"Position not sent by the game for {string.Join(", ", noPosition)} ({side} side), who left the pitch, "
-                + "and it could not be deduced from the slot (marked uncertain or left out).");
+                + "and no earlier read saw him on the pitch (marked uncertain or left out).");
         }
 
         if (unmatched.Count > 0)
@@ -315,14 +316,14 @@ internal static class LiveMatches
             .ToList();
     }
 
-    // The user's side: the game zeroes the position mask of a player substituted off (his PlayerTeamSelectionIndex is -1 too),
-    // and the substitute inherits the slot. So his last position is the position the slot has now: that of the substitute who
-    // came on at the minute he went off. This is only a deduction: a substitute whose position changed afterwards (a tactical
-    // change, a swap with a team-mate) gives a wrong answer; it is marked PositionFrom = slotOfSubstitute for that reason.
-    // When the slot can't be told (more than one change in that minute, or the substitute is gone, has no slot or no position)
-    // nothing is guessed: the position stays empty and is marked uncertain. Returns the names of those left without a
-    // position (substituted off ones are included only when they were found with their numbers row).
-    private static List<string> DeduceFromSlot(List<(LiveMatchPlayer Player, int Slot)> entries)
+    // The user's side: the game zeroes the position mask of a player substituted off (his PlayerTeamSelectionIndex is -1 too)
+    // and keeps no history. His position is the one an earlier read saw him in on the pitch (LiveMatchPositionMemory, #143),
+    // marked lastSeen. One never seen (he left before the first read) gets nothing: the position the slot has now (the
+    // substitute's) is not his when the shape changed with the change, which the 2026-12-14 captures showed for two of five
+    // leavers, so no guess; he is marked uncertain. A name with its squad number twice on the side is not looked up either.
+    // Returns the names of those left without a position (substituted off ones only when found with their numbers row).
+    private static List<string> FromLastSeen(
+        List<(LiveMatchPlayer Player, int Slot)> entries, string side, IReadOnlyDictionary<(string Side, string Name, int Number), SeenPosition>? seen)
     {
         var left = new List<string>();
 
@@ -335,20 +336,18 @@ internal static class LiveMatches
                 continue;
             }
 
-            if (player.Status == LivePlayerStatus.SubbedOff && player.MinuteOff is { } minute)
+            if (entries.Count(other => other.Player.SquadNumber == player.SquadNumber
+                    && string.Equals(other.Player.Name, player.Name, StringComparison.Ordinal)) == 1
+                && seen?.GetValueOrDefault((side, player.Name, player.SquadNumber)) is { } last)
             {
-                var leavers = entries.Count(other => other.Player.MinuteOff == minute
-                    && other.Player.Status is LivePlayerStatus.SubbedOff or LivePlayerStatus.SentOff);
-                var entrants = entries.Where(other => other.Player.MinuteOn == minute).ToList();
+                player.Position = last.Position;
+                player.PositionFrom = PositionSources.LastSeen;
+                player.PositionSeenMinute = last.Minute;
+                continue;
+            }
 
-                if (leavers == 1 && entrants.Count == 1
-                    && entrants[0] is { Slot: not int.MaxValue, Player: { Status: LivePlayerStatus.OnPitch, Position: { } position } })
-                {
-                    player.Position = position;
-                    player.PositionFrom = PositionSources.SlotOfSubstitute;
-                    continue;
-                }
-
+            if (player.Status == LivePlayerStatus.SubbedOff)
+            {
                 player.PositionFrom = PositionSources.Uncertain;
             }
 
@@ -363,7 +362,7 @@ internal static class LiveMatches
     // numbers lists keep the same order as at half time (bench players stay at their place with slot -1, the leaver keeps his
     // row and mask), so the match by place agrees for him, and a wrong row can't be told apart by name or number (squad numbers
     // repeat only across sides, names are compared too). So no pairing bug was found. Settled by the live capture at 82' (#142):
-    // the user's side zeroes the mask of a player substituted off, the AI's keeps it (see DeduceFromSlot).
+    // the user's side zeroes the mask of a player substituted off, the AI's keeps it (see FromLastSeen).
     private static int? Find(BridgeRowValues player, int place, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> stats, HashSet<int> taken)
     {
         var name = player.Text(LiveMatchConstants.PlayerName);

@@ -16,7 +16,7 @@ namespace FootballManager.Infrastructure.Clients;
 // with includePlayers false). Should the game not answer a list's items in one go, they are read one by one, at most
 // IndexedReadsAtOnce at a time across all the lists and within SlowPathDeadline in all; that path is slow and says so.
 internal sealed class LiveMatchBridgeClient(
-    GameBridge bridge, GameVocabulary vocabulary, TeamInstructionReader teamInstructionReader) : ILiveMatchGameClient
+    GameBridge bridge, GameVocabulary vocabulary, TeamInstructionReader teamInstructionReader, LiveMatchPositionMemory memory) : ILiveMatchGameClient
 {
     // The reads one by one, should the game not answer a list's items, go this many at a time (all lists together).
     private const int IndexedReadsAtOnce = 6;
@@ -47,6 +47,7 @@ internal sealed class LiveMatchBridgeClient(
 
         if (during == false)
         {
+            memory.Clear();
             return LiveMatches.None(LiveMatches.NoMatch);
         }
 
@@ -69,6 +70,8 @@ internal sealed class LiveMatchBridgeClient(
             {
                 throw;
             }
+
+            memory.Clear();
 
             return LiveMatches.None(during is null
                 ? $"{LiveMatches.NoMatch} (The game didn't say whether a match is in progress, and has no match screen to read. The game said: {exception.Message})"
@@ -116,9 +119,20 @@ internal sealed class LiveMatchBridgeClient(
 
         warnings.AddRange(tacticWarnings);
 
-        var built = LiveMatches.Build(match.Values, matchPlayers.All, homeStats, awayStats, warnings);
+        var key = LiveMatchPositionMemory.KeyOf(
+            match.Values.HomeTeamName, match.Values.AwayTeamName, match.Values.Kickoff, match.Values.Competition);
+        var seen = includePlayers ? memory.Snapshot(key, LiveMatches.Minute(match.Values.Clock)) : null;
+        var built = LiveMatches.Build(match.Values, matchPlayers.All, homeStats, awayStats, warnings, seen);
+
+        var substituteRoles = await substitutes;
+
+        if (includePlayers)
+        {
+            memory.Record(key, built, substituteRoles);
+        }
+
         built.Tactic = liveTactic;
-        LiveMatches.AlignLineup(built, warnings, await substitutes);
+        LiveMatches.AlignLineup(built, warnings, substituteRoles);
         return built;
     }
 
