@@ -22,7 +22,7 @@ internal sealed class LiveMatchPositionMemory
     private int _lastMinute;
     private Dictionary<(string Side, string Name, int Number), SeenPosition> _seen = [];
 
-    /// <summary>The identity of a match: both teams, kick-off and competition.</summary>
+    /// <summary>The identity of a match: both teams, kick-off (the time of day only, the game sends no date) and competition.</summary>
     public static string KeyOf(string? home, string? away, string? kickoff, string? competition) => $"{home}|{away}|{kickoff}|{competition}";
 
     /// <summary>Forgets everything: there is no match in progress.</summary>
@@ -65,8 +65,11 @@ internal sealed class LiveMatchPositionMemory
                 Reset(match);
             }
 
-            foreach (var player in team.Players.Where(player =>
-                player.Status == LivePlayerStatus.OnPitch && player.Position is not null && player.PositionFrom is null))
+            // A name with its squad number twice on the side (a number the game didn't send is 0) can't tell whose position it is.
+            var once = team.Players.GroupBy(player => (player.Name, player.SquadNumber)).Where(group => group.Count() == 1).Select(group => group.Key).ToHashSet();
+
+            foreach (var player in team.Players.Where(player => player.Status == LivePlayerStatus.OnPitch && player.Position is not null
+                && player.PositionFrom is null && once.Contains((player.Name, player.SquadNumber))))
             {
                 _seen[(name, player.Name, player.SquadNumber)] = new SeenPosition(player.Position!, read.Minute);
             }

@@ -14,9 +14,7 @@ public class LiveMatchPlayerResponse
     /// <summary>
     /// Only sent when the position isn't the game's own: "lastSeen" (a player of the user's side who left, whose position the game zeroes:
     /// the position an earlier read of this server saw him in on the pitch, in possession, at positionSeenMinute; unknown for one who left
-    /// before the first read), "slotOfSubstitute" (a player of the user's side who left, whose position the
-    /// game zeroes: deduced from the substitute holding his slot; wrong if that substitute changed position since) or "uncertain"
-    /// (no position, and it could not be deduced).
+    /// before the first read) or "uncertain" (no position: he left before any read saw him on the pitch).
     /// </summary>
     public string? PositionFrom { get; set; }
 

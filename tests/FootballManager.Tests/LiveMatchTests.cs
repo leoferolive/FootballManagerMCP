@@ -200,23 +200,24 @@ public class LiveMatchTests
     }
 
     [Fact]
-    public async Task A_player_who_left_keeps_his_position_and_one_without_it_gets_the_slot_of_his_substitute_marked_as_deduced()
+    public async Task A_player_who_left_keeps_his_position_and_one_without_it_never_seen_is_marked_uncertain_not_guessed()
     {
         var kept = await Client(new LiveGame("minute-55")).GetLiveMatchAsync();
         Assert.Equal("AMR", kept.Away!.Players.Single(player => player.Name == "Juninho").Position!.Code);
         Assert.Null(kept.Away.Players.Single(player => player.Name == "Juninho").PositionFrom);
         Assert.DoesNotContain(kept.Warnings, warning => warning.Contains("Position not sent"));
 
-        // #142: a leaver whose numbers row has no position (the user's side): Nando Berto came on at his minute, in his slot.
+        // #142: a leaver whose numbers row has no position (the user's side). Nando Berto came on at his minute, in his slot, but the
+        // slot's position now isn't taken for his (#143: the shape may have changed with the change).
         var data = Harvest("minute-55");
         data["AwayStats"]!.AsArray().Single(row => row!["Player.Name"]!.GetValue<string>() == "Juninho")!["Position"] = 0;
 
         var match = await Client(new LiveGame("minute-55", data: data)).GetLiveMatchAsync();
         var off = match.Away!.Players.Single(player => player.Name == "Juninho");
 
-        Assert.Equal("AMR", off.Position!.Code);
-        Assert.Equal(PositionSources.SlotOfSubstitute, off.PositionFrom);
-        Assert.DoesNotContain(match.Warnings, warning => warning.Contains("Position not sent"));
+        Assert.Null(off.Position);
+        Assert.Equal(PositionSources.Uncertain, off.PositionFrom);
+        Assert.Contains(match.Warnings, warning => warning.Contains("Position not sent by the game for Juninho"));
         Assert.NotNull(off.Stats);
     }
 
@@ -318,13 +319,36 @@ public class LiveMatchTests
     }
 
     [Fact]
-    public async Task A_player_never_seen_on_the_pitch_falls_back_to_the_minute_pairing_or_stays_uncertain()
+    public async Task Two_players_with_the_same_name_and_squad_number_are_not_given_a_last_seen_position()
+    {
+        var memory = new LiveMatchPositionMemory();
+        var before = UserSideAt("62:00", (4, Mr));
+        var after = UserSideAt("66:00");
+        Change(after, "H", off: 4, on: 14, minute: 66, onMask: 0, zeroed: true);
+
+        foreach (var data in new[] { before, after })
+        {
+            // A bench player with the leaver's name and number (the game sent no numbers: both 0).
+            data["matchplayers"]![15]!["Person.Name"] = "Fulano H4";
+            data["matchplayers"]![15]!["SquadNumber"] = data["matchplayers"]![4]!["SquadNumber"]!.DeepClone();
+        }
+
+        await Client(new LiveGame("", data: before), memory: memory).GetLiveMatchAsync();
+        var match = await Client(new LiveGame("", data: after), memory: memory).GetLiveMatchAsync();
+        var off = match.Home!.Players.Single(player => player.Status == LivePlayerStatus.SubbedOff);
+
+        Assert.Null(off.Position);
+        Assert.Equal("uncertain", off.PositionFrom);
+    }
+
+    [Fact]
+    public async Task A_player_never_seen_on_the_pitch_stays_uncertain()
     {
         var data = UserSideAt("66:00");
         Change(data, "H", off: 4, on: 14, minute: 66, onMask: 0, zeroed: true);
         Change(data, "H", off: 5, on: 15, minute: 66, onMask: 0, zeroed: true);
 
-        // A fresh memory (the server started after the change): nothing seen, and two changes in a minute can't be paired.
+        // A fresh memory (the server started after the change): nothing seen, so nothing is guessed.
         var match = await Client(new LiveGame("", data: data), memory: new LiveMatchPositionMemory()).GetLiveMatchAsync();
 
         foreach (var name in new[] { "Fulano H4", "Fulano H5" })
@@ -383,7 +407,7 @@ public class LiveMatchTests
     }
 
     [Fact]
-    public async Task A_simple_change_on_the_user_side_deduces_the_position_from_the_slot_of_the_substitute()
+    public async Task A_simple_change_on_the_user_side_never_seen_is_not_given_the_position_of_the_slot_of_the_substitute()
     {
         var data = UserSide();
         Change(data, "H", off: 4, on: 14, minute: 63, onMask: Mr, zeroed: true);
@@ -392,12 +416,12 @@ public class LiveMatchTests
         var off = Of(match, "Fulano H4");
 
         Assert.Equal(LivePlayerStatus.SubbedOff, off.Status);
-        Assert.Equal("MR", off.Position!.Code);
-        Assert.Equal("slotOfSubstitute", off.PositionFrom);
-        Assert.DoesNotContain(match.Warnings, warning => warning.Contains("Position not sent"));
+        Assert.Null(off.Position);
+        Assert.Equal("uncertain", off.PositionFrom);
+        Assert.Contains(match.Warnings, warning => warning.Contains("Position not sent by the game for Fulano H4"));
         Assert.Equal("MR", Of(match, "Fulano H14").Position!.Code);
         Assert.Null(Of(match, "Fulano H14").PositionFrom);
-        Assert.Contains("\"positionFrom\":\"slotOfSubstitute\"", Json(match));
+        Assert.Contains("\"positionFrom\":\"uncertain\"", Json(match));
     }
 
     [Fact]
@@ -419,7 +443,7 @@ public class LiveMatchTests
     }
 
     [Fact]
-    public async Task A_substitute_who_is_gone_too_leaves_the_slot_unknown_and_changes_in_different_minutes_are_each_deduced()
+    public async Task Changes_in_different_minutes_never_seen_are_each_uncertain()
     {
         var data = UserSide();
         Change(data, "H", off: 4, on: 14, minute: 60, onMask: Mr, zeroed: true);
@@ -428,12 +452,12 @@ public class LiveMatchTests
 
         var match = await Client(new LiveGame("", data: data)).GetLiveMatchAsync();
 
-        // 4's substitute (14) left at 80' and has no slot or position now; 5 and 14 are told apart by their minutes.
-        Assert.Equal("uncertain", Of(match, "Fulano H4").PositionFrom);
-        Assert.Null(Of(match, "Fulano H4").Position);
-        Assert.Equal("ST", Of(match, "Fulano H5").Position!.Code);
-        Assert.Equal("AMR", Of(match, "Fulano H14").Position!.Code);
-        Assert.Equal("slotOfSubstitute", Of(match, "Fulano H14").PositionFrom);
+        // No read saw them on the pitch: none is given the position his slot has now.
+        foreach (var name in new[] { "Fulano H4", "Fulano H5", "Fulano H14" })
+        {
+            Assert.Null(Of(match, name).Position);
+            Assert.Equal("uncertain", Of(match, name).PositionFrom);
+        }
     }
 
     [Fact]

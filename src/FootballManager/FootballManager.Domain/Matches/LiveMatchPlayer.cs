@@ -13,8 +13,8 @@ public class LiveMatchPlayer
     public TacticalPosition? Position { get; set; }
 
     /// <summary>
-    /// Where <see cref="Position"/> comes from when it isn't the game's own mask: <see cref="PositionSources.LastSeen"/> (#143: where an earlier read saw him on the pitch), <see cref="PositionSources.SlotOfSubstitute"/> (deduced,
-    /// #142; the fallback for a player never seen) or <see cref="PositionSources.Uncertain"/> (none, and it could not be deduced). Null when the game sent it.
+    /// Where <see cref="Position"/> comes from when it isn't the game's own mask: <see cref="PositionSources.LastSeen"/> (#143: where an earlier read saw him on the pitch)
+    /// or <see cref="PositionSources.Uncertain"/> (none: he was never seen on the pitch). Null when the game sent it.
     /// </summary>
     public string? PositionFrom { get; set; }
 
@@ -59,12 +59,6 @@ public static class PositionSources
     /// </summary>
     public const string LastSeen = "lastSeen";
 
-    /// <summary>
-    /// A substituted-off player of the user's side comes without a position (the game zeroes it): this is the position the slot he
-    /// held has now, from the substitute who came on in his minute. Wrong if that substitute changed position since.
-    /// </summary>
-    public const string SlotOfSubstitute = "slotOfSubstitute";
-
-    /// <summary>No position, and the slot couldn't be told (several changes in the same minute, or the substitute is gone).</summary>
+    /// <summary>No position: the user's player left before any read saw him on the pitch (the slot's position now may not be his).</summary>
     public const string Uncertain = "uncertain";
 }
