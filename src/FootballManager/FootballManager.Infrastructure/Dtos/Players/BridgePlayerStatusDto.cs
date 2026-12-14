@@ -6,6 +6,9 @@ internal sealed class BridgePlayerStatusDto
     /// <summary>An FM.UI.PlayerStatusFlag value.</summary>
     public int? StatusFlag { get; set; }
 
+    /// <summary>0 when nothing makes the player ineligible; other values not yet seen live.</summary>
+    public int? IneligibilityReason { get; set; }
+
     public string? StatusTitleFull { get; set; }
 
     /// <summary>The details, over several lines when long (e.g. every club watching him).</summary>

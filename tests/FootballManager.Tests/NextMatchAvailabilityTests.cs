@@ -26,17 +26,42 @@ public class NextMatchAvailabilityTests
     }
 
     [Theory]
-    [InlineData("Injured", "Injured")]
-    [InlineData("Banned", "Suspended")]
-    [InlineData("Unregistered", "NotRegistered")]
-    [InlineData("Ineligible", "Ineligible")]
-    [InlineData("InternationalDuty", "InternationalDuty")]
+    [InlineData("InjuredNotInTraining", "Injured")]
+    [InlineData("HasDoesNotTrainInjury", "Injured")]
+    [InlineData("CupTied", "Ineligible")]
+    [InlineData("NoWorkPermit", "Ineligible")]
+    [InlineData("UnregisteredWithRestrictedRule", "NotRegistered")]
+    [InlineData("RegisteredForDifferentTeam", "NotRegistered")]
+    [InlineData("International", "InternationalDuty")]
+    [InlineData("OnLoanTo", "OnLoan")]
     public void A_blocking_status_makes_him_unavailable_with_a_stable_key(string gameKey, string reason)
     {
         var result = NextMatchAvailability.Of(PlayerWith(gameKey));
 
         Assert.False(result.Available);
         Assert.Equal(reason, Assert.Single(result.Reasons!).Key);
+    }
+
+    [Fact]
+    public void A_non_zero_ineligibility_reason_blocks_him()
+    {
+        var player = PlayerWith("SubOff");
+        player.Statuses[0].IneligibilityReason = 3;
+
+        var result = NextMatchAvailability.Of(player);
+
+        Assert.False(result.Available);
+        Assert.Equal("Ineligible", result.Reasons![0].Key);
+    }
+
+    [Fact]
+    public void Real_harmless_and_registration_keys_do_not_make_him_unknown_and_availability_notes_suspension()
+    {
+        var result = NextMatchAvailability.Of(PlayerWith("TransferListed", "OnLoanFrom", "SeniorInternational", "IsU21", "IsO35",
+            "U21DoesntNeedRegistered", "HomegrownPlayerFromClub1521", "MlsReserve", "PlayerWaitingOnPromiseForHappiness"));
+
+        Assert.True(result.Available);
+        Assert.Equal(NextMatchAvailability.SuspensionNote, result.Note);
     }
 
     [Fact]
@@ -62,13 +87,13 @@ public class NextMatchAvailabilityTests
     [Fact]
     public void Warnings_do_not_block()
     {
-        var player = PlayerWith("FitnessTest", "NeedsRest", "TransferListed", "Wanted");
+        var player = PlayerWith("FitnessTestResult", "NeedsARest", "OnAYellowCard", "TransferListed", "Wanted");
         player.MatchSharpness = 40;
 
         var result = NextMatchAvailability.Of(player);
 
         Assert.True(result.Available);
-        Assert.Equal(["FitnessTest", "NeedsRest", "LowMatchSharpness"], result.Warnings!.Select(w => w.Key));
+        Assert.Equal(["FitnessTest", "NeedsRest", "OnAYellowCard", "LowMatchSharpness"], result.Warnings!.Select(w => w.Key));
     }
 
     [Fact]
@@ -83,15 +108,9 @@ public class NextMatchAvailabilityTests
     [Fact]
     public void A_blocking_reason_wins_over_unknown_statuses()
     {
-        var result = NextMatchAvailability.Of(PlayerWith("SomethingNew", "Banned"));
+        var result = NextMatchAvailability.Of(PlayerWith("SomethingNew", "CupTied"));
 
         Assert.False(result.Available);
         Assert.Null(result.Note);
-    }
-
-    [Fact]
-    public void Interest_is_not_a_rest_warning()
-    {
-        Assert.Null(NextMatchAvailability.Of(PlayerWith("Interest")).Warnings);
     }
 }

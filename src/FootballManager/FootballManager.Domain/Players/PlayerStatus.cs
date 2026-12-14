@@ -14,4 +14,7 @@ public class PlayerStatus
 
     /// <summary>The game's details, e.g. the club a player will join and when, or a listing's asking price.</summary>
     public string? Detail { get; set; }
+
+    /// <summary>The game's IneligibilityReason for the status row when it sent one (0 = none). Meaning of non-zero values not yet seen live.</summary>
+    public int? IneligibilityReason { get; set; }
 }
