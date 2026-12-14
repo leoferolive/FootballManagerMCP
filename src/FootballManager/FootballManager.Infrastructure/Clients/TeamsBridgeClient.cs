@@ -242,6 +242,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             {
                 var player = row.Values.BuildAdapter().AddParameters(MappingConfig.StatGroupsParameter, groups).AdaptToType<Player>();
                 var unanswered = (row.Pending ?? []).Concat((IEnumerable<string>?)row.Errors?.Keys ?? []).ToList();
+                player.StatusesUnread = true;
                 player.Contract = row.Values.Adapt<PlayerContract>();
                 player.ContractIncomplete = unanswered.Intersect(ContractConstants.CostProperties).Any();
                 player.ClubWageUnanswered = unanswered.Contains(ContractConstants.Wage);
@@ -303,7 +304,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             .GroupBy(player => player.Source!.Index!.Value)
             .ToDictionary(
                 group => group.Key,
-                group => group.First().Values.BuildAdapter().AddParameters(MappingConfig.StatGroupsParameter, statGroups).AdaptToType<Player>());
+                group => Unread(group.First().Values.BuildAdapter().AddParameters(MappingConfig.StatGroupsParameter, statGroups).AdaptToType<Player>()));
 
         var names = await keys;
         var home = (await homeStats).Items;
@@ -330,6 +331,13 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             Matches = matches.ToList(),
             Squad = players.Values.ToList()
         };
+    }
+
+    // The squad paths don't ask for the statuses: availability can't be told from the empty list.
+    private static Player Unread(Player player)
+    {
+        player.StatusesUnread = true;
+        return player;
     }
 
     // The team as context, and the fixture list sized like the user's (its path may go through the user's fixtures).

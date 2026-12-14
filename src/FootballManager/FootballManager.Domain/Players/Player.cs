@@ -39,6 +39,9 @@ public class Player
     /// <summary>The statuses the game shows for them: injured, transfer listed, needs a rest, a promise due, ...</summary>
     public List<PlayerStatus> Statuses { get; set; } = [];
 
+    /// <summary>True when the read did not ask the game for the statuses (another team's squad): an empty Statuses then means unknown, not none.</summary>
+    public bool StatusesUnread { get; set; }
+
     /// <summary>For a player on trial at the club: the day his trial ends (yyyy-MM-dd). Null for the club's own players.</summary>
     public string? TrialUntil { get; set; }
 

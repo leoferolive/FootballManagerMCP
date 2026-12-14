@@ -580,7 +580,7 @@ public partial class MappingConfig
             .Ignore(dest => dest.ShowsRemovedFocus);
 
         config.NewConfig<BridgePlayerStatusDto, PlayerStatus>()
-            .Map(dest => dest.Key, src => StatusKey(src.StatusFlag))
+            .Map(dest => dest.Key, src => StatusKey(src.StatusFlag, src.IneligibilityReason))
             .Map(dest => dest.Label, src => Text(src.StatusTitleFull))
             .Map(dest => dest.Detail, src => OneLine(src.StatusReason));
 
@@ -982,8 +982,10 @@ public partial class MappingConfig
     {
         return (all ?? [])
             .Concat(team ?? [])
-            .Where(status => status.StatusFlag is >= 0)
-            .DistinctBy(status => status.StatusFlag)
+            // A suspension or an ineligibility has no flag of its own: the team's row comes with flag -1 and a non-zero
+            // IneligibilityReason (seen live on 27.2.0: 1 = "Suspenso para o proximo jogo", 24 = a trialist not eligible).
+            .Where(status => status.StatusFlag is >= 0 || status.IneligibilityReason is > 0)
+            .DistinctBy(status => (status.StatusFlag, status.IneligibilityReason))
             .ToList();
     }
 
@@ -1001,8 +1003,14 @@ public partial class MappingConfig
     }
 
     // A status flag by the game's English name, given as StatusKeysParameter.
-    private static string? StatusKey(int? flag)
+    // A flagless row with an IneligibilityReason gets a key of ours: "Suspended" for reason 1 (seen live), "Ineligible" otherwise.
+    private static string? StatusKey(int? flag, int? ineligibilityReason)
     {
+        if (flag is < 0 && ineligibilityReason is > 0)
+        {
+            return ineligibilityReason == 1 ? "Suspended" : "Ineligible";
+        }
+
         return flag is { } value
                && MapContext.Current?.Parameters.TryGetValue(StatusKeysParameter, out var names) == true
                && names is Dictionary<long, string> keys

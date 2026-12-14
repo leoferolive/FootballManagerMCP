@@ -27,6 +27,9 @@ public class PlayerResponse
     /// <summary>The statuses the game shows for them; null when there are none.</summary>
     public List<PlayerStatusResponse>? Statuses { get; set; }
 
+    /// <summary>Can he play the club's next match, and why not; see <see cref="NextMatchResponse"/>.</summary>
+    public NextMatchResponse? NextMatch { get; set; }
+
     /// <summary>Only for a player on trial at the club: the day his trial ends.</summary>
     public string? TrialUntil { get; set; }
 
