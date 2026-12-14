@@ -1202,6 +1202,29 @@ public class LiveMatchTests
         Assert.Contains("contexts=true", game.Paths.Single(path => Uri.UnescapeDataString(path).Contains("ref=Tactic:Tactic")));
     }
 
+    [Fact]
+    public async Task A_substitute_who_leaves_keeps_the_in_possession_position_of_his_own_row_not_the_numbers_row_one()
+    {
+        var memory = new LiveMatchPositionMemory();
+        var data = Harvest("minute-55");
+        Change(data, "H", off: 4, on: 14, minute: 63, onMask: Mr, zeroed: true);
+        WithTacticRef(data, on: 14, minute: 63);
+        var entrant = data["HomeStats"]!.AsArray()[14]!["Player.Name"]!.GetValue<string>();
+
+        var first = await Client(new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4)), memory: memory).GetLiveMatchAsync();
+        var own = first.Tactic!.Lineup[4].InPossession!.Position!.Code;
+
+        Assert.NotEqual("MR", own);
+
+        // He leaves in turn; the game zeroes his position, so the memory is all that is left of where he played.
+        Change(data, "H", off: 14, on: 15, minute: 70, onMask: 0, zeroed: true);
+        var match = await Client(new LiveGame("", data: data, editTactic: tactic => Blank(tactic, 4)), memory: memory).GetLiveMatchAsync();
+        var off = Of(match, entrant);
+
+        Assert.Equal(own, off.Position!.Code);
+        Assert.Equal("lastSeen", off.PositionFrom);
+    }
+
     // A role mask past 2^53 (slot 6's, 72057594037927936 = 2^56) must be read whole, not through a double.
     [Fact]
     public async Task A_substitutes_role_mask_past_two_to_the_53_is_read_exactly()

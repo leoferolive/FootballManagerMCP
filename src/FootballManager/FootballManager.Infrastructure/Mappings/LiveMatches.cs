@@ -220,7 +220,7 @@ internal static class LiveMatches
 
     // The substitute's own row when it is one: he came on and a single row of the user's has his name (one of them is picked by
     // the slot he holds already, so the name only has to be told from the others'), and, if the minutes are known on both sides, he came on then.
-    private static SubstituteRole? SubstituteOf(IReadOnlyList<SubstituteRole>? roles, LiveMatchPlayer holder)
+    internal static SubstituteRole? SubstituteOf(IReadOnlyList<SubstituteRole>? roles, LiveMatchPlayer holder)
     {
         var same = roles?.Where(role => string.Equals(role.Name, holder.Name, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
 

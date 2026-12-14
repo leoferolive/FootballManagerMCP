@@ -124,13 +124,15 @@ internal sealed class LiveMatchBridgeClient(
         var seen = includePlayers ? memory.Snapshot(key, LiveMatches.Minute(match.Values.Clock)) : null;
         var built = LiveMatches.Build(match.Values, matchPlayers.All, homeStats, awayStats, warnings, seen);
 
+        var substituteRoles = await substitutes;
+
         if (includePlayers)
         {
-            memory.Record(key, built);
+            memory.Record(key, built, substituteRoles);
         }
 
         built.Tactic = liveTactic;
-        LiveMatches.AlignLineup(built, warnings, await substitutes);
+        LiveMatches.AlignLineup(built, warnings, substituteRoles);
         return built;
     }
 

@@ -49,7 +49,7 @@ internal sealed class LiveMatchPositionMemory
     }
 
     /// <summary>Takes in the players of the user's side on the pitch with the position the game sent.</summary>
-    public void Record(string match, LiveMatch read)
+    public void Record(string match, LiveMatch read, IReadOnlyList<SubstituteRole>? substitutes = null)
     {
         var side = read.HumanSide switch { Venue.Home => ("home", read.Home), Venue.Away => ("away", read.Away), _ => (null, null) };
 
@@ -71,7 +71,10 @@ internal sealed class LiveMatchPositionMemory
             foreach (var player in team.Players.Where(player => player.Status == LivePlayerStatus.OnPitch && player.Position is not null
                 && player.PositionFrom is null && once.Contains((player.Name, player.SquadNumber))))
             {
-                _seen[(name, player.Name, player.SquadNumber)] = new SeenPosition(player.Position!, read.Minute);
+                // A substitute's own row (read apart) names the position he plays in possession, where the numbers row can disagree.
+                var own = LiveMatches.SubstituteOf(substitutes, player)?.Role.Position;
+
+                _seen[(name, player.Name, player.SquadNumber)] = new SeenPosition(own ?? player.Position!, read.Minute);
             }
 
             _lastMinute = Math.Max(_lastMinute, read.Minute ?? 0);
