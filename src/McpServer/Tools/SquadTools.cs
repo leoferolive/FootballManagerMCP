@@ -21,6 +21,11 @@ public static class SquadTools
                  "received) and visible attributes (1-20), grouped as technical, mental, physical and goalkeeping; a {min, max} " +
                  "range instead of a number means scouting is incomplete. Text values (positions, roles, morale, personality) are in " +
                  "the game's display language; use positionCodes, not positions, to reason about where a player can play. " +
+                 "Each player also has nextMatch {available, reasons, warnings, note}: derived from the statuses already read (no extra read). " +
+                 "available false = a reason keeps him out (Injured, Suspended, NotRegistered, Ineligible, InternationalDuty, OnLoan; each with key, label, detail); " +
+                 "null = a status key we can't classify (see note), so do not assume he is available; true = nothing blocks him. warnings never block: " +
+                 "FitnessTest, NeedsRest, LowMatchSharpness (below 60%). Only Injured is confirmed live; Suspended/NotRegistered/Ineligible/InternationalDuty " +
+                 "match assumed game status names and may be missing, so for a decisive call also check the game's selection screen. " +
                  "Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetSquad(
         IHttpClientFactory httpFactory,

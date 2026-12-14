@@ -60,6 +60,7 @@ public class MappingConfig
 
         config.NewConfig<Player, PlayerResponse>()
             .Map(dest => dest.Statuses, src => src.Statuses.Count > 0 ? src.Statuses : null)
+            .Map(dest => dest.NextMatch, src => NextMatchAvailability.Of(src))
             .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes))
             .Map(dest => dest.StatGroups, src => NameStatGroups(src.StatGroups));
 
