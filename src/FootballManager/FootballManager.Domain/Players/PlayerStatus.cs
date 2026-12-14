@@ -6,7 +6,8 @@ namespace FootballManager.Domain.Players;
 /// </summary>
 public class PlayerStatus
 {
-    /// <summary>The game's English key for it (FM.UI.PlayerStatusFlag), e.g. "FutureTransfer" or "TransferListed".</summary>
+    /// <summary>The game's English key for it (FM.UI.PlayerStatusFlag), e.g. "FutureTransfer" or "TransferListed"; "Suspended" or
+    /// "Ineligible" (ours) for a flagless row the game sends with an IneligibilityReason.</summary>
     public string? Key { get; set; }
 
     /// <summary>As the game names it, e.g. "Transfer agreed".</summary>
@@ -15,6 +16,6 @@ public class PlayerStatus
     /// <summary>The game's details, e.g. the club a player will join and when, or a listing's asking price.</summary>
     public string? Detail { get; set; }
 
-    /// <summary>The game's IneligibilityReason for the status row when it sent one (0 = none). Meaning of non-zero values not yet seen live.</summary>
+    /// <summary>The game's IneligibilityReason for the status row when it sent one (0 = none; seen live: 1 = suspended for the next match, 24 = a trialist not eligible for the competition).</summary>
     public int? IneligibilityReason { get; set; }
 }

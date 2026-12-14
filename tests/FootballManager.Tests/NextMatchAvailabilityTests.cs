@@ -42,26 +42,63 @@ public class NextMatchAvailabilityTests
         Assert.Equal(reason, Assert.Single(result.Reasons!).Key);
     }
 
-    [Fact]
-    public void A_non_zero_ineligibility_reason_blocks_him()
+    [Theory]
+    [InlineData("Suspended", 1, "Suspended")]
+    [InlineData("Ineligible", 24, "Ineligible")]
+    public void A_non_zero_ineligibility_reason_blocks_him(string key, int ineligibility, string reason)
     {
-        var player = PlayerWith("SubOff");
-        player.Statuses[0].IneligibilityReason = 3;
+        // As read live on 27.2.0: a flagless team row, "Suspenso" / "Suspenso para o proximo jogo".
+        var player = new Player
+        {
+            Id = 1,
+            Name = "X",
+            Statuses = [new PlayerStatus { Key = key, Label = "Suspenso", Detail = "Suspenso para o proximo jogo", IneligibilityReason = ineligibility }]
+        };
 
         var result = NextMatchAvailability.Of(player);
 
         Assert.False(result.Available);
-        Assert.Equal("Ineligible", result.Reasons![0].Key);
+        var only = Assert.Single(result.Reasons!);
+        Assert.Equal(reason, only.Key);
+        Assert.Contains("Suspenso para o proximo jogo", only.Detail);
+        Assert.Null(result.Note);
     }
 
     [Fact]
-    public void Real_harmless_and_registration_keys_do_not_make_him_unknown_and_availability_notes_suspension()
+    public void A_player_in_rehab_marked_injured_is_out_with_the_games_detail()
     {
-        var result = NextMatchAvailability.Of(PlayerWith("TransferListed", "OnLoanFrom", "SeniorInternational", "IsU21", "IsO35",
-            "U21DoesntNeedRegistered", "HomegrownPlayerFromClub1521", "MlsReserve", "PlayerWaitingOnPromiseForHappiness"));
+        // Seen live: InjuredInLightTraining + IsInjured + a fitness test "not recommended".
+        var player = PlayerWith("InjuredInLightTraining", "FitnessTestResult");
+        player.Statuses[0].Detail = "Rehab, back in 7 days";
+        player.IsInjured = true;
+
+        var result = NextMatchAvailability.Of(player);
+
+        Assert.False(result.Available);
+        var injured = Assert.Single(result.Reasons!);
+        Assert.Equal("Injured", injured.Key);
+        Assert.Equal("Rehab, back in 7 days", injured.Detail);
+        Assert.Equal(["FitnessTest"], result.Warnings!.Select(w => w.Key));
+    }
+
+    [Fact]
+    public void Light_training_without_the_injured_field_only_warns()
+    {
+        var result = NextMatchAvailability.Of(PlayerWith("InjuredInLightTraining"));
 
         Assert.True(result.Available);
-        Assert.Equal(NextMatchAvailability.SuspensionNote, result.Note);
+        Assert.Equal("InjuredInLightTraining", Assert.Single(result.Warnings!).Key);
+    }
+
+    [Fact]
+    public void Real_harmless_and_registration_keys_do_not_make_him_unknown()
+    {
+        var result = NextMatchAvailability.Of(PlayerWith("TransferListed", "OnLoanFrom", "SeniorInternational", "IsU21", "IsO35",
+            "U21DoesntNeedRegistered", "HomegrownPlayerFromClub1521", "MlsReserve", "PlayerWaitingOnPromiseForHappiness", "SlightConcern"));
+
+        Assert.True(result.Available);
+        Assert.Null(result.Warnings);
+        Assert.Null(result.Note);
     }
 
     [Fact]

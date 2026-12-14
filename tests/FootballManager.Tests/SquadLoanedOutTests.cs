@@ -54,6 +54,23 @@ public class SquadLoanedOutTests
         Assert.Contains(TeamConstants.LoanEndDate, request);
     }
 
+    // Read live on 27.2.0 (issue 211): a suspension or an ineligibility comes as a team status row with no flag (-1) and an
+    // IneligibilityReason; it was dropped with the other flagless rows before.
+    [Fact]
+    public async Task A_flagless_status_row_with_an_ineligibility_reason_is_kept_as_suspended_or_ineligible()
+    {
+        const string row = """
+            {"count":1,"items":[{"values":{"UniqueId":7,"Name":"Luis","LoanClub.Name":"X","PlayerStatus":[{"StatusFlag":-1,"IneligibilityReason":0,"StatusTitleFull":"Nada"}],"PlayerStatusFlagsForTeam":[{"StatusFlag":-1,"IneligibilityReason":1,"StatusTitleShort":"Sus","StatusTitleFull":"Suspenso","StatusReason":"Suspenso para o próximo jogo","StatusType":0},{"StatusFlag":-1,"IneligibilityReason":24,"StatusTitleFull":"Inelegível","StatusReason":"Jogadores à experiência não são elegíveis","StatusType":2}]}}]}
+            """;
+        var (client, _) = Build(row);
+
+        var player = Assert.Single((await client.GetLoanedOutAsync([], false, false, [], cancellationToken: CancellationToken.None)).Players);
+
+        Assert.Equal(["Suspended", "Ineligible"], player.Statuses.Select(s => s.Key));
+        Assert.Equal("Suspenso para o próximo jogo", player.Statuses[0].Detail);
+        Assert.Equal([1, 24], player.Statuses.Select(s => s.IneligibilityReason ?? 0));
+    }
+
     [Fact]
     public async Task Without_the_flags_the_contract_and_attributes_are_not_read()
     {

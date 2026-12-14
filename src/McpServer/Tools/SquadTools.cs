@@ -22,12 +22,11 @@ public static class SquadTools
                  "range instead of a number means scouting is incomplete. Text values (positions, roles, morale, personality) are in " +
                  "the game's display language; use positionCodes, not positions, to reason about where a player can play. " +
                  "Each player also has nextMatch {available, reasons, warnings, note}: derived from the statuses already read (no extra read). " +
-                 "available false = a reason keeps him out (Injured, NotRegistered, Ineligible, InternationalDuty, OnLoan; each with key, label, detail); " +
+                 "available false = a reason keeps him out (Injured, Suspended, NotRegistered, Ineligible, InternationalDuty, OnLoan; each with key, label, detail); " +
                  "null = a status key we can't classify (see note), so do not assume he is available; true = nothing blocks him. warnings never block: " +
-                 "FitnessTest, NeedsRest, OnAYellowCard (one more yellow means suspension), Tired, Jaded, LacksMatchFitness, LowMatchSharpness (below 60%), ... " +
-                 "The game has no suspension flag: a suspension is only caught if a status row carries a non-zero IneligibilityReason (unverified), " +
-                 "so available=true comes with note 'suspension not readable yet'; check the selection screen before relying on it. " +
-                 "International (international duty) is not yet confirmed live. " +
+                 "FitnessTest, NeedsRest, OnAYellowCard (one more yellow means suspension), Tired, Jaded, LacksMatchFitness, LowMatchSharpness (below 60%, an assumed threshold), ... " +
+                 "A player in rehab (InjuredInLightTraining while isInjured) counts as Injured. Suspended and Ineligible come from the game's status row " +
+                 "with an IneligibilityReason (shown in statuses as Suspended/Ineligible); NotRegistered and InternationalDuty are not yet confirmed live. " +
                  "Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetSquad(
         IHttpClientFactory httpFactory,

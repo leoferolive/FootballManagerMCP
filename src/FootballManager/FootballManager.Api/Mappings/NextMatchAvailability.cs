@@ -5,21 +5,22 @@ namespace FootballManager.Api.Mappings;
 
 /// <summary>
 /// Reads "can he play the next match?" off a player's status icons, by the exact key names of the game's
-/// FM.UI.PlayerStatusFlag enum (captured live on FM 27.2.0: 178 values). There is no suspension flag in that enum:
-/// a suspension can only show through a status row's IneligibilityReason (non-zero), which has not been seen live yet.
-/// Keys the enum does not have (a newer game) leave availability unknown.
+/// FM.UI.PlayerStatusFlag enum (captured live on FM 27.2.0: 178 values). There is no suspension flag in that enum: the
+/// game sends a suspension or an ineligibility as a team status row with flag -1 and a non-zero IneligibilityReason (seen
+/// live: 1 = suspended for the next match, 24 = a trialist not eligible for the competition), keyed "Suspended" or
+/// "Ineligible" by the infrastructure. Keys the enum does not have (a newer game) leave availability unknown.
 /// </summary>
 public static class NextMatchAvailability
 {
     // Below this match sharpness (%) the player is flagged (assumed threshold, not a game rule).
     public const int LowSharpness = 60;
 
-    public const string SuspensionNote = "suspension not readable yet";
-
     // Blocking flags -> stable reason key. "International" (43) is assumed to mean called up for international duty
     // (SeniorInternational, 62, looks like a category and is harmless); not yet confirmed live.
     private static readonly Dictionary<string, string> Blocking = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["Suspended"] = "Suspended",
+        ["Ineligible"] = "Ineligible",
         ["InjuredNotInTraining"] = "Injured",
         ["HasDoesNotTrainInjury"] = "Injured",
         ["International"] = "InternationalDuty",
@@ -41,7 +42,6 @@ public static class NextMatchAvailability
         ["OnAYellowCard"] = "OnAYellowCard",
         ["FitnessTestResult"] = "FitnessTest",
         ["Play45Mins"] = "Play45Mins",
-        ["SlightConcern"] = "SlightConcern",
         ["ReceivingInjections"] = "ReceivingInjections",
         ["IsBeingRested"] = "IsBeingRested"
     };
@@ -49,7 +49,7 @@ public static class NextMatchAvailability
     // The rest of the real enum: transfers, contracts, reactions, registration categories, in-match events, ... none decides a match.
     private static readonly HashSet<string> Harmless = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Invalid", "Virtual", "FansFavourite", "Unhappy", "TransferListed", "ListedByRequest", "ListedForLoan", "OnLoanFrom",
+        "Invalid", "Virtual", "SlightConcern", "FansFavourite", "Unhappy", "TransferListed", "ListedByRequest", "ListedForLoan", "OnLoanFrom",
         "OnLoanFromButCanBeSelected", "Wanted", "SubjectToABid", "FutureTransfer", "Scouted", "Analysed", "OutOfContract",
         "AmateurContract", "PlayerRetiring", "PlayerRetired", "LeavingEndOfContract", "WantsReassurance", "Withdrawn",
         "FromHumanClub", "OnTrialAt", "OnTrialAway", "IsOnHumanShortlist", "YouthContract", "SubjectToAnEnquiry", "Drafted",
@@ -83,13 +83,20 @@ public static class NextMatchAvailability
 
             if (status.IneligibilityReason is > 0)
             {
-                // Unverified: how a suspension would show, if the game expresses it here.
-                Add(reasons, "Ineligible", status.Label, $"IneligibilityReason {status.IneligibilityReason}" + (status.Detail != null ? $": {status.Detail}" : ""));
+                // 1 = suspended (seen live); any other non-zero reason keeps him out of the competition.
+                Add(reasons, status.IneligibilityReason == 1 ? "Suspended" : "Ineligible", status.Label,
+                    $"IneligibilityReason {status.IneligibilityReason}" + (status.Detail != null ? $": {status.Detail}" : ""));
+                continue;
             }
 
             if (key == null)
             {
                 unknown.Add(status.Label ?? "?");
+            }
+            else if (key.Equals("InjuredInLightTraining", StringComparison.OrdinalIgnoreCase) && player.IsInjured)
+            {
+                // Seen live: a player in rehab has this flag and the game's IsInjured, with "not recommended" fitness test.
+                Add(reasons, "Injured", status.Label, status.Detail);
             }
             else if (Blocking.TryGetValue(key, out var reason))
             {
@@ -127,12 +134,7 @@ public static class NextMatchAvailability
             Available = available,
             Reasons = reasons.Count > 0 ? reasons : null,
             Warnings = warnings.Count > 0 ? warnings : null,
-            Note = available switch
-            {
-                null => "Status keys not in the known FM 27.2.0 list: " + string.Join(", ", unknown.Distinct()),
-                true => SuspensionNote,
-                _ => null
-            }
+            Note = available == null ? "Status keys not in the known FM 27.2.0 list: " + string.Join(", ", unknown.Distinct()) : null
         };
     }
 
