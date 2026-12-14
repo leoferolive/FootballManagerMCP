@@ -1,4 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using FootballManager.Api.Mappings;
+using FootballManager.Api.Responses.Players;
 using FootballManager.Domain.Players;
 
 namespace FootballManager.Tests;
@@ -149,5 +152,27 @@ public class NextMatchAvailabilityTests
 
         Assert.False(result.Available);
         Assert.Null(result.Note);
+    }
+
+    [Fact]
+    public void Unknown_availability_is_written_as_an_explicit_null_even_when_nulls_are_ignored()
+    {
+        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+
+        var json = JsonSerializer.Serialize(NextMatchAvailability.Of(PlayerWith("SomethingNew")), options);
+
+        Assert.Contains("\"available\":null", json);
+        Assert.DoesNotContain("\"reasons\"", json);
+    }
+
+    [Fact]
+    public void A_player_whose_statuses_were_not_read_has_no_next_match()
+    {
+        FootballManager.Api.Mappings.MapsterSetup.Ensure();
+        var unread = PlayerWith();
+        unread.StatusesUnread = true;
+
+        Assert.Null(Mapster.TypeAdapter.Adapt<PlayerResponse>(unread).NextMatch);
+        Assert.True(Mapster.TypeAdapter.Adapt<PlayerResponse>(PlayerWith()).NextMatch!.Available);
     }
 }

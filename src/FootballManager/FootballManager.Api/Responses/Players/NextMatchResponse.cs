@@ -8,6 +8,8 @@ namespace FootballManager.Api.Responses.Players;
 /// </summary>
 public class NextMatchResponse
 {
+    // Written even when null: the unknown state must stay visible (the host omits other nulls).
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.Never)]
     public bool? Available { get; set; }
 
     /// <summary>What keeps him out; left out when none.</summary>
