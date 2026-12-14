@@ -13,9 +13,10 @@ public static class LiveMatchTools
                  "competition, stadium, attendance, kick-off, weather, the competition's substitution rules in the " +
                  "game's words), and both sides' players: for each, 'OnPitch' (with the slot's position), 'Bench' " +
                  "(not on yet), 'SubbedOff' or 'SentOff' (his last position when known; on the user's own side the game " +
-                 "erases it, so it is deduced from the slot of the substitute who came on in his minute and marked " +
-                 "positionFrom 'slotOfSubstitute' - wrong if that substitute changed position since - or, when several " +
-                 "changes share the minute, left out and marked 'uncertain', with a warning), condition and sharpness, match rating so far, goals, " +
+                 "erases it, so it is the position this server last saw him in on the pitch (in possession), marked " +
+                 "positionFrom 'lastSeen' with positionSeenMinute - unknown for a player who left before the first read; " +
+                 "then it falls back to the slot of the substitute who came on in his minute ('slotOfSubstitute', unsafe if " +
+                 "the substitute changed role) or is left out and marked 'uncertain', with a warning), condition and sharpness, match rating so far, goals, " +
                  "assists, cards, the minute he came on or off, and his numbers (shots, shots on target, xG, passes " +
                  "attempted/completed, key passes, fouls, tackles, interceptions, possession won/lost, corners, " +
                  "distance, saves). Each team also has its numbers summed from its players' (the game keeps no team " +

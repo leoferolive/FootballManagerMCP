@@ -38,7 +38,8 @@ internal static class LiveMatches
         IReadOnlyList<BridgeRecordDto<BridgeRowValues>> matchPlayers,
         (IReadOnlyList<BridgeRecordDto<BridgeRowValues>> All, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> Kept) homeStats,
         (IReadOnlyList<BridgeRecordDto<BridgeRowValues>> All, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> Kept) awayStats,
-        List<string> warnings)
+        List<string> warnings,
+        IReadOnlyDictionary<(string Side, string Name, int Number), SeenPosition>? seen = null)
     {
         // The match players run home side first, as many as the home side's numbers list has (a competition may name
         // fewer than 12 substitutes, so it isn't always 23 each); if the lists don't add up to the players, half each.
@@ -56,8 +57,8 @@ internal static class LiveMatches
             }
         }
 
-        var homePlayers = Side("home", matchPlayers.Take(homeCount).ToList(), homeStats.All, warnings);
-        var awayPlayers = Side("away", matchPlayers.Skip(homeCount).ToList(), awayStats.All, warnings);
+        var homePlayers = Side("home", matchPlayers.Take(homeCount).ToList(), homeStats.All, warnings, seen);
+        var awayPlayers = Side("away", matchPlayers.Skip(homeCount).ToList(), awayStats.All, warnings, seen);
 
         bool? humanIsHome = match.InvolvesHumanTeam == false ? null : match.IsHomeTeamHuman;
         var withPlayers = matchPlayers.Count > 0;
@@ -257,7 +258,7 @@ internal static class LiveMatches
     // the last resort). A player no row answers for is shown without numbers, and the answer says so.
     private static List<LiveMatchPlayer> Side(
         string side, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> rows, IReadOnlyList<BridgeRecordDto<BridgeRowValues>> stats,
-        List<string> warnings)
+        List<string> warnings, IReadOnlyDictionary<(string Side, string Name, int Number), SeenPosition>? seen)
     {
         var taken = new HashSet<int>();
         var entries = new List<(LiveMatchPlayer Player, int Slot)>();
@@ -291,7 +292,7 @@ internal static class LiveMatches
         // One who left should keep his slot's position, but the user's side zeroes the mask of a player substituted off (live
         // capture, #142), while the AI's keeps it. Where it is gone it is deduced from the slot he held (DeduceFromSlot); one
         // that can't be deduced, or a sent-off one without it (with his numbers row found), is said in a warning.
-        var noPosition = DeduceFromSlot(entries);
+        var noPosition = DeduceFromSlot(entries, side, seen);
 
         if (noPosition.Count > 0)
         {
@@ -322,7 +323,12 @@ internal static class LiveMatches
     // When the slot can't be told (more than one change in that minute, or the substitute is gone, has no slot or no position)
     // nothing is guessed: the position stays empty and is marked uncertain. Returns the names of those left without a
     // position (substituted off ones are included only when they were found with their numbers row).
-    private static List<string> DeduceFromSlot(List<(LiveMatchPlayer Player, int Slot)> entries)
+    //
+    // The primary source (#143) is the position he was last seen in on the pitch (LiveMatchPositionMemory): the slot's position
+    // now is not his (the substitute may have gone to another role, or the shape changed with the change). The pairing by minute
+    // below is only the fallback for a player never seen, so it is as unsafe as it says.
+    private static List<string> DeduceFromSlot(
+        List<(LiveMatchPlayer Player, int Slot)> entries, string side, IReadOnlyDictionary<(string Side, string Name, int Number), SeenPosition>? seen)
     {
         var left = new List<string>();
 
@@ -332,6 +338,14 @@ internal static class LiveMatches
 
             if (!gone || player.Position is not null || player.Stats is null)
             {
+                continue;
+            }
+
+            if (seen?.GetValueOrDefault((side, player.Name, player.SquadNumber)) is { } last)
+            {
+                player.Position = last.Position;
+                player.PositionFrom = PositionSources.LastSeen;
+                player.PositionSeenMinute = last.Minute;
                 continue;
             }
 

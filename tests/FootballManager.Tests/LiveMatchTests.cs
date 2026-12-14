@@ -262,6 +262,126 @@ public class LiveMatchTests
     private static LiveMatchPlayer Of(LiveMatch match, string name) =>
         match.Home!.Players.Concat(match.Away!.Players).Single(player => player.Name == name);
 
+    // ---- #143: the last position seen on the pitch (the game keeps no history and zeroes a leaver's position)
+
+    private static JsonObject UserSideAt(string clock, params (int Index, int Mask)[] masks)
+    {
+        var data = UserSide();
+        data["match"]!["MatchTime"] = clock;
+
+        foreach (var (index, mask) in masks)
+        {
+            data["HomeStats"]!.AsArray()[index]!["Position"] = mask;
+        }
+
+        return data;
+    }
+
+    [Fact]
+    public async Task A_player_who_left_gets_the_position_he_was_last_seen_in_and_the_minute_he_was_seen()
+    {
+        var memory = new LiveMatchPositionMemory();
+
+        await Client(new LiveGame("", data: UserSideAt("62:10", (4, Mr))), memory: memory).GetLiveMatchAsync();
+
+        // He leaves; the game zeroes his mask and the substitute's too (as t17/t23 show).
+        var after = UserSideAt("66:00");
+        Change(after, "H", off: 4, on: 14, minute: 66, onMask: 0, zeroed: true);
+        var match = await Client(new LiveGame("", data: after), memory: memory).GetLiveMatchAsync();
+        var off = Of(match, "Fulano H4");
+
+        Assert.Equal("MR", off.Position!.Code);
+        Assert.Equal("lastSeen", off.PositionFrom);
+        Assert.Equal(62, off.PositionSeenMinute);
+        Assert.DoesNotContain(match.Warnings, warning => warning.Contains("Position not sent"));
+        Assert.Contains("\"positionFrom\":\"lastSeen\"", Json(match));
+    }
+
+    [Fact]
+    public async Task After_a_change_of_shape_the_last_seen_position_is_given_and_not_the_one_the_slot_has_now()
+    {
+        // Matheusinho / Andre Anderson (t14-t17, 2026-12-14): the slot's position after the change is not the leaver's.
+        var memory = new LiveMatchPositionMemory();
+
+        await Client(new LiveGame("", data: UserSideAt("60:00", (4, Mr))), memory: memory).GetLiveMatchAsync();
+        await Client(new LiveGame("", data: UserSideAt("64:00", (4, Amr))), memory: memory).GetLiveMatchAsync();
+
+        var after = UserSideAt("66:00");
+        Change(after, "H", off: 4, on: 14, minute: 66, onMask: St, zeroed: true);
+        var match = await Client(new LiveGame("", data: after), memory: memory).GetLiveMatchAsync();
+        var off = Of(match, "Fulano H4");
+
+        Assert.Equal("AMR", off.Position!.Code);
+        Assert.Equal("lastSeen", off.PositionFrom);
+        Assert.Equal(64, off.PositionSeenMinute);
+        Assert.Equal("ST", Of(match, "Fulano H14").Position!.Code);
+    }
+
+    [Fact]
+    public async Task A_player_never_seen_on_the_pitch_falls_back_to_the_minute_pairing_or_stays_uncertain()
+    {
+        var data = UserSideAt("66:00");
+        Change(data, "H", off: 4, on: 14, minute: 66, onMask: 0, zeroed: true);
+        Change(data, "H", off: 5, on: 15, minute: 66, onMask: 0, zeroed: true);
+
+        // A fresh memory (the server started after the change): nothing seen, and two changes in a minute can't be paired.
+        var match = await Client(new LiveGame("", data: data), memory: new LiveMatchPositionMemory()).GetLiveMatchAsync();
+
+        foreach (var name in new[] { "Fulano H4", "Fulano H5" })
+        {
+            Assert.Null(Of(match, name).Position);
+            Assert.Equal("uncertain", Of(match, name).PositionFrom);
+            Assert.Null(Of(match, name).PositionSeenMinute);
+        }
+
+        Assert.Contains(match.Warnings, warning => warning.Contains("Position not sent by the game for Fulano H4, Fulano H5"));
+    }
+
+    [Fact]
+    public async Task The_memory_is_emptied_by_another_match_and_when_no_match_is_in_progress()
+    {
+        var memory = new LiveMatchPositionMemory();
+        var before = UserSideAt("62:00", (4, Mr));
+        var after = UserSideAt("66:00");
+        Change(after, "H", off: 4, on: 14, minute: 66, onMask: 0, zeroed: true);
+        Change(after, "H", off: 5, on: 15, minute: 66, onMask: 0, zeroed: true);
+
+        await Client(new LiveGame("", data: before), memory: memory).GetLiveMatchAsync();
+
+        // Another match (other kick-off): what was seen in the first one is not his.
+        after["match"]!["KickoffTime"] = "other";
+        var another = await Client(new LiveGame("", data: after), memory: memory).GetLiveMatchAsync();
+        Assert.Equal("uncertain", Of(another, "Fulano H4").PositionFrom);
+
+        // No match in progress: Clear() forgets what was seen.
+        var key = LiveMatchPositionMemory.KeyOf("a", "b", "k", "c");
+        memory.Record(key, new LiveMatch
+        {
+            InMatch = true,
+            HumanSide = Venue.Home,
+            Minute = 5,
+            Home = new LiveMatchTeam { Name = "T", Stats = new LiveMatchStats(), Players = [new LiveMatchPlayer { Name = "X", SquadNumber = 9, Status = LivePlayerStatus.OnPitch, Position = PositionMasks.ToPosition(Mr) }] }
+        });
+        Assert.Single(memory.Snapshot(key, 6));
+        memory.Clear();
+        Assert.Empty(memory.Snapshot(key, 6));
+    }
+
+    [Fact]
+    public void The_memory_keeps_one_match_and_resets_when_the_clock_runs_far_back()
+    {
+        var memory = new LiveMatchPositionMemory();
+        var team = new LiveMatchTeam { Name = "T", Stats = new LiveMatchStats(), Players = [new LiveMatchPlayer { Name = "X", SquadNumber = 9, Status = LivePlayerStatus.OnPitch, Position = PositionMasks.ToPosition(Mr) }] };
+
+        memory.Record("m1", new LiveMatch { InMatch = true, HumanSide = Venue.Home, Minute = 70, Home = team });
+        Assert.Single(memory.Snapshot("m1", 71));
+        Assert.Single(memory.Snapshot("m1", 65));
+        Assert.Empty(memory.Snapshot("m1", 5));
+        memory.Record("m1", new LiveMatch { InMatch = true, HumanSide = Venue.Home, Minute = 10, Home = team });
+        Assert.Empty(memory.Snapshot("m2", 10));
+        Assert.Empty(memory.Snapshot("m1", 10));
+    }
+
     [Fact]
     public async Task A_simple_change_on_the_user_side_deduces_the_position_from_the_slot_of_the_substitute()
     {
@@ -921,7 +1041,7 @@ public class LiveMatchTests
 
     private static string Json(LiveMatch match) => JsonSerializer.Serialize(match, ApiOptions);
 
-    private static LiveMatchBridgeClient Client(LiveGame game, TimeSpan? slowPathDeadline = null)
+    private static LiveMatchBridgeClient Client(LiveGame game, TimeSpan? slowPathDeadline = null, LiveMatchPositionMemory? memory = null)
     {
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(game) { BaseAddress = new Uri("http://localhost:5121") });
@@ -929,7 +1049,7 @@ public class LiveMatchTests
         var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
         var vocabulary = new GameVocabulary(bridge);
 
-        return new LiveMatchBridgeClient(bridge, vocabulary, new TeamInstructionReader(bridge, vocabulary))
+        return new LiveMatchBridgeClient(bridge, vocabulary, new TeamInstructionReader(bridge, vocabulary), memory ?? new LiveMatchPositionMemory())
         {
             SlowPathDeadline = slowPathDeadline ?? TimeSpan.FromSeconds(20)
         };
@@ -1461,7 +1581,7 @@ public class LiveMatchTests
 
             foreach (var pair in _data["match"]!.AsObject())
             {
-                if (pair.Key is "MatchTime" or "MatchTimeWithoutAddedTime" or "MatchStatePeriod" or "MatchHomeScore" or "MatchAwayScore" or "MatchInjuryTime")
+                if (pair.Key is "KickoffTime" or "MatchTime" or "MatchTimeWithoutAddedTime" or "MatchStatePeriod" or "MatchHomeScore" or "MatchAwayScore" or "MatchInjuryTime")
                 {
                     values[pair.Key] = pair.Value?.DeepClone();
                 }
