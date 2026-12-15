@@ -85,6 +85,14 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
                 var (found, candidates) = Choose(teams.Teams, squad.Trim());
                 chosen = found;
 
+                // With squads the game left unread the list isn't the whole club: a squad not found may be one of them, and a part
+                // of a name may also fit one of them. Only a key, an id or a whole name still picks a squad for sure.
+                if (teams.Unread > 0 && (chosen is null ? candidates.Count <= 1 : !IsExact(chosen, squad.Trim())))
+                {
+                    return Result.Fail<Squad>(new GameUnavailableError(
+                        $"The game left {teams.Unread} of the club's squads unread, so '{squad.Trim()}' can't be matched for sure. Ask again in a moment, or pass a squad's key, id or whole name."));
+                }
+
                 if (chosen is null)
                 {
                     return Result.Fail<Squad>(new ValidationError("squad", [candidates.Count > 1
@@ -191,6 +199,11 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
 
     // By the slot's key, the team's id or its name as the game writes it (the user typing what the game shows); "first" is also
     // what a missing selector means. Nothing here decides anything from the game's text: the name is only what the user typed.
+    private static bool IsExact(ClubTeam team, string selector) =>
+        team.Key.Equals(selector, StringComparison.OrdinalIgnoreCase)
+        || team.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) == selector
+        || team.Name.Equals(selector, StringComparison.OrdinalIgnoreCase);
+
     private static (ClubTeam? Team, List<ClubTeam> Candidates) Choose(IReadOnlyList<ClubTeam> teams, string selector)
     {
         var exact = teams.FirstOrDefault(t => t.Key.Equals(selector, StringComparison.OrdinalIgnoreCase))

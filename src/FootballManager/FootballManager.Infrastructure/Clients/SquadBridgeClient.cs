@@ -127,11 +127,22 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
     // counted from the player list only when it came pending, and a key that couldn't be looked up is named.
     public async Task<ClubTeams> GetClubTeamsAsync(CancellationToken cancellationToken = default)
     {
-        var rows = await bridge.GetListAsync<BridgeClubTeamDto>(
-            BridgeQuery.FromHuman().List(TeamConstants.ClubTeams).Props([GameConstants.UniqueId, GameConstants.Name, TeamConstants.DivisionName, TeamConstants.PlayerCount]),
-            cancellationToken,
-            gapsExpected: true);
+        var query = BridgeQuery.FromHuman().List(TeamConstants.ClubTeams).Props([GameConstants.UniqueId, GameConstants.Name, TeamConstants.DivisionName, TeamConstants.PlayerCount]);
+        var rows = await bridge.GetListAsync<BridgeClubTeamDto>(query, cancellationToken, gapsExpected: true);
+
+        // A squad whose id or name the game hasn't built yet can't be listed: read once more before saying it's missing.
+        if (rows.Items.Any(IsUnread))
+        {
+            rows = await bridge.GetListAsync<BridgeClubTeamDto>(query, cancellationToken, gapsExpected: true);
+        }
+
         var warnings = new List<string>();
+        var unread = rows.Items.Count(IsUnread);
+
+        if (unread > 0)
+        {
+            warnings.Add($"The game left the id or name of {unread} of the club's squads unanswered: they are missing from this list, which is not the whole club. Ask again in a moment.");
+        }
 
         var mainId = (await IdAsync(TeamConstants.OwnTeam, "first", required: true, cancellationToken)).Id;
         var keyed = new Dictionary<int, string> { [mainId!.Value] = "first" };
@@ -211,8 +222,10 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             warnings.Add($"The game left the league of {string.Join(", ", leagueUnknown)} unanswered: league is unknown there, not 'none'.");
         }
 
-        return new ClubTeams { Teams = teams.OrderByDescending(t => t.IsFirstTeam).ToList(), Warnings = warnings.Count > 0 ? warnings : null };
+        return new ClubTeams { Teams = teams.OrderByDescending(t => t.IsFirstTeam).ToList(), Warnings = warnings.Count > 0 ? warnings : null, Unread = unread };
     }
+
+    private static bool IsUnread(BridgeRecordDto<BridgeClubTeamDto> row) => row.Values is not { Id: not null, Name: not null };
 
     // A team's id by its path. Null with no problem when the game answers none (a club without reserves); null with a problem to say
     // when the read itself failed. The user's own team is required.

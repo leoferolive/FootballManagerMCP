@@ -166,6 +166,78 @@ public class ClubSquadsTests
     }
 
     [Fact]
+    public async Task A_squad_whose_id_or_name_stays_unanswered_is_read_again_then_said_not_dropped()
+    {
+        var (client, game) = Build(answer: path => Uri.UnescapeDataString(path).Contains("list=Club.Teams&")
+            ? """{"count":2,"items":[{"values":{"UniqueId":107216,"Name":"Ituano","PlayerCount":53}},{"values":{"UniqueId":2000782004,"PlayerCount":10},"pending":["Name"]}]}"""
+            : Answer(path));
+
+        var result = await client.GetClubTeamsAsync();
+
+        Assert.Equal(1, result.Unread);
+        Assert.Single(result.Teams);
+        Assert.Contains(result.Warnings!, w => w.Contains("not the whole club"));
+        Assert.Equal(2, game.Paths.Select(Uri.UnescapeDataString).Count(p => p.Contains("list=Club.Teams&")));
+    }
+
+    [Fact]
+    public async Task A_squad_answered_on_the_second_read_is_listed_without_a_warning_for_it()
+    {
+        var reads = 0;
+        var (client, _) = Build(answer: path => Uri.UnescapeDataString(path).Contains("list=Club.Teams&") && reads++ == 0
+            ? """{"count":2,"items":[{"values":{"UniqueId":107216,"Name":"Ituano","PlayerCount":53}},{"values":{"UniqueId":2000782003},"pending":["Name"]}]}"""
+            : Answer(path));
+
+        var result = await client.GetClubTeamsAsync();
+
+        Assert.Equal(0, result.Unread);
+        Assert.Equal(3, result.Teams.Count);
+        Assert.DoesNotContain(result.Warnings ?? [], w => w.Contains("whole club"));
+    }
+
+    [Theory]
+    [InlineData("u17")]
+    [InlineData("sub")]
+    public async Task With_squads_left_unread_a_squad_not_surely_matched_is_a_game_error_not_a_missing_squad(string selector)
+    {
+        var (service, game) = Service();
+        game.GetClubTeamsAsync(default).ReturnsForAnyArgs(new ClubTeams
+        {
+            Teams =
+            [
+                new ClubTeam { Id = 100, Key = "first", Name = "Club A", IsFirstTeam = true },
+                new ClubTeam { Id = 300, Key = "youth1", Name = "Club A Sub-20" }
+            ],
+            Unread = 1
+        });
+
+        var result = await service.GetSquadAsync(squad: selector);
+
+        Assert.IsType<GameUnavailableError>(Assert.Single(result.Errors));
+        await game.DidNotReceiveWithAnyArgs().GetClubSquadAsync(default!, default!, default!, default, default, default!, default, default);
+    }
+
+    [Fact]
+    public async Task With_squads_left_unread_a_key_still_picks_its_squad()
+    {
+        var (service, game) = Service();
+        game.GetClubTeamsAsync(default).ReturnsForAnyArgs(new ClubTeams
+        {
+            Teams =
+            [
+                new ClubTeam { Id = 100, Key = "first", Name = "Club A", IsFirstTeam = true },
+                new ClubTeam { Id = 300, Key = "youth1", Name = "Club A Sub-20" }
+            ],
+            Unread = 1
+        });
+
+        var result = await service.GetSquadAsync(squad: "youth1");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(300, result.Value.TeamId);
+    }
+
+    [Fact]
     public async Task A_club_without_reserves_has_no_warning_for_it()
     {
         var (client, _) = Build();

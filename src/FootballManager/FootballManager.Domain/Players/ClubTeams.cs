@@ -7,4 +7,8 @@ public class ClubTeams
 
     /// <summary>Things the caller should know about the answer, e.g. a slot the game didn't answer for; null when none.</summary>
     public List<string>? Warnings { get; set; }
+
+    /// <summary>How many of the club's squads the game left without an id or a name: those are missing from <see cref="Teams"/>,
+    /// so the list is not the whole club and a squad not found in it may still exist.</summary>
+    public int Unread { get; set; }
 }
