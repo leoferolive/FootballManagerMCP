@@ -39,6 +39,16 @@ internal static class TeamConstants
     // passed: after reading another team, the user's own goes back, from the club's main team, which doesn't change.
     public const string TeamContext = "team";
 
+    // The club's squads are the list Club.Teams (verified live, FM27 27.2.0, save Ituano: the first team, then "Sub-20" and "Sub-17"; each
+    // item is a team of its own, with PlayerCount). The first team is the item whose id is the main team's, not index 0 by assumption.
+    // These answer which of the list's teams is the highest and second-highest youth team, and the reserves (the last answers nothing
+    // for a club without them): they only give the squads a key that doesn't change.
+    public const string ClubTeams = "Club.Teams";
+    public const string HighestYouthTeam = "Club.HighestLevelYouthTeam";
+    public const string SecondYouthTeam = "Club.SecondHighestLevelYouthTeam";
+    public const string ReservesTeam = "Club.ReservesTeam";
+    public const string PlayerCount = "PlayerCount";
+
     public static string Item(string listPath, int index)
     {
         return $"{listPath}[{index}]";

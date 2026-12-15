@@ -3,6 +3,11 @@ namespace FootballManager.Api.Responses.Players;
 public class SquadResponse
 {
     public required string TeamName { get; set; }
+    /// <summary>The team's FM id; only when a squad other than the first team was asked for.</summary>
+    public int? TeamId { get; set; }
+
+    /// <summary>The key of the squad (first, youth1, youth2, ...); only when a squad other than the first team was asked for.</summary>
+    public string? SquadKey { get; set; }
     public bool HiddenDataMasked { get; set; }
 
     /// <summary>Left out when there's nothing to say, e.g. player ids asked for that aren't in the squad.</summary>
