@@ -9,7 +9,7 @@ public sealed class Plugin : BasePlugin
 {
     public const string Id = "mcpfm.bridge";
     public const string Name = "MCPFM Bridge";
-    public const string Version = "0.17.1";
+    public const string Version = "0.18.0";
 
     private BridgeServer? _server;
 
