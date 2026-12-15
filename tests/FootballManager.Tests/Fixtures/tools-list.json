@@ -490,6 +490,20 @@
     "hasOutputSchema": false
   },
   {
+    "name": "list_career_notes",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "List career notes"
+    },
+    "properties": {
+      "save": "string|null",
+      "season": "string|null"
+    },
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "offer_trials",
     "annotations": {
       "destructiveHint": false,
@@ -509,6 +523,21 @@
       "playerIds",
       "weeks"
     ],
+    "hasOutputSchema": false
+  },
+  {
+    "name": "read_career_notes",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Read career notes"
+    },
+    "properties": {
+      "save": "string|null",
+      "season": "string|null",
+      "topic": "string|null"
+    },
+    "required": [],
     "hasOutputSchema": false
   },
   {
@@ -742,6 +771,29 @@
     },
     "required": [
       "playerId"
+    ],
+    "hasOutputSchema": false
+  },
+  {
+    "name": "write_career_note",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Write career note"
+    },
+    "properties": {
+      "content": "string",
+      "dryRun": "boolean",
+      "mode": "string",
+      "save": "string|null",
+      "season": "string|null",
+      "section": "string|null",
+      "topic": "string|null"
+    },
+    "required": [
+      "content"
     ],
     "hasOutputSchema": false
   }

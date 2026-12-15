@@ -78,7 +78,7 @@ builder.Services.AddApiVersioning(options =>
 // KnownGameVersions in appsettings.json adds to (or overrides) the built-in table of tested game builds.
 var knownGameVersions = KnownGameVersionsConfiguration.Read(builder.Configuration);
 
-builder.Services.AddApplicationServices(knownGameVersions);
+builder.Services.AddApplicationServices(knownGameVersions, CareerNotesConfiguration.Read(builder.Configuration));
 
 // Add infrastructure services
 var infrastructureSettings = builder.Configuration

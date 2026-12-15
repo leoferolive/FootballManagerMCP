@@ -36,6 +36,10 @@
 .PARAMETER ApiUrl
   Value for MCPFM_API_URL, only needed when the API is not on http://localhost:5120.
 
+.PARAMETER NotesPath
+  Value for MCPFM_NOTES_PATH, the folder of the career notes tools (e.g. "<GameDir>\Save"). Passed to publish.ps1.
+  Without it the notes tools answer that they are not configured.
+
 .PARAMETER NoApiAutostart
   Do not set MCPFM_API_AUTOSTART=true when registering: the API then has to be started by hand (Iniciar-API.cmd).
 
@@ -71,6 +75,7 @@ param(
     [string]$GameDir,
     [string]$Destination = (Join-Path $env:LOCALAPPDATA 'MCPFM'),
     [string]$ApiUrl,
+    [string]$NotesPath,
     [switch]$NoApiAutostart,
     [switch]$NoRegister,
     [switch]$SkipPlugin,
@@ -572,6 +577,7 @@ function Invoke-Install {
         Write-Step 'MCP server and API (publish.ps1)'
         $publishArgs = @{ Destination = $dest; Register = (-not $NoRegister); WhatIf = $WhatIfPreference }
         if ($ApiUrl) { $publishArgs['ApiUrl'] = $ApiUrl }
+        if ($NotesPath) { $publishArgs['NotesPath'] = $NotesPath }
         if ($NoApiAutostart) { $publishArgs['NoApiAutostart'] = $true }
         $published = & (Join-Path $PSScriptRoot 'publish.ps1') @publishArgs
         if ($published) {

@@ -1,3 +1,4 @@
+using FootballManager.Application.CareerNotes;
 using FootballManager.Application.Services;
 using FootballManager.Application.Status;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,10 +9,14 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddApplicationServices(
         this IServiceCollection services,
-        KnownGameVersions? knownGameVersions = null)
+        KnownGameVersions? knownGameVersions = null,
+        CareerNotesOptions? careerNotes = null)
     {
         // Built once at startup; a bad configuration is reported (log and get_game_status), not fatal.
         services.AddSingleton(knownGameVersions ?? KnownGameVersions.BuiltIn);
+        // The career notes are files, not the game: one instance holds the write lock.
+        services.AddSingleton(careerNotes ?? new CareerNotesOptions());
+        services.AddSingleton<ICareerNotesService, CareerNotesService>();
         services.AddScoped<ISquadService, SquadService>();
         services.AddScoped<ITacticsService, TacticsService>();
         services.AddScoped<ITacticEditingService, TacticEditingService>();
