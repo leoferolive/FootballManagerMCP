@@ -16,7 +16,8 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
 
     public async Task<CompetitionTeams?> GetLeagueOfPlayerAsync(int playerId, CancellationToken cancellationToken = default)
     {
-        var places = await players.PlacesOfAsync([playerId], cancellationToken);
+        var placeWarnings = new List<string>();
+        var places = await players.PlacesOfAsync([playerId], placeWarnings, cancellationToken);
 
         if (!places.TryGetValue(playerId, out var place))
         {
@@ -51,7 +52,7 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
             divisionName,
             rows.Where(row => row.Id is not null && row.Name is not null).Select(row => new KnownTeam(row.Id!.Value, row.Name!, divisionName)).DistinctBy(t => t.Id).ToList(),
             divisionId,
-            ListIdentity.Warnings(identity, "team") is { Count: > 0 } dropped ? dropped : null);
+            placeWarnings.Concat(ListIdentity.Warnings(identity, "team")).ToList() is { Count: > 0 } dropped ? dropped : null);
     }
 
     // The division under the place he was found at; when the game can't answer there (live 2026-12-10: reads under the player

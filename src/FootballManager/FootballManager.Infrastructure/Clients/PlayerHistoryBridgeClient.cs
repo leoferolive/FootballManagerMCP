@@ -15,12 +15,13 @@ internal sealed class PlayerHistoryBridgeClient(GameBridge bridge, IPlayerPlaces
         IReadOnlyCollection<int> playerIds, int seasons, bool leagueOnly, CancellationToken cancellationToken = default)
     {
         var report = new PlayerHistoryReport();
+        var placeWarnings = new List<string>();
 
         // One player at a time, read right after he is found: the path to a player found through the game's search box is
         // positional in the search results, and finding the next one can retype the search and replace those results.
         foreach (var id in playerIds)
         {
-            var places = await players.PlacesOfAsync([id], cancellationToken);
+            var places = await players.PlacesOfAsync([id], placeWarnings, cancellationToken);
 
             if (!places.TryGetValue(id, out var place))
             {
@@ -31,6 +32,7 @@ internal sealed class PlayerHistoryBridgeClient(GameBridge bridge, IPlayerPlaces
             report.Players.Add(await ReadPlayerAsync(id, place, seasons, leagueOnly, report.Warnings, cancellationToken));
         }
 
+        report.Warnings.AddRange(placeWarnings.Where(warning => !report.Warnings.Contains(warning)));
         return report;
     }
 

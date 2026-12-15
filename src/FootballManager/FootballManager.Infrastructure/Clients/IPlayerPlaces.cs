@@ -12,6 +12,16 @@ internal interface IPlayerPlaces
     Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// As <see cref="PlacesOfAsync(IReadOnlyCollection{int}, CancellationToken)"/>, with what a source couldn't be read for (a
+    /// recruitment focus the game no longer holds) added to <paramref name="warnings"/> instead of failing the lookup.
+    /// </summary>
+    Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(
+        IReadOnlyCollection<int> playerIds, List<string> warnings, CancellationToken cancellationToken = default)
+    {
+        return PlacesOfAsync(playerIds, cancellationToken);
+    }
+
+    /// <summary>
     /// Where the game's search box (search_database) holds this player, looked for there only, for a caller whose read under
     /// the place found first failed; null when it doesn't hold him (or this source can't look).
     /// </summary>

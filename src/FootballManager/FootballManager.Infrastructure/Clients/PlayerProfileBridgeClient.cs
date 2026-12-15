@@ -31,13 +31,24 @@ internal sealed class PlayerProfileBridgeClient(GameBridge bridge, GameVocabular
         bool includeReport,
         CancellationToken cancellationToken = default)
     {
-        var found = await places.PlacesOfAsync([playerId], cancellationToken);
+        var placeWarnings = new List<string>();
+        var found = await places.PlacesOfAsync([playerId], placeWarnings, cancellationToken);
 
         if (!found.TryGetValue(playerId, out var place))
         {
             return null;
         }
 
+        var profile = await ReadWithFallbackAsync(
+            playerId, place, attributes, includeAbility, includeStats, includeReport, cancellationToken);
+        profile?.Warnings.AddRange(placeWarnings);
+        return profile;
+    }
+
+    private async Task<PlayerProfile?> ReadWithFallbackAsync(
+        int playerId, PlayerPlace place, IReadOnlyCollection<AttributeDefinition> attributes, bool includeAbility, bool includeStats,
+        bool includeReport, CancellationToken cancellationToken)
+    {
         var keys = vocabulary.KeysAsync(cancellationToken);
         var statusKeys = vocabulary.StatusKeysAsync(cancellationToken);
 
