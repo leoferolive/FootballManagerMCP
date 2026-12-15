@@ -24,6 +24,12 @@ public static class ServiceCollectionExtensions
             {
                 client.DefaultRequestHeaders.Host = settings.GameBridgeHostHeader;
             }
+
+            if (!string.IsNullOrWhiteSpace(settings.GameBridgeToken))
+            {
+                // Trimmed as the plugin trims its own: a Secret read from a file often ends in a newline, which a header can't carry.
+                client.DefaultRequestHeaders.Add("X-MCPFM-Token", settings.GameBridgeToken.Trim());
+            }
         });
 
         services.AddSingleton<OwnTeamState>();

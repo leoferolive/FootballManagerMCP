@@ -33,6 +33,7 @@
   <!-- The plugin's pure write rules (no game references), compiled in here to be tested. -->
   <ItemGroup>
     <Compile Include="..\..\src\Plugin\FootballManager.Plugin\Writes\WriteRules.cs" Link="Plugin\WriteRules.cs" />
+    <Compile Include="..\..\src\Plugin\FootballManager.Plugin\BridgeAccess.cs" Link="Plugin\BridgeAccess.cs" />
   </ItemGroup>
 
   <ItemGroup>

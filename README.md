@@ -1165,6 +1165,7 @@ abertura:
 | Configuração | Padrão | O que é |
 |---|---|---|
 | `[Bridge] Port` | `5121` | A porta em localhost pela qual a API conversa com o jogo |
+| `[Bridge] Token` | _(vazio)_ | Senha que toda requisição deve mandar no cabeçalho `X-MCPFM-Token` (veja [Senha na ponte](#senha-na-ponte)) |
 | `[Session] InvestigationSave` | `MCPFM investigation` | O único save que o endpoint `/load` do plugin abre e o `/quit` fecha: uma cópia de uma carreira na sua pasta de jogos salvos, com o nome sem `.fm`, para uma IA fazer experimentos sozinha. Os seus outros saves nunca são abertos nem fechados |
 
 **A API** lê `src\FootballManager\FootballManager.Api\appsettings.json` (com `dotnet run`, a cópia em `bin\`; reinicie
@@ -1174,6 +1175,7 @@ ambiente:
 | Configuração | Padrão | O que é |
 |---|---|---|
 | `InfrastructureSettings__GameBridgeBaseUrl` | `http://localhost:5121` | Onde o plugin responde. Mude a porta aqui se você mudou a do plugin |
+| `InfrastructureSettings__GameBridgeToken` | _(vazio)_ | A senha da ponte (`[Bridge] Token` do plugin), enviada no cabeçalho `X-MCPFM-Token`. Veja [Senha na ponte](#senha-na-ponte) |
 | `InfrastructureSettings__TimeoutSeconds` | `60` | Quanto tempo a API espera por uma resposta do jogo |
 | `PlanTokens__Required` | `true` | Se `apply: true` exige o `planToken` da simulação (veja [Segurança](#segurança)). `false` volta ao comportamento anterior, sem token (o `scout_team`, o `offer_trials` e o `end_trials` voltam a exigir `expectedPlayers`); um token enviado ainda é conferido |
 | `PlanTokens__TtlMinutes` | `10` | Quantos minutos um `planToken` vale (mínimo 1) |
@@ -1225,6 +1227,37 @@ claude mcp add --scope user football-manager -e MCPFM_API_URL=http://localhost:5
 No Claude Desktop, use o campo `env` da configuração do servidor (passo 7).
 
 **A pasta do jogo** usada na compilação do plugin é a propriedade de build `FM27Dir` (passo 4).
+
+### Senha na ponte
+
+A ponte (o plugin dentro do jogo) aceita uma senha opcional, o cabeçalho `X-MCPFM-Token`:
+
+- **Sem senha (padrão):** a ponte só responde a quem conecta de loopback (`127.0.0.1`/`::1`); qualquer outro endereço
+  recebe 403. Isso fecha a exposição em `0.0.0.0` que o Wine/Proton faz no Steam Deck.
+- **Com senha:** TODA rota (leituras e escritas, inclusive `/status`, `/bindings` e `/enums`) exige o cabeçalho
+  `X-MCPFM-Token` igual à senha, comparado em tempo constante; faltando ou errado, 401 sem eco da senha. O log registra
+  só "Rejected request from <endereço>", no máximo uma vez a cada 30 s. A senha tem de ter **pelo menos 24 caracteres**;
+  uma mais curta é recusada com um erro no log e a ponte volta ao modo só-loopback (não deixa de subir, para não
+  derrubar o jogo).
+
+Como configurar (PC e Steam Deck, o mesmo): abra o jogo uma vez para o plugin criar `BepInEx/config/mcpfm.bridge.cfg`,
+feche, e preencha:
+
+```ini
+[Bridge]
+Token = <uma senha aleatória de 24+ caracteres, por exemplo: openssl rand -hex 24>
+```
+
+No Deck o arquivo fica dentro do prefixo do jogo (a pasta do FM27 em `steamapps/common`, subpasta `BepInEx/config`).
+Reabra o jogo. Do lado da API, ponha a mesma senha em `InfrastructureSettings__GameBridgeToken` (a API a envia no
+cabeçalho `X-MCPFM-Token` em todas as chamadas à ponte; no k3s, vinda de um Secret). Para testar à mão:
+`curl -H "X-MCPFM-Token: <senha>" http://localhost:5121/status`.
+
+**Atenção ao expor a ponte na rede.** Atrás de `tailscale serve --tcp 5121 tcp://localhost:5121` (no Windows), o proxy
+conecta ao plugin a partir de loopback: sem senha, a ponte aceitaria qualquer um da tailnet, inclusive as escritas.
+Por isso, **sempre defina a senha ao expor a ponte**; a regra do loopback só protege quem não passa por um proxy local.
+Se a API roda em contêiner no mesmo PC (`host.docker.internal`), confira que a conexão chega ao plugin como loopback;
+se não chegar, defina a senha (e `GameBridgeToken`), que vale de qualquer origem.
 
 ## Solução de problemas
 
