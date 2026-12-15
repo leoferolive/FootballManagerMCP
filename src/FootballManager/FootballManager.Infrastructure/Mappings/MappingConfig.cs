@@ -493,6 +493,7 @@ public partial class MappingConfig
             .Map(dest => dest.IsPriority, src => src.IsPriority == true)
             .Map(dest => dest.CanReply, src => src.CanReply == true)
             .Map(dest => dest.HasReplied, src => src.HasReplied == true)
+            .Map(dest => dest.MustReply, src => src.MustReply == true)
             .Map(dest => dest.LatestResponse, src => Text(src.LatestResponse))
             .Map(dest => dest.IsForwarded, src => src.IsForwarded == true)
             .Map(dest => dest.Source, src => src.IsForwarded == true ? Text(src.Source) : null)

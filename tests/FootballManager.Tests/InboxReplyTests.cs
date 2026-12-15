@@ -75,6 +75,33 @@ public class InboxReplyTests
     }
 
     [Fact]
+    public void An_answer_is_classified_by_its_event_and_flags_and_carries_the_games_question()
+    {
+        const long reply = 777;
+        var card = MessageCardReader.Read(JsonDocument.Parse(
+            """
+            {"open":true,"newsItemId":5,"speakTo":{"ids":{"ID":9}},"actions":{"NpcCount":1,"ActionsForButtonsList":[
+              {"ActionTitle":"A","IsSimpleButton":true,"ActionResponseId":1,"ActionResponseValue":1,"Event":777},
+              {"ActionTitle":"B","IsSimpleButton":true,"ActionResponseId":1,"ActionResponseValue":2,"Event":12,"IsOpenPanelAction":true},
+              {"ActionTitle":"C","ActionResponseId":1,"ActionResponseValue":3,"Event":12,"IsNewsActionButton":true},
+              {"ActionTitle":"D","IsSimpleButton":true,"ActionResponseId":1,"ActionResponseValue":4,"Event":12,
+               "ConfirmationDialogData":{"Title":"t","Description":"  Hand it over?  "}}]}}
+            """).RootElement, reply)!;
+
+        Assert.Equal([AnswerKind.Reply, AnswerKind.OpensScreen, AnswerKind.OpensScreen, AnswerKind.Other], card.Options.Select(o => o.Kind));
+        Assert.Equal([null, null, null, "Hand it over?"], card.Options.Select(o => o.Confirmation));
+    }
+
+    [Fact]
+    public void Without_the_reply_events_number_no_answer_is_taken_for_a_reply()
+    {
+        var card = MessageCardReader.Read(JsonDocument.Parse(
+            """{"open":true,"newsItemId":5,"actions":{"ActionsForButtonsList":[{"ActionTitle":"A","Event":777}]}}""").RootElement)!;
+
+        Assert.Equal(AnswerKind.Other, Assert.Single(card.Options).Kind);
+    }
+
+    [Fact]
     public void A_card_that_is_not_open_reads_as_none()
     {
         Assert.Null(MessageCardReader.Read(JsonDocument.Parse("""{"open":false,"note":"No message card is open"}""").RootElement));
@@ -546,7 +573,7 @@ public class InboxReplyTests
         var card = await client.GetOpenMessageCardAsync();
 
         Assert.Equal(Open, card!.MessageId);
-        Assert.StartsWith("/message-card", handler.Paths.Single());
+        Assert.StartsWith("/message-card", handler.Paths.Single(path => path.StartsWith("/message-card")));
     }
 
     [Fact]

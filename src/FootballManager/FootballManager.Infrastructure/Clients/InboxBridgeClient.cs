@@ -58,7 +58,9 @@ internal sealed class InboxBridgeClient(GameBridge bridge, GameIds gameIds) : II
             var card = await bridge.GetJsonAsync<JsonElement>(
                 $"{InboxConstants.CardEndpoint}?timeoutMs={StatusConstants.WriteCheckTimeoutMs}", cancellationToken, InboxConstants.PluginPredatesMessageCard);
 
-            return MessageCardReader.Read(card);
+            var replyEvent = (await gameIds.GetAsync(cancellationToken)).ValueOf(InboxConstants.ReplyEvent, 0);
+
+            return MessageCardReader.Read(card, replyEvent);
         }
         catch (GameRejectedException exception) when (exception.Message == InboxConstants.PluginPredatesMessageCard)
         {

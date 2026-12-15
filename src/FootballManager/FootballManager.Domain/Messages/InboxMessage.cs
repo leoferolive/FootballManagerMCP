@@ -28,6 +28,9 @@ public class InboxMessage
 
     public bool HasReplied { get; set; }
 
+    /// <summary>The game waits for an answer to it before it moves on to the next day.</summary>
+    public bool MustReply { get; set; }
+
     /// <summary>
     /// The game's kind of card for the message (its NewsItemAction), which decides what answers it offers. The same
     /// number can come with different messages: it's a card type, not a message type.

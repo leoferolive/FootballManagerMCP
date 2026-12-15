@@ -80,6 +80,21 @@ public class ListIdentityClientsTests
     }
 
     [Fact]
+    public async Task A_message_the_game_waits_on_is_flagged_must_reply()
+    {
+        var game = new Game("CanContinue").Lists((InboxList,
+        [
+            "{\"UniqueId\":1,\"NewsTitleString\":\"Squad\",\"SpeakTo.Actions.HasRequiredAction\":true}",
+            "{\"UniqueId\":2,\"NewsTitleString\":\"News\",\"SpeakTo.Actions.HasRequiredAction\":false}",
+            Message(3)
+        ]));
+
+        var inbox = await Inbox(game).GetInboxAsync(false, 0, 10, false);
+
+        Assert.Equal([true, false, false], inbox.Messages.Select(m => m.MustReply));
+    }
+
+    [Fact]
     public async Task A_healthy_inbox_read_never_asks_the_continue_state()
     {
         var game = new Game("Processing").Lists((InboxList, [Message(1), Message(2, "Two")]));

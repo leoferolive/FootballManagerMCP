@@ -265,6 +265,7 @@ public class MappingConfig
             .Map(dest => dest.IsPriority, src => src.IsPriority ? true : (bool?)null)
             .Map(dest => dest.CanReply, src => src.CanReply ? true : (bool?)null)
             .Map(dest => dest.HasReplied, src => src.HasReplied ? true : (bool?)null)
+            .Map(dest => dest.MustReply, src => src.MustReply ? true : (bool?)null)
             .Map(dest => dest.IsForwarded, src => src.IsForwarded ? true : (bool?)null)
             .Map(dest => dest.IsOpen, src => src.IsOpen ? true : (bool?)null);
 
