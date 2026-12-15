@@ -27,7 +27,18 @@ internal sealed class StatusBridgeClient(IHttpClientFactory httpClientFactory, I
     public async Task<GameReadings> ReadAsync(CancellationToken cancellationToken = default)
     {
         var readings = new GameReadings();
-        var http = httpClientFactory.CreateClient(GameBridge.HttpClientName);
+        HttpClient http;
+
+        try
+        {
+            http = httpClientFactory.CreateClient(bridge.ClientName);
+        }
+        catch (GameUnavailableException exception)
+        {
+            // No target to read (none connected, or two with none asked for): the status says so itself, from the targets.
+            logger.LogDebug(exception, "No game target to read the status from.");
+            return readings;
+        }
 
         var text = await TryReadAsync(
             http, StatusConstants.StatusEndpoint + StatusText.Query, (content, token) => content.ReadAsStringAsync(token)!, cancellationToken);

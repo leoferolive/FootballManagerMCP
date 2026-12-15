@@ -2,21 +2,46 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FootballManager.Application.Exceptions;
+using FootballManager.Application.Targets;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Status;
+using FootballManager.Infrastructure.Targets;
 using Microsoft.Extensions.Logging;
 
 namespace FootballManager.Infrastructure.Clients;
 
 // The HTTP side of the MCPFM plugin inside the game: queries go out, the game's values come back as JSON. The plugin is
 // a generic pipe; which paths make up a player or a tactic lives in the clients using this.
-internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<GameBridge> logger, OwnTeamState ownTeamState)
+internal sealed class GameBridge(
+    IHttpClientFactory httpClientFactory, ILogger<GameBridge> logger, OwnTeamState ownTeamState,
+    GameTargets? targets = null, RequestTarget? requestTarget = null)
 {
     public const string HttpClientName = "GameBridge";
 
     // Whether a team read left another team as the game's current one; the process's, as the bridge lives per request.
     public OwnTeamState OwnTeamState { get; } = ownTeamState;
+
+    // The target this request was routed to (null with the single bridge or when none was chosen).
+    public string? TargetName => requestTarget?.Name;
+
+    // The HTTP client of the target this request was routed to (the plain bridge's with one target). With several targets and none
+    // chosen (none connected, two connected) the request fails with the reason.
+    public string ClientName
+    {
+        get
+        {
+            if (targets is { IsMultiTarget: true } && requestTarget?.Name is null)
+            {
+                throw new GameUnavailableException(requestTarget?.Problem ?? "Nenhum alvo de jogo foi escolhido para este pedido.");
+            }
+
+            return targets is null ? HttpClientName : targets.ClientNameOf(requestTarget?.Name);
+        }
+    }
+
+    // A request that failed to reach the game: what the probes saw of the targets may be old.
+    private void ReachFailed() => targets?.Invalidate();
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -136,7 +161,7 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
 
         try
         {
-            var http = httpClientFactory.CreateClient(HttpClientName);
+            var http = httpClientFactory.CreateClient(ClientName);
             using var response = await http.GetAsync(
                 $"{StatusConstants.ContinueQuery}&timeoutMs={StatusConstants.GameAnswerTimeoutMs}", timeout.Token);
 
@@ -161,7 +186,7 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
     /// <summary>A plugin endpoint that answers text, e.g. /status.</summary>
     public async Task<string> GetTextAsync(string path, CancellationToken cancellationToken)
     {
-        var http = httpClientFactory.CreateClient(HttpClientName);
+        var http = httpClientFactory.CreateClient(ClientName);
 
         try
         {
@@ -173,10 +198,12 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
         }
         catch (HttpRequestException exception)
         {
+            ReachFailed();
             throw new GameUnavailableException($"Football Manager isn't answering on {http.BaseAddress}.", exception);
         }
         catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
+            ReachFailed();
             throw new GameUnavailableException("The game didn't answer in time (it may be busy processing).", exception);
         }
     }
@@ -251,7 +278,7 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
     private async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken, bool rejectionThrows = false, bool write = false,
         string? notFoundMessage = null, bool explainBusy = true)
     {
-        var http = httpClientFactory.CreateClient(HttpClientName);
+        var http = httpClientFactory.CreateClient(ClientName);
         HttpResponseMessage response;
 
         try
@@ -270,6 +297,7 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
         }
         catch (HttpRequestException exception)
         {
+            ReachFailed();
             throw new GameUnavailableException(
                 $"Football Manager isn't answering on {http.BaseAddress}: is the game running, with the MCPFM plugin installed?",
                 exception);

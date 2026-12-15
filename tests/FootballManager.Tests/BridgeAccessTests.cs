@@ -98,4 +98,24 @@ public class BridgeAccessTests
     [InlineData("  ")]
     public void The_api_sends_no_token_header_when_none_is_configured(string? token) =>
         Assert.False(BridgeClient(token).DefaultRequestHeaders.Contains("X-MCPFM-Token"));
+
+    [Fact]
+    public void Each_target_sends_its_own_trimmed_token_or_the_shared_one()
+    {
+        var services = new ServiceCollection();
+        services.AddInfrastructureServices(new InfrastructureSettings
+        {
+            GameBridgeBaseUrl = "http://localhost:5121",
+            GameBridgeToken = Token + "\r\n",
+            Targets =
+            [
+                new BridgeTargetSettings { Name = "pc", BaseUrl = "http://pc:5121", Token = "pc-" + Token + "\n" },
+                new BridgeTargetSettings { Name = "deck", BaseUrl = "http://deck:5121" }
+            ]
+        });
+        var factory = services.BuildServiceProvider().GetRequiredService<IHttpClientFactory>();
+
+        Assert.Equal("pc-" + Token, Assert.Single(factory.CreateClient("GameBridge:pc").DefaultRequestHeaders.GetValues("X-MCPFM-Token")));
+        Assert.Equal(Token, Assert.Single(factory.CreateClient("GameBridge:deck").DefaultRequestHeaders.GetValues("X-MCPFM-Token")));
+    }
 }
