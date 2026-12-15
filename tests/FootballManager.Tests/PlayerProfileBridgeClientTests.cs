@@ -149,6 +149,8 @@ public class PlayerProfileBridgeClientTests
         var profile = await _client.GetPlayerAsync(OwnPlayer, [], false, false, false);
 
         Assert.True(profile!.IsOwnClub);
+        Assert.Null(profile.KnowledgeLevel);
+        Assert.Null(profile.Knowledge);
         Assert.Equal("Jogador Importante", profile.SquadStatus);
         Assert.Equal("Propor Contrato", profile.RenewalAdvice);
         Assert.Equal("Bónus por Presença", Assert.Single(profile.Bonuses!).Name);

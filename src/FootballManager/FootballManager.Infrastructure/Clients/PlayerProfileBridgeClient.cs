@@ -95,6 +95,15 @@ internal sealed class PlayerProfileBridgeClient(GameBridge bridge, GameVocabular
         MappingConfig.AddBio(profile, bioRecord.Values);
         profile.IsOwnClub = isOwn;
 
+        // The scouting report's level means nothing for a player of the user's own club (the game gives 0/5 "none" there): left out
+        // rather than read as "the scouts know nothing of him".
+        if (isOwn)
+        {
+            profile.KnowledgeLevel = null;
+            profile.KnowledgeMax = null;
+            profile.Knowledge = null;
+        }
+
         var warnings = profile.Warnings;
         var unanswered = (bioRecord.Pending ?? []).Concat((IEnumerable<string>?)bioRecord.Errors?.Keys ?? []).ToList();
 
