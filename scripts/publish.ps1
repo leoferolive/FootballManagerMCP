@@ -33,6 +33,12 @@
   starts the API (Api\FootballManager.Api.exe next to its own folder, on the port of MCPFM_API_URL) when it isn't
   answering, instead of the user running Iniciar-API.cmd. The MCP server's own default is off.
 
+.PARAMETER NotesPath
+  Value for MCPFM_NOTES_PATH: the folder of the career notes (list_career_notes, read_career_notes, write_career_note),
+  e.g. the Save folder inside the Football Manager 27 folder. Used with -Register (the MCP server passes it on to the
+  API it starts). Without it the notes tools answer that they are not configured. Add MCPFM_NOTES_GIT=true (commit
+  each write) and MCPFM_NOTES_GIT_PUSH=true (push) to the registered entry's env by hand if wanted.
+
 .EXAMPLE
   .\scripts\publish.ps1 -WhatIf
 
@@ -44,7 +50,8 @@ param(
     [string]$Destination = (Join-Path $env:LOCALAPPDATA 'MCPFM'),
     [switch]$Register,
     [string]$ApiUrl,
-    [switch]$NoApiAutostart
+    [switch]$NoApiAutostart,
+    [string]$NotesPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -164,7 +171,8 @@ function Merge-ClaudeDesktopConfig {
         [Parameter(Mandatory)][string]$ExePath,
         [string]$ApiUrl,
         [string]$ServerName = 'football-manager',
-        [switch]$ApiAutostart
+        [switch]$ApiAutostart,
+        [string]$NotesPath
     )
 
     $config = $null
@@ -193,6 +201,7 @@ function Merge-ClaudeDesktopConfig {
         $envBlock = $existing.Value.env
     }
     if ($ApiUrl) { $envBlock | Add-Member -NotePropertyName MCPFM_API_URL -NotePropertyValue $ApiUrl -Force }
+    if ($NotesPath) { $envBlock | Add-Member -NotePropertyName MCPFM_NOTES_PATH -NotePropertyValue $NotesPath -Force }
     if ($ApiAutostart) { $envBlock | Add-Member -NotePropertyName MCPFM_API_AUTOSTART -NotePropertyValue 'true' -Force }
     elseif ($envBlock.PSObject.Properties['MCPFM_API_AUTOSTART']) { $envBlock.PSObject.Properties.Remove('MCPFM_API_AUTOSTART') }
 
@@ -234,7 +243,8 @@ function Register-ClaudeCode {
         [Parameter(Mandatory)][string]$ExePath,
         [string]$ApiUrl,
         [string]$ServerName = 'football-manager',
-        [switch]$ApiAutostart
+        [switch]$ApiAutostart,
+        [string]$NotesPath
     )
     if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
         Write-Warning "The 'claude' CLI was not found; skipping Claude Code. Install it, or run:`n  claude mcp add --scope user $ServerName -- `"$ExePath`""
@@ -249,6 +259,7 @@ function Register-ClaudeCode {
     finally { $ErrorActionPreference = $eap }
     $addArgs = @('mcp', 'add', '--scope', 'user', $ServerName)
     if ($ApiUrl) { $addArgs += @('-e', "MCPFM_API_URL=$ApiUrl") }
+    if ($NotesPath) { $addArgs += @('-e', "MCPFM_NOTES_PATH=$NotesPath") }
     if ($ApiAutostart) { $addArgs += @('-e', 'MCPFM_API_AUTOSTART=true') }
     $addArgs += @('--', $ExePath)
     & claude @addArgs | Out-Host
@@ -277,12 +288,12 @@ function Invoke-Publish {
     }
 
     if ($Register) {
-        Register-ClaudeCode -ExePath $mcpExe -ApiUrl $ApiUrl -ApiAutostart:(-not $NoApiAutostart) -WhatIf:$WhatIfPreference
+        Register-ClaudeCode -ExePath $mcpExe -ApiUrl $ApiUrl -ApiAutostart:(-not $NoApiAutostart) -NotesPath $NotesPath -WhatIf:$WhatIfPreference
         $configs = @(Get-ClaudeDesktopConfigPaths)
         if ($configs.Count -eq 0) { Write-Host 'Claude Desktop config folder not found; skipping Claude Desktop.' }
         foreach ($config in $configs) {
             Write-Host "Claude Desktop: $config"
-            Merge-ClaudeDesktopConfig -Path $config -ExePath $mcpExe -ApiUrl $ApiUrl -ApiAutostart:(-not $NoApiAutostart) -WhatIf:$WhatIfPreference
+            Merge-ClaudeDesktopConfig -Path $config -ExePath $mcpExe -ApiUrl $ApiUrl -ApiAutostart:(-not $NoApiAutostart) -NotesPath $NotesPath -WhatIf:$WhatIfPreference
         }
         if ($configs.Count -gt 0) { Write-Host 'Fully quit Claude Desktop (tray icon) and reopen it to load the server.' }
     }

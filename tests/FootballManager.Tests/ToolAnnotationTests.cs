@@ -79,10 +79,10 @@ public class ToolAnnotationTests
             // The annotation holds for the whole tool, not per call: a tool that can write with apply=true is a writer.
             var hasApply = tool.ProtocolTool.InputSchema.TryGetProperty("properties", out var properties)
                            && properties.ValueKind == JsonValueKind.Object
-                           && properties.TryGetProperty("apply", out _);
+                           && (properties.TryGetProperty("apply", out _) || properties.TryGetProperty("dryRun", out _));
             if (hasApply == annotations.ReadOnlyHint)
             {
-                problems.Add($"{name}: a tool with an apply parameter must not be read-only, and one without must be.");
+                problems.Add($"{name}: a tool with an apply (or dryRun) parameter must not be read-only, and one without must be.");
             }
         }
 

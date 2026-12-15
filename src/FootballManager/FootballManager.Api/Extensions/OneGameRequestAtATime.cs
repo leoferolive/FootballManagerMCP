@@ -20,9 +20,12 @@ public sealed class OneGameRequestAtATime(RequestDelegate next, GameGate gate)
     // api/v1/status, whatever the version.
     private static readonly Regex StatusPath = new(@"^/api/v[^/]+/status/?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    // api/v1/career-notes: files, not the game; they neither wait for nor hold the game's turn.
+    private static readonly Regex NotesPath = new(@"^/api/v[^/]+/career-notes(/|$)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     public async Task InvokeAsync(HttpContext context)
     {
-        if (!context.Request.Path.StartsWithSegments(ApiPrefix))
+        if (!context.Request.Path.StartsWithSegments(ApiPrefix) || NotesPath.IsMatch(context.Request.Path.Value ?? string.Empty))
         {
             await next(context);
             return;
