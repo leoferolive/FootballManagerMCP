@@ -60,6 +60,12 @@ public class Player
     /// <summary>His contract and transfer situation. Only filled when asked for (includeContracts).</summary>
     public PlayerContract? Contract { get; set; }
 
+    /// <summary>His squad status (the playing time agreed and the one he is getting). Only filled with includeContracts.</summary>
+    public SquadStatus? SquadStatus { get; set; }
+
+    /// <summary>For a player on loan out: the loan's terms (wage, fees, clauses, options). Only filled with includeContracts, in the loanedOut list.</summary>
+    public PlayerLoan? Loan { get; set; }
+
     /// <summary>True when the game hadn't sent (or rejected) some of the contract's values: a missing one is unknown, not zero.</summary>
     public bool ContractIncomplete { get; set; }
 

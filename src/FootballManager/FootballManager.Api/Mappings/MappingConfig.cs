@@ -75,6 +75,15 @@ public class MappingConfig
             .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes))
             .Map(dest => dest.StatGroups, src => NameStatGroups(src.StatGroups));
 
+        // Empty lists are left out: a contract read without bonuses or clauses has none to show.
+        config.NewConfig<PlayerContract, PlayerContractResponse>()
+            .Map(dest => dest.Bonuses, src => src.Bonuses != null && src.Bonuses.Count > 0 ? src.Bonuses : null)
+            .Map(dest => dest.Clauses, src => src.Clauses != null && src.Clauses.Count > 0 ? src.Clauses : null);
+
+        config.NewConfig<PlayerLoan, PlayerLoanResponse>()
+            .Map(dest => dest.Terms, src => src.Terms != null && src.Terms.Count > 0 ? src.Terms : null)
+            .Map(dest => dest.Options, src => src.Options != null && src.Options.Count > 0 ? src.Options : null);
+
         Rounded(config.NewConfig<PlayerSeasonStats, PlayerSeasonStatsResponse>());
 
         config.NewConfig<PercentileReport, PercentileReportResponse>()

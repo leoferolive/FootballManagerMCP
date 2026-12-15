@@ -51,6 +51,12 @@ public class PlayerResponse
     /// </summary>
     public PlayerContractResponse? Contract { get; set; }
 
+    /// <summary>Only with includeContracts: the playing time his contract agrees and the one he is getting.</summary>
+    public SquadStatusResponse? SquadStatus { get; set; }
+
+    /// <summary>Only with includeContracts, for a player the club has on loan out: the loan's terms (wage, fees, clauses, options).</summary>
+    public PlayerLoanResponse? Loan { get; set; }
+
     /// <summary>Only for a player the club has on loan out: the club he is on loan at.</summary>
     public string? LoanClub { get; set; }
 

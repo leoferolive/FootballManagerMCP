@@ -411,6 +411,12 @@
                   "null"
                 ]
               },
+              "startDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "endDate": {
                 "type": [
                   "string",
@@ -500,6 +506,180 @@
                   "string",
                   "null"
                 ]
+              },
+              "bonuses": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "info": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "disabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              },
+              "clauses": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "$ref": "#/properties/players/items/properties/contract/properties/bonuses/items"
+                }
+              }
+            }
+          },
+          "squadStatus": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "agreed": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "future": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "actual": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "comparedWithAgreed": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "loan": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "startDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wage": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "display": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "wageContribution": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "monthlyFee": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "display": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "unusedMonthlyFee": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "display": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "terms": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "$ref": "#/properties/players/items/properties/contract/properties/bonuses/items"
+                }
+              },
+              "options": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "$ref": "#/properties/players/items/properties/contract/properties/bonuses/items"
+                }
               }
             }
           },

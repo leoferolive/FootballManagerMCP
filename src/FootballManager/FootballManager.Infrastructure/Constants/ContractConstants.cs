@@ -39,6 +39,29 @@ internal static class ContractConstants
     public const string Clauses = "FullContract.ContractClauses";
     public const string RenewalAdvice = "ContractRenewalDecisionStaffAdviceString";
 
+    // What includeContracts adds in the squad (port of upstream e66d044, alongside what the renewal read above already reads live):
+    // the contract's start, and the playing time agreed for a later season, the one he's getting and the game's comparison of the two.
+    // A bonuses or clauses list is the game's own ("add-ons"), so every kind it has comes through.
+    public const string StartDate = "FullContract.StartDate";
+    public const string FutureSquadStatus = "FullContract.FutureAgreedPlayingTime";
+    public const string ActualPlayingTime = "FullContract.ActualPlayingTime";
+    public const string ComparedWithAgreed = "ExpectedVsPromisedPlayingTimeText";
+
+    // A loan contract of a player on loan out (read in the loanedOut list only; paths from upstream, not yet read live in 27.2.0):
+    // its start, his wage during it, the borrowing club's share and fees, and its clauses and options as add-on lists.
+    public const string LoanStartDate = "LoanContract.StartDate";
+    public const string LoanWage = "LoanContract.Wage";
+    public const string LoanWageContribution = "LoanContract.LoanClubWageContribution";
+    public const string LoanMonthlyFee = "LoanContract.LoanPlayingMonthlyFee";
+    public const string LoanUnusedMonthlyFee = "LoanContract.LoanUnusedMonthlyFee";
+    public const string LoanTerms = "LoanContract.LoanClauses.List";
+    public const string LoanOptions = "LoanContract.LoanOptions.List";
+
+    public static readonly string[] LoanProperties =
+    [
+        LoanStartDate, LoanWage, LoanWageContribution, LoanMonthlyFee, LoanUnusedMonthlyFee, LoanTerms, LoanOptions
+    ];
+
     public static readonly string[] RenewalProperties = [FullWage, SquadStatus, Bonuses, Clauses, RenewalAdvice];
 
     public static readonly string[] Properties =
@@ -51,5 +74,12 @@ internal static class ContractConstants
     public static readonly string[] CostProperties = [Wage, FullWage, EndDate, HasEndDate, TransferValue];
 
     // What the squad read asks for: the contract screen's paths and the two above.
-    public static readonly string[] SquadProperties = [.. Properties, CanBeOffered, ActiveOffersCount];
+    public static readonly string[] SquadProperties =
+    [
+        .. Properties, CanBeOffered, ActiveOffersCount, StartDate, Bonuses, Clauses, SquadStatus, FutureSquadStatus, ActualPlayingTime, ComparedWithAgreed
+    ];
+
+    // Gaps that don't make the contract incomplete: a later season's playing time is "-" when none is agreed, and a player
+    // who hasn't played has none to compare.
+    public static readonly string[] OptionalSquadProperties = [FutureSquadStatus, ActualPlayingTime, ComparedWithAgreed];
 }

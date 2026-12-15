@@ -89,8 +89,16 @@ public static class SquadTools
                      "askingPrice has no display and its unit is inferred (pounds sterling), so say so. Use it for 'who's out of " +
                      "contract soon?', 'what does he earn?', 'who's listed?' or 'did anyone get an offer?' (the offers' " +
                      "details aren't readable yet). A value the game hadn't sent is left out, and the answer's warnings " +
-                     "name the players it happened to: a missing value is then unknown, not zero. About 0.3 KB more " +
-                     "per player.")]
+                     "name the players it happened to: a missing value is then unknown, not zero. The contract also has startDate, " +
+                     "bonuses (appearance, goal, clean sheet, loyalty, ...) and clauses (release clauses of each kind, wage rises, " +
+                     "sell-on, ...), each as the game's text {name, value, info, disabled}, and each player gets squadStatus " +
+                     "{agreed, future, actual, comparedWithAgreed}: the playing time his contract agrees (now and, when set, for a later " +
+                     "season), the one he's getting, and the game's verdict on the two (the game's text; a part it doesn't set is left out). " +
+                     "For the players in loanedOut it adds a 'loan' block: startDate, wage {amount, display} during the loan, " +
+                     "wageContribution (what the club he's at pays, as text), monthlyFee and unusedMonthlyFee (the game's text only), " +
+                     "terms (recall, cups, ...) and options (an option to buy, ...). Payload: about 0.3 KB per player for the basics, " +
+                     "plus roughly 0.5-1.5 KB per player with bonuses and clauses (a squad of 38 can add 20-40 KB), so narrow it with " +
+                     "playerIds when only some players matter.")]
         bool includeContracts = false,
         [Description("Include the club's players who are on loan at other clubs, as a separate 'loanedOut' list (the game's squad " +
                      "list leaves them out, so they are not in 'players' and playerIds for them only works with this on). Each " +

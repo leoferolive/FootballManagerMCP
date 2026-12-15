@@ -133,6 +133,40 @@ internal sealed class BridgePlayerDto
     [JsonPropertyName(ContractConstants.Clauses)]
     public BridgeAddOnListDto? ContractClauses { get; set; }
 
+    [JsonPropertyName(ContractConstants.StartDate)]
+    public string? ContractStartDate { get; set; }
+
+    [JsonPropertyName(ContractConstants.FutureSquadStatus)]
+    public BridgeSortedValueDto? FutureSquadStatus { get; set; }
+
+    [JsonPropertyName(ContractConstants.ActualPlayingTime)]
+    public BridgeSortedValueDto? ActualPlayingTime { get; set; }
+
+    [JsonPropertyName(ContractConstants.ComparedWithAgreed)]
+    public string? ComparedWithAgreed { get; set; }
+
+    // A loan contract's own values, read for the players on loan out with includeContracts.
+    [JsonPropertyName(ContractConstants.LoanStartDate)]
+    public string? LoanStartDate { get; set; }
+
+    [JsonPropertyName(ContractConstants.LoanWage)]
+    public BridgeSortedValueDto? LoanWage { get; set; }
+
+    [JsonPropertyName(ContractConstants.LoanWageContribution)]
+    public string? LoanWageContribution { get; set; }
+
+    [JsonPropertyName(ContractConstants.LoanMonthlyFee)]
+    public BridgeSortedValueDto? LoanMonthlyFee { get; set; }
+
+    [JsonPropertyName(ContractConstants.LoanUnusedMonthlyFee)]
+    public BridgeSortedValueDto? LoanUnusedMonthlyFee { get; set; }
+
+    [JsonPropertyName(ContractConstants.LoanTerms)]
+    public List<BridgeAddOnDto>? LoanTerms { get; set; }
+
+    [JsonPropertyName(ContractConstants.LoanOptions)]
+    public List<BridgeAddOnDto>? LoanOptions { get; set; }
+
     [JsonPropertyName(ContractConstants.RenewalAdvice)]
     public string? RenewalAdvice { get; set; }
 

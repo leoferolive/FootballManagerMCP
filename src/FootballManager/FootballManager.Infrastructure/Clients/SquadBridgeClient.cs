@@ -146,7 +146,12 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             BridgeQuery.FromHuman()
                 .List(TeamConstants.OutOnLoan)
                 .WithHumanAndTeam()
-                .Props([.. PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContracts), TeamConstants.LoanClubName, TeamConstants.LoanEndDate]),
+                .Props([
+                    .. PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContracts),
+                    TeamConstants.LoanClubName,
+                    TeamConstants.LoanEndDate,
+                    .. includeContracts ? ContractConstants.LoanProperties : []
+                ]),
             cancellationToken);
 
         var (players, warnings, rows) = await ReadPlayersAsync(
@@ -188,6 +193,12 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             players.ForEach(player => player.SeasonStats = null);
         }
 
+        // The squad status and the loan's terms are the contract's: they only go out with it.
+        if (!includeContracts)
+        {
+            players.ForEach(player => (player.SquadStatus, player.Loan) = (null, null));
+        }
+
         if (includeContracts)
         {
             // The game sends some values only once a screen asks for them (the wage needs the team's context), and
@@ -198,7 +209,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
                 var item = items[index];
                 players[index].Contract = item.Values.Adapt<PlayerContract>();
                 var unanswered = (item.Pending ?? []).Concat((IEnumerable<string>?)item.Errors?.Keys ?? []).ToList();
-                players[index].ContractIncomplete = unanswered.Intersect(ContractConstants.SquadProperties).Any();
+                players[index].ContractIncomplete = unanswered.Intersect(ContractConstants.SquadProperties.Except(ContractConstants.OptionalSquadProperties)).Any();
                 players[index].ClubWageUnanswered = unanswered.Contains(ContractConstants.Wage);
             }
         }
