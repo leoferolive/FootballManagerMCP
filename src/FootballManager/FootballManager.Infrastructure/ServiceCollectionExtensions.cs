@@ -27,7 +27,8 @@ public static class ServiceCollectionExtensions
 
             if (!string.IsNullOrWhiteSpace(settings.GameBridgeToken))
             {
-                client.DefaultRequestHeaders.Add("X-MCPFM-Token", settings.GameBridgeToken);
+                // Trimmed as the plugin trims its own: a Secret read from a file often ends in a newline, which a header can't carry.
+                client.DefaultRequestHeaders.Add("X-MCPFM-Token", settings.GameBridgeToken.Trim());
             }
         });
 

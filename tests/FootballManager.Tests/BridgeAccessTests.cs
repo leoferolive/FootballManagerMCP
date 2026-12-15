@@ -47,6 +47,7 @@ public class BridgeAccessTests
     [InlineData("0123456789abcdef0123456789abcdeX")]
     [InlineData("0123456789abcdef0123456789abcdef0")]
     [InlineData("0123456789abcdef")]
+    [InlineData("0123456789abcdef0123456789abcdef,0123456789abcdef0123456789abcdef")]
     public void With_a_token_a_missing_or_wrong_header_is_unauthorized_even_from_loopback(string? presented) =>
         Assert.Equal(BridgeAccess.Decision.Unauthorized, BridgeAccess.Decide(Token, presented, IPAddress.Loopback));
 
@@ -80,6 +81,14 @@ public class BridgeAccessTests
     public void The_api_sends_the_token_to_the_bridge_when_configured()
     {
         var client = BridgeClient(Token);
+
+        Assert.Equal(Token, Assert.Single(client.DefaultRequestHeaders.GetValues("X-MCPFM-Token")));
+    }
+
+    [Fact]
+    public void The_api_trims_the_token_it_sends()
+    {
+        var client = BridgeClient(Token + "\n");
 
         Assert.Equal(Token, Assert.Single(client.DefaultRequestHeaders.GetValues("X-MCPFM-Token")));
     }

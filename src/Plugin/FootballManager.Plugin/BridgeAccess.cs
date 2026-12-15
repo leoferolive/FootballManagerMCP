@@ -39,10 +39,13 @@ internal static class BridgeAccess
             return Decision.Unauthorized;
         }
 
-        return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(configuredToken!), Encoding.UTF8.GetBytes(presentedToken))
+        // Both sides hashed, so the comparison takes the same time whatever the presented length (as the MCP bearer check).
+        return CryptographicOperations.FixedTimeEquals(Hash(configuredToken!), Hash(presentedToken))
             ? Decision.Allowed
             : Decision.Unauthorized;
     }
+
+    private static byte[] Hash(string value) => SHA256.HashData(Encoding.UTF8.GetBytes(value));
 
     private static IPAddress Unmap(IPAddress address) => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
 }
