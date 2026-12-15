@@ -26,7 +26,8 @@ public static class SquadTools
                  "null = a status key we can't classify (see note), so do not assume he is available; true = nothing blocks him. warnings never block: " +
                  "FitnessTest, NeedsRest, OnAYellowCard (one more yellow means suspension), Tired, Jaded, LacksMatchFitness, LowMatchSharpness (below 60%, an assumed threshold), ... " +
                  "A player in rehab (InjuredInLightTraining while isInjured) counts as Injured. Suspended and Ineligible come from the game's status row " +
-                 "with an IneligibilityReason (shown in statuses as Suspended/Ineligible); NotRegistered and InternationalDuty are not yet confirmed live. " +
+                 "with an IneligibilityReason (shown in statuses as Suspended/Ineligible); reason 10 (cannot be registered for the next match) is NotRegistered. " +
+                 "InternationalDuty is not yet confirmed live. " +
                  "Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetSquad(
         IHttpClientFactory httpFactory,

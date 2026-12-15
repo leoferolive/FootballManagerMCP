@@ -8,7 +8,7 @@ namespace FootballManager.Api.Mappings;
 /// FM.UI.PlayerStatusFlag enum (captured live on FM 27.2.0: 178 values). There is no suspension flag in that enum: the
 /// game sends a suspension or an ineligibility as a team status row with flag -1 and a non-zero IneligibilityReason (seen
 /// live: 1 = suspended for the next match, 10 = not registrable for the next match, 24 = a trialist not eligible for the competition), keyed "Suspended" or
-/// "Ineligible" by the infrastructure. Keys the enum does not have (a newer game) leave availability unknown.
+/// "Ineligible" by the infrastructure (reason 10 becomes the NotRegistered reason here). Keys the enum does not have (a newer game) leave availability unknown.
 /// </summary>
 public static class NextMatchAvailability
 {
