@@ -6,7 +6,7 @@
 # Two layers, because RBAC alone is not enough: "patch" on a Deployment can rewrite the whole pod template (mount any
 # Secret of the namespace, hostPath, privileged, another image), so it is an escalation path to everything in the
 # namespace. So:
-#   1. RBAC: only the two named Deployments (mcpfm-api, mcpfm-mcp), plus read of ReplicaSets (needed by `rollout undo`).
+#   1. RBAC: only the three named Deployments (mcpfm-api, mcpfm-mcp, mcpfm-mcp-public), plus read of ReplicaSets (needed by `rollout undo`).
 #      It does NOT grant Secrets, but without layer 2 a patched pod could still mount them.
 #   2. ValidatingAdmissionPolicy (below): for this ServiceAccount the only accepted change to a Deployment is the
 #      container image (ghcr.io/leoferolive/mcpfm-api|mcp:<release tag>) and deploy.mcpfm/* annotations.
@@ -28,7 +28,7 @@ rules:
   # applies to those calls, not to an unfiltered list).
   - apiGroups: ["apps"]
     resources: ["deployments"]
-    resourceNames: ["mcpfm-api", "mcpfm-mcp"]
+    resourceNames: ["mcpfm-api", "mcpfm-mcp", "mcpfm-mcp-public"]
     verbs: ["get", "list", "watch", "patch"]
   # rollout undo reads the revision history (ReplicaSets cannot be limited by name: they are generated).
   - apiGroups: ["apps"]
@@ -99,8 +99,8 @@ spec:
   validations:
     - expression: request.operation == 'UPDATE'
       message: "mcpfm-deployer can only update Deployments (no create/delete)."
-    - expression: "object.metadata.name in ['mcpfm-api', 'mcpfm-mcp']"
-      message: "mcpfm-deployer can only touch mcpfm-api and mcpfm-mcp."
+    - expression: "object.metadata.name in ['mcpfm-api', 'mcpfm-mcp', 'mcpfm-mcp-public']"
+      message: "mcpfm-deployer can only touch mcpfm-api, mcpfm-mcp and mcpfm-mcp-public."
     # Deployment spec: everything but the pod template is unchanged.
     - expression: >-
         variables.newSpec.all(k, k == 'template' || (k in variables.oldSpec && variables.newSpec[k] == variables.oldSpec[k]))
