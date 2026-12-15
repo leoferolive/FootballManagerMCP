@@ -543,8 +543,8 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
                     continue;
                 }
 
-                var incoming = tactic.Squad.GetValueOrDefault(playerId);
-                var step = Step("Bench", $"place {i + 1}", place.PlayerName ?? "empty", incoming);
+                var incoming = NameOf(tactic, playerId);
+                var step = Step("Bench", $"place {i + 1}", Held(place.PlayerName), incoming);
 
                 await WriteAsync(step, async () =>
                 {
@@ -552,7 +552,7 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
                     return null;
                 });
 
-                picks.Add((step, place.Index, incoming));
+                picks.Add((step, place.Index, tactic.Squad.GetValueOrDefault(playerId)));
             }
 
             if (picks.Count == 0)
@@ -579,12 +579,18 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
         {
             var slots = Assign(lineup, tactic);
 
+            if (tactic.Lineup.Count > 0 && tactic.Lineup.All(slot => slot.PlayerId is null))
+            {
+                edit.Notes.Add("There was no lineup selected before this edit: the eleven slots are empty (shown as " +
+                               $"{EmptyPlace}), and the players named here fill them.");
+            }
+
             // Who each slot is for: a dry run's picks aren't made, so the slots still name the players going out.
-            var players = tactic.Lineup.ToDictionary(slot => slot.Index, slot => slot.PlayerName ?? $"slot {slot.Index}");
+            var players = tactic.Lineup.ToDictionary(slot => slot.Index, slot => string.IsNullOrEmpty(slot.PlayerName) ? $"slot {slot.Index}" : slot.PlayerName);
 
             foreach (var (playerId, index) in slots)
             {
-                players[index] = tactic.Squad.GetValueOrDefault(playerId) ?? players[index];
+                players[index] = tactic.Squad.GetValueOrDefault(playerId) is { Length: > 0 } name ? name : players[index];
             }
 
             var picks = await PickAsync(lineup, tactic, slots);
@@ -673,8 +679,8 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
                     continue;
                 }
 
-                var incoming = tactic.Squad.GetValueOrDefault(change.PlayerId);
-                var step = Step("Pick", $"slot {index}", outgoing.PlayerName, incoming);
+                var incoming = NameOf(tactic, change.PlayerId);
+                var step = Step("Pick", $"slot {index}", Held(outgoing.PlayerName), incoming);
 
                 await WriteAsync(step, async () =>
                 {
@@ -682,7 +688,7 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
                     return null;
                 });
 
-                picks.Add((step, index, incoming));
+                picks.Add((step, index, tactic.Squad.GetValueOrDefault(change.PlayerId)));
             }
 
             return picks;
@@ -987,6 +993,20 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
         private static (TacticEditStep, Func<Task<string?>>) Write(TacticEditStep step, Func<Task<string?>> write)
         {
             return (step, write);
+        }
+
+        private const string EmptyPlace = "(empty)";
+
+        // A slot or place nobody holds is said so, not shown as a blank name.
+        private static string Held(string? name)
+        {
+            return string.IsNullOrEmpty(name) ? EmptyPlace : name;
+        }
+
+        // The squad's name for a player, from the squad the game sent; his id when it has none.
+        private static string NameOf(EditableTactic tactic, int playerId)
+        {
+            return tactic.Squad.GetValueOrDefault(playerId) is { Length: > 0 } name ? name : $"player {playerId}";
         }
 
         private static TacticEditStep Step(string action, string? subject, string? from, string? to)

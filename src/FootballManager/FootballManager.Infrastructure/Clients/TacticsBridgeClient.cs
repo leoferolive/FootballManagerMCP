@@ -147,17 +147,27 @@ internal sealed class TacticsBridgeClient(
             .GroupBy(player => player.Source!.Index!.Value)
             .ToDictionary(group => group.Key, group => group.First().Values);
 
-        // An occupied place whose player can't be resolved (or whose identity reads are unanswered) is unavailable data, not an empty place.
-        if (places.Any(place => place.Player?.Index is { } index
-            && (!byDatabaseIndex.TryGetValue(index, out var known) || known.UniqueId is null || known.Name is null)))
+        // A squad that came back empty is a read that failed, not a team of nobody.
+        if (byDatabaseIndex.Count == 0)
         {
-            throw new GameUnavailableException("a bench place holds a player the squad read couldn't resolve.");
+            throw new GameUnavailableException("the squad read returned no players to name the bench's places.");
         }
 
+        // An occupied place whose player the squad lists, but whose identity reads are unanswered, is unavailable data.
+        if (places.Any(place => place.Player?.Index is { } index
+            && byDatabaseIndex.TryGetValue(index, out var known) && (known.UniqueId is null || known.Name is null)))
+        {
+            throw new GameUnavailableException("a bench place holds a player whose name or id the game didn't answer.");
+        }
+
+        // A place held by someone the first-team squad doesn't list (a youth player, say) keeps its index and says why it
+        // has no name; the game's /player read only goes by position in the squad, so he can't be looked up another way.
         return places
-            .Select(place => place.Player?.Index is { } index
-                ? new BenchPlace { Index = place.Index!.Value, PlayerId = byDatabaseIndex[index].UniqueId, PlayerName = byDatabaseIndex[index].Name }
-                : new BenchPlace { Index = place.Index!.Value })
+            .Select(place => place.Player?.Index is not { } index
+                ? new BenchPlace { Index = place.Index!.Value }
+                : byDatabaseIndex.TryGetValue(index, out var player)
+                    ? new BenchPlace { Index = place.Index!.Value, PlayerId = player.UniqueId, PlayerName = player.Name }
+                    : new BenchPlace { Index = place.Index!.Value, Note = NotInSquadNote })
             .ToList();
     }
 
@@ -376,6 +386,8 @@ internal sealed class TacticsBridgeClient(
 
     public const string LineupPlayersUnavailable =
         "lineup players unavailable: the game didn't answer the eleven slots' players (the lineup may exist but could not be read); try again.";
+
+    public const string NotInSquadNote = "not in the first-team squad: the game holds a player here that the first-team squad read doesn't list (a youth player, say), so his name and id are unknown.";
 
     public const string EmptyBenchWarning =
         "the bench is empty: no substitutes are selected (set_tactic bench takes up to the bench's places).";

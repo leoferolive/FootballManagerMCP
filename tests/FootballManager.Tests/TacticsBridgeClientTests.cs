@@ -585,6 +585,37 @@ public class TacticsBridgeClientTests
     }
 
     [Fact]
+    public async Task A_bench_place_held_by_someone_outside_the_first_team_squad_keeps_its_index_with_a_note_and_the_rest_is_named()
+    {
+        var game = new Game();
+        game.Bench([1001, 99999, null]);
+
+        var tactics = await game.Client().GetTacticsAsync();
+
+        var bench = tactics.Active!.Bench!;
+        Assert.Equal([11, 12, 13], bench.Select(place => place.Index));
+        Assert.Equal("Jogador Um", bench[0].PlayerName);
+        Assert.Null(bench[0].Note);
+        Assert.Null(bench[1].PlayerId);
+        Assert.Null(bench[1].PlayerName);
+        Assert.Equal(TacticsBridgeClient.NotInSquadNote, bench[1].Note);
+        Assert.Null(bench[2].Note);
+        Assert.DoesNotContain(tactics.Warnings, warning => warning.StartsWith("bench unavailable", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_bench_place_whose_squad_row_is_unanswered_still_makes_the_whole_bench_null_with_a_warning()
+    {
+        var game = new Game();
+        game.Edit("set-pieces-squad", json => json["items"]![0]!["values"]!.AsObject().Remove("Name"));
+
+        var tactics = await game.Client().GetTacticsAsync();
+
+        Assert.Null(tactics.Active!.Bench);
+        Assert.Contains(tactics.Warnings, warning => warning.StartsWith("bench unavailable", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_bench_the_game_does_not_answer_is_null_with_a_warning_and_the_rest_still_comes()
     {
         var game = new Game();

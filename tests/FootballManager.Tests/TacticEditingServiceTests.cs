@@ -506,6 +506,29 @@ public class TacticEditingServiceTests
     }
 
     [Fact]
+    public async Task A_dry_run_with_an_empty_selection_says_empty_and_names_the_incoming_players()
+    {
+        foreach (var slot in _game.Tactic.Lineup)
+        {
+            slot.PlayerId = null;
+            slot.PlayerName = null;
+        }
+
+        var edit = await Dry(Changes(c =>
+        {
+            string[] codes = ["GK", "DR", "DCL", "DCR", "DL", "DML", "DMR", "MR", "ML", "STL", "STR"];
+            c.Lineup = [.. codes.Select((code, i) => Player(i + 1, code, outPosition: code))];
+            c.Bench = [13];
+        }));
+
+        Assert.All(edit.Steps.Where(s => s.Action == "Pick"), step => Assert.Equal("(empty)", step.From));
+        Assert.Equal("Player 1", edit.Steps.First(s => s.Action == "Pick").To);
+        var bench = Assert.Single(edit.Steps, s => s.Action == "Bench");
+        Assert.Equal(("(empty)", "Player 13"), (bench.From, bench.To));
+        Assert.Contains(edit.Notes, n => n.Contains("no lineup selected before"));
+    }
+
+    [Fact]
     public async Task A_pick_the_game_did_not_keep_is_marked_failed_and_stops_the_rest()
     {
         _game.IgnorePicks = true;

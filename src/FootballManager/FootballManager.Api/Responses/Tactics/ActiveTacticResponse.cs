@@ -24,7 +24,7 @@ public class ActiveTacticResponse
 
     /// <summary>
     /// The substitutes in the bench's order, as set_tactic's bench takes them (playerIds in this order); empty when none is picked;
-    /// null when the game didn't answer (a warning says so).
+    /// null when the game didn't answer (a warning says so). A place held by a player outside the first-team squad keeps its index and carries a note.
     /// </summary>
     public List<BenchPlaceResponse>? Bench { get; set; }
 }
@@ -38,4 +38,7 @@ public class BenchPlaceResponse
     public int? PlayerId { get; set; }
 
     public string? PlayerName { get; set; }
+
+    /// <summary>Present when the place is held but its player can't be named, e.g. "not in the first-team squad".</summary>
+    public string? Note { get; set; }
 }
