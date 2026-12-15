@@ -768,6 +768,8 @@ manifestos (eles ficam no repositório `homelab`); só troca a imagem.
 4. `kubectl set image deployment/mcpfm-api mcpfm-api=ghcr.io/leoferolive/mcpfm-api:<tag> -n mcpfm` (e o mesmo para `mcpfm-mcp`, se esse Deployment já existir), mais as annotations `deploy.mcpfm/tag|sha|build-time|run`.
 5. `kubectl rollout status` (até 300 s); se falhar, faz `kubectl rollout undo` e marca o job como falho. Termina com um "Deployment Summary" na página da execução.
 
+A `tailscale/github-action` (de terceiros, recebe a chave) está fixada no SHA do commit da v4.4.0; as ações de terceiros novas devem seguir o mesmo padrão, e o Dependabot/Renovate pode atualizá-lo. O deploy não usa nenhuma ação `actions/*`.
+
 O job usa `environment: production`, `permissions: contents read`, `concurrency` sem cancelamento e só ele lê os segredos.
 Em Settings > Environments > `production` você pode exigir aprovação de revisores antes de cada deploy e limitar às branches `main`.
 
@@ -775,7 +777,7 @@ Em Settings > Environments > `production` você pode exigir aprovação de revis
 
 | Segredo | O que é |
 |---|---|
-| `TAILSCALE_AUTHKEY` | Chave de autenticação do Tailscale, *ephemeral*, *reusable* e *pre-approved* (idealmente com tag, por exemplo `tag:ci`, liberada nas ACLs só para a porta 6443 do servidor). Pode reaproveitar a dos outros repositórios |
+| `TAILSCALE_AUTHKEY` | Chave de autenticação do Tailscale, *ephemeral*, *reusable* e *pre-approved* (idealmente com tag, por exemplo `tag:ci`, liberada nas ACLs só para a porta 6443 do servidor). Pode reaproveitar a dos outros repositórios, mas o recomendado é uma chave própria (ou um cliente OAuth) *ephemeral*, *pre-approved* e com tag, e uma ACL que permita a essa tag só a porta `6443` do EliteDesk (`"src": ["tag:ci"], "dst": ["tag:server:6443"]`) |
 | `KUBECONFIG` | Kubeconfig **em base64** que aponta para `https://100.101.64.60:6443` |
 
 O `Images` continua usando o `GITHUB_TOKEN`; só se o push ao GHCR for negado é que se troca por um `GHCR_PAT` (como no nossalista).
