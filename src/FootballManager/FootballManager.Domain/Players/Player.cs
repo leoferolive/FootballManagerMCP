@@ -39,6 +39,18 @@ public class Player
     /// <summary>The statuses the game shows for them: injured, transfer listed, needs a rest, a promise due, ...</summary>
     public List<PlayerStatus> Statuses { get; set; } = [];
 
+    /// <summary>True for a player the club has on loan in (a loan contract is valid and he plays for the club). Not read for other teams' squads.</summary>
+    public bool IsOnLoanIn { get; set; }
+
+    /// <summary>Squad registration status per competition; only filled with includeRegistration.</summary>
+    public List<PlayerRegistration> Registrations { get; set; } = [];
+
+    /// <summary>Active suspensions across competitions; only filled with includeDiscipline.</summary>
+    public List<PlayerSuspension> Suspensions { get; set; } = [];
+
+    /// <summary>Accumulated cards and proximity to a ban per competition scope; only filled with includeDiscipline.</summary>
+    public List<PlayerCardStatus> Discipline { get; set; } = [];
+
     /// <summary>True when the read did not ask the game for the statuses (another team's squad): an empty Statuses then means unknown, not none.</summary>
     public bool StatusesUnread { get; set; }
 

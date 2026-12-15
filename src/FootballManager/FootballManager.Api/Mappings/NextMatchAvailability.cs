@@ -83,8 +83,9 @@ public static class NextMatchAvailability
 
             if (status.IneligibilityReason is > 0)
             {
-                // 1 = suspended (seen live); any other non-zero reason keeps him out of the competition.
-                Add(reasons, status.IneligibilityReason == 1 ? "Suspended" : "Ineligible", status.Label,
+                // 1 = suspended (seen live); any other non-zero reason keeps him out of the competition. A reason the game's
+                // enum names as unregistered (FM.UI.PlayerIneligibilityReasonFlag, e.g. UnregisteredOutsideWindow) is NotRegistered.
+                Add(reasons, status.IneligibilityReason == 1 ? "Suspended" : IsUnregisteredKey(key) ? "NotRegistered" : "Ineligible", status.Label,
                     $"IneligibilityReason {status.IneligibilityReason}" + (status.Detail != null ? $": {status.Detail}" : ""));
                 continue;
             }
@@ -112,6 +113,12 @@ public static class NextMatchAvailability
             }
         }
 
+        // Read with includeRegistration: not registered for the competition of the club's next match (by id, not by name).
+        if (player.Registrations.FirstOrDefault(r => r is { IsNextMatchCompetition: true, Status: RegistrationStatus.Unregistered }) is { } unregistered)
+        {
+            Add(reasons, "NotRegistered", "Not registered", unregistered.Competition);
+        }
+
         if (player.IsInjured && reasons.All(r => r.Key != "Injured"))
         {
             Add(reasons, "Injured", "Injured", null);
@@ -136,6 +143,12 @@ public static class NextMatchAvailability
             Warnings = warnings.Count > 0 ? warnings : null,
             Note = available == null ? "Status keys not in the known FM 27.2.0 list: " + string.Join(", ", unknown.Distinct()) : null
         };
+    }
+
+    // An ineligibility reason the game's enum names as one of the unregistered kinds; the fallback keys ("Ineligible") never match.
+    private static bool IsUnregisteredKey(string? key)
+    {
+        return key != null && key.StartsWith("Unregistered", StringComparison.OrdinalIgnoreCase);
     }
 
     // DoesntNeedRegistered, IsU21, IsO35, Homegrown..., Mls..., Nwsl...: registration categories, not blockers.

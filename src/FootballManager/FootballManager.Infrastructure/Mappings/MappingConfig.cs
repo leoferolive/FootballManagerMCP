@@ -55,6 +55,9 @@ public partial class MappingConfig
     /// <summary>The Mapster parameter saying (a bool) that a scouted player's season usage is wanted even when no stat group is.</summary>
     public const string StatUsageParameter = "statUsage";
 
+    /// <summary>The Mapster parameter giving the game's names for ineligibility reasons (GameVocabulary.IneligibilityKeysAsync); optional.</summary>
+    public const string IneligibilityKeysParameter = "ineligibilityKeys";
+
     /// <summary>The Mapster parameter saying whether the user's team was at home, for which side a match incident was.</summary>
     public const string IsHomeParameter = "isHome";
 
@@ -82,6 +85,7 @@ public partial class MappingConfig
             // Status keys need the game's names for the flags, passed as StatusKeysParameter.
             .Map(dest => dest.Statuses, src => AllStatuses(src.Statuses, src.TeamStatuses))
             .Map(dest => dest.TrialUntil, src => src.TrialIsValid == true ? src.TrialEndDate : null)
+            .Map(dest => dest.IsOnLoanIn, src => src.LoanIsValid == true)
             .Map(dest => dest.Attributes, src => AttributeBoundsMapper.ToAttributes(src.ExtraPaths))
             // The groups asked for, given as StatGroupsParameter (none when it isn't).
             .Map(dest => dest.StatGroups, src => PlayerStatGroupsMapper.Read(src, RequestedStatGroups()))
@@ -1003,12 +1007,17 @@ public partial class MappingConfig
     }
 
     // A status flag by the game's English name, given as StatusKeysParameter.
-    // A flagless row with an IneligibilityReason gets a key of ours: "Suspended" for reason 1 (seen live), "Ineligible" otherwise.
+    // A flagless row with an IneligibilityReason gets the enum's name for it (IneligibilityKeysParameter) or a key of ours: "Suspended" for reason 1 (seen live), "Ineligible" otherwise.
     private static string? StatusKey(int? flag, int? ineligibilityReason)
     {
         if (flag is < 0 && ineligibilityReason is > 0)
         {
-            return ineligibilityReason == 1 ? "Suspended" : "Ineligible";
+            // The game's own name for the reason when it sent its enum; our fallback keys otherwise.
+            return MapContext.Current?.Parameters.TryGetValue(IneligibilityKeysParameter, out var reasons) == true
+                   && reasons is Dictionary<long, string> reasonKeys
+                   && reasonKeys.GetValueOrDefault(ineligibilityReason.Value) is { } reasonName
+                ? reasonName
+                : ineligibilityReason == 1 ? "Suspended" : "Ineligible";
         }
 
         return flag is { } value

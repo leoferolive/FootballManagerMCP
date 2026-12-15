@@ -27,6 +27,18 @@ public class PlayerResponse
     /// <summary>The statuses the game shows for them; null when there are none.</summary>
     public List<PlayerStatusResponse>? Statuses { get; set; }
 
+    /// <summary>Only sent when true: he is on loan at the club from another one.</summary>
+    public bool? IsOnLoanIn { get; set; }
+
+    /// <summary>Squad registration status per competition; only with includeRegistration (null when empty).</summary>
+    public List<PlayerRegistrationResponse>? Registrations { get; set; }
+
+    /// <summary>Active suspensions with their scope and matches left; only with includeDiscipline (null when none).</summary>
+    public List<PlayerSuspensionResponse>? Suspensions { get; set; }
+
+    /// <summary>Accumulated yellow/red cards and proximity to a ban per scope; only with includeDiscipline (null when none).</summary>
+    public List<PlayerCardStatusResponse>? Discipline { get; set; }
+
     /// <summary>Can he play the club's next match, and why not; see <see cref="NextMatchResponse"/>.</summary>
     public NextMatchResponse? NextMatch { get; set; }
 

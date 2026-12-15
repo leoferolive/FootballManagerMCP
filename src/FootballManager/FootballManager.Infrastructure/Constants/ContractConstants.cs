@@ -8,6 +8,9 @@ internal static class ContractConstants
     public const string HasEndDate = "FullContract.HasEndDate";
     public const string Type = "FullContract.ContractType";
 
+    // Whether a loan contract is valid for him: true for a player the club has on loan in.
+    public const string LoanIsValid = "LoanContract.IsValid";
+
     // The status with the contract's kind ("Amateur contract", "Part-time contract"); the type is its term ("Monthly",
     // or a fixed-term contract).
     public const string Status = "FullContract.ContractStatusWithType";

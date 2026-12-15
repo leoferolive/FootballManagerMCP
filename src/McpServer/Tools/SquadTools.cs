@@ -27,6 +27,7 @@ public static class SquadTools
                  "FitnessTest, NeedsRest, OnAYellowCard (one more yellow means suspension), Tired, Jaded, LacksMatchFitness, LowMatchSharpness (below 60%, an assumed threshold), ... " +
                  "A player in rehab (InjuredInLightTraining while isInjured) counts as Injured. Suspended and Ineligible come from the game's status row " +
                  "with an IneligibilityReason (shown in statuses as Suspended/Ineligible); NotRegistered and InternationalDuty are not yet confirmed live. " +
+                 "isOnLoanIn (only when true) marks a player the club has on loan in. Optional: includeRegistration (squad registration per competition and each player's Registered/Unregistered/Exempt status, which also feeds nextMatch) and includeDiscipline (suspensions with matches left, cards per scope, a warning one card from a ban). " +
                  "Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetSquad(
         IHttpClientFactory httpFactory,
@@ -99,6 +100,18 @@ public static class SquadTools
                      "e.g. when an offer for him arrives. playerIds and positions narrow it too. About 0.35 KB per loaned player, " +
                      "plus the same extras as a squad player. Reads one more list from the game.")]
         bool includeLoanedOut = false,
+        [Description("Include the squad's registration per competition ('registrations': window open, deadline, maximum squad size, " +
+                     "registered and unregistered counts, whether the squad meets the rules) and each player's registration " +
+                     "status in each ('registrations' on the player: Registered, Unregistered or Exempt, e.g. under-21s; " +
+                     "decided by the game's lists, not by text). Also makes nextMatch say NotRegistered for a player not " +
+                     "registered for the competition of the next match, when the game says which that is (a warning says when it " +
+                     "doesn't). Reads two more lists from the game; about 0.1 KB per player.")]
+        bool includeRegistration = false,
+        [Description("Include each player's discipline: 'suspensions' (an active ban with its scope, matches left, duration and " +
+                     "reason) and 'discipline' (yellow and red cards per scope, cardsToNextBan, banThreshold, and a warning when " +
+                     "one more card means a suspension). A scope is a competition or country as the game writes it. Reads one " +
+                     "more list from the game; about 0.15 KB per player with cards.")]
+        bool includeDiscipline = false,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -115,6 +128,16 @@ public static class SquadTools
         if (includeLoanedOut)
         {
             query += "&includeLoanedOut=true";
+        }
+
+        if (includeRegistration)
+        {
+            query += "&includeRegistration=true";
+        }
+
+        if (includeDiscipline)
+        {
+            query += "&includeDiscipline=true";
         }
 
         foreach (var group in statGroups ?? [])

@@ -378,8 +378,10 @@
     "properties": {
       "includeAttributes": "boolean",
       "includeContracts": "boolean",
+      "includeDiscipline": "boolean",
       "includeHidden": "boolean",
       "includeLoanedOut": "boolean",
+      "includeRegistration": "boolean",
       "includeStats": "boolean",
       "playerIds": "array|null",
       "positions": "array|null",

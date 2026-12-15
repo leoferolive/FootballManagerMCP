@@ -84,7 +84,7 @@ public class FunctionScoresServiceTests
     {
         _squad.GetSquadAsync(
                 Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<IReadOnlyCollection<int>?>(),
-                Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Result.Ok(new Squad { TeamName = "Meu Clube", Players = players }));
     }
 
@@ -362,7 +362,7 @@ public class FunctionScoresServiceTests
         await Ok(Q(new() { [Tackles] = 1, ["attr.Passing"] = 1 }));
 
         await _squad.Received().GetSquadAsync(
-            true, false, true, Arg.Is<IReadOnlyCollection<string>?>(g => g!.SequenceEqual(new[] { "defending" })), null, null, false, false,
+            true, false, true, Arg.Is<IReadOnlyCollection<string>?>(g => g!.SequenceEqual(new[] { "defending" })), null, null, false, false, false, false,
             Arg.Any<CancellationToken>());
     }
 
@@ -697,7 +697,7 @@ public class FunctionScoresServiceTests
     {
         _squad.GetSquadAsync(
                 Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<IReadOnlyCollection<int>?>(),
-                Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Result.Fail<Squad>(new GameUnavailableError("busy")));
 
         var result = await _service.GetScoresAsync(Q(new() { [Tackles] = 1 }));
@@ -876,7 +876,7 @@ public class FunctionScoresServiceTests
 
         Assert.Equal(5, report.PoolSize);
         await _squad.Received().GetSquadAsync(
-            false, false, true, Arg.Is<IReadOnlyCollection<string>?>(g => g!.SequenceEqual(new[] { "shooting" })), null, null, false, false,
+            false, false, true, Arg.Is<IReadOnlyCollection<string>?>(g => g!.SequenceEqual(new[] { "shooting" })), null, null, false, false, false, false,
             Arg.Any<CancellationToken>());
     }
 
@@ -1585,7 +1585,7 @@ public class FunctionScoresServiceTests
 
         await _squad.Received().GetSquadAsync(
             Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Is<IReadOnlyCollection<string>?>(g => g != null && g.Contains("defending") && g.Contains("shooting")),
-            Arg.Any<IReadOnlyCollection<int>?>(), Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+            Arg.Any<IReadOnlyCollection<int>?>(), Arg.Any<IReadOnlyCollection<string>?>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     // ---- column percentiles: the sheet's colour scale (a place in the pool), one column per column

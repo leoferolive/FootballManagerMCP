@@ -16,6 +16,65 @@
         "type": "string"
       }
     },
+    "registrations": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "competitionId": {
+            "type": "integer"
+          },
+          "competition": {
+            "type": "string"
+          },
+          "isWindowOpen": {
+            "type": "boolean"
+          },
+          "windowStatus": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deadlineDate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maxSquadSize": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "registeredCount": {
+            "type": "integer"
+          },
+          "unregisteredCount": {
+            "type": "integer"
+          },
+          "meetsRules": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "isNextMatchCompetition": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "competition"
+        ]
+      }
+    },
     "players": {
       "type": "array",
       "items": {
@@ -144,6 +203,124 @@
                   ]
                 },
                 "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "isOnLoanIn": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "registrations": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "competitionId": {
+                  "type": "integer"
+                },
+                "competition": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "isNextMatchCompetition": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "competition",
+                "status"
+              ]
+            }
+          },
+          "suspensions": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "scope": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "matchesRemaining": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "discipline": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "scope": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "yellowCards": {
+                  "type": "integer"
+                },
+                "redCards": {
+                  "type": "integer"
+                },
+                "cardsToNextBan": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "banThreshold": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "warning": {
                   "type": [
                     "string",
                     "null"

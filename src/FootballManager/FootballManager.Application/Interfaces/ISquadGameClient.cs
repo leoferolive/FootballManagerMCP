@@ -24,6 +24,13 @@ public interface ISquadGameClient
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Adds to a squad <see cref="GetSquadAsync"/> returned the parts that cost reads of their own: the squad registration per
+    /// competition and each player's registration status, and each player's suspensions and cards. Nothing is read when
+    /// <paramref name="extras"/> asks for none.
+    /// </summary>
+    Task AddExtrasAsync(Squad squad, SquadExtras extras, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The players the user's club owns who are on loan at other clubs (the game's squad list leaves them out), read like
     /// <see cref="GetSquadAsync"/>, each with the club he is on loan at (the game's LoanClub) and the loan's end date.
     /// </summary>

@@ -38,6 +38,99 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         };
     }
 
+    // The parts that cost reads of their own, each only when asked for: the squad's registration per competition (the lists
+    // name players by their place in the game's database, which the squad rows' source gives) and the bans and cards of each
+    // player. The players are matched to the rows by id.
+    public async Task AddExtrasAsync(Squad squad, SquadExtras extras, CancellationToken cancellationToken = default)
+    {
+        if (!extras.Any)
+        {
+            return;
+        }
+
+        var paths = new List<string> { GameConstants.UniqueId };
+
+        if (extras.Discipline)
+        {
+            paths.Add(GameConstants.BansOverview);
+        }
+
+        var ineligibility = vocabulary.IneligibilityKeysAsync(cancellationToken);
+        var rows = bridge.GetSquadAsync<BridgePlayerDto>(paths, cancellationToken);
+        var comps = extras.Registration
+            ? bridge.GetListAsync<BridgeSquadRegistrationDto>(
+                BridgeQuery.FromHuman().List(GameConstants.SquadRegistrationComps).WithHumanAndTeam().Props(GameConstants.RegistrationProperties),
+                cancellationToken,
+                gapsExpected: true)
+            : null;
+        var next = extras.Registration
+            ? bridge.GetRecordAsync<BridgeNextFixtureCompetitionDto>(
+                BridgeQuery.FromHuman().Props([GameConstants.NextFixtureCompetitionId]), cancellationToken)
+            : null;
+
+        await Task.WhenAll(new Task?[] { ineligibility, rows, comps, next }.OfType<Task>());
+
+        var byId = (await rows).Items
+            .Where(row => row.Values.Id is not null)
+            .GroupBy(row => row.Values.Id!.Value)
+            .ToDictionary(group => group.Key, group => group.First());
+        var warnings = new List<string>();
+
+        if (extras.Discipline)
+        {
+            var unread = new List<string>();
+
+            foreach (var player in squad.Players)
+            {
+                if (!byId.TryGetValue(player.Id, out var row) || row.Values.BansOverview is null)
+                {
+                    unread.Add(player.Name);
+                    continue;
+                }
+
+                (player.Suspensions, player.Discipline) = SquadExtrasMapper.Discipline(row.Values.BansOverview);
+            }
+
+            if (unread.Count > 0)
+            {
+                warnings.Add($"The game didn't send the bans and cards of {string.Join(", ", unread)}: no suspension or card count there means unread, not none. Ask again in a moment.");
+            }
+        }
+
+        if (comps is not null && next is not null)
+        {
+            var competitions = (await comps).Items.Select(item => item.Values).Where(comp => comp.CompetitionId is not null).ToList();
+            var nextRecord = await next;
+            var nextAnswered = !(nextRecord.Pending ?? []).Contains(GameConstants.NextFixtureCompetitionId)
+                               && !(nextRecord.Errors ?? []).ContainsKey(GameConstants.NextFixtureCompetitionId);
+            var mapped = SquadExtrasMapper.Competitions(competitions, nextAnswered ? nextRecord.Values.CompetitionId : null);
+
+            squad.Registrations = mapped;
+
+            foreach (var player in squad.Players)
+            {
+                if (byId.TryGetValue(player.Id, out var row) && row.Source?.Index is { } index)
+                {
+                    player.Registrations = SquadExtrasMapper.Registrations(index, player.TrialUntil is not null, competitions, mapped);
+                }
+            }
+
+            if (!nextAnswered)
+            {
+                warnings.Add("The competition of the next match wasn't read, so nextMatch doesn't check the registration for it; registrations still list every competition.");
+            }
+            else if (mapped.All(comp => !comp.IsNextMatchCompetition))
+            {
+                warnings.Add("The next match's competition isn't one the club registers a squad for, so nextMatch has no registration check.");
+            }
+        }
+
+        if (warnings.Count > 0)
+        {
+            squad.Warnings = [.. squad.Warnings ?? [], .. warnings];
+        }
+    }
+
     // The club's players on loan elsewhere are a list of their own ("Club.PlayersOutOnLoan", as the scouting editor reads it),
     // read with the same paths as the squad's players plus the loan club (LoanClub.Name) and the loan end date (LoanContract.EndDate).
     public async Task<LoanedOut> GetLoanedOutAsync(
@@ -74,6 +167,8 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         IReadOnlyCollection<PlayerStatGroup> statGroups, bool includeContracts, Dictionary<long, string> statusKeys,
         string what, string noun, CancellationToken cancellationToken)
     {
+        var ineligibilityKeys = await vocabulary.IneligibilityKeysAsync(cancellationToken);
+
         var identity = await ListIdentity.RequireAsync(bridge, rows, what, tolerateSome: true, cancellationToken);
         var items = identity.Kept;
         var warnings = ListIdentity.Warnings([.. identity.Labelled.Cast<object>()], identity.Dropped, noun);
@@ -83,6 +178,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             .ToList()
             .BuildAdapter()
             .AddParameters(MappingConfig.StatusKeysParameter, statusKeys)
+            .AddParameters(MappingConfig.IneligibilityKeysParameter, ineligibilityKeys)
             .AddParameters(MappingConfig.StatGroupsParameter, statGroups)
             .AdaptToType<List<Player>>();
 
@@ -114,7 +210,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         IReadOnlyCollection<AttributeDefinition> attributes, bool includeAbility, bool includeStats,
         IReadOnlyCollection<PlayerStatGroup> statGroups, bool includeContracts)
     {
-        var paths = new List<string>(GameConstants.PlayerBasics) { GameConstants.TrialIsValid, GameConstants.TrialEndDate };
+        var paths = new List<string>(GameConstants.PlayerBasics) { GameConstants.TrialIsValid, GameConstants.TrialEndDate, ContractConstants.LoanIsValid };
 
         foreach (var attribute in attributes)
         {

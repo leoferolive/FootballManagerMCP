@@ -7,6 +7,9 @@ public class SquadResponse
 
     /// <summary>Left out when there's nothing to say, e.g. player ids asked for that aren't in the squad.</summary>
     public List<string>? Warnings { get; set; }
+    /// <summary>Squad registration window and counts per competition; only with includeRegistration.</summary>
+    public List<CompetitionRegistrationResponse>? Registrations { get; set; }
+
     public List<PlayerResponse> Players { get; set; } = [];
 
     /// <summary>The club's players on loan at other clubs, same shape as players plus loanClub; only with includeLoanedOut.</summary>

@@ -12,6 +12,7 @@ internal sealed class GameVocabulary(GameBridge bridge)
 {
     private Task<TacticKeys>? _keys;
     private Task<Dictionary<long, string>>? _statusKeys;
+    private Task<Dictionary<long, string>>? _ineligibilityKeys;
     private Task<List<BridgeTeamInstructionDto>>? _teamInstructions;
     private Task<List<BridgePlayerInstructionGroupDto>>? _playerInstructions;
 
@@ -24,6 +25,15 @@ internal sealed class GameVocabulary(GameBridge bridge)
     public Task<Dictionary<long, string>> StatusKeysAsync(CancellationToken cancellationToken)
     {
         return _statusKeys ??= LoadStatusKeysAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The game's names for a player's ineligibility reasons (FM.UI.PlayerIneligibilityReasonFlag), by value. Read on its own
+    /// and never fatal: a game without the enum gives an empty set (a failing read would otherwise take the status names with it).
+    /// </summary>
+    public Task<Dictionary<long, string>> IneligibilityKeysAsync(CancellationToken cancellationToken)
+    {
+        return _ineligibilityKeys ??= LoadIneligibilityKeysAsync(cancellationToken);
     }
 
     /// <summary>The game only has these once its tactics screen has been opened.</summary>
@@ -43,6 +53,29 @@ internal sealed class GameVocabulary(GameBridge bridge)
             $"/enums?types={Uri.EscapeDataString(string.Join(',', TacticConstants.Enums))}", cancellationToken);
 
         return TacticKeys.From(enums);
+    }
+
+    private async Task<Dictionary<long, string>> LoadIneligibilityKeysAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var enums = await bridge.GetJsonAsync<Dictionary<string, Dictionary<string, long>>>(
+                $"/enums?types={Uri.EscapeDataString(GameConstants.IneligibilityReasonsEnum)}", cancellationToken);
+
+            var keys = new Dictionary<long, string>();
+
+            foreach (var (name, value) in enums.GetValueOrDefault(GameConstants.IneligibilityReasonsEnum) ?? [])
+            {
+                keys.TryAdd(value, name);
+            }
+
+            return keys;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The fallback keys ("Suspended", "Ineligible") stand in.
+            return [];
+        }
     }
 
     private async Task<Dictionary<long, string>> LoadStatusKeysAsync(CancellationToken cancellationToken)

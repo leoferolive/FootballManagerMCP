@@ -55,11 +55,22 @@ public class MappingConfig
     {
         config.NewConfig<Squad, SquadResponse>();
 
+        config.NewConfig<PlayerRegistration, PlayerRegistrationResponse>()
+            .Map(dest => dest.Status, src => src.Status.ToString())
+            .Map(dest => dest.IsNextMatchCompetition, src => src.IsNextMatchCompetition ? true : (bool?)null);
+
+        config.NewConfig<CompetitionRegistration, CompetitionRegistrationResponse>()
+            .Map(dest => dest.IsNextMatchCompetition, src => src.IsNextMatchCompetition ? true : (bool?)null);
+
         config.NewConfig<SlotPosition, SlotPositionResponse>()
             .Map(dest => dest.PositionInferred, src => src.PositionInferred ? true : (bool?)null);
 
         config.NewConfig<Player, PlayerResponse>()
             .Map(dest => dest.Statuses, src => src.Statuses.Count > 0 ? src.Statuses : null)
+            .Map(dest => dest.IsOnLoanIn, src => src.IsOnLoanIn ? true : (bool?)null)
+            .Map(dest => dest.Registrations, src => src.Registrations.Count > 0 ? src.Registrations : null)
+            .Map(dest => dest.Suspensions, src => src.Suspensions.Count > 0 ? src.Suspensions : null)
+            .Map(dest => dest.Discipline, src => src.Discipline.Count > 0 ? src.Discipline : null)
             .Map(dest => dest.NextMatch, src => src.StatusesUnread ? null : NextMatchAvailability.Of(src))
             .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes))
             .Map(dest => dest.StatGroups, src => NameStatGroups(src.StatGroups));
