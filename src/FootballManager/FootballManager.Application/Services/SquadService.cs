@@ -2,6 +2,7 @@ using FluentResults;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
+using FootballManager.Application.Text;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Tactics;
 
@@ -81,12 +82,14 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
             {
                 var teams = await gameClient.GetClubTeamsAsync(cancellationToken);
                 clubTeams = teams.Teams;
-                chosen = Choose(teams.Teams, squad.Trim());
+                var (found, candidates) = Choose(teams.Teams, squad.Trim());
+                chosen = found;
 
                 if (chosen is null)
                 {
-                    return Result.Fail<Squad>(new ValidationError("squad", [
-                        $"The club has no squad '{squad.Trim()}'. Its squads: {Describe(teams.Teams)}. Pass one's key, id or name as squad (get_club_teams lists them)."
+                    return Result.Fail<Squad>(new ValidationError("squad", [candidates.Count > 1
+                        ? $"'{squad.Trim()}' matches more than one squad: {Describe(candidates)}. Pass one's key, id or a longer part of its name as squad."
+                        : $"The club has no squad '{squad.Trim()}'. Its squads: {Describe(teams.Teams)}. Pass one's key, id or name (or a part of it) as squad (get_club_teams lists them)."
                     ]));
                 }
 
@@ -188,12 +191,34 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
 
     // By the slot's key, the team's id or its name as the game writes it (the user typing what the game shows); "first" is also
     // what a missing selector means. Nothing here decides anything from the game's text: the name is only what the user typed.
-    private static ClubTeam? Choose(IReadOnlyList<ClubTeam> teams, string selector)
+    private static (ClubTeam? Team, List<ClubTeam> Candidates) Choose(IReadOnlyList<ClubTeam> teams, string selector)
     {
-        return teams.FirstOrDefault(t => t.Key.Equals(selector, StringComparison.OrdinalIgnoreCase))
-               ?? (int.TryParse(selector, out var id) ? teams.FirstOrDefault(t => t.Id == id) : null)
-               ?? teams.FirstOrDefault(t => t.Name.Equals(selector, StringComparison.OrdinalIgnoreCase));
+        var exact = teams.FirstOrDefault(t => t.Key.Equals(selector, StringComparison.OrdinalIgnoreCase))
+                    ?? (int.TryParse(selector, out var id) ? teams.FirstOrDefault(t => t.Id == id) : null);
+
+        if (exact is not null)
+        {
+            return (exact, []);
+        }
+
+        // The name as the user types it: the whole name, or a part of it that only one squad has, ignoring case, accents,
+        // hyphens and spacing ("sub 20" finds "Ituano Sub-20"). A part several squads share ("Ituano") gives the whole-name match
+        // when there is one, else the candidates.
+        var wanted = Plain(selector);
+        var whole = teams.Where(t => Plain(t.Name) == wanted).ToList();
+
+        if (whole.Count == 1)
+        {
+            return (whole[0], []);
+        }
+
+        var parts = teams.Where(t => Plain(t.Name).Contains(wanted, StringComparison.Ordinal)).ToList();
+
+        return parts.Count == 1 ? (parts[0], []) : (null, parts);
     }
+
+    private static string Plain(string name) =>
+        string.Join(' ', GameNames.Normalise(name).Split([' ', '-', '_'], StringSplitOptions.RemoveEmptyEntries));
 
     private static string Describe(IEnumerable<ClubTeam> teams) =>
         string.Join("; ", teams.Select(t => $"{t.Key} = {t.Name} (id {t.Id})"));

@@ -53,6 +53,16 @@ public class ClubSquadsTests
         }
 
         // Whose team is current: the restore is verified against this, so a restore that wasn't sent would show.
+        if (query.Contains("base=Club.Teams[2]&"))
+        {
+            return """{"values":{"UniqueId":2000782004}}""";
+        }
+
+        if (query.Contains("base=Club.Teams[1]&"))
+        {
+            return """{"values":{"UniqueId":2000782003}}""";
+        }
+
         if (query.Contains("props=Team.UniqueId"))
         {
             return """{"values":{"Team.UniqueId":107216,"Club.MainTeam.UniqueId":107216}}""";
@@ -262,6 +272,58 @@ public class ClubSquadsTests
             Arg.Is<ClubTeam>(t => t.Key == "youth1"), Arg.Any<IReadOnlyCollection<ClubTeam>>(), Arg.Any<IReadOnlyCollection<AttributeDefinition>>(),
             Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
         Assert.Contains(result.Value.Warnings!, w => w.Contains("nextMatch"));
+    }
+
+    [Theory]
+    [InlineData("sub-20", 300)]
+    [InlineData("Sub 20", 300)]
+    [InlineData("SUB-17", 301)]
+    [InlineData("club a sub-17", 301)]
+    [InlineData("Club A", 100)]
+    public async Task A_squad_is_chosen_by_an_unambiguous_part_of_its_name_or_the_exact_whole_name(string selector, int id)
+    {
+        var (service, _) = ThreeTeams();
+
+        var result = await service.GetSquadAsync(squad: selector);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(id, result.Value.TeamId ?? 100);
+    }
+
+    [Fact]
+    public async Task A_part_of_a_name_shared_by_several_squads_lists_the_candidates()
+    {
+        var (service, _) = ThreeTeams();
+
+        var result = await service.GetSquadAsync(squad: "sub");
+
+        var error = Assert.IsType<ValidationError>(Assert.Single(result.Errors));
+        Assert.Contains("matches more than one squad", error.ErrorMessages.Single());
+        Assert.Contains("(id 300)", error.ErrorMessages.Single());
+        Assert.Contains("(id 301)", error.ErrorMessages.Single());
+    }
+
+    [Fact]
+    public async Task A_team_that_moved_in_the_list_is_not_read_as_another()
+    {
+        var (client, _) = Build(answer: path => Uri.UnescapeDataString(path).Contains("base=Club.Teams[2]&") ? """{"values":{"UniqueId":999}}""" : Answer(path));
+
+        await Assert.ThrowsAsync<GameUnavailableException>(() => ReadAsync(client, "youth2"));
+    }
+
+    private static (SquadService Service, ISquadGameClient Game) ThreeTeams()
+    {
+        var (service, game) = Service();
+        game.GetClubTeamsAsync(default).ReturnsForAnyArgs(new ClubTeams
+        {
+            Teams =
+            [
+                new ClubTeam { Id = 100, Key = "first", Name = "Club A", IsFirstTeam = true },
+                new ClubTeam { Id = 300, Key = "youth1", Name = "Club A Sub-20" },
+                new ClubTeam { Id = 301, Key = "youth2", Name = "Club A Sub-17" }
+            ]
+        });
+        return (service, game);
     }
 
     [Fact]

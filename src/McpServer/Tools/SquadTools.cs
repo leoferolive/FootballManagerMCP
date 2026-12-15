@@ -126,7 +126,7 @@ public static class SquadTools
                      "about 0.15 KB per player with cards.")]
         bool includeDiscipline = false,
         [Description("Which squad of the club to read: its key (first, youth1, youth2, reserves, team<id>: a key that does not change with the display language; " +
-                     "the team's name says the age group), its team id or its name as the game writes it, all from get_club_teams. " +
+                     "the team's name says the age group), its team id, or its name as the game writes it or a part of it that only one squad has (ignoring case, accents and hyphens: \"sub 20\" finds \"Ituano Sub-20\"), all from get_club_teams. A part several squads share (\"Ituano\") picks the exact whole-name match, else is an error listing the candidates. " +
                      "Default: the first team. Reading another squad doesn't change the game's current team.")]
         string? squad = null,
         CancellationToken cancellationToken = default)

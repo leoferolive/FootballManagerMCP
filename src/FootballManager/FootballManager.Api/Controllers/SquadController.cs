@@ -41,7 +41,7 @@ public class SquadController(ISquadService squadService) : ControllerBase
     /// Add each player's active suspensions (scope, matches left) and his cards per scope with the cards left to the next ban and a warning when one is left.
     /// </param>
     /// <param name="squad">
-    /// Which squad of the club to read: its key (first, youth1, youth2, reserves or team&lt;id&gt;), its team id or its name as the game writes it
+    /// Which squad of the club to read: its key (first, youth1, youth2, reserves or team&lt;id&gt;), its team id, or its name as the game writes it or a part of it that only one squad has (case, accents and hyphens ignored)
     /// (see GET squad/teams). Default: the first team. Another squad has the same fields and options, but not includeRegistration,
     /// includeDiscipline or includeLoanedOut, and each player says which other squads of the club he is in (alsoInSquads).
     /// </param>

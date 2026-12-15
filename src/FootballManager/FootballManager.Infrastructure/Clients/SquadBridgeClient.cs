@@ -58,6 +58,16 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         var path = TeamConstants.Item(TeamConstants.ClubTeams, team.ListIndex);
         var paths = PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContracts);
 
+        // The list is positional: the team there must still be the one chosen, or another squad would be read as it.
+        var at = await bridge.GetRecordAsync<BridgeClubTeamDto>(
+            BridgeQuery.FromHuman().Base(path).Props([GameConstants.UniqueId]), cancellationToken);
+
+        if (at.Values.Id != team.Id)
+        {
+            throw new Application.Exceptions.GameUnavailableException(
+                $"The club's team list no longer has {team.Name} at its place: ask for get_club_teams again.");
+        }
+
         // The game may answer some rows before it has built their values: read once more, and say what stays pending.
         var list = await OwnTeam.ReadOtherTeamAsync(bridge, () => bridge.GetListAnsweredAsync<BridgePlayerDto>(
             BridgeQuery.FromHuman()
