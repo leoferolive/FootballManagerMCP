@@ -275,6 +275,21 @@
     "hasOutputSchema": true
   },
   {
+    "name": "get_opposition_report",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Opposition report"
+    },
+    "properties": {
+      "team": "string"
+    },
+    "required": [
+      "team"
+    ],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_player_history",
     "annotations": {
       "openWorldHint": false,
