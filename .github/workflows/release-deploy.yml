@@ -10,9 +10,11 @@ name: Release deploy
 # older release: run deploy.yml by hand (workflow_dispatch).
 #
 # Nothing here runs pull request code: the release event needs write access to the repository.
+# "released", not "published": it fires once when a stable release is published (draft -> published) AND when a
+# pre-release is promoted to a release; "published" would miss the promotion (and also fires for pre-releases).
 on:
   release:
-    types: [published]
+    types: [released]
 
 permissions:
   contents: read
@@ -67,7 +69,8 @@ jobs:
       contents: read
       packages: write
     concurrency:
-      group: release-images
+      # Per tag: a shared group keeps only one pending run, so a third release would cancel the second's images.
+      group: release-images-${{ needs.check.outputs.tag }}
       cancel-in-progress: false
     env:
       TAG: ${{ needs.check.outputs.tag }}

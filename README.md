@@ -765,8 +765,8 @@ pipeline dos repositórios `nossalista` e `nossagrana` (Tailscale + `KUBECONFIG`
 **Como cortar uma release (e implantar).**
 1. Suba `VersionPrefix`/`VersionSuffix` em `Directory.Build.props` (e `Plugin.Version`), faça merge na `main` e espere o CI ficar verde.
 2. Crie e envie a tag: `git tag v0.16.0-br.1 && git push origin v0.16.0-br.1`. O `release.yml` roda o CI completo, compila os binários win-x64 e abre uma **release em rascunho**.
-3. Anexe o plugin (que não compila no CI) e publique o rascunho: `gh release upload v0.16.0-br.1 <FootballManager.Plugin.dll> && gh release edit v0.16.0-br.1 --draft=false --repo leoferolive/FootballManagerMCP`.
-4. Publicar dispara o `release-deploy.yml`: confere que a tag é estável (sem alpha/beta/rc/preview) e que o commit está na `main`, publica no GHCR as imagens `ghcr.io/leoferolive/mcpfm-{api,mcp}:v0.16.0-br.1` (e `sha-<sha7>`) e chama o `deploy.yml`, que implanta essa tag. Se o environment `production` tiver revisores, o deploy espera a aprovação.
+3. Anexe o plugin (que não compila no CI) e publique o rascunho: `gh release upload v0.16.0-br.1 <FootballManager.Plugin.dll> --repo leoferolive/FootballManagerMCP && gh release edit v0.16.0-br.1 --draft=false --repo leoferolive/FootballManagerMCP`.
+4. Publicar como release estável (ou promover uma pré-release a release) dispara o `release-deploy.yml` (evento `release: released`): confere que a tag é estável (sem alpha/beta/rc/preview) e que o commit está na `main`, publica no GHCR as imagens `ghcr.io/leoferolive/mcpfm-{api,mcp}:v0.16.0-br.1` (e `sha-<sha7>`) e chama o `deploy.yml`, que implanta essa tag. Se o environment `production` tiver revisores, o deploy espera a aprovação.
 
 Os pushes na `main` só rodam o `ci.yml` e o `images.yml` (imagens `<sha7>`, `sha-<sha7>` e `latest`, só para teste): nenhum deploy sai deles. Pré-releases (`-alpha|beta|rc|preview`) nunca vão para produção.
 
