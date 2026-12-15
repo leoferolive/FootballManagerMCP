@@ -16,8 +16,11 @@ internal static partial class CareerNotesPaths
 
     private static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+        "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+        "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        // Windows also treats the superscript digits as device numbers.
+        "COM\u00B9", "COM\u00B2", "COM\u00B3", "LPT\u00B9", "LPT\u00B2", "LPT\u00B3"
     };
 
     // Starts with a letter or digit (so never a dot, hence never ".." or a hidden folder such as .git).
@@ -36,7 +39,7 @@ internal static partial class CareerNotesPaths
         var name = value.Trim();
 
         if (name.Length > 100 || !SafeName().IsMatch(name) || name.Contains("..", StringComparison.Ordinal)
-            || name.EndsWith('.') || name.EndsWith(' ') || ReservedNames.Contains(name.Split('.')[0]))
+            || name.EndsWith('.') || name.EndsWith(' ') || IsReserved(name))
         {
             return Result.Fail(new ValidationError(property,
                 [$"'{value}' isn't a valid {property}: use a plain name (letters, digits, spaces, - _ . ( ) ' + , &), at most 100 characters, " +
@@ -45,6 +48,9 @@ internal static partial class CareerNotesPaths
 
         return Result.Ok(name);
     }
+
+    // "CON", "con.md", "CON .x": Windows ignores what follows the first dot and the spaces before it.
+    private static bool IsReserved(string name) => ReservedNames.Contains(name.Split('.')[0].TrimEnd(' '));
 
     /// <summary>The topic without its ".md", defaulting to INDICE.</summary>
     public static Result<string> NormalizeTopic(string? topic)

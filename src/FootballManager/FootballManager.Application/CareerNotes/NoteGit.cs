@@ -29,6 +29,8 @@ internal static class NoteGit
 
         // Never wait for a password or a prompt: a push that needs one fails instead of hanging.
         info.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        // Nor for a Git Credential Manager window (the API has no one to answer it; the timeout would be the only way out).
+        info.Environment["GCM_INTERACTIVE"] = "never";
 
         Process process;
 

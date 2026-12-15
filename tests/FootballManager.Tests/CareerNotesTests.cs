@@ -66,6 +66,18 @@ public class CareerNotesTests : IDisposable
     [InlineData("a..b")]
     [InlineData("CON")]
     [InlineData("name.")]
+    [InlineData("name. ")]
+    [InlineData("x.md:stream")]
+    [InlineData("x:stream")]
+    [InlineData("\uFF0E\uFF0E")]
+    [InlineData("a\uFF0Fb")]
+    [InlineData("SAVE~1")]
+    [InlineData("CON .x")]
+    [InlineData("nul.txt")]
+    [InlineData("COM\u00B9")]
+    [InlineData("LPT0")]
+    [InlineData("a\u2215b")]
+    [InlineData("a\u0000b")]
     public async Task A_topic_that_could_leave_the_root_is_refused(string topic)
     {
         var service = Service();
@@ -124,6 +136,91 @@ public class CareerNotesTests : IDisposable
         AssertValidation(write, "path");
         AssertValidation(read, "path");
         Assert.Empty(Directory.EnumerateFileSystemEntries(outside.Root));
+    }
+
+    [Fact]
+    public async Task A_junction_inside_the_root_is_not_followed()
+    {
+        // Junctions need no privilege on Windows, so this runs where the symlink tests may not.
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var outside = new NotesFolder();
+        using var _ = outside;
+        Directory.CreateDirectory(_folder.Combine("Ituano"));
+        var info = new System.Diagnostics.ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+        info.ArgumentList.Add("/c");
+        info.ArgumentList.Add("mklink");
+        info.ArgumentList.Add("/J");
+        info.ArgumentList.Add(_folder.Combine("Ituano", "2028"));
+        info.ArgumentList.Add(outside.Root);
+        using (var process = System.Diagnostics.Process.Start(info)!)
+        {
+            process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+        }
+
+        if (!Directory.Exists(_folder.Combine("Ituano", "2028")))
+        {
+            return;
+        }
+
+        AssertValidation(await Service().WriteAsync(Write("x")), "path");
+        AssertValidation(await Service().ReadAsync("Ituano", "2028", "diario-de-jogos"), "path");
+        Assert.Empty(Directory.EnumerateFileSystemEntries(outside.Root));
+        var listing = await Service().ListAsync("Ituano", null);
+        Assert.Empty(listing.Value.Saves.Single().Seasons);
+        Directory.Delete(_folder.Combine("Ituano", "2028"));
+    }
+
+    [Fact]
+    public async Task A_file_planted_at_the_old_temporary_name_is_neither_followed_nor_overwritten()
+    {
+        Directory.CreateDirectory(_folder.Combine("Ituano", "2028"));
+        var planted = _folder.Combine("Ituano", "2028", "diario-de-jogos.md.mcpfm-tmp");
+        File.WriteAllText(planted, "planted");
+
+        var result = await Service().WriteAsync(Write("x\n"));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("planted", File.ReadAllText(planted));
+        Assert.Equal("x\n", File.ReadAllText(_folder.Combine("Ituano", "2028", "diario-de-jogos.md")));
+        Assert.DoesNotContain(Directory.EnumerateFiles(_folder.Combine("Ituano", "2028")), f => f.Contains(".mcpfm-tmp", StringComparison.Ordinal) && f != planted);
+    }
+
+    [Theory]
+    [InlineData("Defesa\n## Outra")]
+    [InlineData("Defesa\r")]
+    public async Task A_section_with_a_line_break_is_refused(string section)
+    {
+        AssertValidation(await Service().WriteAsync(Write("x", NoteWriteMode.Section, section: section)), "section");
+    }
+
+    [Fact]
+    public async Task A_folder_the_API_cant_write_is_an_unavailable_error_not_an_exception()
+    {
+        Directory.CreateDirectory(_folder.Combine("Ituano", "2028"));
+        var path = _folder.Combine("Ituano", "2028", "diario-de-jogos.md");
+        File.WriteAllText(path, "old\n");
+
+        // An exclusive handle makes the rename fail, as an editor or antivirus holding the file would.
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
+            var result = await Service().WriteAsync(Write("new\n"));
+
+            Assert.True(result.IsFailed);
+            Assert.IsType<NotesUnavailableError>(result.Errors[0]);
+        }
+
+        Assert.Equal("old\n", File.ReadAllText(path));
+        Assert.Single(Directory.EnumerateFiles(_folder.Combine("Ituano", "2028")));
     }
 
     [Fact]

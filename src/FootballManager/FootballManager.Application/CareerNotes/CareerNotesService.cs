@@ -144,6 +144,11 @@ public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNote
             return Result.Fail(new ValidationError("section", ["section is required with mode Section: the heading text, with or without '## '."]));
         }
 
+        if (command.Mode == NoteWriteMode.Section && command.Section!.AsSpan().IndexOfAny('\r', '\n') >= 0)
+        {
+            return Result.Fail(new ValidationError("section", ["section is one heading line: it can't contain line breaks."]));
+        }
+
         await _writeLock.WaitAsync(cancellationToken);
 
         try
@@ -213,8 +218,17 @@ public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNote
 
         if (!command.DryRun && changed)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await WriteAtomicAsync(path, newText, cancellationToken);
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await WriteAtomicAsync(path, newText, cancellationToken);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return Result.Fail(new NotesUnavailableError(
+                    $"{located.RelativePath} couldn't be written ({exception.Message}). Check that the API may write to the notes folder and that no program holds the file open."));
+            }
+
             written = true;
 
             if (options.Git)
@@ -288,11 +302,18 @@ public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNote
 
     private static async Task WriteAtomicAsync(string path, string text, CancellationToken cancellationToken)
     {
-        var temporary = path + ".mcpfm-tmp";
+        // A fresh, unpredictable name created with CreateNew: a file or link planted at the temporary name is never
+        // opened (and followed); the rename then replaces the note's directory entry, never a link's target.
+        var temporary = $"{path}.{Guid.NewGuid():N}.mcpfm-tmp";
 
         try
         {
-            await File.WriteAllTextAsync(temporary, text, Utf8, cancellationToken);
+            await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous))
+            {
+                var bytes = Utf8.GetBytes(text);
+                await stream.WriteAsync(bytes, cancellationToken);
+            }
+
             File.Move(temporary, path, overwrite: true);
         }
         finally
@@ -315,6 +336,10 @@ public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNote
         catch (DecoderFallbackException)
         {
             return Result.Fail(new ValidationError("topic", ["The file isn't valid UTF-8, so it isn't touched."]));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Result.Fail(new NotesUnavailableError($"The note couldn't be read ({exception.Message})."));
         }
     }
 
