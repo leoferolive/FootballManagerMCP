@@ -122,7 +122,7 @@ internal sealed class ScoutingBridgeClient(
         ListIdentity.Log(bridge, identity, "focus");
 
         var mapped = identity.Kept.Select(focus => focus.Values.Adapt<RecruitmentFocus>()).ToList();
-        removed.Flag(mapped);
+        removed.Flag(mapped, bridge.TargetName);
         return mapped;
     }
 

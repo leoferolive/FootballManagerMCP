@@ -1,5 +1,34 @@
 [
   {
+    "name": "career_notes_status",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Career notes sync status"
+    },
+    "properties": {},
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
+    "name": "career_notes_sync",
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Sync career notes"
+    },
+    "properties": {
+      "action": "string",
+      "dryRun": "boolean"
+    },
+    "required": [
+      "action"
+    ],
+    "hasOutputSchema": false
+  },
+  {
     "name": "continue_game",
     "annotations": {
       "destructiveHint": true,
@@ -226,6 +255,17 @@
     "properties": {},
     "required": [],
     "hasOutputSchema": true
+  },
+  {
+    "name": "get_game_targets",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Game targets"
+    },
+    "properties": {},
+    "required": [],
+    "hasOutputSchema": false
   },
   {
     "name": "get_inbox",

@@ -9,7 +9,7 @@
 #   1. RBAC: only the two named Deployments (mcpfm-api, mcpfm-mcp), plus read of ReplicaSets (needed by `rollout undo`).
 #      It does NOT grant Secrets, but without layer 2 a patched pod could still mount them.
 #   2. ValidatingAdmissionPolicy (below): for this ServiceAccount the only accepted change to a Deployment is the
-#      container image (ghcr.io/leoferolive/mcpfm-api|mcp:<sha7>) and deploy.mcpfm/* annotations.
+#      container image (ghcr.io/leoferolive/mcpfm-api|mcp:<release tag>) and deploy.mcpfm/* annotations.
 # Pod Security Admission is deliberately NOT used as the guard: the API relies on hostPort (a baseline/restricted
 # violation), so labelling the namespace would break the real workload.
 apiVersion: v1
@@ -124,8 +124,8 @@ spec:
             && dyn(c).all(k, k == 'image' || (k in dyn(oc) && dyn(c)[k] == dyn(oc)[k]))
             && dyn(oc).all(k, k == 'image' || k in dyn(c))
             && (c.image == oc.image
-                || c.image.matches(r'^ghcr\.io/leoferolive/mcpfm-(api|mcp):[0-9a-f]{7}$'))))
-      message: "mcpfm-deployer may only set container images to ghcr.io/leoferolive/mcpfm-(api|mcp):<sha7>."
+                || c.image.matches(r'^ghcr\.io/leoferolive/mcpfm-(api|mcp):v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'))))
+      message: "mcpfm-deployer may only set container images to ghcr.io/leoferolive/mcpfm-(api|mcp):<release tag vX.Y.Z[-suffix]>."
     # Deployment metadata: nothing but annotations/labels (checked below) and the server-managed fields may change, so
     # no ownerReferences (garbage collection), finalizers (blocking deletion), name/namespace tricks, etc.
     - expression: >-

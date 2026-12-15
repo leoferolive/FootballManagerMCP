@@ -11,7 +11,7 @@ using FootballManager.Plugin.Writes;
 
 namespace FootballManager.Plugin;
 
-internal sealed class BridgeServer(int port, string investigationSave, ManualLogSource log) : IDisposable
+internal sealed class BridgeServer(int port, string investigationSave, string token, ManualLogSource log) : IDisposable
 {
     // Data requests wait a few frames per step for the game to answer; the squad takes two steps.
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(75);
@@ -26,7 +26,10 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
     private static readonly HashSet<string> DryRunPaths = ["/event", "/native", "/move", "/pick", "/reply-message", "/load", "/quit", "/continue"];
     private const string WriteHeader = "X-MCPFM-Write";
 
+    private static readonly TimeSpan RejectionLogInterval = TimeSpan.FromSeconds(30);
+
     private readonly HttpListener _listener = new();
+    private long _lastRejectionLogTicks;
 
     public void Start()
     {
@@ -34,7 +37,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         _listener.Start();
         _ = Task.Run(AcceptLoopAsync);
 
-        log.LogInfo($"Listening on http://localhost:{port}/");
+        log.LogInfo($"Listening on http://localhost:{port}/ ({(BridgeAccess.IsUsableToken(token) ? "token required" : "loopback peers only")})");
     }
 
     public void Dispose()
@@ -75,6 +78,17 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
 
         try
         {
+            var access = BridgeAccess.Decide(token, context.Request.Headers[BridgeAccess.TokenHeader], context.Request.RemoteEndPoint?.Address);
+
+            if (access != BridgeAccess.Decision.Allowed)
+            {
+                LogRejection(context.Request.RemoteEndPoint);
+                reply = Reply.Text(access == BridgeAccess.Decision.Unauthorized ? 401 : 403,
+                    access == BridgeAccess.Decision.Unauthorized ? "Missing or wrong token." : "Only local requests are accepted.");
+                await SendAsync(context, reply);
+                return;
+            }
+
             var route = Route(context.Request.Url!.AbsolutePath, context.Request.QueryString);
 
             if (route is not null && WriteRefusal(context.Request) is { } refusal)
@@ -141,6 +155,24 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
             log.LogError(exception);
         }
 
+        await SendAsync(context, reply);
+    }
+
+    // At most one line per interval, so a scan of the port can't flood the log; never the token itself.
+    private void LogRejection(IPEndPoint? remote)
+    {
+        var now = Environment.TickCount64;
+        var last = Interlocked.Read(ref _lastRejectionLogTicks);
+
+        if ((last == 0 || now - last >= RejectionLogInterval.TotalMilliseconds)
+            && Interlocked.CompareExchange(ref _lastRejectionLogTicks, now, last) == last)
+        {
+            log.LogWarning($"Rejected request from {remote}");
+        }
+    }
+
+    private static async Task SendAsync(HttpListenerContext context, Reply reply)
+    {
         try
         {
             var bytes = Encoding.UTF8.GetBytes(reply.Body);

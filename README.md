@@ -35,6 +35,7 @@ ocultos continuam ocultos, a menos que você peça por eles.
 - [Segurança](#segurança)
 - [Uso remoto (HTTP)](#uso-remoto-http)
 - [Deploy contínuo (k3s)](#deploy-contínuo-k3s)
+- [Central único (PC + Deck)](#central-único-pc--deck)
 - [Requisitos](#requisitos)
 - [Instalação](#instalação)
 - [Atualização](#atualização)
@@ -87,8 +88,9 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 
 | Área | Ferramenta | O que faz |
 |---|---|---|
+| Estado | `get_game_targets` | Só leitura: os jogos que a API alcança (PC, Deck) com `reachable`, save carregado, versão, `active` e `conflict`; só um fica conectado por vez, e com dois as escritas são recusadas (veja [Central único (PC + Deck)](#central-único-pc--deck)) |
 | Estado | `get_game_status` | O estado do jogo e da ponte, sem alterar nada: se o plugin responde, versões do jogo e do plugin, o save aberto, a data e o time da carreira, o estado do Continuar, se há partida ao vivo, se as alterações seriam aceitas e se esta versão do jogo foi testada. Com a próxima partida hoje ou amanhã e o jogo ocioso, lê também a escalação (uma leitura pequena, só dos 11 ids de jogador do tático ativo) e, se a seleção estiver vazia ou incompleta (o jogo a limpa depois de algumas partidas), acrescenta um aviso em `warnings` mandando reaplicar com `set_tactic` (`lineup`); leitura que falha ou não responde não gera aviso. Nunca falha: com o jogo fechado ou sem save, devolve o que souber |
-| Elenco | `get_squad` | O seu time principal: posições, condição física, moral, números da temporada; atributos e contratos se pedir; só alguns jogadores (`playerIds`, `positions`). Cada jogador traz `nextMatch` {`available`, `reasons`, `warnings`, `note`}: a disponibilidade para a próxima partida, derivada dos status já lidos (sem leitura extra). `available=false` com `reasons` (`Injured`, `Suspended`, `NotRegistered`, `Ineligible`, `InternationalDuty`, `OnLoan`, cada uma com chave, rótulo e detalhe); `null` quando há um status que não sabemos classificar (veja `note`; não presuma disponível); `true` quando nada bloqueia. `warnings` não bloqueiam: `FitnessTest`, `NeedsRest`, `OnAYellowCard`, `LowMatchSharpness` (ritmo abaixo de 60%, limiar assumido). Chaves do `FM.UI.PlayerStatusFlag` real (FM 27.2.0, 178 valores): bloqueiam `InjuredNotInTraining`/`HasDoesNotTrainInjury` (Injured), `CupTied` e `NoWorkPermit` (Ineligible), `UnregisteredWithRestrictedRule` e `RegisteredForDifferentTeam` (NotRegistered), `International` (InternationalDuty, ainda não visto ao vivo) e `OnLoanTo` (OnLoan); `InjuredInLightTraining` bloqueia como `Injured` quando o jogo marca o jogador como lesionado (reabilitação, visto ao vivo) e só avisa sem isso; só avisam `Tired`, `Jaded`, `LacksMatchFitness`, `NeedsARest`, `OnAYellowCard`, `FitnessTestResult`, `Play45Mins`, `ReceivingInjections` e `IsBeingRested`; o resto (categorias de inscrição, transferência, `SlightConcern`, que é insatisfação, eventos de partida) é inofensivo. **Não existe flag de suspensão**: o jogo manda a suspensão ou a inelegibilidade como uma linha de status sem flag (-1) com `IneligibilityReason` diferente de 0 (visto ao vivo no 27.2.0: 1 = "Suspenso para o próximo jogo", 24 = jogador à experiência inelegível na competição); ela aparece em `statuses` com a chave `Suspended` (motivo 1) ou `Ineligible` (outros) e bloqueia. `NotRegistered` ainda não foi visto ao vivo. Chave fora da lista deixa `available` nulo |
+| Elenco | `get_squad` | O seu time principal: posições, condição física, moral, números da temporada; atributos e contratos se pedir; só alguns jogadores (`playerIds`, `positions`). Cada jogador traz `nextMatch` {`available`, `reasons`, `warnings`, `note`}: a disponibilidade para a próxima partida, derivada dos status já lidos (sem leitura extra). `available=false` com `reasons` (`Injured`, `Suspended`, `NotRegistered`, `Ineligible`, `InternationalDuty`, `OnLoan`, cada uma com chave, rótulo e detalhe); `null` quando há um status que não sabemos classificar (veja `note`; não presuma disponível); `true` quando nada bloqueia. `warnings` não bloqueiam: `FitnessTest`, `NeedsRest`, `OnAYellowCard`, `LowMatchSharpness` (ritmo abaixo de 60%, limiar assumido). Chaves do `FM.UI.PlayerStatusFlag` real (FM 27.2.0, 178 valores): bloqueiam `InjuredNotInTraining`/`HasDoesNotTrainInjury` (Injured), `CupTied` e `NoWorkPermit` (Ineligible), `UnregisteredWithRestrictedRule` e `RegisteredForDifferentTeam` (NotRegistered), `International` (InternationalDuty, ainda não visto ao vivo) e `OnLoanTo` (OnLoan); `InjuredInLightTraining` bloqueia como `Injured` quando o jogo marca o jogador como lesionado (reabilitação, visto ao vivo) e só avisa sem isso; só avisam `Tired`, `Jaded`, `LacksMatchFitness`, `NeedsARest`, `OnAYellowCard`, `FitnessTestResult`, `Play45Mins`, `ReceivingInjections` e `IsBeingRested`; o resto (categorias de inscrição, transferência, `SlightConcern`, que é insatisfação, eventos de partida) é inofensivo. **Não existe flag de suspensão**: o jogo manda a suspensão ou a inelegibilidade como uma linha de status sem flag (-1) com `IneligibilityReason` diferente de 0 (visto ao vivo no 27.2.0: 1 = "Suspenso para o próximo jogo", 10 = "Não pode ser inscrito para o próximo jogo", 24 = jogador à experiência inelegível na competição); ela aparece em `statuses` com a chave `Suspended` (motivo 1) ou `Ineligible` (outros) e bloqueia, com o motivo `Suspended` (1), `NotRegistered` (10) ou `Ineligible` (outros) em `nextMatch.reasons`. Chave fora da lista deixa `available` nulo |
 | Táticas | `get_tactics` | Os seus três slots de tática com as avaliações de eficácia do jogo, e a tática ativa completa; um slot só (`slot`) ou sem as notas em outras funções (`includeRoleOptions`); cada posição da tática ativa traz `instructions` (instruções individuais com e sem bola); a tática ativa traz também o banco do dia de jogo em `bench` (`index` 11 em diante, `playerId` e `playerName`, na ordem que o `bench` do `set_tactic` aceita, para ler e gravar de volta; lista vazia = ninguém no banco, com aviso; `bench` ausente = o jogo não respondeu) e `noLineupSelected: true` quando o jogo não tem nenhum titular selecionado (nomes vazios por falta de seleção, com aviso) |
 | | `get_role_fit` | Todas as funções de uma posição, e como cada um dos seus jogadores se sai em cada uma |
 | | `get_squad_depth` | Só leitura: para um slot de tática (padrão o ativo), cada posição do onze com os `top` melhores do elenco na função dela (nota 0-20), condição, ritmo, lesão, se é titular e `nextMatch` (a mesma disponibilidade do `get_squad`). O slot ativo traz as duas fases, por chave de função; um slot inativo só a fase com bola, com a posição que o decodificador de rótulos (pt-PT) consegue ler e a função achada pela sigla do rótulo apenas quando uma única função da posição a tem (senão `roleKnown` false e nenhum candidato, nunca um palpite) |
@@ -134,6 +136,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | Memória da carreira | `list_career_notes` | Só leitura, **sem o jogo**: os saves e temporadas que têm notas e os arquivos de cada um (tamanho e data). As notas são arquivos Markdown fora do jogo (a memória de longo prazo de cada carreira), numa pasta configurada em `MCPFM_NOTES_PATH`; veja "Memória da carreira" abaixo |
 | | `read_career_notes` | Só leitura: uma nota, o `INDICE` por padrão ou um assunto (`campanha`, `diario-de-jogos`, `taticas`, `escalacao`, `plantel`, `contratos-e-saidas`, `mercado`, `financas`, outro `.md`). `save` e `season` (use `save` para os arquivos do nível do save) vêm por padrão do jogo aberto (nome do save e ano da data do jogo); com o jogo fechado, passe-os |
 | | `write_career_note` | Escreve uma nota (arquivo, não o jogo): `Replace` (arquivo inteiro), `Append` (ao fim) ou `Section` (substitui uma seção `## ...`, criando-a se não existir). `dryRun=true` só mostra o diff. Só `.md` dentro da pasta de notas, UTF-8 sem BOM, até 256 KB, sem `..`/caminhos absolutos/links simbólicos. Opcionalmente faz commit (e push) a cada escrita. Recusada com `MCPFM_NOTES_WRITE=false` |
+| | `career_notes_status` / `career_notes_sync` | Sincronização das notas com o remoto git: `career_notes_status` (somente leitura) mostra ahead/behind e arquivos não commitados; `career_notes_sync` faz `pull` (rebase, sem perder nada; conflito aborta e lista os arquivos) ou `push`. Todo acesso às notas já puxa antes (veja `MCPFM_NOTES_SYNC_INTERVAL_S` abaixo); `MCPFM_NOTES_API_URL` aponta as ferramentas para uma API central de notas |
 
 Nomes e rótulos vêm no idioma de exibição do jogo (confirmado com o jogo em Português de Portugal). Configurações e
 funções também vêm com as chaves em inglês do jogo (`CentreForward`, `MuchHigherTempo`), que é o que o `set_tactic`
@@ -566,6 +569,13 @@ Como funciona: são operações de arquivo, então vivem na API (`/api/v1/career
 | `MCPFM_NOTES_WRITE` | `true` | `false` recusa toda escrita (a simulação `dryRun` e a leitura seguem). Com `MCPFM_READONLY=true` (padrão no modo HTTP) `write_career_note` nem aparece na lista de ferramentas; veja "Uso remoto (HTTP)" |
 | `MCPFM_NOTES_GIT` | `false` | `true` faz um commit por escrita (`notes(<save>/<temporada>): <assunto> via MCPFM`), só do arquivo escrito, com o `git` do PATH; a pasta precisa estar dentro de um repositório. Falha do git vira aviso: o arquivo continua escrito |
 | `MCPFM_NOTES_GIT_PUSH` | `false` | `true` faz `git push` depois do commit (precisa de credenciais que funcionem sem perguntar nada) |
+| `MCPFM_NOTES_GIT_SSH_COMMAND` | (vazio) | Passado ao git como `GIT_SSH_COMMAND`, para empurrar com uma **deploy key** SSH, por exemplo `ssh -i /secrets/notes/deploykey -o IdentitiesOnly=yes -o UserKnownHostsFile=/secrets/notes/known_hosts`. Só caminhos; a chave nunca vai para log nem resposta (URLs com credencial também são mascaradas nas mensagens do git) |
+| `MCPFM_NOTES_SYNC_INTERVAL_S` | `30` | Com `MCPFM_NOTES_GIT=true`, **todo acesso sincroniza antes**: `list_career_notes` e `read_career_notes` fazem `git pull --rebase --autostash` (no máximo uma vez por este intervalo, com limite de 15 s; `0` = a cada acesso) e `write_career_note` faz o pull antes de escrever (e o push depois, com `MCPFM_NOTES_GIT_PUSH=true`). Se um leitor esperar mais que 15 s por uma escrita em andamento, recebe o conteúdo local com aviso. O git roda sempre com `core.symlinks=false` (um link simbólico vindo do remoto vira arquivo comum) e o caminho da nota é conferido de novo depois do pull. Um merge/rebase inacabado no clone (feito à mão) bloqueia o pull como conflito, sem mexer em nada. Sem upstream, offline ou com conflito, a leitura **nunca falha**: devolve o conteúdo local e `sync.warning` = `not synced: <motivo>; content may be stale` (conflito: o rebase é abortado e o clone volta exatamente ao estado anterior, inclusive as alterações não commitadas; nada se perde). Toda resposta de notas traz `sync` (`pulled`, `at`, `behind`, `ahead`, `warning`). Na escrita, conflito com o remoto recusa a escrita (409) e deixa o arquivo intacto |
+| `MCPFM_NOTES_API_URL` | (vazio: usa `MCPFM_API_URL`) | **Só no servidor MCP.** URL (`http(s)://host:porta`, sem caminho, validada como `MCPFM_API_URL`) de uma API que guarda as notas; quando definida, `list/read/write_career_note`, `career_notes_status` e `career_notes_sync` falam com ela em vez da API do jogo. Assim vários MCPs (o do PC e o do Steam Deck, por exemplo) leem e escrevem a **mesma memória**. O padrão de `save`/`season` continua vindo da API do **jogo** (`/status` de `MCPFM_API_URL`); com o jogo inacessível, passe `save` e `season` |
+
+**Sincronização (`career_notes_status`, `career_notes_sync`).** `career_notes_status` (somente leitura, aparece também no modo HTTP read-only) faz `git fetch` e mostra branch, upstream, commits à frente (`ahead`, a empurrar) e atrás (`behind`) e arquivos não commitados. `career_notes_sync` com `action`: `pull` (`git pull --rebase --autostash`; em conflito o rebase é abortado, nada se perde e a resposta lista os arquivos), `push` (`git push`; a falha volta como relatório com o motivo) ou `status`; `dryRun=true` só lê o status. API: `GET /api/v1/career-notes/sync`, `POST .../sync/pull`, `POST .../sync/push`. São duas ferramentas porque o filtro `MCPFM_READONLY` esconde tudo que não é `ReadOnly` e o status deve continuar disponível; `pull`/`push` mudam as notas e exigem `MCPFM_NOTES_WRITE=true`.
+
+**Notas centralizadas (k3s).** A imagem da API traz `git` e `openssh-client` e roda como o usuário não-root `app` (UID 1654) das imagens .NET. Monte um volume com um clone do repositório de notas em `MCPFM_NOTES_PATH` (dono = usuário do contêiner) e um Secret com a deploy key (escrita só nesse repositório) e o `known_hosts`, apontados por `MCPFM_NOTES_GIT_SSH_COMMAND`; exemplo completo, sem segredos, em [`deploy/k8s/notes-example.yaml`](deploy/k8s/notes-example.yaml). A NetworkPolicy não muda (a API só recebe dos pods do MCP; precisa de saída SSH para o host do git). Defina `GIT_AUTHOR_NAME/EMAIL` e `GIT_COMMITTER_NAME/EMAIL` no contêiner: o git precisa de identidade para commitar e refazer commits no rebase.
 
 Para registrar já com a pasta: `.\scripts\publish.ps1 -Register -NotesPath "C:\Program Files (x86)\Steam\steamapps\common\Football Manager 27\Save"` (ou `-NotesPath` no `install.ps1`). Num registro manual: `claude mcp add --scope user football-manager -e MCPFM_NOTES_PATH="..." -e MCPFM_API_AUTOSTART=true -- <McpServer.exe>`; acrescente `-e MCPFM_NOTES_GIT=true` (e `-e MCPFM_NOTES_GIT_PUSH=true`) para versionar. Limites: arquivo de até 256 KB; nomes simples (sem `/`, `\`, `..`, caminho absoluto ou ponto no início); links simbólicos e junções são recusados.
 
@@ -763,13 +773,22 @@ Localmente, sem contêiner: `MCPFM_TRANSPORT=http MCPFM_HTTP_TOKEN=<token> dotne
 
 ## Deploy contínuo (k3s)
 
-O `.github/workflows/deploy.yml` publica no k3s do servidor doméstico cada commit da `main`, espelhando o pipeline dos
-repositórios `nossalista` e `nossagrana` (Tailscale + `KUBECONFIG` em base64 + `kubectl set image`). Ele **não** aplica
-manifestos (eles ficam no repositório `homelab`); só troca a imagem.
+Regra: **produção só recebe uma release publicada no GitHub** (tag `vX.Y.Z[-sufixo]`, por exemplo `v0.16.0-br.1`). Um
+commit da `main` nunca é implantado. O `.github/workflows/deploy.yml` publica no k3s do servidor doméstico, espelhando o
+pipeline dos repositórios `nossalista` e `nossagrana` (Tailscale + `KUBECONFIG` em base64 + `kubectl set image`). Ele
+**não** aplica manifestos (eles ficam no repositório `homelab`); só troca a imagem.
 
-**O que faz.**
-1. É chamado (`workflow_call`) pelo job `deploy` do workflow `Images`, logo depois de ele publicar as imagens de um commit que passou no CI num push na `main` de `leoferolive/FootballManagerMCP` (nunca em pull request, fork ou tag), ou manualmente (`workflow_dispatch`, só a partir da `main`). Enquanto os segredos não existirem, o job `deploy` falha e a execução do `Images` aparece vermelha, mas as imagens já foram publicadas.
-2. Recebe a tag (`<sha de 7 caracteres>`, exatamente a que o `Images` publicou), valida o formato e confere se todos os segredos existem; se faltar algum, falha com mensagem clara.
+**Como cortar uma release (e implantar).**
+1. Suba `VersionPrefix`/`VersionSuffix` em `Directory.Build.props` (e `Plugin.Version`), faça merge na `main` e espere o CI ficar verde.
+2. Crie e envie a tag: `git tag v0.16.0-br.1 && git push origin v0.16.0-br.1`. O `release.yml` roda o CI completo, compila os binários win-x64 e abre uma **release em rascunho**.
+3. Anexe o plugin (que não compila no CI) e publique o rascunho: `gh release upload v0.16.0-br.1 <FootballManager.Plugin.dll> --repo leoferolive/FootballManagerMCP && gh release edit v0.16.0-br.1 --draft=false --repo leoferolive/FootballManagerMCP`.
+4. Publicar como release estável (ou promover uma pré-release a release) dispara o `release-deploy.yml` (evento `release: released`): confere que a tag é estável (sem alpha/beta/rc/preview) e que o commit está na `main`, publica no GHCR as imagens `ghcr.io/leoferolive/mcpfm-{api,mcp}:v0.16.0-br.1` (e `sha-<sha7>`) e dispara o `deploy.yml` **na `main`** (`gh workflow run deploy.yml --ref main -f tag=<tag>`), que revalida a release e implanta essa tag. Se o environment `production` tiver revisores, o deploy espera a aprovação.
+
+Os pushes na `main` só rodam o `ci.yml` e o `images.yml` (imagens `<sha7>`, `sha-<sha7>` e `latest`, só para teste): nenhum deploy sai deles. Pré-releases (`-alpha|beta|rc|preview`) nunca vão para produção.
+
+**O que o `deploy.yml` faz.**
+1. Só roda por `workflow_dispatch` a partir da `main`: disparado pelo `release-deploy.yml` ou manualmente (para reimplantar ou fazer rollback). Nunca roda na ref da tag: assim o arquivo executado com os segredos de produção é sempre o da `main` protegida, e não uma cópia alterada num commit marcado com tag. Enquanto os segredos não existirem, o job `deploy` falha e a execução aparece vermelha, mas as imagens já foram publicadas.
+2. Valida a tag (`vX.Y.Z[-sufixo]`), confere pela API do GitHub que existe uma release **publicada e estável** com ela (rascunho ou pré-release é recusado), que o commit da tag está na `main` e que todos os segredos existem; se faltar algo, falha com mensagem clara.
 3. Entra na Tailnet (`tailscale/github-action`) e grava o kubeconfig.
 4. `kubectl set image deployment/mcpfm-api mcpfm-api=ghcr.io/leoferolive/mcpfm-api:<tag> -n mcpfm` (e o mesmo para `mcpfm-mcp`, se esse Deployment já existir), mais as annotations `deploy.mcpfm/tag|sha|build-time|run`.
 5. `kubectl rollout status` (até 300 s); se falhar, faz `kubectl rollout undo` e marca o job como falho. Termina com um "Deployment Summary" na página da execução.
@@ -777,9 +796,9 @@ manifestos (eles ficam no repositório `homelab`); só troca a imagem.
 A `tailscale/github-action` (de terceiros, recebe a chave) está fixada no SHA do commit da v4.4.0; as ações de terceiros novas devem seguir o mesmo padrão, e o Dependabot/Renovate pode atualizá-lo. O deploy não usa nenhuma ação `actions/*`.
 
 O job usa `environment: production`, `permissions: contents read`, `concurrency` sem cancelamento e só ele lê os segredos.
-Em Settings > Environments > `production` você pode exigir aprovação de revisores antes de cada deploy e limitar às branches `main`.
+Em Settings > Environments > `production` exija aprovação de revisores antes de cada deploy e configure **Deployment branches and tags** como *Selected branches and tags* só com a regra de branch `main` (**sem** regra de tag): todo deploy, automático ou manual, roda na `main`. Os segredos `KUBECONFIG` e `TAILSCALE_AUTHKEY` devem existir **só** no environment, nunca como segredos do repositório (esses qualquer ref leria). Recomendado também: em Settings > Rules > Rulesets, um *tag ruleset* para `v*` restringindo criação, atualização e exclusão ao dono (bypass só para o admin), para que só ele crie tags de release.
 
-**Segredos** (Settings > Secrets and variables > Actions; de preferência no environment `production`):
+**Segredos** (Settings > Secrets and variables > Actions; **só** no environment `production`):
 
 | Segredo | O que é |
 |---|---|
@@ -792,7 +811,7 @@ O `Images` continua usando o `GITHUB_TOKEN`; só se o push ao GHCR for negado é
 fluxo deles faz `kubectl apply` de manifestos, o que exige permissões amplas). Como este repositório é público e só troca
 imagem, `deploy/ci/ci-deployer.yaml` cria uma ServiceAccount restrita, em duas camadas:
 - **RBAC:** `get/list/watch/patch` só nos Deployments `mcpfm-api` e `mcpfm-mcp` (`resourceNames`) e `get/list` em ReplicaSets (o `rollout undo` lê o histórico). Não dá acesso a Secrets, a pods nem a nada fora do namespace `mcpfm`.
-- **ValidatingAdmissionPolicy:** só `patch` no Deployment já seria uma escalada (dá para reescrever o pod, montar qualquer Secret, `hostPath`, outra imagem). Por isso, para essa ServiceAccount, a política só aceita mudar `containers[*].image` para `ghcr.io/leoferolive/mcpfm-(api|mcp):<sha7>` e as annotations `deploy.mcpfm/*`; todo o resto do Deployment (spec, template, volumes, labels) tem de ficar igual. Exige **k3s v1.30 ou mais novo** (ValidatingAdmissionPolicy GA). Teste antes de confiar: aplique com `validationActions: ["Warn", "Audit"]`, rode um deploy e só então troque para `["Deny"]`; confirme também que um `kubectl patch` com a ServiceAccount mudando o `volumes` é recusado. O `rollout undo` restaura o template antigo e só passa se ele diferir do atual apenas na imagem.
+- **ValidatingAdmissionPolicy:** só `patch` no Deployment já seria uma escalada (dá para reescrever o pod, montar qualquer Secret, `hostPath`, outra imagem). Por isso, para essa ServiceAccount, a política só aceita mudar `containers[*].image` para `ghcr.io/leoferolive/mcpfm-(api|mcp):vX.Y.Z[-sufixo]` (só tags de release; sha e `latest` são recusados) e as annotations `deploy.mcpfm/*`; todo o resto do Deployment (spec, template, volumes, labels) tem de ficar igual. Exige **k3s v1.30 ou mais novo** (ValidatingAdmissionPolicy GA). Teste antes de confiar: aplique com `validationActions: ["Warn", "Audit"]`, rode um deploy e só então troque para `["Deny"]`; confirme também que um `kubectl patch` com a ServiceAccount mudando o `volumes` é recusado. O `rollout undo` restaura o template antigo e só passa se ele diferir do atual apenas na imagem **e** se a imagem antiga for uma tag de release (voltar para uma revisão com imagem `<sha7>` é recusado). Depois de mudar a política, reaplique-a no cluster: `kubectl apply -f deploy/ci/ci-deployer.yaml`.
 - **Por que não Pod Security Admission:** o `restricted`/`baseline` proíbe `hostPort`, que a API usa para escutar só no IP Tailscale do nó; rotular o namespace derrubaria a carga real.
 
 No servidor (EliteDesk), com o repositório clonado:
@@ -808,14 +827,92 @@ O script recusa imprimir o segredo num terminal (use pipe ou redirecione para um
 **Rotação e revogação do token.** O token da ServiceAccount não expira. Para rotacionar (ou revogar, se vazar):
 `kubectl delete secret mcpfm-deployer-token -n mcpfm`, reaplique `deploy/ci/ci-deployer.yaml` e rode de novo o `make-ci-kubeconfig.sh | gh secret set KUBECONFIG ...`. Um runner hospedado pelo GitHub não consegue pedir um token de curta duração sem já ter uma credencial; a melhoria futura é federação OIDC (tokens do GitHub aceitos pelo apiserver), que exige flags `--kube-apiserver-arg=oidc-*` no k3s (acesso `sudo` ao servidor).
 
-**Rollback.** Escolha uma tag que já existe no GHCR (os commits anteriores da `main`; veja a lista em Packages) e rode:
+**Rollback.** Escolha uma release anterior, publicada e com imagens no GHCR (releases feitas antes deste fluxo não têm imagem), e rode:
 
 ```bash
-gh workflow run deploy.yml --repo leoferolive/FootballManagerMCP --ref main -f tag=<sha7>
+gh workflow run deploy.yml --repo leoferolive/FootballManagerMCP --ref main -f tag=v0.15.0-br.1
 ```
 
-Ou, direto no servidor, `kubectl rollout undo deployment/mcpfm-api -n mcpfm`. Observação: a próxima publicação na `main` volta a
-implantar o commit mais novo.
+O `deploy.yml` valida que a release existe e é estável antes de tocar no cluster. Ou, direto no servidor,
+`kubectl rollout undo deployment/mcpfm-api -n mcpfm` (só funciona se a revisão anterior também usou uma tag de release).
+A próxima release publicada volta a implantar a versão mais nova.
+
+## Central único (PC + Deck)
+
+Uma única API (por exemplo no k3s do servidor doméstico) pode falar com **vários jogos**, cada um com a sua ponte: o PC
+(`pc`) e o Steam Deck (`deck`). A regra é que **só um jogo fica conectado por vez**: um alvo está *conectado* quando o plugin
+responde **e** há um save carregado. O alvo ativo é o único conectado; a API sonda todos em paralelo (timeout curto, 1,5 s por
+padrão, `InfrastructureSettings__ProbeTimeoutMs`, e por alvo `InfrastructureSettings__Targets__<n>__ProbeTimeoutMs`) e guarda o
+resultado por 4 s (ele é descartado quando um pedido ao jogo falha, então a troca de aparelho aparece na hora). O alvo é escolhido
+quando o pedido ganha a vez no jogo (um pedido por vez), não antes de esperar.
+
+| Situação | O que acontece |
+|---|---|
+| Nenhum conectado | Pedidos que precisam do jogo falham com 503 dizendo os alvos tentados e o estado de cada um (fechado, ou aberto sem save) |
+| Um conectado | Ele é o ativo: leituras e escritas vão para ele. Fechou um e abriu o outro: a API passa para o novo sozinha |
+| Dois conectados | **Conflito.** Escritas são recusadas (`Dois jogos conectados: pc (save X) e deck (save Y) - feche um`); leituras só com alvo explícito. Se os dois abriram o **mesmo save**, o aviso é forte: o Syncthing vai gerar conflito entre as cópias |
+
+Um alvo que estava conectado e deixa de responder no prazo (um jogo processando o Continuar prende a thread principal) continua
+contando como conectado por até 60 s, para que o outro aparelho não passe a ser tomado como "o único", e **enquanto um pedido da
+própria API roda nele** (um `get_tactics` no Deck passa de um minuto), sem limite. Em `/api/v1/targets` ele aparece com
+`busy: true`. Um jogo fechado (conexão recusada) deixa de contar na hora.
+
+A sonda lê `/status` e `/session`, e os dois precisam da thread principal do jogo: no Steam Deck (Proton) eles podem passar de
+1,5 s, e então o Deck nunca chega a contar como conectado. Para o Deck use um prazo maior, por exemplo
+`InfrastructureSettings__Targets__1__ProbeTimeoutMs=5000`. O custo: com o Deck suspenso (sem responder nem recusar), cada
+sonda (no máximo uma a cada 4 s) espera esse prazo antes de responder.
+
+**Configuração** (`InfrastructureSettings:Targets`; vazio = a ponte única de antes, `GameBridgeBaseUrl`/`GameBridgeHostHeader`, chamada `default`, sem nada a mudar):
+
+```
+InfrastructureSettings__Targets__0__Name=pc
+InfrastructureSettings__Targets__0__BaseUrl=http://100.120.3.5:5121
+InfrastructureSettings__Targets__0__HostHeader=localhost:5121
+InfrastructureSettings__Targets__0__Token=<senha da ponte do PC>
+InfrastructureSettings__Targets__1__Name=deck
+InfrastructureSettings__Targets__1__BaseUrl=http://100.69.133.69:5121
+InfrastructureSettings__Targets__1__HostHeader=localhost:5121
+InfrastructureSettings__Targets__1__Token=<senha da ponte do Deck>
+InfrastructureSettings__Targets__1__ProbeTimeoutMs=5000
+```
+
+`Token` é opcional e vai no cabeçalho `X-MCPFM-Token` de toda chamada à ponte desse alvo (a ponte com `[Bridge] Token` o exige).
+Para a ponte única, o mesmo vale com `InfrastructureSettings__GameBridgeToken`, que também é a senha dos alvos sem `Token` próprio. Os nomes são únicos (sem distinguir maiúsculas).
+Nenhuma resposta da API mostra tokens.
+
+**No k3s**, as senhas ficam num Secret (nunca no repositório) e entram no Deployment como variáveis:
+
+```bash
+kubectl -n mcpfm create secret generic mcpfm-bridge-tokens \
+  --from-literal=PC="$(openssl rand -base64 36)" --from-literal=DECK="$(openssl rand -base64 36)"
+```
+
+```yaml
+env:
+  - { name: InfrastructureSettings__Targets__0__Name, value: pc }
+  - { name: InfrastructureSettings__Targets__0__BaseUrl, value: "http://100.120.3.5:5121" }
+  - { name: InfrastructureSettings__Targets__0__HostHeader, value: "localhost:5121" }
+  - name: InfrastructureSettings__Targets__0__Token
+    valueFrom: { secretKeyRef: { name: mcpfm-bridge-tokens, key: PC } }
+  - { name: InfrastructureSettings__Targets__1__Name, value: deck }
+  - { name: InfrastructureSettings__Targets__1__BaseUrl, value: "http://100.69.133.69:5121" }
+  - { name: InfrastructureSettings__Targets__1__HostHeader, value: "localhost:5121" }
+  - name: InfrastructureSettings__Targets__1__Token
+    valueFrom: { secretKeyRef: { name: mcpfm-bridge-tokens, key: DECK } }
+  - { name: InfrastructureSettings__Targets__1__ProbeTimeoutMs, value: "5000" }
+```
+
+A mesma senha vai em `[Bridge] Token` do `mcpfm.bridge.cfg` de cada aparelho.
+
+**Escolher o alvo numa leitura.** Com um jogo conectado nem é preciso: vai para ele. Num conflito, a leitura nomeia o alvo pelo
+cabeçalho `X-MCPFM-Target: pc` ou por `?target=deck` (nome desconhecido: 400). **Escritas** (qualquer método diferente de
+GET/HEAD) nunca aceitam alvo: exigem exatamente um jogo conectado e vão para ele; nomear outro alvo é recusado.
+
+**Ver o estado.** `GET /api/v1/targets` (ferramenta `get_game_targets`) lista cada alvo: `name`, `reachable`, `saveLoaded`,
+`saveName`, `gameVersion`, `active` e `conflict`, mais `active`, `conflict`, `sameSave` e `warning` no topo. O `get_game_status`
+ganha `target` (`name`: o aparelho lido; `active`; `conflict`; `connected`) e põe o aviso do conflito em `warnings`; sem
+`Targets` configurados, `target` não aparece. O estado do time do usuário (a restauração depois de ler outros times) é mantido
+por alvo e não vaza de um jogo para o outro.
 
 ## Requisitos
 
@@ -1153,6 +1250,7 @@ abertura:
 | Configuração | Padrão | O que é |
 |---|---|---|
 | `[Bridge] Port` | `5121` | A porta em localhost pela qual a API conversa com o jogo |
+| `[Bridge] Token` | _(vazio)_ | Senha que toda requisição deve mandar no cabeçalho `X-MCPFM-Token` (veja [Senha na ponte](#senha-na-ponte)) |
 | `[Session] InvestigationSave` | `MCPFM investigation` | O único save que o endpoint `/load` do plugin abre e o `/quit` fecha: uma cópia de uma carreira na sua pasta de jogos salvos, com o nome sem `.fm`, para uma IA fazer experimentos sozinha. Os seus outros saves nunca são abertos nem fechados |
 
 **A API** lê `src\FootballManager\FootballManager.Api\appsettings.json` (com `dotnet run`, a cópia em `bin\`; reinicie
@@ -1162,6 +1260,9 @@ ambiente:
 | Configuração | Padrão | O que é |
 |---|---|---|
 | `InfrastructureSettings__GameBridgeBaseUrl` | `http://localhost:5121` | Onde o plugin responde. Mude a porta aqui se você mudou a do plugin |
+| `InfrastructureSettings__GameBridgeToken` | _(vazio)_ | A senha da ponte (`[Bridge] Token` do plugin), enviada no cabeçalho `X-MCPFM-Token`; vale também para os alvos sem `Token` próprio. Veja [Senha na ponte](#senha-na-ponte) |
+| `InfrastructureSettings__Targets__<n>__Name/BaseUrl/HostHeader/Token` | vazio | Vários jogos (PC + Deck), só um conectado por vez; veja [Central único (PC + Deck)](#central-único-pc--deck). Vazio mantém a ponte única acima |
+| `InfrastructureSettings__ProbeTimeoutMs` | `1500` | Com vários alvos: o prazo da sonda de cada jogo (cada alvo pode ter o seu, `Targets__<n>__ProbeTimeoutMs`) |
 | `InfrastructureSettings__TimeoutSeconds` | `60` | Quanto tempo a API espera por uma resposta do jogo |
 | `PlanTokens__Required` | `true` | Se `apply: true` exige o `planToken` da simulação (veja [Segurança](#segurança)). `false` volta ao comportamento anterior, sem token (o `scout_team`, o `offer_trials` e o `end_trials` voltam a exigir `expectedPlayers`); um token enviado ainda é conferido |
 | `PlanTokens__TtlMinutes` | `10` | Quantos minutos um `planToken` vale (mínimo 1) |
@@ -1202,7 +1303,7 @@ A API escuta na porta 5120.
 | `MCPFM_API_URL` | `http://localhost:5120` | O endereço da API. Só precisa mudar se você subiu a API em outra porta (por exemplo, com `ASPNETCORE_URLS`). Tem de ser `esquema://host:porta`, sem caminho; um valor inválido impede o servidor de iniciar, com uma mensagem dizendo o motivo. Se usar outro nome além de `localhost`/`127.0.0.1`/`[::1]`, inclua-o em `AllowedHosts` da API (veja Segurança) |
 | `MCPFM_API_AUTOSTART` | desligado | `true` faz o servidor MCP iniciar a API (processo separado, único) quando ela não responde, e repetir a chamada. Aceita `true`/`false`, `1`/`0`, `yes`/`no`, `on`/`off`; outro valor impede o servidor de iniciar. O `publish.ps1 -Register` o liga; o padrão do código é desligado para não criar processos sem aviso (código-fonte, Docker). Veja a Opção A4 |
 | `MCPFM_API_PATH` | (automático) | Só com o auto-start: o que iniciar. Um `FootballManager.Api.exe`, `.dll` ou `.csproj`, ou a pasta do exe. Sem ele: `..\Api\FootballManager.Api.exe` ao lado da pasta do `McpServer.exe`, ou o projeto no código-fonte |
-| `MCPFM_NOTES_PATH`, `MCPFM_NOTES_WRITE`, `MCPFM_NOTES_GIT`, `MCPFM_NOTES_GIT_PUSH` | (notas desligadas) | A pasta e as opções das notas da carreira (`list_career_notes` e companhia). Quem as lê é a API, que herda o ambiente do servidor MCP no auto-start. Detalhes na seção Ferramentas, "Memória da carreira (notas)" |
+| `MCPFM_NOTES_PATH`, `MCPFM_NOTES_WRITE`, `MCPFM_NOTES_GIT`, `MCPFM_NOTES_GIT_PUSH`, `MCPFM_NOTES_GIT_SSH_COMMAND`, `MCPFM_NOTES_SYNC_INTERVAL_S` (API) e `MCPFM_NOTES_API_URL` (servidor MCP) | (notas desligadas) | A pasta e as opções das notas da carreira (`list_career_notes` e companhia). Quem as lê é a API, que herda o ambiente do servidor MCP no auto-start. Detalhes na seção Ferramentas, "Memória da carreira (notas)" |
 
 No Claude Code, passe-a com `-e`, depois do nome do servidor:
 
@@ -1213,6 +1314,37 @@ claude mcp add --scope user football-manager -e MCPFM_API_URL=http://localhost:5
 No Claude Desktop, use o campo `env` da configuração do servidor (passo 7).
 
 **A pasta do jogo** usada na compilação do plugin é a propriedade de build `FM27Dir` (passo 4).
+
+### Senha na ponte
+
+A ponte (o plugin dentro do jogo) aceita uma senha opcional, o cabeçalho `X-MCPFM-Token`:
+
+- **Sem senha (padrão):** a ponte só responde a quem conecta de loopback (`127.0.0.1`/`::1`); qualquer outro endereço
+  recebe 403. Isso fecha a exposição em `0.0.0.0` que o Wine/Proton faz no Steam Deck.
+- **Com senha:** TODA rota (leituras e escritas, inclusive `/status`, `/bindings` e `/enums`) exige o cabeçalho
+  `X-MCPFM-Token` igual à senha, comparado em tempo constante; faltando ou errado, 401 sem eco da senha. O log registra
+  só "Rejected request from <endereço>", no máximo uma vez a cada 30 s. A senha tem de ter **pelo menos 24 caracteres**;
+  uma mais curta é recusada com um erro no log e a ponte volta ao modo só-loopback (não deixa de subir, para não
+  derrubar o jogo).
+
+Como configurar (PC e Steam Deck, o mesmo): abra o jogo uma vez para o plugin criar `BepInEx/config/mcpfm.bridge.cfg`,
+feche, e preencha:
+
+```ini
+[Bridge]
+Token = <uma senha aleatória de 24+ caracteres, por exemplo: openssl rand -hex 24>
+```
+
+No Deck o arquivo fica dentro do prefixo do jogo (a pasta do FM27 em `steamapps/common`, subpasta `BepInEx/config`).
+Reabra o jogo. Do lado da API, ponha a mesma senha em `InfrastructureSettings__GameBridgeToken` (a API a envia no
+cabeçalho `X-MCPFM-Token` em todas as chamadas à ponte; no k3s, vinda de um Secret). Para testar à mão:
+`curl -H "X-MCPFM-Token: <senha>" http://localhost:5121/status`.
+
+**Atenção ao expor a ponte na rede.** Atrás de `tailscale serve --tcp 5121 tcp://localhost:5121` (no Windows), o proxy
+conecta ao plugin a partir de loopback: sem senha, a ponte aceitaria qualquer um da tailnet, inclusive as escritas.
+Por isso, **sempre defina a senha ao expor a ponte**; a regra do loopback só protege quem não passa por um proxy local.
+Se a API roda em contêiner no mesmo PC (`host.docker.internal`), confira que a conexão chega ao plugin como loopback;
+se não chegar, defina a senha (e `GameBridgeToken`), que vale de qualquer origem.
 
 ## Solução de problemas
 

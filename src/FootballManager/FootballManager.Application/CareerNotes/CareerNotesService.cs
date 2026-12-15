@@ -7,6 +7,9 @@ namespace FootballManager.Application.CareerNotes;
 /// <summary>Career notes can't be used: the folder isn't configured, or writing is switched off.</summary>
 public class NotesUnavailableError(string message) : Error(message) { }
 
+/// <summary>The notes repository and its remote have diverged in a way that can't be merged by itself: nothing was changed.</summary>
+public class NotesConflictError(string message) : Error(message) { }
+
 public interface ICareerNotesService
 {
     Task<Result<NotesListing>> ListAsync(string? save, string? season, CancellationToken cancellationToken = default);
@@ -14,20 +17,37 @@ public interface ICareerNotesService
     Task<Result<NoteContent>> ReadAsync(string save, string? season, string? topic, CancellationToken cancellationToken = default);
 
     Task<Result<NoteWriteReport>> WriteAsync(NoteWriteCommand command, CancellationToken cancellationToken = default);
+
+    Task<Result<NoteSyncReport>> SyncStatusAsync(CancellationToken cancellationToken = default);
+
+    Task<Result<NoteSyncReport>> SyncPullAsync(CancellationToken cancellationToken = default);
+
+    Task<Result<NoteSyncReport>> SyncPushAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>
 /// The notes of the careers: Markdown files in &lt;root&gt;/&lt;save&gt;[/&lt;season&gt;]/&lt;topic&gt;.md, read and written as UTF-8 without a
 /// BOM, under the size limit, and never outside the root. Doesn't touch the game.
 /// </summary>
-public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNotesService
+public sealed partial class CareerNotesService(CareerNotesOptions options) : ICareerNotesService
 {
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     // One write (file and git) at a time.
     private readonly SemaphoreSlim _writeLock = new(1, 1);
 
-    public Task<Result<NotesListing>> ListAsync(string? save, string? season, CancellationToken cancellationToken = default)
+    public async Task<Result<NotesListing>> ListAsync(string? save, string? season, CancellationToken cancellationToken = default)
+    {
+        if (Root() is not { } root)
+        {
+            return NotConfigured<NotesListing>();
+        }
+
+        var (listed, sync) = await ReadSyncedAsync(root, () => ListCoreAsync(save, season), cancellationToken);
+        return listed.IsSuccess ? Result.Ok(listed.Value with { Sync = sync }) : listed;
+    }
+
+    private Task<Result<NotesListing>> ListCoreAsync(string? save, string? season)
     {
         if (Root() is not { } root)
         {
@@ -81,6 +101,12 @@ public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNote
             return NotConfigured<NoteContent>();
         }
 
+        var (read, sync) = await ReadSyncedAsync(root, () => ReadCoreAsync(root, save, season, topic, cancellationToken), cancellationToken);
+        return read.IsSuccess ? Result.Ok(read.Value with { Sync = sync }) : read;
+    }
+
+    private async Task<Result<NoteContent>> ReadCoreAsync(string root, string save, string? season, string? topic, CancellationToken cancellationToken)
+    {
         var located = CareerNotesPaths.File(root, save, season, topic);
 
         if (located.IsFailed)
@@ -111,7 +137,7 @@ public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNote
 
         var topicName = Path.GetFileNameWithoutExtension(file.Name);
         return Result.Ok(new NoteContent(save.Trim(), string.IsNullOrWhiteSpace(season) ? null : season.Trim(), topicName, located.Value.RelativePath,
-            file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), text.Value));
+            file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), text.Value, null));
     }
 
     public async Task<Result<NoteWriteReport>> WriteAsync(NoteWriteCommand command, CancellationToken cancellationToken = default)
@@ -164,6 +190,45 @@ public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNote
     private async Task<Result<NoteWriteReport>> WriteLockedAsync(
         string root, NoteWriteCommand command, CareerNotesPaths.Located located, CancellationToken cancellationToken)
     {
+        var warnings = new List<string>();
+
+        // With git on, bring in what other writers pushed first (the rule: every access syncs first), so this commit doesn't
+        // diverge from the remote. Best effort: a pull that fails for another reason (offline, no upstream) is a warning; a
+        // conflict refuses the write.
+        var didPull = false;
+        string? pullWarning = null;
+
+        if (!command.DryRun && options.Git)
+        {
+            var pulled = await PullAsync(root, cancellationToken);
+
+            if (pulled.Conflict)
+            {
+                return Result.Fail(new NotesConflictError(
+                    $"The write was refused and the file is untouched: the notes repository conflicts with the remote in {string.Join(", ", pulled.ConflictFiles)}. " +
+                    "The pull was aborted and nothing was lost. Resolve it by hand in the notes repository (git pull --rebase), then write again."));
+            }
+
+            didPull = pulled.Pulled;
+
+            if (pulled.Warning is not null)
+            {
+                warnings.Add(pulled.Warning);
+                pullWarning = pulled.Warning;
+            }
+
+            // The pull may have changed the tree (a folder or file replaced): check the path again, links included, right
+            // before touching it.
+            var relocated = CareerNotesPaths.File(root, command.Save, command.Season, command.Topic);
+
+            if (relocated.IsFailed)
+            {
+                return relocated.ToResult<NoteWriteReport>();
+            }
+
+            located = relocated.Value;
+        }
+
         var path = located.FullPath;
         var exists = File.Exists(path);
         var original = string.Empty;
@@ -212,7 +277,6 @@ public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNote
 
         var changed = !exists || !string.Equals(NoteText.Join(before), NoteText.Join(after), StringComparison.Ordinal);
         var diff = NoteDiff.Create(before, after, exists ? "a/" + located.RelativePath : "/dev/null", "b/" + located.RelativePath);
-        var warnings = new List<string>();
         NoteGitResult? git = null;
         var written = false;
 
@@ -242,17 +306,17 @@ public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNote
         }
 
         var topic = Path.GetFileNameWithoutExtension(path);
+        var sync = options.Git && !command.DryRun ? await InfoAsync(root, didPull, pullWarning, cancellationToken) : null;
         return Result.Ok(new NoteWriteReport(
             command.Save.Trim(), string.IsNullOrWhiteSpace(command.Season) ? null : command.Season.Trim(), topic, located.RelativePath, command.Mode,
-            command.DryRun, written, !exists, changed, sectionCreated, written ? size : exists ? Utf8.GetByteCount(original) : 0, diff, git, warnings));
+            command.DryRun, written, !exists, changed, sectionCreated, written ? size : exists ? Utf8.GetByteCount(original) : 0, diff, git, warnings, sync));
     }
 
     private async Task<NoteGitResult> CommitAsync(string root, string path, NoteWriteCommand command, List<string> warnings, CancellationToken cancellationToken)
     {
-        var timeout = options.GitTimeout;
         var scope = string.IsNullOrWhiteSpace(command.Season) ? command.Save.Trim() : $"{command.Save.Trim()}/{command.Season.Trim()}";
         var message = $"notes({scope}): {Path.GetFileNameWithoutExtension(path)} via MCPFM";
-        var inside = await NoteGit.RunAsync(root, ["rev-parse", "--is-inside-work-tree"], timeout, cancellationToken);
+        var inside = await GitAsync(root, ["rev-parse", "--is-inside-work-tree"], cancellationToken);
 
         if (!inside.Ok)
         {
@@ -260,7 +324,7 @@ public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNote
             return new NoteGitResult(false, false);
         }
 
-        var add = await NoteGit.RunAsync(root, ["add", "--", path], timeout, cancellationToken);
+        var add = await GitAsync(root, ["add", "--", path], cancellationToken);
 
         if (!add.Ok)
         {
@@ -268,7 +332,7 @@ public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNote
             return new NoteGitResult(false, false);
         }
 
-        var staged = await NoteGit.RunAsync(root, ["diff", "--cached", "--quiet", "--", path], timeout, cancellationToken);
+        var staged = await GitAsync(root, ["diff", "--cached", "--quiet", "--", path], cancellationToken);
 
         if (staged.ExitCode == 0)
         {
@@ -276,7 +340,7 @@ public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNote
             return new NoteGitResult(false, false);
         }
 
-        var commit = await NoteGit.RunAsync(root, ["commit", "-m", message, "--", path], timeout, cancellationToken);
+        var commit = await GitAsync(root, ["commit", "-m", message, "--", path], cancellationToken);
 
         if (!commit.Ok)
         {
@@ -289,7 +353,7 @@ public sealed class CareerNotesService(CareerNotesOptions options) : ICareerNote
             return new NoteGitResult(true, false);
         }
 
-        var push = await NoteGit.RunAsync(root, ["push"], timeout, cancellationToken);
+        var push = await GitAsync(root, ["push"], cancellationToken);
 
         if (!push.Ok)
         {

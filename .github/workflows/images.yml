@@ -1,8 +1,10 @@
 name: Images
 
-# Publishes the API and MCP server images to GHCR (what the k3s on the home server pulls), once CI has passed on a push
-# to main in leoferolive's repository. Pull requests, forks, tags and manual CI runs never get here. Kept out of ci.yml
-# so that packages: write never reaches a workflow that runs pull request code or that release.yml calls.
+# Publishes the API and MCP server images of every commit of main to GHCR (tags <sha7>, sha-<sha7>, latest), once CI has
+# passed on a push to main in leoferolive's repository. They are for testing only: NOTHING is deployed from here.
+# Production deploys come only from a published GitHub release (release-deploy.yml / deploy.yml). Pull requests, forks,
+# tags and manual CI runs never get here. Kept out of ci.yml so that packages: write never reaches a workflow that runs
+# pull request code or that release.yml calls.
 on:
   workflow_run:
     workflows: [CI]
@@ -27,8 +29,6 @@ jobs:
       && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    outputs:
-      tag: ${{ steps.sha.outputs.short }}
     permissions:
       contents: read
       packages: write
@@ -38,8 +38,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
-      # Exactly 7 characters (git rev-parse --short may print more if ambiguous): deploy.yml and the admission
-      # policy of deploy/ci/ci-deployer.yaml only accept <sha7>.
+      # Exactly 7 characters (git rev-parse --short may print more if ambiguous).
       - name: Short sha
         id: sha
         env:
@@ -54,7 +53,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Tags: <short sha> (what the k8s manifests should pin), sha-<short sha> and latest.
+      # Tags: <short sha>, sha-<short sha> and latest.
       - name: Build and push the API image
         uses: docker/build-push-action@v7
         with:
@@ -76,15 +75,3 @@ jobs:
             ghcr.io/leoferolive/mcpfm-mcp:${{ steps.sha.outputs.short }}
             ghcr.io/leoferolive/mcpfm-mcp:sha-${{ steps.sha.outputs.short }}
             ghcr.io/leoferolive/mcpfm-mcp:latest
-
-  # Continuous deployment of the tag just pushed (deploy.yml; it only gets the secrets of the production environment).
-  deploy:
-    name: Deploy
-    needs: push
-    permissions:
-      contents: read
-    uses: ./.github/workflows/deploy.yml
-    with:
-      tag: ${{ needs.push.outputs.tag }}
-      sha: ${{ github.event.workflow_run.head_sha }}
-    secrets: inherit

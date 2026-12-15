@@ -8,22 +8,23 @@ namespace FootballManager.Infrastructure.Clients;
 // entry that still reads as a focus removed here is that stale record, not a focus of the club.
 internal sealed class RemovedFocusLog
 {
-    private readonly ConcurrentDictionary<int, (string Name, string? CreatedText)> _removed = new();
+    private readonly ConcurrentDictionary<(string? Target, int Id), (string Name, string? CreatedText)> _removed = new();
 
-    public void Add(RecruitmentFocus focus)
+    // The log is per game target: the PC's and the Deck's saves can hold the same id with the same name.
+    public void Add(RecruitmentFocus focus, string? target = null)
     {
-        _removed[focus.Id] = (focus.Name, focus.CreatedText);
+        _removed[(target, focus.Id)] = (focus.Name, focus.CreatedText);
     }
 
     /// <summary>
     /// Flags the focuses still showing as one removed here. An id that shows something else again is the game's list
     /// refreshed, and is forgotten.
     /// </summary>
-    public void Flag(IEnumerable<RecruitmentFocus> focuses)
+    public void Flag(IEnumerable<RecruitmentFocus> focuses, string? target = null)
     {
         foreach (var focus in focuses)
         {
-            if (!_removed.TryGetValue(focus.Id, out var removed))
+            if (!_removed.TryGetValue((target, focus.Id), out var removed))
             {
                 continue;
             }
@@ -34,7 +35,7 @@ internal sealed class RemovedFocusLog
             }
             else
             {
-                _removed.TryRemove(focus.Id, out _);
+                _removed.TryRemove((target, focus.Id), out _);
             }
         }
     }

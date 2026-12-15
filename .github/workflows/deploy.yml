@@ -1,31 +1,23 @@
 name: Deploy
 
-# Continuous deployment of the API (and the MCP server, once a mcpfm-mcp Deployment exists) to the k3s on the home
-# server. It only runs `kubectl set image` + annotate + rollout status: the manifests live in the homelab repository,
-# not here. Mirrors the deploy-environment.yml pipeline of leoferolive/nossalista (Tailscale + base64 KUBECONFIG).
+# Production deploy of the API (and the MCP server, once a mcpfm-mcp Deployment exists) to the k3s on the home server.
+# It only runs `kubectl set image` + annotate + rollout status: the manifests live in the homelab repository, not here.
+# Mirrors the deploy pipeline of leoferolive/nossalista (Tailscale + base64 KUBECONFIG).
 #
-# Triggers (this is a public repository, so nothing that runs pull request code ever gets here):
-#   - workflow_call: the "deploy" job of images.yml, right after it pushed the images of a commit CI tested on main;
-#     it passes the exact <sha7> tag it published. (Not workflow_run on "Images": an Images run is itself triggered by
-#     workflow_run, so its event is never "push", and its head_sha is whatever main pointed to when it started, not
-#     necessarily the commit it built.)
-#   - workflow_dispatch: manual deploy or rollback of an existing tag (only from main, only for users with write access).
+# Rule: PRODUCTION ONLY RUNS A PUBLISHED GITHUB RELEASE (tag vMAJOR.MINOR.PATCH[-suffix], e.g. v0.16.0-br.1). A commit
+# of main, a sha or a branch is never deployed. The only trigger is workflow_dispatch FROM MAIN, so the file that runs
+# with the production secrets is always main's (protected) version, never the copy at a tag:
+#   - release-deploy.yml dispatches it (gh workflow run deploy.yml --ref main -f tag=<vtag>) after a release is
+#     published and its images (tagged with the release tag) were pushed;
+#   - or by hand, to redeploy or ROLL BACK to an existing stable release (only users with write access).
+# Not workflow_call: a called workflow runs at the caller's ref (the release tag), i.e. a tag on a commit with a
+# modified deploy.yml would run that file with the production secrets. This file re-validates the release and that its
+# commit is on main by itself. The release has to have images in GHCR (releases made before this flow have none).
 on:
-  workflow_call:
-    inputs:
-      tag:
-        description: "Image tag that images.yml just pushed (7-char commit sha)"
-        required: true
-        type: string
-      sha:
-        description: "Full commit sha of that tag"
-        required: false
-        type: string
-        default: ""
   workflow_dispatch:
     inputs:
       tag:
-        description: "Image tag to deploy or roll back to: 7-char commit sha (e.g. ad7c208)"
+        description: "Existing stable GitHub release to deploy or roll back to (e.g. v0.16.0-br.1)"
         required: true
         type: string
 
@@ -40,31 +32,49 @@ env:
 jobs:
   deploy:
     name: Deploy to k3s
-    # workflow_call keeps the caller's context: event_name is "workflow_run" (images.yml) and ref is main.
+    # Only from main (the workflow file that is trusted); the release tag to deploy is the input.
     if: >-
       github.repository == 'leoferolive/FootballManagerMCP'
+      && github.event_name == 'workflow_dispatch'
       && github.ref == 'refs/heads/main'
-      && (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Never two rollouts at once; a deploy that is running is not cancelled halfway.
     concurrency:
       group: deploy-k3s
       cancel-in-progress: false
-    # Lets the owner add required reviewers / branch rules to the secrets (Settings > Environments).
+    # Lets the owner add required reviewers and a deployment branch rule to the secrets (Settings > Environments):
+    # restrict it to the branch main only (no tag rule). See the README.
     environment: production
     permissions:
       contents: read
     steps:
-      - name: Resolve tag
+      - name: Resolve release
         id: meta
         env:
           TAG: ${{ inputs.tag }}
-          SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [[ ! "$TAG" =~ ^[0-9a-f]{7}$ ]]; then
-            echo "::error::Invalid tag '$TAG'. Use the 7-character commit sha the Images workflow published (e.g. ad7c208)."
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || [[ "$TAG" =~ -(alpha|beta|rc|preview) ]]; then
+            echo "::error::Invalid tag '$TAG'. Production deploys a release tag: vMAJOR.MINOR.PATCH[-suffix] (e.g. v0.16.0-br.1), not a sha, a branch or a pre-release."
+            exit 1
+          fi
+          # It has to be a published, stable GitHub release (drafts and pre-releases are not deployable).
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '[.draft, .prerelease] | @tsv' 2>/dev/null) || {
+            echo "::error::There's no published GitHub release for tag $TAG. Create (and publish) the release first: see the README."
+            exit 1
+          }
+          if [ "$release" != $'false\tfalse' ]; then
+            echo "::error::Release $TAG is a draft or a pre-release; publish it as a stable release first."
+            exit 1
+          fi
+          SHA=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          # Only code that went through main (and so through CI and review) can reach production: the tagged commit
+          # has to be main itself or an ancestor of it ("behind"/"identical" in main...<sha>).
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$SHA" --jq .status)
+          if [ "$status" != "behind" ] && [ "$status" != "identical" ]; then
+            echo "::error::Release $TAG ($SHA) isn't on main (compare status: $status)."
             exit 1
           fi
           {
@@ -165,8 +175,8 @@ jobs:
             echo "| --- | --- |"
             echo "| Result | $label |"
             echo "| Trigger | $EVENT |"
-            echo "| Requested tag | \`${TAG:-unknown}\` |"
-            echo "| Commit | \`${SHA:-n/a (manual)}\` |"
+            echo "| Release | \`${TAG:-unknown}\` |"
+            echo "| Commit | \`${SHA:-unknown}\` |"
             echo "| Image running now | \`${image:-unavailable}\` |"
             echo "| Tag annotation | \`${dtag:-unavailable}\` |"
             echo "| Deployment/Namespace | \`mcpfm-api/$NAMESPACE\` |"

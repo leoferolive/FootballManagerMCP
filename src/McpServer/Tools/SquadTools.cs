@@ -26,7 +26,7 @@ public static class SquadTools
                  "null = a status key we can't classify (see note), so do not assume he is available; true = nothing blocks him. warnings never block: " +
                  "FitnessTest, NeedsRest, OnAYellowCard (one more yellow means suspension), Tired, Jaded, LacksMatchFitness, LowMatchSharpness (below 60%, an assumed threshold), ... " +
                  "A player in rehab (InjuredInLightTraining while isInjured) counts as Injured. Suspended and Ineligible come from the game's status row " +
-                 "with an IneligibilityReason (shown in statuses with the game's own name for the reason, from FM.UI.PlayerIneligibilityReasonFlag, or Suspended/Ineligible when the game doesn't send that enum); NotRegistered and InternationalDuty are not yet confirmed live. " +
+                 "with an IneligibilityReason (shown in statuses with the game's own name for the reason, from FM.UI.PlayerIneligibilityReasonFlag, or Suspended/Ineligible when the game doesn't send that enum); reason 10 (cannot be registered for the next match) is NotRegistered. InternationalDuty is not yet confirmed live. " +
                  "isOnLoanIn (only when true) marks a player the club has on loan in. Optional: includeRegistration (squad registration per competition and each player's Registered/Unregistered/Exempt status, which also feeds nextMatch) and includeDiscipline (suspensions with banLength and countRemaining raw (not yet confirmed live which is the matches left), cards per scope, a warning one card from a ban). " +
                  "Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetSquad(
