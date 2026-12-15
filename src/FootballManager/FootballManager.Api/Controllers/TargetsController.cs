@@ -31,6 +31,7 @@ public class TargetsController(IGameTargets targets) : ControllerBase
             {
                 Name = target.Name,
                 Reachable = target.Reachable,
+                Busy = target.Busy,
                 SaveLoaded = target.SaveLoaded,
                 SaveName = target.SaveName,
                 GameVersion = target.GameVersion,

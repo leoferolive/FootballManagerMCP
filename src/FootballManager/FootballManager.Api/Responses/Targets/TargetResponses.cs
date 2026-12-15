@@ -8,6 +8,9 @@ public class TargetResponse
     /// <summary>The plugin answered.</summary>
     public bool Reachable { get; set; }
 
+    /// <summary>The last probe got no answer in time (the game busy, or unreachable); a connected game stays so for a while.</summary>
+    public bool Busy { get; set; }
+
     public bool SaveLoaded { get; set; }
     public string? SaveName { get; set; }
     public string? GameVersion { get; set; }

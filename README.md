@@ -827,8 +827,10 @@ A próxima release publicada volta a implantar a versão mais nova.
 
 Uma única API (por exemplo no k3s do servidor doméstico) pode falar com **vários jogos**, cada um com a sua ponte: o PC
 (`pc`) e o Steam Deck (`deck`). A regra é que **só um jogo fica conectado por vez**: um alvo está *conectado* quando o plugin
-responde **e** há um save carregado. O alvo ativo é o único conectado; a API sonda todos em paralelo (timeout curto de 1,5 s) e
-guarda o resultado por 4 s (ele é descartado quando um pedido ao jogo falha, então a troca de aparelho aparece na hora).
+responde **e** há um save carregado. O alvo ativo é o único conectado; a API sonda todos em paralelo (timeout curto, 1,5 s por
+padrão, `InfrastructureSettings__ProbeTimeoutMs`, e por alvo `InfrastructureSettings__Targets__<n>__ProbeTimeoutMs`) e guarda o
+resultado por 4 s (ele é descartado quando um pedido ao jogo falha, então a troca de aparelho aparece na hora). O alvo é escolhido
+quando o pedido ganha a vez no jogo (um pedido por vez), não antes de esperar.
 
 | Situação | O que acontece |
 |---|---|
@@ -837,8 +839,14 @@ guarda o resultado por 4 s (ele é descartado quando um pedido ao jogo falha, en
 | Dois conectados | **Conflito.** Escritas são recusadas (`Dois jogos conectados: pc (save X) e deck (save Y) - feche um`); leituras só com alvo explícito. Se os dois abriram o **mesmo save**, o aviso é forte: o Syncthing vai gerar conflito entre as cópias |
 
 Um alvo que estava conectado e deixa de responder no prazo (um jogo processando o Continuar prende a thread principal) continua
-contando como conectado por até 60 s, para que o outro aparelho não passe a ser tomado como "o único". Um jogo fechado (conexão
-recusada) deixa de contar na hora.
+contando como conectado por até 60 s, para que o outro aparelho não passe a ser tomado como "o único", e **enquanto um pedido da
+própria API roda nele** (um `get_tactics` no Deck passa de um minuto), sem limite. Em `/api/v1/targets` ele aparece com
+`busy: true`. Um jogo fechado (conexão recusada) deixa de contar na hora.
+
+A sonda lê `/status` e `/session`, e os dois precisam da thread principal do jogo: no Steam Deck (Proton) eles podem passar de
+1,5 s, e então o Deck nunca chega a contar como conectado. Para o Deck use um prazo maior, por exemplo
+`InfrastructureSettings__Targets__1__ProbeTimeoutMs=5000`. O custo: com o Deck suspenso (sem responder nem recusar), cada
+sonda (no máximo uma a cada 4 s) espera esse prazo antes de responder.
 
 **Configuração** (`InfrastructureSettings:Targets`; vazio = a ponte única de antes, `GameBridgeBaseUrl`/`GameBridgeHostHeader`, chamada `default`, sem nada a mudar):
 
@@ -851,6 +859,7 @@ InfrastructureSettings__Targets__1__Name=deck
 InfrastructureSettings__Targets__1__BaseUrl=http://100.69.133.69:5121
 InfrastructureSettings__Targets__1__HostHeader=localhost:5121
 InfrastructureSettings__Targets__1__Token=<senha da ponte do Deck>
+InfrastructureSettings__Targets__1__ProbeTimeoutMs=5000
 ```
 
 `Token` é opcional e vai no cabeçalho `X-MCPFM-Token` de toda chamada à ponte desse alvo (a ponte com `[Bridge] Token` o exige).
@@ -876,6 +885,7 @@ env:
   - { name: InfrastructureSettings__Targets__1__HostHeader, value: "localhost:5121" }
   - name: InfrastructureSettings__Targets__1__Token
     valueFrom: { secretKeyRef: { name: mcpfm-bridge-tokens, key: DECK } }
+  - { name: InfrastructureSettings__Targets__1__ProbeTimeoutMs, value: "5000" }
 ```
 
 A mesma senha vai em `[Bridge] Token` do `mcpfm.bridge.cfg` de cada aparelho.
@@ -1238,6 +1248,7 @@ ambiente:
 | `InfrastructureSettings__GameBridgeBaseUrl` | `http://localhost:5121` | Onde o plugin responde. Mude a porta aqui se você mudou a do plugin |
 | `InfrastructureSettings__GameBridgeToken` | _(vazio)_ | A senha da ponte (`[Bridge] Token` do plugin), enviada no cabeçalho `X-MCPFM-Token`; vale também para os alvos sem `Token` próprio. Veja [Senha na ponte](#senha-na-ponte) |
 | `InfrastructureSettings__Targets__<n>__Name/BaseUrl/HostHeader/Token` | vazio | Vários jogos (PC + Deck), só um conectado por vez; veja [Central único (PC + Deck)](#central-único-pc--deck). Vazio mantém a ponte única acima |
+| `InfrastructureSettings__ProbeTimeoutMs` | `1500` | Com vários alvos: o prazo da sonda de cada jogo (cada alvo pode ter o seu, `Targets__<n>__ProbeTimeoutMs`) |
 | `InfrastructureSettings__TimeoutSeconds` | `60` | Quanto tempo a API espera por uma resposta do jogo |
 | `PlanTokens__Required` | `true` | Se `apply: true` exige o `planToken` da simulação (veja [Segurança](#segurança)). `false` volta ao comportamento anterior, sem token (o `scout_team`, o `offer_trials` e o `end_trials` voltam a exigir `expectedPlayers`); um token enviado ainda é conferido |
 | `PlanTokens__TtlMinutes` | `10` | Quantos minutos um `planToken` vale (mínimo 1) |

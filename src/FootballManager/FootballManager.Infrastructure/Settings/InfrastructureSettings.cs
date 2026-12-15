@@ -32,6 +32,12 @@ public class InfrastructureSettings
     public List<BridgeTargetSettings> Targets { get; set; } = [];
 
     public int TimeoutSeconds { get; set; } = 60;
+
+    /// <summary>
+    /// How long a probe of a target (its /status and /session) may take before the target counts as not answering. Both need
+    /// the game's main thread, so a slow device (the Steam Deck under Proton) may need more; each target can set its own.
+    /// </summary>
+    public int ProbeTimeoutMs { get; set; } = 1500;
 }
 
 public class BridgeTargetSettings
@@ -46,4 +52,7 @@ public class BridgeTargetSettings
 
     /// <summary>The bridge's password, sent as X-MCPFM-Token; never shown in any answer.</summary>
     public string? Token { get; set; }
+
+    /// <summary>Like InfrastructureSettings.ProbeTimeoutMs, for this target (e.g. more for the Steam Deck).</summary>
+    public int? ProbeTimeoutMs { get; set; }
 }

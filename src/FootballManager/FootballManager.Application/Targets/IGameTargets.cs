@@ -23,6 +23,12 @@ public interface IGameTargets
     /// </summary>
     Task<TargetSelection> SelectAsync(string? requested, bool write, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Marks a request of the API's own as running on the target until disposed: a probe the game doesn't answer in time
+    /// meanwhile doesn't take it for gone.
+    /// </summary>
+    IDisposable BeginRequest(string name);
+
     /// <summary>Forgets what the probes saw, e.g. after a request to the game failed.</summary>
     void Invalidate();
 }

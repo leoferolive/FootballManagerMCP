@@ -8,7 +8,8 @@ namespace FootballManager.Api.Extensions;
 /// at a time. A read may name its target (header X-MCPFM-Target or ?target=), the only way to read while two are connected;
 /// anything that isn't a read goes only to the one connected game. A request that can't be routed fails when it reaches the
 /// game, with the reason (none connected, two connected): the status and the targets list answer all the same. With the
-/// single bridge it does nothing.
+/// single bridge it does nothing. It runs after OneGameRequestAtATime: the target is chosen when the request's turn comes,
+/// not before it waits, so a game opened meanwhile is seen.
 /// </summary>
 public sealed class SelectsGameTarget(RequestDelegate next)
 {
@@ -54,6 +55,15 @@ public sealed class SelectsGameTarget(RequestDelegate next)
             request.Problem = null;
         }
 
-        await next(context);
+        if (request.Name is null)
+        {
+            await next(context);
+            return;
+        }
+
+        using (targets.BeginRequest(request.Name))
+        {
+            await next(context);
+        }
     }
 }

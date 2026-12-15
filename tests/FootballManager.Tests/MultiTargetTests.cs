@@ -23,6 +23,7 @@ public sealed class FakePlugin : HttpMessageHandler
     public bool Closed { get; set; } = true;
     public string? Save { get; set; }
     public bool Hangs { get; set; }
+    public TimeSpan Delay { get; set; }
     public List<(string Path, Dictionary<string, string> Headers)> Requests { get; } = [];
 
     public int Probes => Requests.Count(request => request.Path.StartsWith("/session", StringComparison.Ordinal));
@@ -45,6 +46,11 @@ public sealed class FakePlugin : HttpMessageHandler
         if (Hangs)
         {
             await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+
+        if (Delay > TimeSpan.Zero)
+        {
+            await Task.Delay(Delay, cancellationToken);
         }
 
         if (Closed)
@@ -72,7 +78,7 @@ public class GameTargetsTests
     private readonly FakeTimeProvider _time = new();
     private readonly OwnTeamState _firstOwnTeam = new();
 
-    private GameTargets Create(bool multi = true)
+    private GameTargets Create(bool multi = true, Action<InfrastructureSettings>? configure = null)
     {
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient("GameBridge:pc").Returns(_ => new HttpClient(_pc, false) { BaseAddress = new Uri("http://pc:5121") });
@@ -90,6 +96,7 @@ public class GameTargetsTests
             ];
         }
 
+        configure?.Invoke(settings);
         return new GameTargets(settings, factory, _firstOwnTeam, _time, NullLogger<GameTargets>.Instance);
     }
 
@@ -239,6 +246,57 @@ public class GameTargetsTests
         var gone = await targets.GetAsync();
         Assert.False(gone.Conflict);
         Assert.Equal("deck", gone.Active);
+    }
+
+    [Fact]
+    public async Task A_game_busy_with_a_request_of_the_api_stays_connected_past_the_grace()
+    {
+        _pc.Opened("Ituano");
+        _deck.Opened("Real Vilanova");
+        var targets = Create();
+        Assert.True((await targets.GetAsync()).Conflict);
+
+        // A get_tactics on the Deck takes over a minute: the Deck doesn't answer the probes meanwhile, but it isn't gone, so the
+        // PC never becomes "the only one" (and never takes a write) while both hold a save.
+        _deck.Hangs = true;
+
+        using (targets.BeginRequest("deck"))
+        {
+            _time.Advance(TimeSpan.FromSeconds(90));
+            var busy = await targets.GetAsync();
+            Assert.True(busy.Conflict);
+            Assert.True(busy.Targets.First(t => t.Name == "deck").Busy);
+            Assert.Null((await targets.SelectAsync(null, write: true)).Name);
+        }
+
+        // The request over and the grace gone, a Deck that still doesn't answer no longer counts.
+        _time.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal("pc", (await targets.GetAsync()).Active);
+    }
+
+    [Fact]
+    public async Task Each_target_can_wait_longer_for_its_probe()
+    {
+        _pc.Opened(null);
+        _pc.Delay = TimeSpan.FromMilliseconds(600);
+        _deck.Opened("Ituano");
+        _deck.Delay = TimeSpan.FromMilliseconds(600);
+        var targets = Create(configure: settings =>
+        {
+            settings.ProbeTimeoutMs = 200;
+            settings.Targets[1].ProbeTimeoutMs = 5000;
+        });
+
+        var overview = await targets.GetAsync();
+
+        Assert.Equal("deck", overview.Active);
+        Assert.False(overview.Targets.First(t => t.Name == "pc").Reachable);
+        Assert.True(overview.Targets.First(t => t.Name == "pc").Busy);
+
+        // With none connected, the reason names the target that didn't answer in time apart from a closed one.
+        _deck.Save = null;
+        _time.Advance(TimeSpan.FromSeconds(5));
+        Assert.Contains("pc: nao respondeu a tempo", (await targets.SelectAsync(null, write: false)).Problem);
     }
 
     [Fact]
@@ -464,6 +522,38 @@ public sealed class MultiTargetApiTests : IDisposable
         Assert.Equal("deck", target.GetProperty("name").GetString());
         Assert.Equal("deck", target.GetProperty("active").GetString());
         Assert.False(target.TryGetProperty("conflict", out var conflict) && conflict.GetBoolean());
+    }
+
+    [Fact]
+    public async Task The_target_is_chosen_when_the_request_gets_its_turn_not_before_it_waits()
+    {
+        _pc.Opened("Ituano");
+        using (await SendAsync(HttpMethod.Get, "/api/v1/targets"))
+        {
+        }
+
+        var gate = _api.Services.GetRequiredService<GameGate>();
+        await gate.WaitAsync(CancellationToken.None);
+        Task<HttpResponseMessage> waiting;
+
+        try
+        {
+            waiting = SendAsync(HttpMethod.Get, "/api/v1/training");
+            await Task.Delay(200);
+
+            // While it waits, the PC closes and the Deck opens.
+            _pc.Closed = true;
+            _deck.Opened("Real Vilanova");
+            _time.Advance(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        using var response = await waiting;
+        Assert.True(GameRequests(_deck) > 0);
+        Assert.Equal(0, GameRequests(_pc));
     }
 
     [Fact]

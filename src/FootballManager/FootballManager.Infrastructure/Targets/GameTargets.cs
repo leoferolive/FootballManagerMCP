@@ -17,7 +17,6 @@ namespace FootballManager.Infrastructure.Targets;
 /// </summary>
 internal sealed class GameTargets : IGameTargets
 {
-    public static readonly TimeSpan ProbeTimeout = TimeSpan.FromMilliseconds(1500);
     public static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(4);
 
     // A target that was connected and then doesn't answer in time may just be busy (a Continue keeps the game's main thread):
@@ -34,6 +33,7 @@ internal sealed class GameTargets : IGameTargets
     private readonly Dictionary<string, OwnTeamState> _ownTeams;
     private readonly Dictionary<string, GameTarget> _lastConnected = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTimeOffset> _lastConnectedAt = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _inFlight = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _probing = new(1, 1);
     private TargetsOverview? _cached;
     private DateTimeOffset _cachedUntil;
@@ -47,9 +47,12 @@ internal sealed class GameTargets : IGameTargets
         _logger = logger;
 
         IsMultiTarget = settings.Targets.Count > 0;
+        var probeTimeout = TimeSpan.FromMilliseconds(Math.Max(100, settings.ProbeTimeoutMs));
         _targets = IsMultiTarget
-            ? settings.Targets.Select(target => new Target(target.Name.Trim(), ClientNamePrefix + target.Name.Trim())).ToList()
-            : [new Target(InfrastructureSettings.DefaultTargetName, GameBridge.HttpClientName)];
+            ? settings.Targets.Select(target => new Target(
+                target.Name.Trim(), ClientNamePrefix + target.Name.Trim(),
+                target.ProbeTimeoutMs is { } own ? TimeSpan.FromMilliseconds(Math.Max(100, own)) : probeTimeout)).ToList()
+            : [new Target(InfrastructureSettings.DefaultTargetName, GameBridge.HttpClientName, probeTimeout)];
 
         if (_targets.Select(target => target.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != _targets.Count
             || _targets.Any(target => target.Name.Length == 0))
@@ -88,6 +91,35 @@ internal sealed class GameTargets : IGameTargets
     public string? Canonical(string name)
     {
         return _targets.FirstOrDefault(target => string.Equals(target.Name, name, StringComparison.OrdinalIgnoreCase))?.Name;
+    }
+
+    /// <summary>
+    /// Marks a request of the API's own as running on the target until disposed: while it runs, a probe the game doesn't answer in
+    /// time is the game busy with that request (a get_tactics on the Deck takes over a minute), never the game gone.
+    /// </summary>
+    public IDisposable BeginRequest(string name)
+    {
+        lock (_lastConnected)
+        {
+            _inFlight[name] = _inFlight.GetValueOrDefault(name) + 1;
+        }
+
+        return new InFlight(this, name);
+    }
+
+    private void EndRequest(string name)
+    {
+        lock (_lastConnected)
+        {
+            if (_inFlight.TryGetValue(name, out var count) && count > 1)
+            {
+                _inFlight[name] = count - 1;
+            }
+            else
+            {
+                _inFlight.Remove(name);
+            }
+        }
     }
 
     public void Invalidate()
@@ -166,7 +198,7 @@ internal sealed class GameTargets : IGameTargets
     private static string NotAvailable(TargetsOverview overview, string tried)
     {
         var states = string.Join("; ", overview.Targets.Select(target =>
-            $"{target.Name}: {(target.Reachable ? "jogo aberto, sem save carregado" : "sem resposta")}"));
+            $"{target.Name}: {(target.Busy ? "nao respondeu a tempo (ocupado?)" : target.Reachable ? "jogo aberto, sem save carregado" : "sem resposta")}"));
 
         return $"Nenhum jogo conectado (alvos tentados: {tried} -> {states}). Abra o jogo, com o plugin MCPFM, e carregue um save em um deles.";
     }
@@ -210,7 +242,7 @@ internal sealed class GameTargets : IGameTargets
     {
         var result = new GameTarget { Name = target.Name };
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(ProbeTimeout);
+        timeout.CancelAfter(target.ProbeTimeout);
         var timedOut = false;
 
         try
@@ -260,9 +292,12 @@ internal sealed class GameTargets : IGameTargets
                 return probe;
             }
 
+            probe.Busy = timedOut;
+
+            // Busy with a request of the API's own: still connected however long it takes. Otherwise only for the grace period.
             if (timedOut
                 && _lastConnected.TryGetValue(probe.Name, out var before)
-                && _time.GetUtcNow() - _lastConnectedAt[probe.Name] < BusyGrace)
+                && (_inFlight.ContainsKey(probe.Name) || _time.GetUtcNow() - _lastConnectedAt[probe.Name] < BusyGrace))
             {
                 return new GameTarget
                 {
@@ -271,7 +306,8 @@ internal sealed class GameTargets : IGameTargets
                     SaveLoaded = true,
                     SaveName = before.SaveName,
                     GameVersion = before.GameVersion,
-                    Connected = true
+                    Connected = true,
+                    Busy = true
                 };
             }
 
@@ -280,5 +316,18 @@ internal sealed class GameTargets : IGameTargets
         }
     }
 
-    private sealed record Target(string Name, string ClientName);
+    private sealed record Target(string Name, string ClientName, TimeSpan ProbeTimeout);
+
+    private sealed class InFlight(GameTargets owner, string name) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                owner.EndRequest(name);
+            }
+        }
+    }
 }

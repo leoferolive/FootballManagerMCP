@@ -25,8 +25,8 @@ public static class StatusTools
                  "running. With several games configured (PC and Steam Deck, only one connected at a time) it also " +
                  "has target {name, active, conflict, connected}: name is the device this was read from. If " +
                  "target.conflict is true, two games are connected: tell the user to close one (the warnings say which; " +
-                 "if both hold the same save there is a risk of Syncthing conflicts), because changes are refused " +
-                 "and reads need a named target (get_game_targets lists them).")]
+                 "if both hold the same save there is a risk of Syncthing conflicts), because until then changes are " +
+                 "refused and so are reads made through these tools (only the API itself takes a named target).")]
     public static async Task<string> GetGameStatus(IHttpClientFactory httpFactory, CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -37,7 +37,9 @@ public static class StatusTools
     [McpServerTool(Name = "get_game_targets", Title = "Game targets", ReadOnly = true, OpenWorld = false)]
     [Description("List the games the MCPFM API can reach (e.g. pc and deck), changing nothing: for each target its name, " +
                  "whether its plugin answers (reachable), whether a save is loaded (saveLoaded, saveName), the game's " +
-                 "version, whether it is the active one (active: the only game connected, with a save loaded) and whether it " +
+                 "version, busy (the last probe got no answer in time: the game busy processing, or unreachable; a game " +
+                 "that was connected keeps counting as connected for a while, and for as long as a request of the API runs " +
+                 "on it), whether it is the active one (active: the only game connected, with a save loaded) and whether it " +
                  "conflicts with another (conflict). Only one game may be connected at a time: with none, requests that need " +
                  "the game fail; with two, changes are refused and the top-level warning says which to close (and warns " +
                  "strongly when both hold the same save, because of Syncthing). With a single configured bridge it lists one " +

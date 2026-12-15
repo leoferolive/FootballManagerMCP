@@ -140,11 +140,12 @@ app.UseMiddleware<NumericRatingsQuery>();
 // Writes come only from the MCP server (see the middleware); the Host filter (AllowedHosts) comes before this one.
 app.UseMiddleware<RequireMcpClientForWrites>();
 
-// With several games (PC, Steam Deck) a request goes to the one game connected; only one may be at a time.
-app.UseMiddleware<SelectsGameTarget>();
-
 // Reading another team switches the game's current team for a moment: requests to the game go one at a time.
 app.UseMiddleware<OneGameRequestAtATime>();
+
+// With several games (PC, Steam Deck) a request goes to the one game connected; only one may be at a time. After the turn
+// above, so the choice is made when the request runs, not before it waited.
+app.UseMiddleware<SelectsGameTarget>();
 
 app.MapControllers();
 

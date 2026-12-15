@@ -12,6 +12,9 @@ public class GameTarget
     public string? SaveName { get; set; }
     public string? GameVersion { get; set; }
 
+    /// <summary>The last probe got no answer in time: the game is open but busy (its main thread), or unreachable.</summary>
+    public bool Busy { get; set; }
+
     /// <summary>The plugin answered and a save is loaded and ready: this game counts as connected.</summary>
     public bool Connected { get; set; }
 
