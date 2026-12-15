@@ -8,7 +8,7 @@ public static class OppositionTools
 {
     [McpServerTool(Name = "get_opposition_report", Title = "Opposition report", ReadOnly = true, OpenWorld = false)]
     [Description("Get the opposition report of any team of the user's league or competitions (or any club found with " +
-                 "search_database, by its id), read live from the game, changing nothing: the scout who wrote it, the " +
+                 "search_database, by its id), read live from the game, changing nothing: the scout who wrote it (often absent: the game rarely answers it), the " +
                  "game's assessment of the next meeting with the user's team, the key player (id and name), strengths and " +
                  "weaknesses (the user's scouts' notes, each a topic and a sentence; empty, with a warning, until the scouts " +
                  "have reported on the team), the injured players (id, name, positions, injury, returnDays and the game's " +
