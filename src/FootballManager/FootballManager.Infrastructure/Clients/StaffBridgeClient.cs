@@ -39,6 +39,78 @@ internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
         return staff;
     }
 
+    // The departments (and with includeCoaching the training categories and the coaches' assignments) come in reads of their own,
+    // and name each member's department by his job's type number. A first read of the assignments in a session can come back
+    // pending while the game builds the training view: it is read once more.
+    public async Task AddCoachingAsync(ClubStaff staff, bool includeCoaching, CancellationToken cancellationToken = default)
+    {
+        var subgroupsRead = bridge.GetRecordAsync<BridgeStaffSubGroupsDto>(
+            BridgeQuery.FromHuman().Base(GameConstants.Team).WithHumanAndTeam().Props(StaffConstants.SubGroupProperties), cancellationToken);
+        var summaryRead = includeCoaching ? ReadAssignmentsSummaryAsync(cancellationToken) : null;
+        var rowsRead = includeCoaching ? ReadAssignmentRowsAsync(cancellationToken) : null;
+
+        await Task.WhenAll(new Task?[] { subgroupsRead, summaryRead, rowsRead }.OfType<Task>());
+
+        var subgroups = (await subgroupsRead).Values;
+        var byJobType = StaffRows.DepartmentByJobType(subgroups);
+
+        foreach (var member in staff.Members)
+        {
+            member.Department = member.JobType is { } jobType && byJobType.TryGetValue(jobType, out var department) ? department : null;
+        }
+
+        if (!includeCoaching)
+        {
+            return;
+        }
+
+        staff.Departments = StaffRows.Departments(subgroups);
+
+        var summary = await summaryRead!;
+        var rows = await rowsRead!;
+
+        if (summary.Pending is { Count: > 0 })
+        {
+            summary = await ReadAssignmentsSummaryAsync(cancellationToken);
+        }
+
+        if (rows.Items.Any(row => row.Pending is { Count: > 0 }))
+        {
+            rows = await ReadAssignmentRowsAsync(cancellationToken);
+        }
+
+        var rowValues = rows.Items.Select(item => item.Values).ToList();
+        var assignments = StaffRows.AssignmentsByStaffId(rowValues);
+        staff.CoachingCategories = StaffRows.CoachingCategories(summary.Values.CoachAssignments, rowValues);
+
+        foreach (var member in staff.Members)
+        {
+            if (member.Id is { } id && assignments.TryGetValue(id, out var covered))
+            {
+                member.CoachingAssignments = covered;
+            }
+        }
+
+        if (staff.CoachingCategories.All(category => category.Workload == CoachingWorkload.None && category.Rating is null))
+        {
+            staff.Warnings.Add("The game gave no training category ratings or workloads (it may be busy, or the training view isn't built yet): ask again in a moment.");
+        }
+    }
+
+    private Task<BridgeRecordDto<BridgeCoachAssignmentsRecordDto>> ReadAssignmentsSummaryAsync(CancellationToken cancellationToken)
+    {
+        return bridge.GetRecordAsync<BridgeCoachAssignmentsRecordDto>(
+            BridgeQuery.FromHuman().Base(StaffConstants.TeamTraining).WithHumanAndTeam().Props([StaffConstants.CoachAssignments]), cancellationToken);
+    }
+
+    private Task<BridgeListDto<BridgeCoachAssignmentRowDto>> ReadAssignmentRowsAsync(CancellationToken cancellationToken)
+    {
+        return bridge.GetListAsync<BridgeCoachAssignmentRowDto>(
+            BridgeQuery.FromHuman().List(StaffConstants.CoachAssignmentsList).WithHumanAndTeam().Props(StaffConstants.AssignmentProperties),
+            cancellationToken,
+            gapsExpected: true);
+    }
+
     private async Task<StaffResponsibilities> ReadResponsibilitiesAsync(bool allTeams, List<string> warnings, CancellationToken cancellationToken)
     {
         var tabs = await bridge.GetListAsync<BridgeResponsibilityTabDto>(
@@ -226,17 +298,41 @@ internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
             SportsScience = Value(dto.SportsScience),
             JudgingPlayerAbility = Value(dto.JudgingPlayerAbility),
             JudgingPlayerPotential = Value(dto.JudgingPlayerPotential),
-            JudgingStaffAbility = Value(dto.JudgingStaffAbility)
+            JudgingStaffAbility = Value(dto.JudgingStaffAbility),
+            SetPieces = Value(dto.SetPieces),
+            PeopleManagement = Value(dto.PeopleManagement),
+            AnalysingData = Value(dto.AnalysingData)
         };
 
         return new StaffMember
         {
             Id = dto.Id,
             Name = dto.Name,
-            Job = dto.Job,
+            Job = Text(dto.Job) ?? Text(dto.ContextJob?.JobString),
             ContractEnd = MappingConfig.ContractEnd(dto.HasContractEnd, dto.ContractEnd),
+            Age = dto.Age is > 0 ? dto.Age : null,
+            Nationality = Text(dto.Nationality),
+            Team = Text(dto.Team),
+            JobType = dto.ContextJob?.JobType,
+            CoachingLicence = Text(dto.CoachingBadges?.CoachingQualificationBadgeString),
+            CoachingStyle = Text(dto.CoachingStyle),
+            BestCoachingCategory = Text(dto.BestCoachingCategory),
+            Wage = Money.Wage(dto.Wage),
+            ContractStart = Day(dto.ContractStart),
+            ContractType = Text(dto.ContractStatus?.DisplayValue) ?? Text(dto.ContractType?.DisplayValue),
             Attributes = attributes.HasAny ? attributes : null
         };
+    }
+
+    // The game dates what never happened 1 January 1900.
+    private static string? Day(string? date)
+    {
+        return Text(date) is { } text && !text.Contains("1900", StringComparison.Ordinal) ? text : null;
+    }
+
+    private static string? Text(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
     // The game shows "-" for an attribute that doesn't apply to the person (or that the user can't see): not a zero.

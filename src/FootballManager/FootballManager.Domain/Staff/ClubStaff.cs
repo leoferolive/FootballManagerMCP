@@ -1,3 +1,5 @@
+using FootballManager.Domain.Common;
+
 namespace FootballManager.Domain.Staff;
 
 /// <summary>
@@ -8,6 +10,12 @@ public class ClubStaff
     public List<StaffMember> Members { get; set; } = [];
 
     public StaffResponsibilities Responsibilities { get; set; } = new();
+
+    /// <summary>Headcount, board limit and vacancies per department; only with includeCoaching.</summary>
+    public List<StaffDepartmentSummary> Departments { get; set; } = [];
+
+    /// <summary>The training coaching categories with the main coach's rating, workload and coaches; only with includeCoaching.</summary>
+    public List<CoachingCategory> CoachingCategories { get; set; } = [];
 
     /// <summary>What to tell the user about what is missing or uncertain.</summary>
     public List<string> Warnings { get; set; } = [];
@@ -25,6 +33,40 @@ public class StaffMember
 
     /// <summary>The contract's last day (yyyy-MM-dd), or null when the person has none (e.g. board members) or the game didn't say.</summary>
     public string? ContractEnd { get; set; }
+
+    public int? Age { get; set; }
+
+    /// <summary>In the game's language.</summary>
+    public string? Nationality { get; set; }
+
+    /// <summary>The team the job is for (first team, under-20, ...), as the game words it: its text, not a key.</summary>
+    public string? Team { get; set; }
+
+    /// <summary>The game's number for the job, which names the department through the board's quotas (not for the answer).</summary>
+    public int? JobType { get; set; }
+
+    /// <summary>The board's department the job belongs to (read with the board's quotas, by the job's type number, not its text); null when not read or unknown.</summary>
+    public StaffDepartment? Department { get; set; }
+
+    /// <summary>The coaching licence, as the game words it.</summary>
+    public string? CoachingLicence { get; set; }
+
+    public string? CoachingStyle { get; set; }
+
+    /// <summary>The training category he is best in, as the game words it.</summary>
+    public string? BestCoachingCategory { get; set; }
+
+    /// <summary>What the club pays him: the raw number per week and the game's text (see <see cref="MoneyValue.RawUnit"/>); null when the game doesn't say.</summary>
+    public MoneyValue? Wage { get; set; }
+
+    /// <summary>The contract's first day (yyyy-MM-dd).</summary>
+    public string? ContractStart { get; set; }
+
+    /// <summary>The contract's kind or term, as the game words it.</summary>
+    public string? ContractType { get; set; }
+
+    /// <summary>The categories he covers in training, with his rating in each; only with includeCoaching.</summary>
+    public List<StaffCategoryRating> CoachingAssignments { get; set; } = [];
 
     /// <summary>Null when the game gives the person no staff attributes (board members).</summary>
     public StaffAttributes? Attributes { get; set; }
@@ -61,11 +103,16 @@ public class StaffAttributes
     public int? JudgingPlayerPotential { get; set; }
     public int? JudgingStaffAbility { get; set; }
 
+    public int? SetPieces { get; set; }
+    public int? PeopleManagement { get; set; }
+    public int? AnalysingData { get; set; }
+
     public bool HasAny => Attacking is not null || Defending is not null || Fitness is not null || Tactical is not null
         || Technical is not null || GoalkeepingCoaching is not null || WorkingWithYoungsters is not null
         || Determination is not null || Motivating is not null || Adaptability is not null || TacticalKnowledge is not null
         || Negotiating is not null || Physiotherapy is not null || SportsScience is not null
-        || JudgingPlayerAbility is not null || JudgingPlayerPotential is not null || JudgingStaffAbility is not null;
+        || JudgingPlayerAbility is not null || JudgingPlayerPotential is not null || JudgingStaffAbility is not null
+        || SetPieces is not null || PeopleManagement is not null || AnalysingData is not null;
 }
 
 /// <summary>

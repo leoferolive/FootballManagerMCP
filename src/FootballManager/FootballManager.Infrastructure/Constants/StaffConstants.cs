@@ -61,10 +61,84 @@ internal static class StaffConstants
 
     public static readonly string[] ItemProperties = [ItemName, UserInControl, CanHumanChange, InChargeId, InChargeName, InChargeJob];
 
+    // Port of upstream 0135048. The attribute records the fork verified live carry the "Attribute" suffix; these three follow that
+    // convention (the upstream reads them bare, as plain numbers): not yet read live in this fork's 27.2.0 saves.
+    public const string SetPieces = "SetPiecesAttribute";
+    public const string PeopleManagement = "PeopleManagementAttribute";
+    public const string AnalysingData = "AnalysingDataAttribute";
+
+    // More of the person, as upstream's staff screens bind them (not yet read live here): age, nation, the job as a record with its
+    // JobType (which names the department through the board's quotas), the team it is for, the coaching badge and style, the
+    // category he is best in, and his contract with the club (the wage the club pays, its start, status and term).
+    public const string Nationality = "Nation.Name";
+    public const string ContextJob = "ContextJob";
+    public const string TeamType = "ContextJobTeamTypeString";
+    public const string CoachingBadges = "CoachingBadges";
+    public const string CoachingStyle = "CoachingStyleString";
+    public const string BestCategory = "BestTrainingCoachingCategoryName";
+
     public static readonly string[] MemberProperties =
     [
         GameConstants.UniqueId, GameConstants.Name, Job, ContractConstants.EndDate, ContractConstants.HasEndDate, Attacking, Defending, Fitness, Tactical,
         Technical, GoalkeepingCoaching, WorkingWithYoungsters, Determination, Motivating, Adaptability, TacticalKnowledge,
-        Negotiating, Physiotherapy, SportsScience, JudgingPlayerAbility, JudgingPlayerPotential, JudgingStaffAbility
+        Negotiating, Physiotherapy, SportsScience, JudgingPlayerAbility, JudgingPlayerPotential, JudgingStaffAbility,
+        SetPieces, PeopleManagement, AnalysingData,
+        GameConstants.Age, Nationality, ContextJob, TeamType, CoachingBadges, CoachingStyle, BestCategory,
+        ContractConstants.Wage, ContractConstants.StartDate, ContractConstants.Status, ContractConstants.Type
+    ];
+
+    // The departments (the board's quotas): count, limit, vacancies and the board's feedback, with the jobs each holds. Read on the team.
+    public const string TeamTraining = "Team.TeamTraining";
+    public const string CoachAssignments = "CoachAssignments";
+    public const string CoachAssignmentsList = TeamTraining + "." + CoachAssignments + ".Assignments";
+
+    public const string CoachingSubGroup = "StaffCoachingSubGroup";
+    public const string RecruitmentSubGroup = "StaffRecruitmentSubGroup";
+    public const string MedicalSubGroup = "StaffMedicalSubGroup";
+
+    public const string CoachingCount = CoachingSubGroup + ".Count";
+    public const string CoachingMax = CoachingSubGroup + ".MaxValue";
+    public const string CoachingVacancies = CoachingSubGroup + ".LongString";
+    public const string CoachingFeedback = CoachingSubGroup + ".StaffSubGroupCountFeedbackString";
+    public const string CoachingJobs = CoachingSubGroup + ".StaffSubGroupJobsData";
+
+    public const string RecruitmentCount = RecruitmentSubGroup + ".Count";
+    public const string RecruitmentMax = RecruitmentSubGroup + ".MaxValue";
+    public const string RecruitmentVacancies = RecruitmentSubGroup + ".LongString";
+    public const string RecruitmentFeedback = RecruitmentSubGroup + ".StaffSubGroupCountFeedbackString";
+    public const string RecruitmentJobs = RecruitmentSubGroup + ".StaffSubGroupJobsData";
+
+    public const string MedicalCount = MedicalSubGroup + ".Count";
+    public const string MedicalMax = MedicalSubGroup + ".MaxValue";
+    public const string MedicalVacancies = MedicalSubGroup + ".LongString";
+    public const string MedicalFeedback = MedicalSubGroup + ".StaffSubGroupCountFeedbackString";
+    public const string MedicalJobs = MedicalSubGroup + ".StaffSubGroupJobsData";
+
+    public static readonly string[] SubGroupProperties =
+    [
+        CoachingCount, CoachingMax, CoachingVacancies, CoachingFeedback, CoachingJobs,
+        RecruitmentCount, RecruitmentMax, RecruitmentVacancies, RecruitmentFeedback, RecruitmentJobs,
+        MedicalCount, MedicalMax, MedicalVacancies, MedicalFeedback, MedicalJobs
+    ];
+
+    // The training coaching categories: the lead coach's rating and the workload of each, and per coach which categories he covers.
+    public const string AssignmentCoachId = "Coach." + GameConstants.UniqueId;
+    public const string AssignmentCoachName = "Coach." + GameConstants.Name;
+
+    public const string AttackingTactical = "AttackingTacticalCategory";
+    public const string AttackingTechnical = "AttackingTechnicalCategory";
+    public const string DefendingTactical = "DefendingTacticalCategory";
+    public const string DefendingTechnical = "DefendingTechnicalCategory";
+    public const string PossessionTactical = "PossessionTacticalCategory";
+    public const string PossessionTechnical = "PossessionTechnicalCategory";
+    public const string GoalkeepingCategory = "GoalkeepingCategory";
+    public const string FitnessCategory = "FitnessCategory";
+    public const string SetPiecesCategory = "SetPiecesCategory";
+
+    public static readonly string[] AssignmentProperties =
+    [
+        AssignmentCoachId, AssignmentCoachName,
+        AttackingTactical, AttackingTechnical, DefendingTactical, DefendingTechnical,
+        PossessionTactical, PossessionTechnical, GoalkeepingCategory, FitnessCategory, SetPiecesCategory
     ];
 }

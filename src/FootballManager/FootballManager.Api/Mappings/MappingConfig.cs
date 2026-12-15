@@ -277,7 +277,20 @@ public class MappingConfig
     {
         config.NewConfig<ClubStaff, ClubStaffResponse>()
             .Map(dest => dest.Count, src => src.Members.Count)
+            .Map(dest => dest.Departments, src => src.Departments.Count > 0 ? src.Departments : null)
+            .Map(dest => dest.CoachingCategories, src => src.CoachingCategories.Count > 0 ? src.CoachingCategories : null)
             .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
+        config.NewConfig<StaffMember, StaffMemberResponse>()
+            .Map(dest => dest.Department, src => src.Department == null ? null : src.Department.ToString())
+            .Map(dest => dest.CoachingAssignments, src => src.CoachingAssignments.Count > 0 ? src.CoachingAssignments : null);
+
+        config.NewConfig<StaffDepartmentSummary, StaffDepartmentSummaryResponse>()
+            .Map(dest => dest.Department, src => src.Department.ToString());
+
+        config.NewConfig<CoachingCategory, CoachingCategoryResponse>()
+            .Map(dest => dest.Workload, src => src.Workload.ToString())
+            .Map(dest => dest.Coaches, src => src.Coaches.Count > 0 ? src.Coaches : null);
 
         config.NewConfig<StaffResponsibilities, StaffResponsibilitiesResponse>()
             .Map(dest => dest.Tabs, src => src.Available ? src.Tabs : null);

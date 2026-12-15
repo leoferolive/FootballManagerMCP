@@ -418,6 +418,8 @@
     },
     "properties": {
       "allTeams": "boolean",
+      "department": "string|null",
+      "includeCoaching": "boolean",
       "includeResponsibilities": "boolean"
     },
     "required": [],
