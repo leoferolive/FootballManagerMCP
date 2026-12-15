@@ -87,7 +87,7 @@ public static class WriteReports
 
             counts = new Counts(
                 ReadInt(element, "planned"), ReadInt(element, "done"), ReadInt(element, "failed"), ReadInt(element, "unknown"),
-                ReadInt(element, "skipped"), ReadInt(element, "notSent"),
+                ReadInt(element, "skipped"), ReadInt(element, "notSent"), ReadInt(element, "unchanged"),
                 root.TryGetProperty("applied", out var applied) && applied.ValueKind == JsonValueKind.True,
                 root.TryGetProperty("summary", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null);
             return true;
@@ -106,7 +106,7 @@ public static class WriteReports
     }
 
     private readonly record struct Counts(
-        int Planned, int Done, int Failed, int Unknown, int Skipped, int NotSent, bool Applied, string? Text)
+        int Planned, int Done, int Failed, int Unknown, int Skipped, int NotSent, int Unchanged, bool Applied, string? Text)
     {
         // The report's own summary line; built from the numbers when the body has counts but no summary.
         public string Summary => !string.IsNullOrWhiteSpace(Text) ? Text : Describe();
@@ -128,6 +128,7 @@ public static class WriteReports
             Add(Failed, "Failed");
             Add(Unknown, "Unknown");
             Add(Skipped, "Skipped");
+            Add(Unchanged, "Unchanged");
             Add(NotSent, "NotSent");
 
             return parts.Count == 0 ? "No steps" : string.Join(", ", parts);

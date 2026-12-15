@@ -24,6 +24,15 @@ public class StepCountsTests
     }
 
     [Fact]
+    public void Unchanged_steps_are_counted_apart_from_the_skipped()
+    {
+        var counts = StepCounts.Of([EditStepStatus.Done, EditStepStatus.Unchanged, EditStepStatus.Unchanged]);
+
+        Assert.Equal("1 Done, 2 Unchanged", counts.Describe());
+        Assert.Equal((0, 2), (counts.Skipped, counts.Unchanged));
+    }
+
+    [Fact]
     public void A_dry_run_counts_its_steps_as_planned()
     {
         Assert.Equal("2 Planned", StepCounts.Of([EditStepStatus.Planned, EditStepStatus.Planned]).Describe());

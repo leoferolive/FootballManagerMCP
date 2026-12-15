@@ -18,6 +18,9 @@ public class StepCounts
     /// <summary>Not tried, because an earlier step failed or the request was cancelled.</summary>
     public int Skipped { get; set; }
 
+    /// <summary>Asked for, but already held by the game: nothing was written.</summary>
+    public int Unchanged { get; set; }
+
     /// <summary>For team-wide changes (a player is a step): the players not tried after the one the run stopped at.</summary>
     public int NotSent { get; set; }
 
@@ -43,6 +46,9 @@ public class StepCounts
                     break;
                 case EditStepStatus.Unknown:
                     counts.Unknown++;
+                    break;
+                case EditStepStatus.Unchanged:
+                    counts.Unchanged++;
                     break;
                 default:
                     counts.Skipped++;
@@ -71,6 +77,7 @@ public class StepCounts
         Add(Failed, nameof(Failed));
         Add(Unknown, nameof(Unknown));
         Add(Skipped, nameof(Skipped));
+        Add(Unchanged, nameof(Unchanged));
         Add(NotSent, nameof(NotSent));
 
         return parts.Count == 0 ? "No steps" : string.Join(", ", parts);

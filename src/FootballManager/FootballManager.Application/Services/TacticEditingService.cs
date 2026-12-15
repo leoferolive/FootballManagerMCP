@@ -433,26 +433,52 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
                 settingsUnseen = lineupUnseen = !apply;
             }
 
-            if (changes.Style is { } style && (settingsUnseen || tactic.Style != style))
-            {
-                await WriteAsync(Step("Style", null, settingsUnseen ? null : tactic.Style, style),
-                    async () => (await game.SetStyleAsync(style, WriteToken)).After);
+            // A setting asked for that the tactic already holds gets an Unchanged step, so the answer accounts for every
+            // one; only what a dry run can see can be found unchanged.
+            bool Holds(string? current, string asked) => !settingsUnseen && current == asked;
 
-                edit.Notes.Add("A new style resets the mentality and every team instruction to the style's own; the " +
-                               "ones given here are set after it.");
-                tactic = await RefreshAsync(tactic);
-                settingsUnseen |= !apply;
+            if (changes.Style is { } style)
+            {
+                if (Holds(tactic.Style, style))
+                {
+                    Unchanged(Step("Style", null, style, style));
+                }
+                else
+                {
+                    await WriteAsync(Step("Style", null, settingsUnseen ? null : tactic.Style, style),
+                        async () => (await game.SetStyleAsync(style, WriteToken)).After);
+
+                    edit.Notes.Add("A new style resets the mentality and every team instruction to the style's own; the " +
+                                   "ones given here are set after it.");
+                    tactic = await RefreshAsync(tactic);
+                    settingsUnseen |= !apply;
+                }
             }
 
-            if (changes.Mentality is { } mentality && (settingsUnseen || tactic.Mentality != mentality))
+            if (changes.Mentality is { } mentality)
             {
-                await WriteAsync(Step("Mentality", null, settingsUnseen ? null : tactic.Mentality, mentality),
-                    async () => (await game.SetMentalityAsync(mentality, WriteToken)).After);
+                if (Holds(tactic.Mentality, mentality))
+                {
+                    Unchanged(Step("Mentality", null, mentality, mentality));
+                }
+                else
+                {
+                    await WriteAsync(Step("Mentality", null, settingsUnseen ? null : tactic.Mentality, mentality),
+                        async () => (await game.SetMentalityAsync(mentality, WriteToken)).After);
+                }
             }
 
-            await WriteAllAsync(changes.TeamInstructions
+            var instructions = changes.TeamInstructions
                 .Select(change => (Instruction: change.Key, Option: change.Value, Current: tactic.TeamInstructions.GetValueOrDefault(change.Key)))
-                .Where(change => settingsUnseen || change.Current != change.Option)
+                .ToList();
+
+            foreach (var (instruction, option, _) in instructions.Where(change => Holds(change.Current, change.Option)))
+            {
+                Unchanged(Step("Team instruction", instruction, option, option));
+            }
+
+            await WriteAllAsync(instructions
+                .Where(change => !Holds(change.Current, change.Option))
                 .Select(change => Write(
                     Step("Team instruction", change.Instruction, settingsUnseen ? null : change.Current, change.Option),
                     async () => (await game.SetTeamInstructionAsync(change.Instruction, change.Option, WriteToken)).After))
@@ -464,12 +490,20 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
             {
                 var current = tactic.Formation.For(inPossession);
 
-                if (changes.Formation?.For(inPossession) is { } formation && (settingsUnseen || current != formation))
+                if (changes.Formation?.For(inPossession) is not { } formation)
                 {
-                    await WriteAsync(Step("Formation", PhaseName(inPossession), settingsUnseen ? null : current, formation),
-                        async () => (await game.SetFormationAsync(inPossession, formation, WriteToken)).After);
-                    formationChanged = true;
+                    continue;
                 }
+
+                if (Holds(current, formation))
+                {
+                    Unchanged(Step("Formation", PhaseName(inPossession), formation, formation));
+                    continue;
+                }
+
+                await WriteAsync(Step("Formation", PhaseName(inPossession), settingsUnseen ? null : current, formation),
+                    async () => (await game.SetFormationAsync(inPossession, formation, WriteToken)).After);
+                formationChanged = true;
             }
 
             if (formationChanged)
@@ -809,12 +843,18 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
                     var position = apply ? slot.Position.For(inPossession) : targets[inPossession].GetValueOrDefault(slot.Index);
                     var current = slot.Role.For(inPossession);
 
-                    if (position is null || (current == role && (apply || !moved.Contains((slot.Index, inPossession)))))
+                    if (position is null)
                     {
                         continue;
                     }
 
                     var step = Step("Role", $"{players[slot.Index]} ({PhaseName(inPossession)}, {position.Code})", current, role);
+
+                    if (current == role && (apply || !moved.Contains((slot.Index, inPossession))))
+                    {
+                        Unchanged(step);
+                        continue;
+                    }
 
                     if (await roles.CheckAsync(change.PlayerId, position, inPossession, role) is { } problem)
                     {
@@ -858,9 +898,17 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
                         var held = setting?.Option ?? NoInstruction;
                         var subject = $"{players[index]} ({PhaseName(inPossession)}): {group.Key}";
 
+                        // Only the groups the list names are reported unchanged: clearing the others is implied.
+                        if (asked is not null && asked == held)
+                        {
+                            Unchanged(Step("Player instruction", subject, held, asked),
+                                setting?.Locked == true ? "The role or position already sets it." : null);
+                            continue;
+                        }
+
                         if (setting?.Locked == true)
                         {
-                            if (asked is not null && asked != held)
+                            if (asked is not null)
                             {
                                 Fail(Step("Player instruction", subject, held, asked),
                                     $"The role or position sets {group.Key} to {held}; change the role to change it.");
@@ -986,6 +1034,14 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
 
                 _stopped |= step.Status is EditStepStatus.Failed or EditStepStatus.Unknown;
             }
+        }
+
+        // A step asked for that the tactic already holds, in a run or a dry run alike: nothing is written.
+        private void Unchanged(TacticEditStep step, string? detail = null)
+        {
+            step.Status = EditStepStatus.Unchanged;
+            step.Detail = detail;
+            edit.Steps.Add(step);
         }
 
         // A step found impossible before writing, in a run or a dry run alike: nothing after it is written.
