@@ -76,8 +76,8 @@ internal static class FinanceRows
             {
                 Name = line.Name!,
                 Amount = Money.Of(line.PropertyValue, Text(line.DisplayValue)),
-                Percentage = line.Percentage,
-                MonthOnMonthChange = line.MonthToMonthPercentage
+                Percentage = Round(line.Percentage),
+                MonthOnMonthChange = Round(line.MonthToMonthPercentage)
             })
             .ToList();
     }
@@ -141,12 +141,13 @@ internal static class FinanceRows
             .ToList();
     }
 
-    // Each clause with the player of its row. The game can hold a clause twice under two ids (a player's 30 % sell-on listed
-    // twice, once on his contract screen): the same clause is given once.
+    // Each clause with the player of its row. Two clauses with the game's own numbers are two clauses even when they read the same
+    // (live: a player's 20 % sell-on twice, ids 5 and 6, which the game's screen counts as two); only one that comes with no number is
+    // told from another by what it says, so a clause listed twice without one is given once.
     public static List<TransferClause> Clauses(IEnumerable<BridgeClausePlayerDto> players)
     {
         return players
-            .SelectMany(player => (player.Clauses ?? []).Select(clause => new TransferClause
+            .SelectMany(player => (player.Clauses ?? []).Select(clause => (clause.Id, Clause: new TransferClause
             {
                 PlayerId = player.Id,
                 Player = player.Name ?? string.Empty,
@@ -156,10 +157,18 @@ internal static class FinanceRows
                 MonthsLeft = clause.ClauseNumberMonthsLeft > 0 ? clause.ClauseNumberMonthsLeft : null,
                 IsPaidByClub = clause.HumanIsBuying == true,
                 Details = OneLine(clause.ClauseDescriptionString)
-            }))
-            .Where(clause => clause.Kind.Length > 0)
-            .DistinctBy(clause => (clause.PlayerId, clause.Kind, clause.Value, clause.Details, clause.IsPaidByClub, clause.PaymentsLeft, clause.MonthsLeft))
+            })))
+            .Where(item => item.Clause.Kind.Length > 0)
+            .DistinctBy(item => (item.Id, item.Clause.PlayerId, item.Clause.Kind, item.Clause.Value, item.Clause.Details, item.Clause.IsPaidByClub,
+                item.Clause.PaymentsLeft, item.Clause.MonthsLeft))
+            .Select(item => item.Clause)
             .ToList();
+    }
+
+    // The game's percentages come with many decimals (12.345678): one is what its screens show.
+    private static decimal? Round(decimal? percentage)
+    {
+        return percentage is { } value ? Math.Round(value, 1) : null;
     }
 
     private static MoneyValue? Profit(decimal? income, decimal? expenditure)

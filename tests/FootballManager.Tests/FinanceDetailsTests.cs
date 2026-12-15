@@ -117,6 +117,29 @@ public class FinanceDetailsTests
     }
 
     [Fact]
+    public async Task Two_clauses_with_their_own_game_numbers_are_two_even_when_they_read_the_same()
+    {
+        const string two = """
+            { "count": 1, "items": [ { "values": { "Person.UniqueId": 9, "Person.Name": "Patryck", "TransferPersonClauses": [
+              { "ID": 5, "ClauseDescriptionTitle": "Sell-on", "ClauseValueString": "20%", "HumanIsBuying": true },
+              { "ID": 6, "ClauseDescriptionTitle": "Sell-on", "ClauseValueString": "20%", "HumanIsBuying": true } ] } } ] }
+            """;
+        var finances = new ClubFinances();
+        await Client(new QueuedHandler([Answered], [two])).AddDetailsAsync(finances);
+
+        Assert.Equal(2, finances.TransferClauses.Count);
+    }
+
+    [Fact]
+    public void Percentages_of_the_lines_are_rounded_to_one_decimal()
+    {
+        var lines = FinanceRows.Lines([new BridgeFinanceLineDto { Name = "Tickets", PropertyValue = 10, Percentage = 12.3456m, MonthToMonthPercentage = -3.049m }]);
+
+        Assert.Equal(12.3m, lines[0].Percentage);
+        Assert.Equal(-3.0m, lines[0].MonthOnMonthChange);
+    }
+
+    [Fact]
     public void Amounts_stay_raw_with_the_games_text_and_only_lines_with_money_are_kept_largest_first()
     {
         var finances = Read(Caernarfon());
