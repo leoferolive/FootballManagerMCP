@@ -45,8 +45,35 @@ public class CareerNotesController(ICareerNotesService notes) : ControllerBase
         return Answer(await notes.WriteAsync(command, cancellationToken));
     }
 
+    /// <summary>Where the notes repository stands against its remote (runs git fetch): branch, commits ahead/behind, uncommitted files.</summary>
+    [HttpGet("sync")]
+    public async Task<Results<Ok<NoteSyncReport>, ProblemHttpResult>> SyncStatusAsync(CancellationToken cancellationToken = default)
+    {
+        return Answer(await notes.SyncStatusAsync(cancellationToken));
+    }
+
+    /// <summary>git pull --rebase --autostash. On a conflict the rebase is aborted and nothing is lost: the report lists the files.</summary>
+    [HttpPost("sync/pull")]
+    public async Task<Results<Ok<NoteSyncReport>, ProblemHttpResult>> SyncPullAsync(CancellationToken cancellationToken = default)
+    {
+        return Answer(await notes.SyncPullAsync(cancellationToken));
+    }
+
+    /// <summary>git push. A rejected or failed push is reported with its reason (Succeeded false), not as an error.</summary>
+    [HttpPost("sync/push")]
+    public async Task<Results<Ok<NoteSyncReport>, ProblemHttpResult>> SyncPushAsync(CancellationToken cancellationToken = default)
+    {
+        return Answer(await notes.SyncPushAsync(cancellationToken));
+    }
+
     private static Results<Ok<T>, ProblemHttpResult> Answer<T>(Result<T> result)
     {
+        if (result.HasError<NotesConflictError>(out var conflict))
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status409Conflict, title: "Career notes conflict.", detail: conflict.First().Message);
+        }
+
         if (result.HasError<NotesUnavailableError>(out var unavailable))
         {
             return TypedResults.Problem(

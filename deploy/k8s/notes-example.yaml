@@ -1,0 +1,80 @@
+# EXAMPLE, not applied by anything in this repository (the real manifests live in the homelab repository): how the API keeps
+# the career notes (issue #220) in a clone of a private git repository and pushes each write with a deploy key. Merge the
+# pieces into mcpfm-api's Deployment (api.yaml); the NetworkPolicy (networkpolicy.yaml) stays as it is: the API still only
+# takes ingress from the MCP pods, and it only needs egress to the git host over SSH (22), which no ingress rule touches.
+#
+# One-time setup, by hand (never commit the key):
+#   1. ssh-keygen -t ed25519 -N "" -f deploykey ; add deploykey.pub to the notes repository as a deploy key WITH write access.
+#   2. ssh-keyscan -t ed25519 github.com > known_hosts   (check the fingerprint against GitHub's published ones)
+#   3. kubectl -n mcpfm create secret generic mcpfm-notes-deploy-key --from-file=deploykey --from-file=known_hosts
+#   4. Clone the notes repository into the volume once (a Job or `kubectl exec`), over SSH:
+#        git clone -c core.symlinks=false git@github.com:<owner>/<notes-repo>.git /notes
+#      (the API also passes core.symlinks=false to every git command: a symlink pushed to the repository is checked out as
+#      a plain file, never as a link out of the notes folder.)
+#      (the clone's remote must be the SSH URL, and the volume's owner must be the user the container runs as.)
+#
+# Then the MCP server (mcp.yaml / configmap) points the notes tools at this API: MCPFM_NOTES_API_URL=http://mcpfm-api:8080
+# (the games' own MCP servers on the players' machines set it to this API's reachable address instead of their local one).
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mcpfm-notes
+  namespace: mcpfm
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# Pieces to merge into the Deployment's pod template (api.yaml):
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcpfm-api
+  namespace: mcpfm
+spec:
+  template:
+    spec:
+      securityContext:
+        # The image runs as the "app" user of the .NET images (USER $APP_UID); the notes volume must be writable by it
+        # (git writes the working tree and .git) and the deploy key readable.
+        runAsNonRoot: true
+        runAsUser: 1654
+        fsGroup: 1654
+      containers:
+        - name: api
+          env:
+            - { name: MCPFM_NOTES_PATH, value: /notes }
+            - { name: MCPFM_NOTES_GIT, value: "true" }
+            - { name: MCPFM_NOTES_GIT_PUSH, value: "true" }
+            # Every read pulls first, at most this often (seconds); 0 pulls on every access.
+            - { name: MCPFM_NOTES_SYNC_INTERVAL_S, value: "30" }
+            # The deploy key and known_hosts come from the Secret below. The value holds paths only, never the key itself.
+            - name: MCPFM_NOTES_GIT_SSH_COMMAND
+              value: ssh -i /secrets/notes/deploykey -o IdentitiesOnly=yes -o UserKnownHostsFile=/secrets/notes/known_hosts -o StrictHostKeyChecking=yes -o ConnectTimeout=10
+            # git needs an identity to commit, and to replay commits in a rebase.
+            - { name: GIT_AUTHOR_NAME, value: MCPFM }
+            - { name: GIT_AUTHOR_EMAIL, value: mcpfm@localhost }
+            - { name: GIT_COMMITTER_NAME, value: MCPFM }
+            - { name: GIT_COMMITTER_EMAIL, value: mcpfm@localhost }
+            # A writable home for git/ssh (the notes volume's .git holds the repository config).
+            - { name: HOME, value: /tmp }
+            # The clone belongs to the container's user, but a mount can show another owner: let git work in it.
+            - { name: GIT_CONFIG_COUNT, value: "1" }
+            - { name: GIT_CONFIG_KEY_0, value: safe.directory }
+            - { name: GIT_CONFIG_VALUE_0, value: /notes }
+          volumeMounts:
+            - { name: notes, mountPath: /notes }
+            - { name: notes-deploy-key, mountPath: /secrets/notes, readOnly: true }
+      volumes:
+        - name: notes
+          persistentVolumeClaim: { claimName: mcpfm-notes }
+          # Or a folder on the node (single-node k3s), in place of the PVC:
+          # hostPath: { path: /srv/mcpfm/notes, type: Directory }
+        - name: notes-deploy-key
+          secret:
+            secretName: mcpfm-notes-deploy-key
+            # The files belong to root; the container runs as "app" (1654), which reads them through fsGroup, hence 0440
+            # (0400 would lock it out). ssh only refuses a group-readable key when the key belongs to the user running it.
+            defaultMode: 0440

@@ -21,6 +21,18 @@ public sealed class CareerNotesOptions
     /// <summary>Push after each commit. Only with <see cref="Git"/>.</summary>
     public bool GitPush { get; init; }
 
+    /// <summary>
+    /// Passed to git as GIT_SSH_COMMAND (MCPFM_NOTES_GIT_SSH_COMMAND), e.g. <c>ssh -i /secrets/key -o IdentitiesOnly=yes
+    /// -o UserKnownHostsFile=/secrets/known_hosts</c>, to push with a deploy key. Never logged or returned.
+    /// </summary>
+    public string? GitSshCommand { get; init; }
+
+    /// <summary>Reads (and lists) pull first, but not more often than this (MCPFM_NOTES_SYNC_INTERVAL_S). Zero pulls on every access.</summary>
+    public TimeSpan SyncInterval { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>The pull before a read gives up sooner than other git commands, so a slow remote doesn't hold a read.</summary>
+    public TimeSpan ReadSyncTimeout { get; init; } = TimeSpan.FromSeconds(15);
+
     /// <summary>How long a git command may run before it is killed.</summary>
     public TimeSpan GitTimeout { get; init; } = TimeSpan.FromSeconds(30);
 }

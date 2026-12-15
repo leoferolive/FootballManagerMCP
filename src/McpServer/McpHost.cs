@@ -14,6 +14,9 @@ namespace McpServer;
 /// <summary>Builds the two ways to host the MCP server: stdio (default) and HTTP with a bearer token.</summary>
 public static class McpHost
 {
+    /// <summary>The named HttpClient the career-notes tools use (see MCPFM_NOTES_API_URL).</summary>
+    public const string CareerNotesClient = "CareerNotesApi";
+
     // Messages go to stderr: with stdio, stdout is the MCP protocol.
     private static void Log(string message) => Console.Error.WriteLine(message);
 
@@ -117,6 +120,30 @@ public static class McpHost
             Log));
         services.AddTransient<ApiUnreachableHandler>();
         services.AddTransient<NumericRatingsHandler>();
+        // The career-notes tools' client. With MCPFM_NOTES_API_URL it talks to that API (a central notes server) directly: no
+        // auto-start (it isn't the game's API), a timeout that covers a git pull/push there. Without it, it is the game API's
+        // client, so nothing changes for a single-machine setup.
+        var notesUrl = ApiEndpoint.ResolveNotes(configuration[ApiEndpoint.NotesSettingName]);
+
+        if (notesUrl is null)
+        {
+            services.AddHttpClient(CareerNotesClient, c =>
+            {
+                c.BaseAddress = apiUrl;
+                c.DefaultRequestHeaders.Add("X-MCPFM-Client", "mcp");
+                c.Timeout = Timeout.InfiniteTimeSpan;
+            }).AddHttpMessageHandler<NumericRatingsHandler>().AddHttpMessageHandler<ApiUnreachableHandler>();
+        }
+        else
+        {
+            services.AddHttpClient(CareerNotesClient, c =>
+            {
+                c.BaseAddress = notesUrl;
+                c.DefaultRequestHeaders.Add("X-MCPFM-Client", "mcp");
+                c.Timeout = TimeSpan.FromSeconds(120);
+            });
+        }
+
         services.AddHttpClient("FootballManagerApi", c =>
         {
             c.BaseAddress = apiUrl;
