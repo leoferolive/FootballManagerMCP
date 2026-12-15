@@ -20,11 +20,12 @@ public class OppositionController(IOppositionService oppositionService) : Contro
     /// in every competition. Reads only.
     /// </summary>
     /// <param name="team">The team's name as the game writes it (any case, accents optional), or its FM id.</param>
+    /// <param name="include">Optional sections (repeat the parameter): expectedLineup, tactics, formations, goalAnalysis.</param>
     [HttpGet("{team}")]
     public async Task<Results<Ok<OppositionReportResponse>, ProblemHttpResult>> GetAsync(
-        string team, CancellationToken cancellationToken = default)
+        string team, [FromQuery] List<string>? include = null, CancellationToken cancellationToken = default)
     {
-        var result = await oppositionService.GetReportAsync(team, cancellationToken);
+        var result = await oppositionService.GetReportAsync(team, include, cancellationToken);
         return result.ToGetResult<OppositionReport, OppositionReportResponse>(report => report.Adapt<OppositionReportResponse>());
     }
 }

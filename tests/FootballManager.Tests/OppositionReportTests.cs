@@ -93,7 +93,7 @@ public class OppositionReportTests
         var client = new FakeOpposition();
         var service = new OppositionService(new FakeTeams([new KnownTeam(5, "Sporting CP", "Liga")]), client);
 
-        var result = await service.GetReportAsync("sporting", CancellationToken.None);
+        var result = await service.GetReportAsync("sporting", null, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(5, client.AskedFor);
@@ -105,7 +105,7 @@ public class OppositionReportTests
         var client = new FakeOpposition();
         var service = new OppositionService(new FakeTeams([new KnownTeam(5, "Sporting CP", "Liga")]), client);
 
-        var result = await service.GetReportAsync("Inexistente FC", CancellationToken.None);
+        var result = await service.GetReportAsync("Inexistente FC", null, CancellationToken.None);
 
         Assert.True(result.IsFailed);
         Assert.Null(client.AskedFor);
@@ -115,7 +115,7 @@ public class OppositionReportTests
     {
         public int? AskedFor { get; private set; }
 
-        public Task<OppositionReport> GetOppositionReportAsync(int teamId, CancellationToken cancellationToken = default)
+        public Task<OppositionReport> GetOppositionReportAsync(int teamId, OppositionSections sections = OppositionSections.None, CancellationToken cancellationToken = default)
         {
             AskedFor = teamId;
             return Task.FromResult(new OppositionReport { TeamId = teamId });

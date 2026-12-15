@@ -8,21 +8,33 @@ namespace FootballManager.Application.Services;
 
 public interface IOppositionService
 {
-    /// <summary>The opposition report of a team, named as the game writes it or by its FM id. Reads only.</summary>
-    Task<Result<OppositionReport>> GetReportAsync(string team, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// The opposition report of a team, named as the game writes it or by its FM id, with the optional sections named in
+    /// <paramref name="include"/> (<see cref="OppositionSectionNames"/>). Reads only.
+    /// </summary>
+    Task<Result<OppositionReport>> GetReportAsync(
+        string team, IReadOnlyCollection<string>? include = null, CancellationToken cancellationToken = default);
 }
 
 public class OppositionService(ITeamsGameClient teams, IOppositionGameClient gameClient) : IOppositionService
 {
-    public async Task<Result<OppositionReport>> GetReportAsync(string team, CancellationToken cancellationToken = default)
+    public async Task<Result<OppositionReport>> GetReportAsync(
+        string team, IReadOnlyCollection<string>? include = null, CancellationToken cancellationToken = default)
     {
+        var sections = OppositionSectionNames.Parse(include);
+
+        if (sections.IsFailed)
+        {
+            return sections.ToResult<OppositionReport>();
+        }
+
         try
         {
             var found = await ResolveAsync(team, cancellationToken);
 
             return found.IsFailed
                 ? found.ToResult<OppositionReport>()
-                : Result.Ok(await gameClient.GetOppositionReportAsync(found.Value.Id, cancellationToken));
+                : Result.Ok(await gameClient.GetOppositionReportAsync(found.Value.Id, sections.Value, cancellationToken));
         }
         catch (GameUnavailableException exception)
         {

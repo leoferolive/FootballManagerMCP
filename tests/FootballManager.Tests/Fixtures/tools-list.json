@@ -282,6 +282,7 @@
       "title": "Opposition report"
     },
     "properties": {
+      "include": "array|null",
       "team": "string"
     },
     "required": [

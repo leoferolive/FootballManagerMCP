@@ -9,6 +9,7 @@ namespace FootballManager.Application.Interfaces;
 /// </summary>
 public interface IOppositionGameClient
 {
-    /// <summary>The team's report overview and team news, by the team's FM id.</summary>
-    Task<OppositionReport> GetOppositionReportAsync(int teamId, CancellationToken cancellationToken = default);
+    /// <summary>The team's report overview and team news, by the team's FM id, plus the optional <paramref name="sections"/>.</summary>
+    Task<OppositionReport> GetOppositionReportAsync(
+        int teamId, OppositionSections sections = OppositionSections.None, CancellationToken cancellationToken = default);
 }

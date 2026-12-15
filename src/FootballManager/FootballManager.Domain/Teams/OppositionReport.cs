@@ -25,6 +25,18 @@ public class OppositionReport
 
     public List<BannedPlayer> Suspensions { get; set; } = [];
 
+    /// <summary>Only when asked for (see <see cref="OppositionSections"/>): the line-up the game expects.</summary>
+    public ExpectedLineup? ExpectedLineup { get; set; }
+
+    /// <summary>Only when asked for: the expected tactical style and the manager's profile.</summary>
+    public ExpectedTactics? ExpectedTactics { get; set; }
+
+    /// <summary>Only when asked for: the shapes the team used and faced, from the Data Hub.</summary>
+    public FormationAnalysis? Formations { get; set; }
+
+    /// <summary>Only when asked for: how the team scores and concedes, and its set-piece notes.</summary>
+    public GoalAnalysis? GoalAnalysis { get; set; }
+
     /// <summary>What is missing or uncertain, to pass on to the user.</summary>
     public List<string> Warnings { get; set; } = [];
 }

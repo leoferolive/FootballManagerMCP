@@ -20,6 +20,16 @@ internal sealed class TacticKeys
         return inPossession ? InPossessionRoles : OutOfPossessionRoles;
     }
 
+    /// <summary>The duty flags a role mask can carry ("Support", "Attack"), by phase; the opposition report's masks add one to the role.</summary>
+    public IReadOnlyDictionary<ulong, string> InPossessionDuties { get; init; } = new Dictionary<ulong, string>();
+
+    public IReadOnlyDictionary<ulong, string> OutOfPossessionDuties { get; init; } = new Dictionary<ulong, string>();
+
+    public IReadOnlyDictionary<ulong, string> Duties(bool inPossession)
+    {
+        return inPossession ? InPossessionDuties : OutOfPossessionDuties;
+    }
+
     public static TacticKeys From(Dictionary<string, Dictionary<string, JsonElement>> enums)
     {
         Dictionary<string, JsonElement> Enum(string type)
@@ -34,6 +44,9 @@ internal sealed class TacticKeys
             Formations = Signed(Enum(TacticConstants.FormationsEnum), name => Trim(name, TacticConstants.FormationPrefix)),
             InPossessionRoles = Roles(Enum(TacticConstants.InPossessionRolesEnum), name => name),
             OutOfPossessionRoles = Roles(Enum(TacticConstants.OutOfPossessionRolesEnum),
+                name => Trim(name, TacticConstants.OutOfPossessionRolePrefix)),
+            InPossessionDuties = Duties(Enum(TacticConstants.InPossessionRolesEnum), name => name),
+            OutOfPossessionDuties = Duties(Enum(TacticConstants.OutOfPossessionRolesEnum),
                 name => Trim(name, TacticConstants.OutOfPossessionRolePrefix))
         };
     }
@@ -84,6 +97,25 @@ internal sealed class TacticKeys
         }
 
         return keys;
+    }
+
+    // Only the duty flags of the role enums, without their suffix ("SupportDuty" is "Support").
+    private static Dictionary<ulong, string> Duties(Dictionary<string, JsonElement> values, Func<string, string> key)
+    {
+        var duties = new Dictionary<ulong, string>();
+
+        foreach (var (name, value) in values)
+        {
+            var duty = key(name);
+
+            if (duty.EndsWith(TacticConstants.DutySuffix, StringComparison.Ordinal) && duty.Length > TacticConstants.DutySuffix.Length
+                && value.TryGetUInt64(out var mask) && mask != 0)
+            {
+                duties.TryAdd(mask, duty[..^TacticConstants.DutySuffix.Length]);
+            }
+        }
+
+        return duties;
     }
 
     private static string Trim(string name, string prefix)
