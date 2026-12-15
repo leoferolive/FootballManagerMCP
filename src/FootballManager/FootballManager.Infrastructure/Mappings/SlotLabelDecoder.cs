@@ -33,6 +33,9 @@ internal sealed class SlotLabelDecoder
     ];
 
     private readonly Dictionary<string, TacticalPosition> positions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly string? right;
+    private readonly string? left;
+    private readonly string? piece;
 
     /// <param name="calibration">The active tactic's slots: the game's label for each, and the position it really is.</param>
     public SlotLabelDecoder(IEnumerable<(string? Label, TacticalPosition? Position)> calibration)
@@ -40,10 +43,10 @@ internal sealed class SlotLabelDecoder
         var known = Calibrated(calibration);
         var tokens = known.GroupBy(entry => entry.Value).ToDictionary(group => group.Key, group => group.First().Key);
 
-        var (right, left) = SideLetters(tokens);
+        (right, left) = SideLetters(tokens);
         var stems = Stems(tokens, right, left);
         var words = Words(tokens, right, left);
-        FillFamilies(stems, words);
+        piece = FillFamilies(stems, words);
 
         // What the active tactic shows is certain; what's spelled out from it only counts where it's unambiguous.
         foreach (var (token, position) in known)
@@ -61,7 +64,53 @@ internal sealed class SlotLabelDecoder
     public TacticalPosition? Decode(string? label)
     {
         var token = Token(label);
-        return token is not null && positions.TryGetValue(token, out var position) ? position : null;
+
+        if (token is null)
+        {
+            return null;
+        }
+
+        return positions.TryGetValue(token, out var position) ? position : Unclaimed(token);
+    }
+
+    // A central position the active tactic doesn't play (and so shows no label of) can still be told when it is the only
+    // central position nothing in the active tactic claims: its label is then the one stem the vocabulary has no position for,
+    // "MC" or "MC" and a side letter (pt-PT "MCD", "MCE"). The stem must be a family's, ending with the centre piece the
+    // active tactic's own families share ("DC", "MOC" end with "C"): a wide label ("MD") isn't one.
+    private TacticalPosition? Unclaimed(string token)
+    {
+        if (right is null || left is null || piece is null)
+        {
+            return null;
+        }
+
+        var claimed = positions.Values.Select(position => position.Position).ToHashSet();
+        var free = TacticalPosition.All.Where(position => position.Side == PositionSide.Centre).Select(position => position.Position)
+            .Where(position => TacticalPosition.CanHaveSide(position) && !claimed.Contains(position))
+            .ToList();
+
+        if (free.Count != 1)
+        {
+            return null;
+        }
+
+        var side = PositionSide.Centre;
+        var stem = token;
+
+        foreach (var (letter, candidate) in new[] { (right, PositionSide.Right), (left, PositionSide.Left) })
+        {
+            if (token.Length > letter.Length + piece.Length && token.EndsWith(letter, StringComparison.OrdinalIgnoreCase)
+                && token[..^letter.Length].EndsWith(piece, StringComparison.OrdinalIgnoreCase))
+            {
+                side = candidate;
+                stem = token[..^letter.Length];
+            }
+        }
+
+        // Two spellings of the same stem are two slots of one line, the slots whose side the game tells by the letter.
+        return stem.Length > piece.Length && stem.EndsWith(piece, StringComparison.OrdinalIgnoreCase)
+            ? new TacticalPosition(free[0], side)
+            : null;
     }
 
     /// <summary>The label's position part: "MDCD" of "MDCD (MAA)", which goes on with the role's abbreviation.</summary>
@@ -184,7 +233,7 @@ internal sealed class SlotLabelDecoder
 
     // A family's stem is its word and a centre piece ("DC" = D + C, "MOC" = MO + C), when every family seen agrees: a family
     // no one plays in the active tactic gets the one it lacks from that.
-    private static void FillFamilies(Dictionary<PitchPosition, string> stems, Dictionary<PitchPosition, string> words)
+    private static string? FillFamilies(Dictionary<PitchPosition, string> stems, Dictionary<PitchPosition, string> words)
     {
         var pieces = Families
             .Where(family => stems.TryGetValue(family.Centre, out var stem) && words.TryGetValue(family.Right, out var word)
@@ -195,7 +244,7 @@ internal sealed class SlotLabelDecoder
 
         if (pieces.Count != 1)
         {
-            return;
+            return null;
         }
 
         foreach (var (centre, right, _) in Families)
@@ -210,6 +259,8 @@ internal sealed class SlotLabelDecoder
                 words[right] = stem[..^pieces[0].Length];
             }
         }
+
+        return pieces[0];
     }
 
     // Every label the stems and words make: a stem alone and with either side letter, a word with either side letter.
