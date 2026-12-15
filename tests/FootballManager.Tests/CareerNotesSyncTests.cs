@@ -114,6 +114,24 @@ public class CareerNotesSyncTests : IDisposable
     private static NoteWriteCommand Write(string topic, string content) => new("Ituano", "2028", topic, NoteWriteMode.Replace, content, null, false);
 
     [Fact]
+    public async Task A_throttled_read_still_returns_the_content_without_a_warning()
+    {
+        if (!GitAvailable())
+        {
+            return;
+        }
+
+        var service = Service(interval: TimeSpan.FromMinutes(5));
+        var first = await service.ReadAsync("Ituano", "2028", "plantel");
+        var second = await service.ReadAsync("Ituano", "2028", "plantel");
+
+        Assert.True(second.IsSuccess);
+        Assert.Equal("base\n", second.Value.Content.Replace("\r\n", "\n"));
+        Assert.Null(second.Value.Sync!.Warning);
+        Assert.True(first.IsSuccess);
+    }
+
+    [Fact]
     public async Task Status_reports_the_branch_ahead_behind_and_uncommitted_files()
     {
         if (!GitAvailable())

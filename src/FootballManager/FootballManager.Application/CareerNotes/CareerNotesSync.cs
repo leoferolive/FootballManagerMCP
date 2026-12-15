@@ -242,37 +242,37 @@ public sealed partial class CareerNotesService
     }
 
     /// <summary>
-    /// The rule for every read: pull first (throttled by SyncInterval, short timeout), best effort. Never throws and never
-    /// fails the read: whatever happens, the local content is served and the outcome is in the answer. Null when git is off.
+    /// The rule for every read: pull first (throttled by SyncInterval, short timeout), best effort, then run the read itself
+    /// while still holding the write lock, so no pull, rebase or write can change the checkout under it. Never fails the
+    /// read because of the sync: whatever happens, the local content is served and the outcome is in the answer. The sync
+    /// info is null when git is off. If the lock can't be had within ReadSyncTimeout, the read runs unlocked with a warning.
     /// </summary>
-    private async Task<NoteSyncInfo?> SyncBeforeReadAsync(string root, CancellationToken cancellationToken)
+    private async Task<(T Value, NoteSyncInfo? Sync)> ReadSyncedAsync<T>(string root, Func<Task<T>> read, CancellationToken cancellationToken)
     {
         if (!options.Git)
         {
-            return null;
+            return (await read(), null);
         }
+
+        var locked = false;
+        NoteSyncInfo? sync;
 
         try
         {
-            if (Throttled())
-            {
-                return await InfoAsync(root, false, null, cancellationToken);
-            }
-
             // Reads wait for a write in progress (file + git), so they never see a half-done commit; but not longer than a
             // read's pull may take: past that the local content is served, with a warning.
-            if (!await _writeLock.WaitAsync(options.ReadSyncTimeout, cancellationToken))
+            locked = await _writeLock.WaitAsync(options.ReadSyncTimeout, cancellationToken);
+
+            if (!locked)
             {
-                return await InfoAsync(root, false, "not synced: another write or sync of the notes is still running; content may be stale", cancellationToken);
+                sync = await InfoAsync(root, false, "not synced: another write or sync of the notes is still running; content may be stale", cancellationToken);
             }
-
-            try
+            else if (Throttled())
             {
-                if (Throttled())
-                {
-                    return await InfoAsync(root, false, null, cancellationToken);
-                }
-
+                sync = await InfoAsync(root, false, null, cancellationToken);
+            }
+            else
+            {
                 var pulled = await PullAsync(root, cancellationToken, options.ReadSyncTimeout);
                 var warning = pulled.Conflict
                     ? $"not synced: the remote conflicts with local changes in {string.Join(", ", pulled.ConflictFiles)} (pull aborted, nothing lost{(pulled.Warning is null ? "" : "; " + pulled.Warning)}); content may be stale"
@@ -280,20 +280,37 @@ public sealed partial class CareerNotesService
                     : pulled.Pulled ? null
                     : $"not synced: {pulled.Warning}; content may be stale";
 
-                return await InfoAsync(root, pulled.Pulled, warning, cancellationToken);
-            }
-            finally
-            {
-                _writeLock.Release();
+                sync = await InfoAsync(root, pulled.Pulled, warning, cancellationToken);
             }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new NoteSyncInfo(false, LastPull(), null, null, "not synced: the sync was cancelled; content may be stale");
+            sync = new NoteSyncInfo(false, LastPull(), null, null, "not synced: the sync was cancelled; content may be stale");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return new NoteSyncInfo(false, LastPull(), null, null, $"not synced: {exception.Message}; content may be stale");
+            sync = new NoteSyncInfo(false, LastPull(), null, null, $"not synced: {exception.Message}; content may be stale");
+        }
+        catch
+        {
+            if (locked)
+            {
+                _writeLock.Release();
+            }
+
+            throw;
+        }
+
+        try
+        {
+            return (await read(), sync);
+        }
+        finally
+        {
+            if (locked)
+            {
+                _writeLock.Release();
+            }
         }
     }
 

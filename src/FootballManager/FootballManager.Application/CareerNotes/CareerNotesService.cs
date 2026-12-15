@@ -43,8 +43,7 @@ public sealed partial class CareerNotesService(CareerNotesOptions options) : ICa
             return NotConfigured<NotesListing>();
         }
 
-        var sync = await SyncBeforeReadAsync(root, cancellationToken);
-        var listed = await ListCoreAsync(save, season);
+        var (listed, sync) = await ReadSyncedAsync(root, () => ListCoreAsync(save, season), cancellationToken);
         return listed.IsSuccess ? Result.Ok(listed.Value with { Sync = sync }) : listed;
     }
 
@@ -102,8 +101,12 @@ public sealed partial class CareerNotesService(CareerNotesOptions options) : ICa
             return NotConfigured<NoteContent>();
         }
 
-        var sync = await SyncBeforeReadAsync(root, cancellationToken);
+        var (read, sync) = await ReadSyncedAsync(root, () => ReadCoreAsync(root, save, season, topic, cancellationToken), cancellationToken);
+        return read.IsSuccess ? Result.Ok(read.Value with { Sync = sync }) : read;
+    }
 
+    private async Task<Result<NoteContent>> ReadCoreAsync(string root, string save, string? season, string? topic, CancellationToken cancellationToken)
+    {
         var located = CareerNotesPaths.File(root, save, season, topic);
 
         if (located.IsFailed)
@@ -134,7 +137,7 @@ public sealed partial class CareerNotesService(CareerNotesOptions options) : ICa
 
         var topicName = Path.GetFileNameWithoutExtension(file.Name);
         return Result.Ok(new NoteContent(save.Trim(), string.IsNullOrWhiteSpace(season) ? null : season.Trim(), topicName, located.Value.RelativePath,
-            file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), text.Value, sync));
+            file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), text.Value, null));
     }
 
     public async Task<Result<NoteWriteReport>> WriteAsync(NoteWriteCommand command, CancellationToken cancellationToken = default)
