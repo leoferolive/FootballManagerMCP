@@ -108,9 +108,11 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 | | `run_player_search` | Faz a busca de jogadores do jogo com filtros (idade, posições, nota, filtros rápidos, interesse) |
 | | `create_recruitment_focus` / `remove_recruitment_focus` | Adiciona ou remove um foco de recrutamento |
 | | `scout_player` / `shortlist_player` | Envia um olheiro para observar um jogador; adiciona um jogador a uma das suas listas de observação (pelo nome) ou o retira dela |
+| | `shortlist_players` | Adiciona até 50 jogadores de uma vez a uma das listas de observação (pelo nome e duração), cada um pelo seu menu no jogo; simulação primeiro, aplica com o `planToken` (ou `expectedPlayers`); os que o jogo não oferece vêm em `skipped` e os ids que nenhuma lista alcança em `notFound`; para no primeiro que o jogo recusar |
 | | `create_shortlist` | Cria uma nova lista de observação com nome, por exemplo para jogadores encontrados com `get_competition_stats` |
 | | `scout_team` | Envia olheiros para observar todos os jogadores de um time, uma tarefa para cada |
 | Recrutamento | `get_competitions` | As ligas cujas telas de estatísticas podem ser lidas: a sua, e as que o jogo simula por completo no seu continente, com a reputação de cada uma |
+| | `get_expiring_contracts_by_league` | Os jogadores de uma liga cujo contrato termina em até N meses (1 a 24, padrão 6) da data do jogo, time a time, do que termina antes ao que termina depois (o seu time fica de fora; contratos sem data de fim só são contados); cada jogador pode ir direto para `shortlist_players` ou `scout_player` |
 | | `get_competition_stats` | Os jogadores de uma liga ordenados por qualquer estatística da tela de estatísticas (xG, desarmes certos, passes certos, cabeceios ganhos, defesas...), filtrados por posição, idade e minutos, cada um cruzado com a sua observação e com o contrato dele |
 | Testes | `offer_trials` | Oferece períodos de teste de 1 a 4 semanas a até 50 jogadores de uma vez (por exemplo, jogadores livres encontrados com a busca de jogadores); acha também jogadores do clube emprestados a outro clube |
 | | `end_trials` | Encerra períodos de teste, ou retira ofertas ainda não respondidas, de até 50 jogadores de uma vez; acha também jogadores do clube emprestados a outro clube |
@@ -612,7 +614,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
   próxima requisição que usa o seu time tenta de novo antes de ler ou alterar e, se não conseguir, recusa sem tocar no
   jogo.
 - **Toda alteração é primeiro uma simulação.** As ferramentas que alteram algo (`set_tactic`, `run_player_search`,
-  `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
+  `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`, `shortlist_players`,
   `create_shortlist`, `offer_trials`, `end_trials`, `set_training`, `reply_to_message`, `continue_game`) apenas verificam e descrevem a alteração, a menos
   que sejam chamadas com `apply: true`. As descrições delas instruem a IA a pedir a sua confirmação antes de aplicar.
 - **Aplicar exige o `planToken` da simulação mostrada.** Toda simulação (`apply` ausente) de uma ferramenta de escrita
@@ -638,7 +640,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
   uma impressão dos jogadores planejados e da ação planejada para cada um (oferecer teste, retirar a oferta, encerrar o
   teste, mandar observar), tirados da simulação, viajam no token. Quem vale é o token: um
   `expectedPlayers` enviado que difira da contagem do token dá 409 (antes de gastá-lo), e se os jogadores que o jogo
-  planeja no apply, ou a ação para algum deles, não forem os da simulação, nada é enviado e a resposta é 409. `scout_player`, `shortlist_player`,
+  planeja no apply, ou a ação para algum deles, não forem os da simulação, nada é enviado e a resposta é 409 (vale também para `shortlist_players`). `scout_player`, `shortlist_player`,
   `create_shortlist`, `create_recruitment_focus`, `remove_recruitment_focus` e `run_player_search` dependem só da data
   mais o pedido (o alvo está fixo no pedido, e os serviços já pulam o que está feito). Para voltar ao comportamento
   anterior (aplicar sem token, só com `expectedPlayers` nas três ferramentas acima), use `PlanTokens__Required=false`;
@@ -653,13 +655,13 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
 
   | Ferramentas | Somente leitura | Destrutiva | Idempotente | Motivo |
   |---|---|---|---|---|
-  | `get_*` (19, com `get_function_scores`, `get_team`, `get_player_percentiles`, `get_player_history`, `get_transfer_status`, `get_squad_cost_benefit` e `find_replacements`) e `search_database` | sim | | | Não alteram o save. `get_team`, `get_player_history` e `search_database` mexem só em estado de tela, como descrito acima |
+  | `get_*` (20, com `get_function_scores`, `get_team`, `get_player_percentiles`, `get_player_history`, `get_transfer_status`, `get_squad_cost_benefit` e `find_replacements`) e `search_database` | sim | | | Não alteram o save. `get_team`, `get_player_history` e `search_database` mexem só em estado de tela, como descrito acima |
   | `set_tactic`, `set_training` | não | sim | sim | Sobrescrevem o slot, o XI e as sessões; repetir leva ao mesmo estado |
   | `run_player_search` | não | sim | sim | Substitui os filtros da sua busca |
   | `remove_recruitment_focus`, `end_trials` | não | sim | sim | Removem um foco; dispensam jogadores em teste |
   | `set_set_pieces` | não | sim | não | Cobradores e jogadas ensaiadas: repetir a mesma chamada reaplica o plano (a posição que o jogo dá a uma posição arrastada, por exemplo, é dele), então não é idempotente |
 | `set_transfer_status` | não | sim | sim | Muda a situação de transferência/empréstimo (repetir leva ao mesmo estado; listar convida propostas, e o jogo pode gerar notícias e efeitos de moral). Para desfazer, use `NotSet` |
-  | `shortlist_player` | não | sim | sim | Também retira jogadores da lista (`remove`) |
+  | `shortlist_player`, `shortlist_players` | não | sim | sim | `shortlist_player` também retira jogadores da lista (`remove`); jogadores que já estão na lista são pulados |
   | `scout_player`, `scout_team` | não | sim | não | Gastam orçamento de observação, sem volta; repetir gasta de novo |
   | `reply_to_message` | não | sim | não | A resposta pode ter consequências que o jogo não desfaz (promessas, falas à imprensa); responder de novo muda ou repete o efeito |
   | `continue_game` | não | sim | não | Avançar o jogo não tem desfazer (só recarregando o save, e o autosave pode ter sobrescrito o anterior); repetir avança mais |

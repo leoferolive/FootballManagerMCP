@@ -250,6 +250,13 @@ public partial class MappingConfig
             .Map(dest => dest.TransferStatus, src => src.TransferStatus == null || src.TransferStatus.TransferStatusDescription == null
                 ? null
                 : Text(src.TransferStatus.TransferStatusDescription.Text));
+
+        // A squad's player comes with his contract in the same record, which maps as a contract read on its own.
+        config.NewConfig<BridgeContractedPlayerDto, ContractedPlayer>()
+            .Map(dest => dest.Id, src => src.Id ?? 0)
+            .Map(dest => dest.Name, src => src.Name ?? string.Empty)
+            .Map(dest => dest.Positions, src => src.Positions == null ? new List<PitchPosition>() : PositionMasks.All(src.Positions.Value))
+            .Map(dest => dest.Contract, src => (BridgePlayerContractDto)src);
     }
 
     // A player's training as his individual training screen shows it: the position and role he trains in (those he plays

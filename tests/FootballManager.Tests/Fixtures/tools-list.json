@@ -144,6 +144,20 @@
     "hasOutputSchema": false
   },
   {
+    "name": "get_expiring_contracts_by_league",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Expiring contracts by league"
+    },
+    "properties": {
+      "competition": "string|null",
+      "withinMonths": "integer"
+    },
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_finances",
     "annotations": {
       "openWorldHint": false,
@@ -771,6 +785,28 @@
     },
     "required": [
       "playerId"
+    ],
+    "hasOutputSchema": false
+  },
+  {
+    "name": "shortlist_players",
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Shortlist players"
+    },
+    "properties": {
+      "apply": "boolean",
+      "duration": "string",
+      "expectedPlayers": "integer|null",
+      "planToken": "string|null",
+      "playerIds": "array",
+      "shortlist": "string|null"
+    },
+    "required": [
+      "playerIds"
     ],
     "hasOutputSchema": false
   },

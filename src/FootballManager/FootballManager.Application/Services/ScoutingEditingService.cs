@@ -48,6 +48,19 @@ public interface IScoutingEditingService
     Task<Result<PlayerScoutingChange>> ShortlistPlayerAsync(
         int playerId, string? shortlist, ShortlistDuration duration, bool apply, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Adds each player to one of the user's shortlists, as <see cref="ShortlistPlayerAsync"/> does for one. Only when
+    /// <paramref name="apply"/> is set.
+    /// </summary>
+    /// <param name="expectedPlayers">
+    /// Needed to apply: how many players the dry run listed, as the user agreed to it. Nothing is sent when the plan no
+    /// longer has that many.
+    /// </param>
+    /// <param name="planMatches">As for <see cref="ScoutTeamAsync"/>: the planned players (ids and actions) against the dry run's.</param>
+    Task<Result<ShortlistChanges>> ShortlistPlayersAsync(
+        IReadOnlyList<int> playerIds, string? shortlist, ShortlistDuration duration, int? expectedPlayers, bool apply,
+        CancellationToken cancellationToken = default, Func<IReadOnlyList<PlannedPlayer>, bool>? planMatches = null);
+
     /// <summary>Takes a player off the shortlist, only when <paramref name="apply"/> is set.</summary>
     Task<Result<PlayerScoutingChange>> UnshortlistPlayerAsync(int playerId, bool apply, CancellationToken cancellationToken = default);
 }
@@ -69,6 +82,9 @@ public class ScoutingEditingService(
     // The "new shortlist" dialog takes up to 100 characters.
     public const int MaxShortlistNameLength = 100;
     private const int SuggestionsShown = 10;
+
+    // About a second each to add: fifty stay well within a tool call.
+    public const int MaxPlayersShortlisted = 50;
 
     public async Task<Result<FocusCreation>> CreateFocusAsync(FocusBrief brief, bool apply, CancellationToken cancellationToken = default)
     {
@@ -426,6 +442,201 @@ public class ScoutingEditingService(
             (_, menu) => PickShortlist(menu, lists, shortlist, duration), cancellationToken);
     }
 
+    // Plans every player from his own menu, a few at a time, then adds them one at a time. Applying needs the count the
+    // dry run showed: the user agrees to that many players, not to whatever the plan holds by then.
+    public async Task<Result<ShortlistChanges>> ShortlistPlayersAsync(
+        IReadOnlyList<int> playerIds, string? shortlist, ShortlistDuration duration, int? expectedPlayers, bool apply,
+        CancellationToken cancellationToken = default, Func<IReadOnlyList<PlannedPlayer>, bool>? planMatches = null)
+    {
+        var ids = playerIds.Distinct().ToList();
+        var errors = CheckPlayers(ids, expectedPlayers, apply);
+
+        if (errors.Count > 0)
+        {
+            return Result.Fail<ShortlistChanges>(errors);
+        }
+
+        try
+        {
+            // A dry run asks too: a plan whose ids the game lacks would promise what applying refuses.
+            await editor.EnsurePlayerMenuWritableAsync(cancellationToken);
+
+            var lists = await scouting.GetShortlistsAsync(cancellationToken);
+            var found = await editor.FindPlayersAsync(ids, cancellationToken);
+            var players = ids.Where(found.ContainsKey).Select(id => found[id]).ToList();
+            var changes = new ShortlistChanges { Applied = apply, NotFound = ids.Where(id => !found.ContainsKey(id)).ToList() };
+
+            var menus = await PlayerMenus.AFewAtATimeAsync(
+                players, PlayerMenus.MenusAtOnce, player => editor.GetMenuAsync(player.Id, PlayerMenuAction.AddToShortlist, cancellationToken), cancellationToken);
+            var planned = new List<(ScoutedPlayer Player, List<int> Entry)>();
+            IError? choiceError = null;
+
+            for (var i = 0; i < players.Count; i++)
+            {
+                var player = players[i];
+
+                if (menus[i] is not { } menu)
+                {
+                    changes.Skipped.Add(PlayerMenus.Skip(player,
+                        player.IsShortlisted ? "on a shortlist already" : "the game doesn't offer to shortlist him now"));
+                    continue;
+                }
+
+                var entry = PickShortlist(menu, lists, shortlist, duration);
+
+                if (entry.IsFailed)
+                {
+                    // A player may not be offered a shortlist he's on already; one no player is offered is a wrong name.
+                    if (entry.HasError<ValidationError>(error => error.PropertyName is "shortlist" or "duration"))
+                    {
+                        choiceError ??= entry.Errors[0];
+                    }
+
+                    changes.Skipped.Add(PlayerMenus.Skip(player,
+                        string.Join(" ", entry.Errors.OfType<ValidationError>().SelectMany(error => error.ErrorMessages))));
+                    continue;
+                }
+
+                var picked = PlayerMenus.ConfirmationOf(menu, entry.Value);
+
+                if (picked.IsWarning)
+                {
+                    changes.Skipped.Add(PlayerMenus.Skip(player, $"the game warns against it: {picked.Text}"));
+                    continue;
+                }
+
+                planned.Add((player, entry.Value));
+                changes.Players.Add(new PlayerScoutingChange
+                {
+                    Applied = false,
+                    PlayerId = player.Id,
+                    PlayerName = player.Name,
+                    Action = PlayerMenuAction.AddToShortlist,
+                    Choice = PlayerMenus.Label(menu, entry.Value),
+                    Confirmation = picked.Text,
+                    IsShortlisted = player.IsShortlisted
+                });
+            }
+
+            if (planned.Count == 0 && choiceError is not null)
+            {
+                return Result.Fail<ShortlistChanges>(choiceError);
+            }
+
+            if (apply)
+            {
+                if (planMatches is not null && !planMatches(planned.Select(item => new PlannedPlayer(item.Player.Id, PlayerMenuAction.AddToShortlist)).ToList()))
+                {
+                    return Result.Fail<ShortlistChanges>(new PlanChangedError(PlanChangedError.PlayersMessage));
+                }
+
+                if (expectedPlayers != planned.Count)
+                {
+                    return Result.Fail<ShortlistChanges>(new ValidationError("expectedPlayers",
+                        [$"The user agreed to {expectedPlayers} players, but {planned.Count} would be shortlisted now. " +
+                         "Nothing was sent: run the dry run again and show the user the new plan."]));
+                }
+
+                await ShortlistAsync(changes, planned, cancellationToken);
+            }
+
+            return Result.Ok(changes);
+        }
+        catch (GameUnavailableException exception)
+        {
+            return Result.Fail<ShortlistChanges>(new GameUnavailableError(exception.Message));
+        }
+        catch (GameRejectedException exception)
+        {
+            return Result.Fail<ShortlistChanges>(new ValidationError("game", [exception.Message]));
+        }
+    }
+
+    private static List<IError> CheckPlayers(List<int> ids, int? expectedPlayers, bool apply)
+    {
+        var errors = new List<IError>();
+
+        if (ids.Count == 0)
+        {
+            errors.Add(new ValidationError("playerIds", ["List the players."]));
+        }
+        else if (ids.Count > MaxPlayersShortlisted)
+        {
+            errors.Add(new ValidationError("playerIds",
+                [$"At most {MaxPlayersShortlisted} players at a time (asked: {ids.Count}); split them up."]));
+        }
+
+        if (apply && expectedPlayers is null)
+        {
+            errors.Add(new ValidationError("expectedPlayers",
+                ["Applying needs expectedPlayers: the number of players the dry run listed, which the user agreed to."]));
+        }
+
+        return errors;
+    }
+
+    // Adds each planned player in turn. The first refusal would likely come again for the rest: the run stops there and
+    // says so, keeping the ones already added.
+    private async Task ShortlistAsync(
+        ShortlistChanges changes, List<(ScoutedPlayer Player, List<int> Entry)> planned, CancellationToken cancellationToken)
+    {
+        for (var i = 0; i < planned.Count; i++)
+        {
+            // Cancelled before the first player: nothing was sent. After it, the one being sent finishes (its write never
+            // takes the request's token: the game bounds it with its own timeout) and the run stops between players.
+            if (cancellationToken.IsCancellationRequested)
+            {
+                if (i == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                changes.Notes.Add($"The request was cancelled after {i} of {planned.Count} players; the rest weren't " +
+                                  "shortlisted: check get_scouting before trying again.");
+                changes.NotSent = changes.Players.Count - i;
+                changes.Players.RemoveRange(i, changes.Players.Count - i);
+                break;
+            }
+
+            var player = planned[i].Player;
+
+            try
+            {
+                var after = await editor.RunMenuEntryAsync(player.Id, PlayerMenuAction.AddToShortlist, planned[i].Entry, CancellationToken.None);
+                changes.Players[i].Applied = true;
+                changes.Players[i].IsShortlisted = after?.IsShortlisted;
+
+                // Sent without a refusal, but the game doesn't show him on the shortlist: whether it took isn't known.
+                if (after?.IsShortlisted != true)
+                {
+                    changes.Players[i].Unconfirmed = true;
+                    changes.Notes.Add($"{player.Name} was sent to the shortlist, but the game doesn't show him on it afterwards: " +
+                                      "check get_scouted_players before adding him again.");
+                }
+            }
+            catch (Exception exception) when (exception is GameRejectedException or GameUnavailableException)
+            {
+                var why = exception is GameRejectedException ? "refused to shortlist" : "stopped answering while shortlisting";
+                changes.Notes.Add($"The game {why} {player.Name}: {exception.Message} The run stopped there; " +
+                                  $"{changes.Players.Count - i} players weren't shortlisted" +
+                                  (exception is GameUnavailableException ? $", and whether {player.Name} was isn't known." : "."));
+                changes.Failed = exception is GameRejectedException ? 1 : 0;
+                changes.Unknown = exception is GameUnavailableException ? 1 : 0;
+                changes.NotSent = changes.Players.Count - i - 1;
+                changes.Players.RemoveRange(i, changes.Players.Count - i);
+                break;
+            }
+        }
+
+        // Whatever ended the run (the last player finishing included), a client that cancelled never sees what was
+        // written: log it.
+        if (cancellationToken.IsCancellationRequested && changes.Counts.AnyWritten)
+        {
+            CancelledWrites.Log(logger, "shortlist_players", changes.Summary,
+                changes.Players.Where(p => p.Applied).Select(p => $"{p.PlayerName}: shortlisted{(p.Unconfirmed ? " (unconfirmed)" : "")}"), changes.Notes);
+        }
+    }
+
     // The menu's entry lists the shortlists, each with its durations, once there are several; with only the default
     // one, the durations come straight under it.
     internal static Result<List<int>> PickShortlist(List<MenuEntry> menu, List<Shortlist> lists, string? shortlist, ShortlistDuration duration)
@@ -491,7 +702,8 @@ public class ScoutingEditingService(
                 return Result.Fail<PlayerScoutingChange>(new ValidationError("playerId",
                     [$"Player {playerId} isn't in the user's scouting lists (the scouting centre's recommendations, the shortlist, " +
                      "a recruitment focus's players, or the player search's results), which get_scouted_players lists, nor " +
-                     "among the players the database search or get_competition_stats has listed: list him there first."]));
+                     "among the players the database search, get_competition_stats or get_expiring_contracts_by_league has listed: " +
+                     "list him there first."]));
             }
 
             var menu = await editor.GetMenuAsync(playerId, action, cancellationToken);

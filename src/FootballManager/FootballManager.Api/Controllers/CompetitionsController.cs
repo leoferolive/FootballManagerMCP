@@ -40,4 +40,18 @@ public class CompetitionsController(ICompetitionsService competitionsService) : 
         var result = await competitionsService.GetPlayerStatsAsync(request.Adapt<CompetitionStatsQuery>(), cancellationToken);
         return result.ToGetResult<CompetitionPlayerStats, CompetitionPlayerStatsResponse>(stats => stats.Adapt<CompetitionPlayerStatsResponse>());
     }
+
+    /// <summary>
+    /// The players of a competition's teams (the user's own left out) whose contract ends within some months of the
+    /// game's date, read squad by squad, team by team, each with his contract. Each player listed can then be
+    /// shortlisted or scouted.
+    /// </summary>
+    [HttpGet("contracts")]
+    public async Task<Results<Ok<ExpiringContractsResponse>, ProblemHttpResult>> GetExpiringContractsAsync(
+        [FromQuery] ExpiringContractsRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await competitionsService.GetExpiringContractsAsync(request.Competition, request.WithinMonths, cancellationToken);
+        return result.ToGetResult<ExpiringContracts, ExpiringContractsResponse>(contracts => contracts.Adapt<ExpiringContractsResponse>());
+    }
 }
