@@ -34,12 +34,14 @@ internal static class GoalAnalysisMapping
             .ToHashSet();
     }
 
+    /// <param name="answered">False when the game left some of the analysis unanswered: zero counts then mean missing, not "no data", so no summary is dropped for them.</param>
     /// <param name="placeholders">The team's placeholder sentences (<see cref="Placeholders"/>), left out of the notes.</param>
     public static GoalPattern Pattern(
         BridgeGoalDataDto? goals,
         BridgeAssistDataDto? assists,
         Dictionary<string, double>? positions = null,
-        IReadOnlySet<string>? placeholders = null)
+        IReadOnlySet<string>? placeholders = null,
+        bool answered = true)
     {
         var pattern = new GoalPattern
         {
@@ -57,8 +59,8 @@ internal static class GoalAnalysisMapping
 
         // A part whose counts are all zero has no data, and its summary is then the game's placeholder: left out by the
         // structure, whatever the language. The rest go through the placeholders found across the analyses.
-        var goalsHaveData = pattern.ByMinute.Values.Concat(pattern.ByShotLocation.Values).Any(count => count > 0);
-        var assistsHaveData = pattern.AssistsByLocation.Values.Any(count => count > 0);
+        var goalsHaveData = !answered || pattern.ByMinute.Values.Concat(pattern.ByShotLocation.Values).Any(count => count > 0);
+        var assistsHaveData = !answered || pattern.AssistsByLocation.Values.Any(count => count > 0);
 
         pattern.Notes = Notes(
             [.. goalsHaveData ? goals?.SummaryStrings ?? [] : [], .. assistsHaveData ? assists?.SummaryStrings ?? [] : []], placeholders);

@@ -31,6 +31,9 @@ public class PlayerFitness
     /// <summary>The Medical Centre's one-line assessment, as the game words it.</summary>
     public string? InjuryRiskNote { get; set; }
 
+    /// <summary>The game's own injured flag. True with no <c>injury</c> means the details were not answered (see warnings).</summary>
+    public bool? IsInjured { get; set; }
+
     /// <summary>The current injury; null when the player is fit.</summary>
     public PlayerInjury? Injury { get; set; }
 }

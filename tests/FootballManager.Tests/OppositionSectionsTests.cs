@@ -212,3 +212,52 @@ public class GoalAnalysisMappingTests
         Assert.Equal("longo com paragrafo", note.Note);
     }
 }
+
+public class UnansweredSectionTests
+{
+    [Theory]
+    [InlineData("section expectedLineup", "TeamReportExpectedTactic")]
+    [InlineData("section tactics (style)", "ExpectedTacticalStyle")]
+    [InlineData("section formations", "ExpectedFormations")]
+    [InlineData("section goalAnalysis", "GoalAnalysisScoring")]
+    public void A_section_the_game_left_unanswered_is_reported_as_missing_not_as_empty(string what, string path)
+    {
+        var record = new FootballManager.Infrastructure.Dtos.BridgeRecordDto<BridgeFormationAnalysisDto> { Pending = [path] };
+        var warnings = new List<string>();
+
+        var any = FootballManager.Infrastructure.Clients.UnansweredReads.Warn(warnings, what, record);
+
+        Assert.True(any);
+        var warning = Assert.Single(warnings);
+        Assert.Contains(path, warning);
+        Assert.Contains(what, warning);
+        Assert.Contains("missing, not empty", warning);
+    }
+
+    [Fact]
+    public void A_rejected_path_counts_too_and_an_answered_record_warns_nothing()
+    {
+        var warnings = new List<string>();
+        var rejected = new FootballManager.Infrastructure.Dtos.BridgeRecordDto<BridgeFormationAnalysisDto> { Errors = new() { ["X"] = "no" } };
+
+        Assert.True(FootballManager.Infrastructure.Clients.UnansweredReads.Warn(warnings, "section x", rejected));
+        Assert.False(FootballManager.Infrastructure.Clients.UnansweredReads.Warn(warnings, "section x", new FootballManager.Infrastructure.Dtos.BridgeRecordDto<BridgeFormationAnalysisDto>()));
+        Assert.Single(warnings);
+    }
+
+    [Fact]
+    public void Zero_counts_of_an_unanswered_goal_analysis_do_not_drop_the_summary()
+    {
+        var goals = new BridgeGoalDataDto
+        {
+            SummaryStrings = ["Uma nota especifica"],
+            GoalTimes = new() { ["OneToFifteenMinutes"] = new() { DisplayValue = 0 } }
+        };
+
+        var answered = GoalAnalysisMapping.Pattern(goals, null, answered: true);
+        var unanswered = GoalAnalysisMapping.Pattern(goals, null, answered: false);
+
+        Assert.Empty(answered.Notes);
+        Assert.Equal(["Uma nota especifica"], unanswered.Notes);
+    }
+}

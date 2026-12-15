@@ -30,10 +30,13 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
             From(root).List($"{path}.{PreparationConstants.InjuryList}").Props(PreparationConstants.InjuredPaths),
             cancellationToken,
             gapsExpected: true);
-        var lineupRead = sections.HasFlag(OppositionSections.ExpectedLineup) ? ReadLineupAsync(root, path, cancellationToken) : null;
-        var tacticsRead = sections.HasFlag(OppositionSections.Tactics) ? ReadTacticsAsync(root, path, cancellationToken) : null;
-        var formationsRead = sections.HasFlag(OppositionSections.Formations) ? ReadFormationsAsync(root, path, cancellationToken) : null;
-        var goalsRead = sections.HasFlag(OppositionSections.GoalAnalysis) ? ReadGoalAnalysisAsync(root, path, cancellationToken) : null;
+
+        // Each section collects its own warnings (they run side by side), merged below in a fixed order.
+        List<string> lineupWarnings = [], tacticsWarnings = [], formationsWarnings = [], goalsWarnings = [];
+        var lineupRead = sections.HasFlag(OppositionSections.ExpectedLineup) ? ReadLineupAsync(root, path, lineupWarnings, cancellationToken) : null;
+        var tacticsRead = sections.HasFlag(OppositionSections.Tactics) ? ReadTacticsAsync(root, path, tacticsWarnings, cancellationToken) : null;
+        var formationsRead = sections.HasFlag(OppositionSections.Formations) ? ReadFormationsAsync(root, path, formationsWarnings, cancellationToken) : null;
+        var goalsRead = sections.HasFlag(OppositionSections.GoalAnalysis) ? ReadGoalAnalysisAsync(root, path, goalsWarnings, cancellationToken) : null;
         await Task.WhenAll(new Task?[] { reportRead, injuredRead, lineupRead, tacticsRead, formationsRead, goalsRead }.OfType<Task>());
 
         var record = await reportRead;
@@ -63,12 +66,28 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
         };
 
         Warn(result, record.Pending, record.Errors?.Keys);
+
+        // Names of suspended players and fields of injured ones the game left unanswered are missing, not blank.
+        foreach (var (ban, i) in banned.Select((ban, i) => (ban, i)))
+        {
+            UnansweredReads.Warn(result.Warnings, $"the name of suspended player {i + 1}", ban);
+        }
+
+        foreach (var item in (await injuredRead).Items)
+        {
+            UnansweredReads.Warn(result.Warnings, $"part of the injury of {item.Values.Name ?? "a player"}", UnansweredReads.Paths(item));
+        }
+
+        result.Warnings.AddRange(lineupWarnings);
+        result.Warnings.AddRange(tacticsWarnings);
+        result.Warnings.AddRange(formationsWarnings);
+        result.Warnings.AddRange(goalsWarnings);
         return result;
     }
 
     // The report gives the same players in the same positions for both phases; only the roles differ. Roles and duties are the
     // game's enum names, from the role masks (never its display text).
-    private async Task<ExpectedLineup> ReadLineupAsync(string root, string path, CancellationToken cancellationToken)
+    private async Task<ExpectedLineup> ReadLineupAsync(string root, string path, List<string> warnings, CancellationToken cancellationToken)
     {
         var keys = vocabulary.KeysAsync(cancellationToken);
         var withBallRead = ExpectedTacticAsync(root, path, inPossession: true, cancellationToken);
@@ -77,6 +96,8 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
 
         var withBall = (await withBallRead).Values;
         var withoutBall = (await withoutBallRead).Values;
+        UnansweredReads.Warn(warnings, "section expectedLineup", await withBallRead);
+        UnansweredReads.Warn(warnings, "section expectedLineup (out of possession)", await withoutBallRead);
 
         var slots = withBall.Tactic?.Players ?? [];
         var outOfPossession = (withoutBall.Tactic?.Players ?? [])
@@ -90,6 +111,11 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
                 .Context(TacticConstants.InPossession, true)
                 .Props([GameConstants.UniqueId, GameConstants.Name]),
             cancellationToken)));
+
+        foreach (var player in players)
+        {
+            UnansweredReads.Warn(warnings, "a player of section expectedLineup", player);
+        }
 
         var tacticKeys = await keys;
 
@@ -135,7 +161,7 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
     }
 
     // The expected style with its preset instructions (ids the game names through /names, as keys), and the manager's profile.
-    private async Task<ExpectedTactics> ReadTacticsAsync(string root, string path, CancellationToken cancellationToken)
+    private async Task<ExpectedTactics> ReadTacticsAsync(string root, string path, List<string> warnings, CancellationToken cancellationToken)
     {
         var styleRead = bridge.GetRecordAsync<BridgeTacticalStyleValuesDto>(
             From(root).Base(path)
@@ -146,6 +172,8 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
             From(root).Base($"{path}.{PreparationConstants.Manager}").Props(PreparationConstants.ManagerPaths), cancellationToken);
         await Task.WhenAll(styleRead, managerRead);
 
+        UnansweredReads.Warn(warnings, "section tactics (style)", await styleRead);
+        UnansweredReads.Warn(warnings, "section tactics (manager)", await managerRead);
         var style = (await styleRead).Values.Style;
         var ids = (style?.InPossessionInstructionList ?? []).Concat(style?.OutOfPossessionInstructionList ?? []);
         var names = await bridge.GetNamesAsync(ids.Where(id => id > 0).Select(id => (ulong)id), cancellationToken);
@@ -160,10 +188,12 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
         };
     }
 
-    private async Task<FormationAnalysis> ReadFormationsAsync(string root, string path, CancellationToken cancellationToken)
+    private async Task<FormationAnalysis> ReadFormationsAsync(string root, string path, List<string> warnings, CancellationToken cancellationToken)
     {
         var record = await bridge.GetRecordAsync<BridgeFormationAnalysisDto>(
             From(root).Base(path).Props([PreparationConstants.ExpectedFormations]), cancellationToken);
+
+        UnansweredReads.Warn(warnings, "section formations", record);
 
         return new FormationAnalysis
         {
@@ -173,7 +203,7 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
     }
 
     // The goal analysis and the set-piece findings of the team report (the latter worded about the team, not "we").
-    private async Task<GoalAnalysis> ReadGoalAnalysisAsync(string root, string path, CancellationToken cancellationToken)
+    private async Task<GoalAnalysis> ReadGoalAnalysisAsync(string root, string path, List<string> warnings, CancellationToken cancellationToken)
     {
         var goalsRead = bridge.GetRecordAsync<BridgeGoalAnalysisDto>(
             From(root).Base(path).Props([
@@ -188,14 +218,16 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
         await Task.WhenAll(goalsRead, setPiecesRead);
 
         var goals = (await goalsRead).Values;
+        var goalsAnswered = !UnansweredReads.Warn(warnings, "section goalAnalysis", await goalsRead);
+        UnansweredReads.Warn(warnings, "the set-piece notes of section goalAnalysis", await setPiecesRead);
         var placeholders = GoalAnalysisMapping.Placeholders(
             goals.GoalsScored?.SummaryStrings, goals.AssistsScored?.SummaryStrings,
             goals.GoalsConceded?.SummaryStrings, goals.AssistsConceded?.SummaryStrings);
 
         return new GoalAnalysis
         {
-            Scoring = GoalAnalysisMapping.Pattern(goals.GoalsScored, goals.AssistsScored, goals.ScorerPositions, placeholders),
-            Conceding = GoalAnalysisMapping.Pattern(goals.GoalsConceded, goals.AssistsConceded, goals.ConcederPositions, placeholders),
+            Scoring = GoalAnalysisMapping.Pattern(goals.GoalsScored, goals.AssistsScored, goals.ScorerPositions, placeholders, answered: goalsAnswered),
+            Conceding = GoalAnalysisMapping.Pattern(goals.GoalsConceded, goals.AssistsConceded, goals.ConcederPositions, placeholders, answered: goalsAnswered),
             SetPieces = GoalAnalysisMapping.SetPieces((await setPiecesRead).Values.Graphs)
         };
     }

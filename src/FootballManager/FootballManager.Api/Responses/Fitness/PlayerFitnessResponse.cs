@@ -28,6 +28,9 @@ public class PlayerFitnessResponse
 
     public string? InjuryRiskNote { get; set; }
 
+    /// <summary>The game's injured flag. True with no injury block means the details came unanswered (see warnings), not that he is fit.</summary>
+    public bool? IsInjured { get; set; }
+
     /// <summary>The current injury; left out when the player is fit.</summary>
     public PlayerInjuryResponse? Injury { get; set; }
 }

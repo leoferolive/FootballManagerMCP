@@ -43,3 +43,11 @@ tests and live checks, but the code must not depend on it either.
   record by hand and send it through `/native`: hand-built records have crashed FM27.
 - One write at a time, never in parallel, and never while a match is live (the write guard refuses it). Prefer a dry
   run, then apply, then read back.
+
+## Reading the game
+
+- A read of another team (its report, squad, season) goes through `OwnTeam.ReadOtherTeamAsync`, which verifies and puts
+  the user's own team back as the game's current one afterwards.
+- A value the game left unanswered (a path in `pending` or `errors`) is missing, never empty or zero: it becomes an
+  entry in the response's `warnings` (name the path, say what is missing), and no rule may read it as "no data" or "fit"
+  (e.g. "all counts zero means no data" holds only when everything was answered).

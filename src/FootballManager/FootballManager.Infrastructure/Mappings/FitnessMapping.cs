@@ -24,6 +24,7 @@ internal static class FitnessMapping
             InjuryRisk = player.OverallInjuryRisk,
             InjuryRiskReason = Text(player.InjuryRiskFactorReason),
             InjuryRiskNote = Text(player.InjuryRiskOverview),
+            IsInjured = player.IsInjured,
             Injury = injury?.IsActive == true
                 ? new PlayerInjury
                 {
@@ -38,6 +39,12 @@ internal static class FitnessMapping
                 }
                 : null
         };
+    }
+
+    /// <summary>The game says he is injured but the injury's details didn't come (unanswered), so "no injury" would be wrong.</summary>
+    public static bool InjuryDetailsMissing(BridgeFitnessDto player)
+    {
+        return player.IsInjured == true && player.CurrentInjury?.IsActive != true;
     }
 
     private static string? Text(string? text)

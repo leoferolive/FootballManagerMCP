@@ -19,12 +19,13 @@ public static class OppositionTools
                  "the game expects: shape, each player's English position code and role and duty keys in and out of possession " +
                  "(the same role keys as get_tactics)), tactics (the expected tactical style, its description and its preset " +
                  "team-instruction keys in and out of possession, and the manager's profile: coaching style, likely style, preferred " +
-                 "shapes and mentality, personality and tendencies, in the game's words) and formations (the Data Hub: the shapes " +
+                 "shapes and mentality, personality and tendencies, in the game's words), formations (the Data Hub: the shapes " +
                  "the team used and faced this season, in and out of possession, with minutes, share, starts and chances; get_team " +
                  "gives the shapes of its matches) and goalAnalysis (how it scores and concedes: goals per period of the match, per shot " +
                  "location, per scorer position, assists per location, shot and assist types as {label, value} lists with the game's " +
-                 "labels, the game's own findings with its no-data placeholder left out, and its written set-piece notes). Use it before a match to see who the opponent is missing. Reading another team's report " +
-                 "briefly makes it the game's current team and the user's own is put back at the end: don't run it alongside " +
+                 "labels, the game's own findings with its no-data placeholder left out, and its written set-piece notes). " +
+                 "Use it before a match to see who the opponent is missing. Reading another team's report briefly " +
+                 " makes it the game's current team and the user's own is put back at the end: don't run it alongside " +
                  "set_tactic. Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetOppositionReport(
         IHttpClientFactory httpFactory,

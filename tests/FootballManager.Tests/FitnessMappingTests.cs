@@ -79,3 +79,36 @@ public class FitnessMappingTests
         Assert.Single(ranked.Warnings);
     }
 }
+
+public class FitnessUnansweredTests
+{
+    [Fact]
+    public void A_player_flagged_injured_without_the_injury_is_unanswered_not_fit()
+    {
+        var dto = new BridgeFitnessDto { Id = 9, Name = "Rui", IsInjured = true, CurrentInjury = null };
+        var fitness = FitnessMapping.Player(dto);
+
+        Assert.True(fitness.IsInjured);
+        Assert.Null(fitness.Injury);
+        Assert.True(FitnessMapping.InjuryDetailsMissing(dto));
+        Assert.False(FitnessMapping.InjuryDetailsMissing(new BridgeFitnessDto { IsInjured = false }));
+        Assert.False(FitnessMapping.InjuryDetailsMissing(new BridgeFitnessDto { IsInjured = true, CurrentInjury = new BridgeInjuryDto { IsActive = true } }));
+    }
+
+    [Fact]
+    public void Unanswered_paths_and_missing_injury_details_become_warnings_naming_the_players()
+    {
+        var result = new FootballManager.Domain.Players.SquadFitness();
+        var items = new List<FootballManager.Infrastructure.Dtos.BridgeRecordDto<BridgeFitnessDto>>
+        {
+            new() { Values = new BridgeFitnessDto { Name = "Rui", IsInjured = true }, Pending = ["CurrentInjury", "OverallInjuryRisk"] },
+            new() { Values = new BridgeFitnessDto { Name = "Ana", IsInjured = false } }
+        };
+
+        FootballManager.Infrastructure.Clients.FitnessBridgeClient.Warn(result, items);
+
+        Assert.Contains(result.Warnings, w => w.Contains("CurrentInjury") && w.Contains("Rui") && !w.Contains("Ana"));
+        Assert.Contains(result.Warnings, w => w.Contains("OverallInjuryRisk") && w.Contains("Rui"));
+        Assert.Contains(result.Warnings, w => w.Contains("Injury details unanswered") && w.Contains("Rui"));
+    }
+}
