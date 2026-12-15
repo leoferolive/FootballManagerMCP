@@ -47,7 +47,7 @@ internal sealed class FinancesBridgeClient(GameBridge bridge) : IFinancesGameCli
             details = await ReadDetailsAsync(cancellationToken);
         }
 
-        if (clauses.Items.Any(row => row.Pending is { Count: > 0 }))
+        if (clauses.Items.Any(row => row.Pending is { Count: > 0 } || row.Errors is { Count: > 0 }))
         {
             clauses = await ClausesAsync(cancellationToken);
         }

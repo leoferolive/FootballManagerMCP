@@ -81,7 +81,7 @@ internal sealed class PlayerProfileBridgeClient(GameBridge bridge, GameVocabular
         var bioRecord = await bio;
 
         // A place found through a position can have moved on: the record read there must be the player asked for.
-        if (scoutedRecord.Values.Id != playerId && bioRecord.Values.Id != playerId)
+        if (!IsPlayer(playerId, scoutedRecord.Values.Id, bioRecord.Values.Id, own is null ? null : (await own).Values.Id))
         {
             return null;
         }
@@ -129,6 +129,15 @@ internal sealed class PlayerProfileBridgeClient(GameBridge bridge, GameVocabular
         }
 
         return profile;
+    }
+
+    // Any record whose id is known and differs means the place moved on: none of the data may be attached to the player asked for.
+    // At least one record must confirm him, since a read with no id at all can't be told from another player's.
+    internal static bool IsPlayer(int playerId, params int?[] ids)
+    {
+        var known = ids.Where(id => id is not null).ToList();
+
+        return known.Count > 0 && known.All(id => id == playerId);
     }
 
     // What get_scouted_players reads of one player, so the same values come back under the same names.

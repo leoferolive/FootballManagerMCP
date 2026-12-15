@@ -315,10 +315,12 @@ internal sealed class CompetitionsBridgeClient(GameBridge bridge, GameVocabulary
     }
 
     // Without his id or his contract's end, a player can't be listed or told apart from one whose contract has none.
-    private static bool Unanswered(BridgeRecordDto<BridgeContractedPlayerDto> row)
+    // A path the game rejected counts as unanswered, like a pending one.
+    internal static bool Unanswered(BridgeRecordDto<BridgeContractedPlayerDto> row)
     {
         return row.Values.Id is null
-               || (row.Pending ?? []).Any(path => path is ContractConstants.EndDate or ContractConstants.HasEndDate);
+               || (row.Pending ?? []).Concat(row.Errors?.Keys ?? Enumerable.Empty<string>())
+                   .Any(path => path is ContractConstants.EndDate or ContractConstants.HasEndDate);
     }
 
     // A row whose player the game didn't answer is left out; its rank still counts for the rows below it.

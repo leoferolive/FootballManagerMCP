@@ -67,10 +67,10 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
         return Unanswered(list).Count > 0 ? await GetListAsync<TValues>(query, cancellationToken, gapsExpected) : list;
     }
 
-    /// <summary>The paths the game left pending in any of the list's rows, in the order first met.</summary>
+    /// <summary>The paths the game left pending or rejected in any of the list's rows, in the order first met.</summary>
     public static List<string> Unanswered<TValues>(BridgeListDto<TValues> list) where TValues : new()
     {
-        return list.Items.SelectMany(row => row.Pending ?? []).Distinct().ToList();
+        return list.Items.SelectMany(row => (row.Pending ?? []).Concat(row.Errors?.Keys ?? Enumerable.Empty<string>())).Distinct().ToList();
     }
 
     /// <summary>The user's first-team players, one record each; "contexts" passes the user's manager and team.</summary>

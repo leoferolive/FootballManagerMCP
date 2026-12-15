@@ -63,6 +63,17 @@ public class GameBridgeTests
         Assert.Equal(["Appearances", "Goals"], GameBridge.Unanswered(list));
     }
 
+    // A path the game rejected is as unanswered as a pending one: a caller must warn of the incomplete read.
+    [Fact]
+    public async Task Paths_the_game_rejected_are_named_as_unanswered()
+    {
+        var (bridge, _) = BridgeReading("""{ "count": 1, "items": [ { "values": { "Name": "X" }, "errors": { "Clauses": "no such property" } } ] }""");
+
+        var list = await bridge.GetListAnsweredAsync<JsonElement>(BridgeQuery.FromHuman().List("Players"), CancellationToken.None);
+
+        Assert.Equal(["Clauses"], GameBridge.Unanswered(list));
+    }
+
     // A web page can't send a custom header to localhost without a CORS check the plugin never answers: writes carry
     // one, so only this client can change the game. HTTP.sys also refuses a POST that doesn't state its length.
     private const string AllowedCheck = "{\"allowed\":true,\"reason\":null,\"date\":\"2028-07-11\"}";
