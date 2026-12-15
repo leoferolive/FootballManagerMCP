@@ -81,6 +81,16 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         var (players, warnings, kept) = await ReadPlayersAsync(
             list.Items, attributes, includeStats, statGroups, includeContracts, statusKeys, $"players of {team.Name}", "player", cancellationToken);
 
+        // A row named but without its id would be published with an invented id (0): leave it out and say so.
+        var noId = Enumerable.Range(0, players.Count).Where(index => kept[index].Values.Id is null).ToList();
+
+        if (noId.Count > 0)
+        {
+            warnings.Add($"The game left the id ({GameConstants.UniqueId}) of {string.Join(", ", noId.Select(index => players[index].Name))} unanswered: left out of {team.Name}'s list, not missing from the squad. Ask again in a moment.");
+            players = players.Where((_, index) => !noId.Contains(index)).ToList();
+            kept = kept.Where((_, index) => !noId.Contains(index)).ToList();
+        }
+
         // An injury flag or status list left unanswered would read as fit: that player's availability is unknown instead.
         string[] availability = [GameConstants.IsInjured, GameConstants.Statuses, GameConstants.TeamStatuses];
         var statusesUnread = new List<string>();

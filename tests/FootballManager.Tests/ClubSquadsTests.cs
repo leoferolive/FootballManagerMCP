@@ -302,6 +302,19 @@ public class ClubSquadsTests
     }
 
     [Fact]
+    public async Task A_player_whose_id_stays_unanswered_is_left_out_and_said_not_given_an_invented_id()
+    {
+        var (client, _) = Build(answer: path => Uri.UnescapeDataString(path).Contains("list=Club.Teams[2].Players&") && !Uri.UnescapeDataString(path).Contains("props=UniqueId&")
+            ? """{"count":2,"items":[{"values":{"Name":"Nameless"},"pending":["UniqueId"]},{"values":{"UniqueId":13,"Name":"Boy"}}]}"""
+            : Answer(path));
+
+        var squad = await ReadAsync(client, "youth2");
+
+        Assert.Equal([13], squad.Players.Select(p => p.Id));
+        Assert.Contains(squad.Warnings!, w => w.Contains("Nameless") && w.Contains("UniqueId"));
+    }
+
+    [Fact]
     public async Task With_squads_left_unread_a_key_still_picks_its_squad()
     {
         var (service, game) = Service();
