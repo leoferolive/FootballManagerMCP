@@ -154,6 +154,49 @@ public class ClubSquadsTests
     }
 
     [Fact]
+    public async Task A_key_whose_team_is_there_but_its_id_stays_unanswered_is_named_not_treated_as_absent()
+    {
+        var (client, game) = Build(answer: path => Uri.UnescapeDataString(path).Contains("base=Club.SecondHighestLevelYouthTeam&")
+            ? """{"source":{"$ref":"Team","index":5},"values":{},"pending":["UniqueId"]}"""
+            : Answer(path));
+
+        var result = await client.GetClubTeamsAsync();
+
+        Assert.Contains(result.Warnings!, w => w.Contains("'youth2'") && w.Contains("unanswered"));
+        Assert.Equal(["youth2"], result.UnresolvedKeys);
+        Assert.Equal("team2000782004", result.Teams[2].Key);
+        Assert.Equal(2, game.Paths.Select(Uri.UnescapeDataString).Count(p => p.Contains("base=Club.SecondHighestLevelYouthTeam&")));
+    }
+
+    [Fact]
+    public async Task A_key_whose_team_couldnt_be_looked_up_is_a_game_error_not_a_missing_squad()
+    {
+        var (service, game) = Service();
+        game.GetClubTeamsAsync(default).ReturnsForAnyArgs(new ClubTeams
+        {
+            Teams = [new ClubTeam { Id = 100, Key = "first", Name = "Club A", IsFirstTeam = true }, new ClubTeam { Id = 300, Key = "team300", Name = "Club A Sub-20" }],
+            UnresolvedKeys = ["youth1"]
+        });
+
+        var result = await service.GetSquadAsync(squad: "youth1");
+
+        Assert.IsType<GameUnavailableError>(Assert.Single(result.Errors));
+    }
+
+    [Fact]
+    public async Task Another_squads_player_ids_left_unanswered_are_read_again_then_said()
+    {
+        var (client, game) = Build(answer: path => Uri.UnescapeDataString(path).Contains("list=Club.Teams[0].Players&props=UniqueId")
+            ? """{"count":2,"items":[{"values":{"UniqueId":10}},{"values":{},"pending":["UniqueId"]}]}"""
+            : Answer(path));
+
+        var squad = await ReadAsync(client, "youth2");
+
+        Assert.Contains(squad.Warnings!, w => w.Contains("alsoInSquads") && w.Contains("Ituano"));
+        Assert.Equal(2, game.Paths.Select(Uri.UnescapeDataString).Count(p => p.Contains("list=Club.Teams[0].Players&props=UniqueId")));
+    }
+
+    [Fact]
     public async Task A_key_that_could_not_be_looked_up_is_named_in_the_warnings()
     {
         var (client, _) = Build(status: path => Uri.UnescapeDataString(path).Contains("base=Club.SecondHighestLevelYouthTeam&")

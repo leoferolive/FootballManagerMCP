@@ -93,6 +93,13 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
                         $"The game left {teams.Unread} of the club's squads unread, so '{squad.Trim()}' can't be matched for sure. Ask again in a moment, or pass a squad's key, id or whole name."));
                 }
 
+                // A key whose team couldn't be looked up isn't known to be missing: the squad may be listed under team<id>.
+                if (chosen is null && teams.UnresolvedKeys.Any(key => key.Equals(squad.Trim(), StringComparison.OrdinalIgnoreCase)))
+                {
+                    return Result.Fail<Squad>(new GameUnavailableError(
+                        $"The game didn't answer which squad is '{squad.Trim()}'. Ask again in a moment, or pass the squad's id or name (get_club_teams lists them)."));
+                }
+
                 if (chosen is null)
                 {
                     return Result.Fail<Squad>(new ValidationError("squad", [candidates.Count > 1

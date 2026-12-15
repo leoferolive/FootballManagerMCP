@@ -91,15 +91,31 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         }
 
         var others = new List<(string Key, HashSet<int> Ids)>();
+        var partly = new List<string>();
 
         foreach (var other in clubTeams.Where(t => t.Id != team.Id))
         {
             var otherPath = TeamConstants.Item(TeamConstants.ClubTeams, other.ListIndex);
-            var ids = await bridge.GetListAsync<BridgePlayerDto>(
-                BridgeQuery.FromHuman().List($"{otherPath}.{TeamConstants.Players}").Props([GameConstants.UniqueId]),
-                cancellationToken,
-                gapsExpected: true);
+            var idsQuery = BridgeQuery.FromHuman().List($"{otherPath}.{TeamConstants.Players}").Props([GameConstants.UniqueId]);
+            var ids = await bridge.GetListAsync<BridgePlayerDto>(idsQuery, cancellationToken, gapsExpected: true);
+
+            // A row without its id would drop a player from the membership: read once more, and say what stays unread.
+            if (ids.Items.Any(row => row.Values.Id is null))
+            {
+                ids = await bridge.GetListAsync<BridgePlayerDto>(idsQuery, cancellationToken, gapsExpected: true);
+            }
+
+            if (ids.Items.Any(row => row.Values.Id is null))
+            {
+                partly.Add(other.Name);
+            }
+
             others.Add((other.Key, ids.Items.Where(row => row.Values.Id is not null).Select(row => row.Values.Id!.Value).ToHashSet()));
+        }
+
+        if (partly.Count > 0)
+        {
+            warnings.Add($"The game left the id of some players of {string.Join(", ", partly)} unanswered: alsoInSquads may miss those squads for a player, so a missing entry there is unknown, not 'only in this squad'. Ask again in a moment.");
         }
 
         foreach (var player in players)
@@ -146,6 +162,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
         var mainId = (await IdAsync(TeamConstants.OwnTeam, "first", required: true, cancellationToken)).Id;
         var keyed = new Dictionary<int, string> { [mainId!.Value] = "first" };
+        var unresolved = new List<string>();
 
         foreach (var (path, key) in new[] { (TeamConstants.HighestYouthTeam, "youth1"), (TeamConstants.SecondYouthTeam, "youth2"), (TeamConstants.ReservesTeam, "reserves") })
         {
@@ -159,6 +176,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             if (problem is not null)
             {
                 warnings.Add(problem);
+                unresolved.Add(key);
             }
         }
 
@@ -222,23 +240,39 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             warnings.Add($"The game left the league of {string.Join(", ", leagueUnknown)} unanswered: league is unknown there, not 'none'.");
         }
 
-        return new ClubTeams { Teams = teams.OrderByDescending(t => t.IsFirstTeam).ToList(), Warnings = warnings.Count > 0 ? warnings : null, Unread = unread };
+        return new ClubTeams { Teams = teams.OrderByDescending(t => t.IsFirstTeam).ToList(), Warnings = warnings.Count > 0 ? warnings : null, Unread = unread, UnresolvedKeys = unresolved };
     }
+
+    // The record is there (the game named its source) but its id came pending or rejected: not the same as no team at all.
+    private static bool IsIdUnanswered(BridgeRecordDto<BridgeClubTeamDto> record) =>
+        record.Values.Id is null && record.Source is not null
+        && ((record.Pending ?? []).Contains(GameConstants.UniqueId) || (record.Errors?.ContainsKey(GameConstants.UniqueId) ?? false));
 
     private static bool IsUnread(BridgeRecordDto<BridgeClubTeamDto> row) => row.Values is not { Id: not null, Name: not null };
 
-    // A team's id by its path. Null with no problem when the game answers none (a club without reserves); null with a problem to say
-    // when the read itself failed. The user's own team is required.
+    // A team's id by its path. Null with no problem when the game answers none (a club without reserves: no record there); null with
+    // a problem to say when the read itself failed or the team is there but its id stayed unanswered (read once more first). The
+    // user's own team is required.
     private async Task<(int? Id, string? Problem)> IdAsync(string path, string key, bool required, CancellationToken cancellationToken)
     {
         try
         {
-            var record = await bridge.GetRecordAsync<BridgeClubTeamDto>(
-                BridgeQuery.FromHuman().Base(path).Props([GameConstants.UniqueId]), cancellationToken);
+            var query = BridgeQuery.FromHuman().Base(path).Props([GameConstants.UniqueId]);
+            var record = await bridge.GetRecordAsync<BridgeClubTeamDto>(query, cancellationToken);
+
+            if (IsIdUnanswered(record))
+            {
+                record = await bridge.GetRecordAsync<BridgeClubTeamDto>(query, cancellationToken);
+            }
 
             if (record.Values.Id is null && required)
             {
                 throw new Application.Exceptions.GameUnavailableException($"The game didn't answer for the user's own team ({path}).");
+            }
+
+            if (IsIdUnanswered(record))
+            {
+                return (null, $"The game left the id of the club's '{key}' team ({path}.{GameConstants.UniqueId}) unanswered: its key isn't set, so it may show as team<id>.");
             }
 
             return (record.Values.Id, null);
