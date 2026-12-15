@@ -1458,6 +1458,10 @@ pull request: o CI (a compilação e os testes) precisa passar, e um mantenedor 
   request o que você testou, e em qual versão do jogo.
 - Siga o código ao redor: Mapster para todo mapeamento, um tipo por arquivo, chaves em todo `if`, e comentários que
   digam o que o jogo faz e por quê.
+- **Faça funcionar em qualquer idioma do jogo.** Todo texto do jogo segue o idioma de exibição (nomes, rótulos, notas,
+  placeholders, até os códigos de posição). Repasse o texto ao usuário, mas nunca baseie lógica nele: decida por chaves,
+  caminhos de propriedade, ids, números e estrutura. O idioma de referência dos testes deste fork é o português de
+  Portugal. Mais em [AGENTS.md](AGENTS.md).
 
 ## Licença
 
