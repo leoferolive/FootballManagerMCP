@@ -14,6 +14,9 @@ public class FunctionScoresRequest
     /// <summary>league (default), search, shortlist, recommendations, squad or players.</summary>
     public string? Pool { get; set; }
 
+    /// <summary>For the squad pool: which squad of the user's club to score (key, id or name, as GET squad takes it); the first team when left out.</summary>
+    public string? Squad { get; set; }
+
     /// <summary>For the league pool: the competition whose clubs are read, as get_player_percentiles takes it; the user's league when left out.</summary>
     public string? Competition { get; set; }
 

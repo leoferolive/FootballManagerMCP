@@ -19,12 +19,17 @@ public interface ICostBenefitService
 /// <param name="PositionGroup">As for percentiles; null for each player's default group.</param>
 /// <param name="MinMinutes">As for percentiles; null for its default.</param>
 /// <param name="Metrics">The stats the performance score averages; null for each group's default set.</param>
+/// <param name="Squad">
+/// Another squad of the user's club (key, id or name, as for get_squad); null for the first team. Its players are ranked against the
+/// peers of the user's league (or of <paramref name="Competition"/>), and wages are ranked within that squad.
+/// </param>
 public sealed record CostBenefitQuery(
     IReadOnlyList<int>? Players = null,
     string? Competition = null,
     string? PositionGroup = null,
     int? MinMinutes = null,
-    IReadOnlyList<string>? Metrics = null);
+    IReadOnlyList<string>? Metrics = null,
+    string? Squad = null);
 
 // Performance is the mean of a player's percentiles (the same ones get_player_percentiles gives, so his peers are the
 // players of his position group in the competition). Cost is only what the game gave for the user's own squad: his wage,
@@ -46,7 +51,14 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
 
     public async Task<Result<SquadCostBenefit>> GetSquadCostBenefitAsync(CostBenefitQuery query, CancellationToken cancellationToken = default)
     {
-        var squad = await squadService.GetSquadAsync(includeContracts: true, cancellationToken: cancellationToken);
+        var other = !string.IsNullOrWhiteSpace(query.Squad);
+
+        // Another squad's players are in no league's clubs, so their season numbers (every stat group) are read with them and ranked
+        // against the user's league. The first team, by default, is read as ever: no extra reads.
+        var squad = other
+            ? await squadService.GetSquadAsync(
+                includeStats: true, statGroups: Enum.GetNames<PlayerStatGroup>(), includeContracts: true, squad: query.Squad, cancellationToken: cancellationToken)
+            : await squadService.GetSquadAsync(includeContracts: true, cancellationToken: cancellationToken);
 
         if (squad.IsFailed)
         {
@@ -55,6 +67,14 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
 
         var all = squad.Value.Players;
         var warnings = new List<string>(squad.Value.Warnings ?? []);
+        var otherSquad = other && squad.Value.SquadKey is not null;
+
+        if (otherSquad)
+        {
+            warnings.Add(
+                $"Squad {squad.Value.SquadKey}: wage ranks and the median are within this squad, and performance is set against the first teams of the peers' league " +
+                "(the game doesn't say which division this squad plays in, and youth leagues often lack detailed numbers), so read performanceScore as rough.");
+        }
 
         // The yardstick is the whole squad's, whatever players were asked for.
         var wages = all.Select(p => CostWage(p)?.Wage.Amount).OfType<decimal>().ToList();
@@ -81,7 +101,9 @@ public class CostBenefitService(ISquadService squadService, IPercentilesService 
         // One read of the peer pool for the WHOLE squad, whoever was asked for: the same peers for all, its warnings said once,
         // and the squad to rank each player's score in (so a single player still gets a rank and a gap).
         var percentiles = await percentilesService.GetPercentilesForManyAsync(
-            new PercentilesQuery(all.Select(p => p.Id).ToList(), query.Competition, query.PositionGroup, query.MinMinutes, query.Metrics),
+            new PercentilesQuery(
+                all.Select(p => p.Id).ToList(), query.Competition, query.PositionGroup, query.MinMinutes, query.Metrics,
+                External: otherSquad ? all : null),
             cancellationToken);
 
         if (percentiles.IsFailed)

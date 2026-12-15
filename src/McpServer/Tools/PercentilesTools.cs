@@ -70,7 +70,7 @@ public static class PercentilesTools
                  "busy meanwhile: don't run it alongside writes); each squad is kept for the game date, so later calls are " +
                  "instant (fromCache true) and a club the game failed to answer for is read again next time (the warning says " +
                  "'N of M clubs read'). The kept squads don't change within a date: pass refresh=true after a match was played " +
-                 "or a save reloaded on the same date. Returns an error when the game isn't running.")]
+                 "or a save reloaded on the same date. A youth or reserve player of the user's club (in no league's clubs) is ranked with the squad parameter: he is read from that squad and ranked against the first-team players of the user's league (or of competition), with a warning, because the game doesn't say which division a youth squad plays in and youth leagues often lack detailed numbers; with the default 900 minutes most youth players come back excluded (minutes), never as zeros: lower minMinutes and read the result as rough. Returns an error when the game isn't running.")]
     public static async Task<string> GetPlayerPercentiles(
         IHttpClientFactory httpFactory,
         [Description("FM ids of the players to rank, 1 to 10 (the id of get_squad, get_team, get_scouted_players, search results).")]
@@ -96,6 +96,8 @@ public static class PercentilesTools
         [Description("Read every club's squad again even if it was read on this game date (after a match was played or a save " +
                      "reloaded on the same date). Slow (tens of seconds); leave false otherwise.")]
         bool refresh = false,
+        [Description("The squad of the user's club the players are in, for a youth or reserve player: its key (first, youth1, youth2, reserves, team<id>), team id or name, from get_club_teams. Players not in that squad are not ranked (warning). Left out: each player is ranked against the league of his own club.")]
+        string? squad = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -118,6 +120,11 @@ public static class PercentilesTools
         if (minMinutes is { } minutes)
         {
             parts = parts.Append($"minMinutes={minutes}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(squad))
+        {
+            parts = parts.Append($"squad={Uri.EscapeDataString(squad.Trim())}");
         }
 
         var response = await http.GetAsync($"/api/v1/percentiles?{string.Join('&', parts)}", cancellationToken);

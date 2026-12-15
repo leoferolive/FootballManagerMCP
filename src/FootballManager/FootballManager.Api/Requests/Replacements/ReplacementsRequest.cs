@@ -7,8 +7,11 @@ public class ReplacementsRequest
     /// <summary>FM id of the incumbent, a player of the user's squad (from get_squad).</summary>
     public int PlayerId { get; set; }
 
-    /// <summary>Where candidates come from: League (default), Recommendations, Shortlist or Search.</summary>
+    /// <summary>Where candidates come from: League (default), Recommendations, Shortlist, Search or Squad (set by the squad parameter).</summary>
     public ReplacementSource? Source { get; set; }
+
+    /// <summary>A squad of the user's club (key, id or name, as GET squad takes it) whose players are the candidates, e.g. the Sub-20; do not combine with source.</summary>
+    public string? Squad { get; set; }
 
     /// <summary>For the league source: the competition whose clubs are read, as for percentiles; the user's league when left out.</summary>
     public string? Competition { get; set; }

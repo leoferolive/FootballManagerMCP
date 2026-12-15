@@ -27,6 +27,10 @@ public interface IReplacementsService
 /// <param name="IncludeUnknownCost">Also list candidates whose cost is unknown (no ratio is given for them).</param>
 /// <param name="RankBy">"production" (default) or "cost".</param>
 /// <param name="CandidatesRead">For a scouting source: most players read (10 to 200); null for 100.</param>
+/// <param name="Squad">
+/// A squad of the user's club (key, id or name, as for get_squad) whose players are the candidates, instead of a league or a scouting
+/// list; null for none. The incumbent is still a player of the first team.
+/// </param>
 public sealed record ReplacementsQuery(
     int PlayerId,
     ReplacementSource? Source = null,
@@ -40,7 +44,8 @@ public sealed record ReplacementsQuery(
     int? Limit = null,
     bool IncludeUnknownCost = false,
     string? RankBy = null,
-    int? CandidatesRead = null);
+    int? CandidatesRead = null,
+    string? Squad = null);
 
 // The incumbent's per-90 values on his group's stats are the yardstick; a candidate's production is the mean of his ratios to
 // them (capped), so the question is "who gives me 90% of this, for less?". Cost is only used as a ratio of raw wages (the
@@ -147,6 +152,17 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
                 .Select(p => new Candidate(
                     p.PlayerId, p.Name, p.Age, p.Team, p.Minutes, p.Values, p.PerformanceScore, p.Contract, p.ClubWageUnanswered, null, null, null))
                 .ToList();
+        }
+        else if (source == ReplacementSource.Squad)
+        {
+            var read = await SquadCandidatesAsync(query.Squad!, positionGroup, minMinutes, specs, incumbent, warnings, cancellationToken);
+
+            if (read.IsFailed)
+            {
+                return read.ToResult<ReplacementAudit>();
+            }
+
+            (candidates, metrics) = read.Value;
         }
         else
         {
@@ -288,7 +304,9 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
         {
             yield return source == ReplacementSource.League
                 ? $"No player of {audit.Competition} who can play {audit.PositionGroup} has {audit.MinMinutes}+ minutes (outside the user's squad)."
-                : "The scouting list gave no player to compare (none with the minutes asked for, or none rated best in this position group).";
+                : source == ReplacementSource.Squad
+                    ? $"No player of the squad can play {audit.PositionGroup} with {audit.MinMinutes}+ minutes and detailed season numbers (see the warnings for who was left out)."
+                    : "The scouting list gave no player to compare (none with the minutes asked for, or none rated best in this position group).";
         }
 
         if (audit.LeftOutUnknownCost > 0)
@@ -314,7 +332,13 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
             yield return $"The incumbent's wage is on the '{basis}' basis while some candidates' is on another ('club' or 'fullContract'): those ratios compare a club's share with a whole contract.";
         }
 
-        if (source != ReplacementSource.League)
+        if (source == ReplacementSource.Squad)
+        {
+            yield return "Candidates are players of another squad of the club, compared on their own season numbers (no percentile among peers, no level adjustment): " +
+                         "the game doesn't say which division that squad plays in, and a youth or reserve league's numbers aren't worth the first team's, so read productionRatio as rough. " +
+                         "Their wage is what the club pays them now, not what the incumbent's replacement would cost.";
+        }
+        else if (source != ReplacementSource.League)
         {
             yield return "Scouting candidates are placed in the group by the position the scouts rate them best in, and compared on the stats only (no percentile among peers). " +
                          "They play in any league, and per-90 numbers of different leagues aren't level-adjusted, so read productionRatio as rough.";
@@ -327,6 +351,13 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
         var errors = new List<ValidationError>();
         PositionGroup? group = null;
         List<MetricSpec>? specs = null;
+        var fromSquad = !string.IsNullOrWhiteSpace(query.Squad);
+        var effective = fromSquad ? ReplacementSource.Squad : query.Source ?? ReplacementSource.League;
+
+        if (fromSquad && query.Source is { } given && given != ReplacementSource.Squad)
+        {
+            errors.Add(new ValidationError("source", [$"squad is a source of its own: leave source out (or Squad) when a squad is asked for, not {given}."]));
+        }
 
         if (query.PlayerId <= 0)
         {
@@ -401,7 +432,7 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
                     [$"Unknown metric(s) or season totals: {string.Join(", ", unknown)}. Use a per-90 stat key such as 'pressuresCompletedPer90', or a composite: " +
                      $"{string.Join(", ", PercentileMetrics.CompositeNames)}."]));
             }
-            else if ((query.Source ?? ReplacementSource.League) != ReplacementSource.League
+            else if (effective != ReplacementSource.League
                      && keys.Any(PercentileMetrics.NeedsTeam))
             {
                 errors.Add(new ValidationError(
@@ -416,7 +447,7 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
 
         return errors.Count > 0
             ? Result.Fail<(ReplacementSource, double, double, int, bool, PositionGroup?, List<MetricSpec>?)>(errors)
-            : Result.Ok((query.Source ?? ReplacementSource.League, minProduction, maxWageRatio, limit,
+            : Result.Ok((effective, minProduction, maxWageRatio, limit,
                 rankBy.Equals(RankByCost, StringComparison.OrdinalIgnoreCase), group, specs));
     }
 
@@ -487,6 +518,75 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
         if (list.Value.Total > list.Value.Players.Count)
         {
             warnings.Add($"Only {list.Value.Players.Count} of the list's {list.Value.Total} players were read (candidatesRead {read}).");
+        }
+
+        return Result.Ok((candidates, metrics));
+    }
+
+    // The candidates are the players of another squad of the club, read with their season numbers (every stat group) and compared on
+    // the stats only, as scouted ones are: no league's clubs hold them, so there is no pool to rank among.
+    private async Task<Result<(List<Candidate> Candidates, List<(string Key, bool LowerIsBetter, double? Value, bool AllEqual)> Metrics)>> SquadCandidatesAsync(
+        string squadName, PositionGroup group, int minMinutes, List<MetricSpec>? named, Player incumbent, List<string> warnings,
+        CancellationToken cancellationToken)
+    {
+        var squad = await squadService.GetSquadAsync(
+            includeStats: true, statGroups: Enum.GetNames<PlayerStatGroup>(), includeContracts: true, squad: squadName, cancellationToken: cancellationToken);
+
+        if (squad.IsFailed)
+        {
+            return squad.ToResult<(List<Candidate>, List<(string, bool, double?, bool)>)>();
+        }
+
+        warnings.AddRange((squad.Value.Warnings ?? []).Where(w => !warnings.Contains(w)));
+
+        var specs = named ?? PercentileMetrics.DefaultsFor(group).Select(key => PercentileMetrics.Resolve(key)!).ToList();
+        var none = new PeerPool("squad", null, 0, []);
+        var self = PercentilesService.PeerOf(incumbent);
+        var metrics = specs.Select(spec => (spec.Key, spec.LowerIsBetter, spec.Value(self, none), false)).ToList();
+        var candidates = new List<Candidate>();
+        var elsewhere = 0;
+        var untracked = 0;
+        var tooFew = 0;
+
+        foreach (var player in squad.Value.Players.Where(p => p.Id != incumbent.Id))
+        {
+            if (!PositionGroups.Of(player).Contains(group))
+            {
+                elsewhere++;
+                continue;
+            }
+
+            if (player.StatGroups is null || player.StatGroups.Usage.Detailed == false)
+            {
+                untracked++;
+                continue;
+            }
+
+            if (player.StatGroups.Usage.Minutes < minMinutes || player.StatGroups.Usage.Minutes == 0)
+            {
+                tooFew++;
+                continue;
+            }
+
+            var peer = PercentilesService.PeerOf(player);
+            candidates.Add(new Candidate(
+                player.Id, player.Name, player.Age, squad.Value.TeamName, peer.Minutes, specs.Select(spec => spec.Value(peer, none)).ToList(), null,
+                player.Contract, player.ClubWageUnanswered, null, null, null));
+        }
+
+        if (elsewhere > 0)
+        {
+            warnings.Add($"{elsewhere} player(s) of the squad are left out: they can't play {group} (or the game gave no positions for them).");
+        }
+
+        if (untracked > 0)
+        {
+            warnings.Add($"{untracked} player(s) of the squad are left out: the game has no detailed season numbers for them (unread, or a league it doesn't track).");
+        }
+
+        if (tooFew > 0)
+        {
+            warnings.Add($"{tooFew} player(s) of the squad are left out: under {minMinutes} season minutes (lower minMinutes to see them; their numbers are then rough).");
         }
 
         return Result.Ok((candidates, metrics));

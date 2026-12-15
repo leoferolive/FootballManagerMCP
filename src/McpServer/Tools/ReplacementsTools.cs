@@ -21,7 +21,7 @@ public static class ReplacementsTools
                  "in a R$ save; NOT checked for league squad rows; NOT the user's currency): these are ratios, never money; quote wage.display. Only candidates with wageVsIncumbent below maxWageRatio (default 1) " +
                  "are listed; rankBy 'production' (default) or 'cost' (cheapest first), unknown costs last. The stats overlap and one season's " +
                  "rates are noisy: a rough screen (per-90 numbers of different leagues aren't level-adjusted), not a buy recommendation (fit, fee and willingness aren't judged). method has the formulas. " +
-                 "Bounded: one squad read, one competition's clubs (kept for the game date: the first call of a date takes tens of " +
+                 "With squad (a squad of the user's club, e.g. the Sub-20, from get_club_teams) the candidates are THAT squad's players who can play the group, compared on their own season numbers (no percentile; their league's level isn't adjusted, so read productionRatio as rough), costed by the wage the club pays them; the incumbent stays a first-team player. Bounded: one squad read, one competition's clubs (kept for the game date: the first call of a date takes tens of " +
                  "seconds) or up to candidatesRead scouted players. Errors when the game isn't running.")]
     public static async Task<string> FindReplacements(
         IHttpClientFactory httpFactory,
@@ -51,6 +51,8 @@ public static class ReplacementsTools
         string? rankBy = null,
         [Description("For a scouting source: most players read, 10-200; default 100.")]
         int? candidatesRead = null,
+        [Description("A squad of the user's club whose players are the candidates (instead of a league or a scouting list): its key (first, youth1, youth2, reserves, team<id>), team id or name, from get_club_teams. Don't combine with source. Left out: candidates come from source.")]
+        string? squad = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -69,6 +71,7 @@ public static class ReplacementsTools
             }
         }
 
+        Add("squad", string.IsNullOrWhiteSpace(squad) ? null : squad.Trim());
         Add("source", string.IsNullOrWhiteSpace(source) ? null : source);
         Add("competition", string.IsNullOrWhiteSpace(competition) ? null : competition);
         Add("positionGroup", string.IsNullOrWhiteSpace(positionGroup) ? null : positionGroup);
