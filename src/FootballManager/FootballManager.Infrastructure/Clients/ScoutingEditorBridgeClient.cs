@@ -130,7 +130,7 @@ internal sealed class ScoutingEditorBridgeClient(
             // Removed: should the game reuse its id, its list may go on showing this focus under it.
             if (focus is not null)
             {
-                removed.Add(focus);
+                removed.Add(focus, bridge.TargetName);
             }
 
             var gone = await SettleAsync(

@@ -24,7 +24,8 @@ public sealed class SelectsGameTarget(RequestDelegate next)
     {
         var path = context.Request.Path.Value ?? string.Empty;
 
-        if (!targets.IsMultiTarget || !context.Request.Path.StartsWithSegments("/api") || NoTargetPath.IsMatch(path))
+        // The gate found the game busy: the status answers at once without reading any game, so no target is probed for it.
+        if (context.Items.ContainsKey(OneGameRequestAtATime.GameBusyKey) || !targets.IsMultiTarget || !context.Request.Path.StartsWithSegments("/api") || NoTargetPath.IsMatch(path))
         {
             await next(context);
             return;

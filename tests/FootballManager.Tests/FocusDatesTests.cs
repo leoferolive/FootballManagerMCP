@@ -117,4 +117,20 @@ public class FocusDatesTests
         Assert.True(shown.ShowsRemovedFocus);
         Assert.False(newer.ShowsRemovedFocus);
     }
+
+    // The Deck's save can hold a focus with the same id, name and date as one removed on the PC: it is the Deck's own.
+    [Fact]
+    public void A_removed_focus_is_remembered_per_target()
+    {
+        var log = new RemovedFocusLog();
+        log.Add(new RecruitmentFocus { Id = 11, Name = "GR", CreatedText = "20/6/2028" }, "pc");
+        var onPc = new RecruitmentFocus { Id = 11, Name = "GR", CreatedText = "20/6/2028" };
+        var onDeck = new RecruitmentFocus { Id = 11, Name = "GR", CreatedText = "20/6/2028" };
+
+        log.Flag([onPc], "pc");
+        log.Flag([onDeck], "deck");
+
+        Assert.True(onPc.ShowsRemovedFocus);
+        Assert.False(onDeck.ShowsRemovedFocus);
+    }
 }

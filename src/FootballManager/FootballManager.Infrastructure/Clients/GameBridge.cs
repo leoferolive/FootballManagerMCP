@@ -22,6 +22,9 @@ internal sealed class GameBridge(
     // Whether a team read left another team as the game's current one; the process's, as the bridge lives per request.
     public OwnTeamState OwnTeamState { get; } = ownTeamState;
 
+    // The target this request was routed to (null with the single bridge or when none was chosen).
+    public string? TargetName => requestTarget?.Name;
+
     // The HTTP client of the target this request was routed to (the plain bridge's with one target). With several targets and none
     // chosen (none connected, two connected) the request fails with the reason.
     public string ClientName
