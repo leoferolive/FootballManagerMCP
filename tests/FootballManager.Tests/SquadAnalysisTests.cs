@@ -96,6 +96,22 @@ public class SquadAnalysisTests
     }
 
     [Fact]
+    public async Task A_squad_player_also_in_the_first_team_is_ranked_with_the_numbers_read_with_the_squad_not_the_leagues_pool()
+    {
+        var fakes = new Percentiles();
+        // Player 3 is also in Alfa's first team (3 tackles there); read with the youth squad he has 6.5.
+        fakes.Squads.GetSquadAsync(default, default, default, default, default, default, default, default).ReturnsForAnyArgs(Result.Ok(Youth(WithStats(3, 1500, 6.5, 6.5))));
+
+        var result = await fakes.Service.GetPercentilesAsync(new PercentilesQuery([3], Metrics: [Tackles], Squad: "youth1"));
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Errors.Select(e => e.Message)));
+        var player = Assert.Single(result.Value.Players);
+        Assert.Equal("Liga", player.Competition);
+        Assert.Equal(6.5, player.Metrics.Single().Value);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("1 player(s) read from another squad of the club"));
+    }
+
+    [Fact]
     public async Task A_youth_player_with_too_few_minutes_is_excluded_not_ranked_as_zero()
     {
         var fakes = new Percentiles();

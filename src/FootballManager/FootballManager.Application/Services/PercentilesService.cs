@@ -763,11 +763,13 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
 
         foreach (var id in query.Players)
         {
-            var run = runs.FirstOrDefault(r => r.Pool.Players.Any(p => p.Id == id));
-            PeerPlayer? player = run?.Pool.Players.First(p => p.Id == id);
+            PoolRun? run;
+            PeerPlayer? player;
 
-            // A player read from another squad of the club is ranked against the peers of the one league he is set against.
-            if (run is null && query.External?.FirstOrDefault(p => p.Id == id) is { } other)
+            // A player read from another squad of the club is ranked against the peers of the one league he is set against, with the
+            // numbers just read with that squad: even when he is also in the first team (so in the league's pool), the pool is only
+            // whom he is compared with, never where his own numbers come from.
+            if (query.External?.FirstOrDefault(p => p.Id == id) is { } other)
             {
                 run = runs.FirstOrDefault(r => ReferenceEquals(r.Competition, peersOfExternal));
                 player = run is null ? null : PeerOf(other);
@@ -789,6 +791,11 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
                     rankedRuns.Add(run);
                     continue;
                 }
+            }
+            else
+            {
+                run = runs.FirstOrDefault(r => r.Pool.Players.Any(p => p.Id == id));
+                player = run?.Pool.Players.First(p => p.Id == id);
             }
 
             if (run is null || player is null)
