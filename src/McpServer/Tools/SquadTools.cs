@@ -31,7 +31,7 @@ public static class SquadTools
                  "isOnLoanIn (only when true) marks a player the club has on loan in. Optional: includeRegistration (squad registration per competition and each player's Registered/Unregistered/Exempt status, which also feeds nextMatch) and includeDiscipline (suspensions with banLength and countRemaining raw (not yet confirmed live which is the matches left), cards per scope, a warning one card from a ban). " +
                  "Another squad (squad set) has the same fields and options, except includeRegistration, includeDiscipline and includeLoanedOut (first team only); " +
                  "each player has alsoInSquads (the other squads of the club he is also in, e.g. a youth player who trains with the first team), and the answer has teamId and squadKey. " +
-                 "A warning says the season numbers of a player in another squad may count his matches for the whole club, not only that squad's. " +
+                 "A warning says the season numbers of a player in another squad may count his matches for the whole club, not only that squad's, and that statuses and nextMatch are read with that team as the context (which next match nextMatch refers to is not verified live). A squad with no players is a valid answer (empty players, with a warning). " +
                  "Returns an error when the game isn't running or no save is loaded, or when the club has no squad as asked (the error lists the squads it has).")]
     public static async Task<string> GetSquad(
         IHttpClientFactory httpFactory,
@@ -185,9 +185,9 @@ public static class SquadTools
     [Description("List the squads of the user's own club in their running Football Manager 27 save: the first team and each reserve, B or youth team " +
                  "(Sub-23/21/20/19/18/17 ... depending on the country) the club has, read live from the game. Each has id (the team's FM id), " +
                  "key (the slot the club keeps it in: first, youth1, youth2, reserves, team<id>; it says where the team is, not the age group), " +
-                 "name and league as the game writes them in its display language (the age group is in the name), playerCount and isFirstTeam. " +
+                 "name and league as the game writes them in its display language (league is absent when the game left it unanswered, which a warning says), playerCount and isFirstTeam. " +
                  "Pass a key, id or name as get_squad's squad to read that squad's players. Read only, and the game's current team is not changed. " +
-                 "A squad with no players is a valid answer (empty players, with a warning). Returns an error when the game isn't running or no save is loaded.")]
+                 "Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetClubTeams(IHttpClientFactory httpFactory, CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");

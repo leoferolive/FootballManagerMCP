@@ -41,7 +41,7 @@ public class SquadController(ISquadService squadService) : ControllerBase
     /// Add each player's active suspensions (scope, matches left) and his cards per scope with the cards left to the next ban and a warning when one is left.
     /// </param>
     /// <param name="squad">
-    /// Which squad of the club to read: its key (first, youth1, youth2, reserves or team<id>), its team id or its name as the game writes it
+    /// Which squad of the club to read: its key (first, youth1, youth2, reserves or team&lt;id&gt;), its team id or its name as the game writes it
     /// (see GET squad/teams). Default: the first team. Another squad has the same fields and options, but not includeRegistration,
     /// includeDiscipline or includeLoanedOut, and each player says which other squads of the club he is in (alsoInSquads).
     /// </param>
@@ -61,7 +61,7 @@ public class SquadController(ISquadService squadService) : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var result = await squadService.GetSquadAsync(
-            includeAttributes, includeHidden, includeStats, statGroups, playerIds, positions, includeContracts, includeLoanedOut, includeRegistration, includeDiscipline, cancellationToken, squad);
+            includeAttributes, includeHidden, includeStats, statGroups, playerIds, positions, includeContracts, includeLoanedOut, includeRegistration, includeDiscipline, squad, cancellationToken);
         return result.ToGetResult<Squad, SquadResponse>(s => s.Adapt<SquadResponse>());
     }
 

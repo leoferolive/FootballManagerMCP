@@ -13,9 +13,7 @@ public interface ISquadGameClient
     /// and potential ability when <paramref name="includeAbility"/> is set and this season's numbers when
     /// <paramref name="includeStats"/> is and the <paramref name="statGroups"/> asked for.
     /// <paramref name="includeContracts"/> adds each player's contract and transfer situation.
-    /// Only what is asked for is fetched. With a <paramref name="teamKey"/> (one of <see cref="GetClubTeamsAsync"/>'s keys, not
-    /// "first") it reads that other squad of the club instead, with the same fields; the user's own team is put back after, and each
-    /// player is marked with the other squads of the club he is in.
+    /// Only what is asked for is fetched.
     /// </summary>
     Task<Squad> GetSquadAsync(
         IReadOnlyCollection<AttributeDefinition> attributes,
@@ -23,12 +21,26 @@ public interface ISquadGameClient
         bool includeStats,
         IReadOnlyCollection<PlayerStatGroup> statGroups,
         bool includeContracts = false,
-        CancellationToken cancellationToken = default,
-        string? teamKey = null);
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Another squad of the club (a team of <see cref="GetClubTeamsAsync"/>'s, not the first team) read like <see cref="GetSquadAsync"/>,
+    /// with the same fields; the team is already chosen and is not looked up again. <paramref name="clubTeams"/> are all the club's squads: each
+    /// player is marked with the others he is also in. The user's own team is put back after. A squad with no players is an empty answer.
+    /// </summary>
+    Task<Squad> GetClubSquadAsync(
+        ClubTeam team,
+        IReadOnlyCollection<ClubTeam> clubTeams,
+        IReadOnlyCollection<AttributeDefinition> attributes,
+        bool includeAbility,
+        bool includeStats,
+        IReadOnlyCollection<PlayerStatGroup> statGroups,
+        bool includeContracts = false,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The squads the user's club has: its first team and each reserve or youth team the game keeps for it, each with its id, name,
-    /// division and number of players. A slot the club doesn't have is left out. Read only; the game's current team isn't changed.
+    /// division and number of players. Read only; the game's current team isn't changed.
     /// </summary>
     Task<ClubTeams> GetClubTeamsAsync(CancellationToken cancellationToken = default);
 

@@ -18,11 +18,14 @@ public class ClubTeam
     /// <summary>The team's name as the game writes it, in the display language (e.g. the age group).</summary>
     public required string Name { get; set; }
 
-    /// <summary>The competition or division the team plays in; null when the game doesn't say (a team that plays none).</summary>
+    /// <summary>The competition or division the team plays in. Null means unknown or none: when the game left it unanswered (youth teams) the answer's warnings name the team.</summary>
     public string? League { get; set; }
 
-    /// <summary>How many players the team has now; null when the game didn't answer.</summary>
+    /// <summary>How many players the team has now: the game's own count, or the length of its player list when the count came pending. Null only when both failed (a warning says so).</summary>
     public int? PlayerCount { get; set; }
 
     public bool IsFirstTeam { get; set; }
+
+    /// <summary>The team's place in the club's team list (Club.Teams), how it is reached. Not part of the API's answer.</summary>
+    public int ListIndex { get; set; }
 }

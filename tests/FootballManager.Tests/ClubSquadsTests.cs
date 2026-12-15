@@ -52,6 +52,12 @@ public class ClubSquadsTests
             return Items(("11", "Prospect"), ("13", "Boy"));
         }
 
+        // Whose team is current: the restore is verified against this, so a restore that wasn't sent would show.
+        if (query.Contains("props=Team.UniqueId"))
+        {
+            return """{"values":{"Team.UniqueId":107216,"Club.MainTeam.UniqueId":107216}}""";
+        }
+
         if (query.Contains("base=Club.MainTeam&"))
         {
             return """{"values":{"UniqueId":107216}}""";
@@ -77,9 +83,9 @@ public class ClubSquadsTests
         return "{\"count\":" + players.Length + ",\"items\":[" + string.Join(',', rows) + "]}";
     }
 
-    private static (SquadBridgeClient Client, RouteHandler Game) Build()
+    private static (SquadBridgeClient Client, RouteHandler Game) Build(Func<string, System.Net.HttpStatusCode>? status = null, Func<string, string>? answer = null)
     {
-        var game = new RouteHandler(Answer);
+        var game = new RouteHandler(answer ?? Answer, status);
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(game) { BaseAddress = new Uri("http://localhost:5121") });
         var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
@@ -100,7 +106,87 @@ public class ClubSquadsTests
         Assert.False(result.Teams[1].IsFirstTeam);
         Assert.Equal("Serie B", result.Teams[0].League);
         Assert.Null(result.Teams[2].League);
-        Assert.Null(result.Warnings);
+        Assert.DoesNotContain(result.Warnings ?? [], w => w.Contains("reserves") || w.Contains("youth"));
+    }
+
+    // What get_squad does: the team list once, then the chosen team (no second lookup of the list).
+    private static async Task<Squad> ReadAsync(SquadBridgeClient client, string key, bool includeStats = false)
+    {
+        var teams = (await client.GetClubTeamsAsync()).Teams;
+        return await client.GetClubSquadAsync(teams.Single(t => t.Key == key), teams, [], false, includeStats, [], false, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task League_and_count_left_unanswered_are_said_not_read_as_none()
+    {
+        var (client, _) = Build();
+
+        var result = await client.GetClubTeamsAsync();
+
+        var warning = Assert.Single(result.Warnings!);
+        Assert.Contains("Ituano Sub-20", warning);
+        Assert.Contains("Ituano Sub-17", warning);
+        Assert.DoesNotContain("Serie B", warning);
+    }
+
+    [Fact]
+    public async Task A_count_the_game_left_pending_is_counted_from_the_player_list_and_only_then()
+    {
+        var (client, game) = Build(answer: path => Uri.UnescapeDataString(path).Contains("list=Club.Teams&")
+            ? """{"count":2,"items":[{"values":{"UniqueId":107216,"Name":"Ituano","PlayerCount":53}},{"values":{"UniqueId":2000782004,"Name":"Ituano Sub-17"},"pending":["PlayerCount"]}]}"""
+            : Answer(path));
+
+        var result = await client.GetClubTeamsAsync();
+
+        Assert.Equal([53, 0], result.Teams.Select(t => t.PlayerCount));
+        var lists = game.Paths.Select(Uri.UnescapeDataString).Where(p => p.Contains(".Players&")).ToList();
+        Assert.Equal("Club.Teams[1].Players", Assert.Single(lists).Split("list=")[1].Split('&')[0]);
+    }
+
+    [Fact]
+    public async Task A_key_that_could_not_be_looked_up_is_named_in_the_warnings()
+    {
+        var (client, _) = Build(status: path => Uri.UnescapeDataString(path).Contains("base=Club.SecondHighestLevelYouthTeam&")
+            ? System.Net.HttpStatusCode.InternalServerError : System.Net.HttpStatusCode.OK);
+
+        var result = await client.GetClubTeamsAsync();
+
+        Assert.Contains(result.Warnings!, w => w.Contains("'youth2'"));
+        Assert.Equal("team2000782004", result.Teams[2].Key);
+    }
+
+    [Fact]
+    public async Task A_club_without_reserves_has_no_warning_for_it()
+    {
+        var (client, _) = Build();
+
+        var result = await client.GetClubTeamsAsync();
+
+        Assert.DoesNotContain(result.Warnings!, w => w.Contains("reserves"));
+    }
+
+    [Fact]
+    public async Task Stats_the_game_left_pending_for_another_squad_are_said()
+    {
+        var stat = FootballManager.Infrastructure.Constants.GameConstants.PlayerSeasonStats[0];
+        var (client, _) = Build(answer: path => Uri.UnescapeDataString(path).Contains("list=Club.Teams[2].Players&") && Uri.UnescapeDataString(path).Contains("ref=team:")
+            ? "{\"count\":1,\"items\":[{\"values\":{\"UniqueId\":13,\"Name\":\"Boy\"},\"pending\":[\"" + stat + "\"]}]}"
+            : Answer(path));
+
+        var squad = await ReadAsync(client, "youth2", includeStats: true);
+
+        Assert.Contains(squad.Warnings!, w => w.Contains(stat) && w.Contains("unknown, not zero"));
+    }
+
+    [Fact]
+    public async Task A_failed_read_of_another_squad_still_puts_the_users_team_back()
+    {
+        var (client, game) = Build(status: path => Uri.UnescapeDataString(path).Contains("ref=team:Club.Teams[2]")
+            ? System.Net.HttpStatusCode.InternalServerError : System.Net.HttpStatusCode.OK);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => ReadAsync(client, "youth2"));
+
+        Assert.Contains(game.Paths.Select(Uri.UnescapeDataString), p => p.Contains("ref=team:Club.MainTeam"));
     }
 
     [Fact]
@@ -108,7 +194,7 @@ public class ClubSquadsTests
     {
         var (client, game) = Build();
 
-        var squad = await client.GetSquadAsync([], false, false, [], false, CancellationToken.None, "youth2");
+        var squad = await ReadAsync(client, "youth2");
 
         var paths = game.Paths.Select(Uri.UnescapeDataString).ToList();
         var read = paths.Single(p => p.Contains("list=Club.Teams[2].Players&") && p.Contains("ref=team:Club.Teams[2]"));
@@ -124,7 +210,7 @@ public class ClubSquadsTests
     {
         var (client, _) = Build();
 
-        var squad = await client.GetSquadAsync([], false, false, [], false, CancellationToken.None, "youth2");
+        var squad = await ReadAsync(client, "youth2");
 
         Assert.Equal(["first"], squad.Players.Single(p => p.Id == 11).AlsoInSquads);
         Assert.Null(squad.Players.Single(p => p.Id == 13).AlsoInSquads);
@@ -135,7 +221,7 @@ public class ClubSquadsTests
     {
         var (client, _) = Build();
 
-        var squad = await client.GetSquadAsync([], false, false, [], false, CancellationToken.None, "youth1");
+        var squad = await ReadAsync(client, "youth1");
 
         Assert.Empty(squad.Players);
         Assert.Contains(squad.Warnings!, w => w.Contains("no players"));
@@ -152,7 +238,8 @@ public class ClubSquadsTests
                 new ClubTeam { Id = 300, Key = "youth1", Name = "Club A Sub-20" }
             ]
         });
-        game.GetSquadAsync(default!, default, default, default!, default, default, default).ReturnsForAnyArgs(call => new Squad { TeamName = "x" });
+        game.GetSquadAsync(default!, default, default, default!, default, default).ReturnsForAnyArgs(call => new Squad { TeamName = "x" });
+        game.GetClubSquadAsync(default!, default!, default!, default, default, default!, default, default).ReturnsForAnyArgs(call => new Squad { TeamName = "x" });
         return (new SquadService(game), game);
     }
 
@@ -165,13 +252,16 @@ public class ClubSquadsTests
     {
         var (service, game) = Service();
 
-        var result = await service.GetSquadAsync(teamSelector: selector);
+        var result = await service.GetSquadAsync(squad: selector);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(300, result.Value.TeamId);
         Assert.Equal("youth1", result.Value.SquadKey);
         Assert.Contains(result.Value.Warnings!, w => w.Contains("whole club"));
-        await game.Received().GetSquadAsync(Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>(), "youth1");
+        await game.Received().GetClubSquadAsync(
+            Arg.Is<ClubTeam>(t => t.Key == "youth1"), Arg.Any<IReadOnlyCollection<ClubTeam>>(), Arg.Any<IReadOnlyCollection<AttributeDefinition>>(),
+            Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        Assert.Contains(result.Value.Warnings!, w => w.Contains("nextMatch"));
     }
 
     [Fact]
@@ -179,11 +269,12 @@ public class ClubSquadsTests
     {
         var (service, game) = Service();
 
-        var result = await service.GetSquadAsync(teamSelector: "first");
+        var result = await service.GetSquadAsync(squad: "first");
 
         Assert.True(result.IsSuccess);
         Assert.Null(result.Value.TeamId);
-        await game.Received().GetSquadAsync(Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<PlayerStatGroup>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>(), null);
+        await game.ReceivedWithAnyArgs(1).GetSquadAsync(default!, default, default, default!, default, default);
+        await game.DidNotReceiveWithAnyArgs().GetClubSquadAsync(default!, default!, default!, default, default, default!, default, default);
     }
 
     [Fact]
@@ -191,12 +282,13 @@ public class ClubSquadsTests
     {
         var (service, game) = Service();
 
-        var result = await service.GetSquadAsync(teamSelector: "u17");
+        var result = await service.GetSquadAsync(squad: "u17");
 
         var error = Assert.IsType<ValidationError>(Assert.Single(result.Errors));
         Assert.Contains("youth1 = Club A Sub-20 (id 300)", error.ErrorMessages.Single());
         Assert.Contains("first = Club A (id 100)", error.ErrorMessages.Single());
-        await game.DidNotReceiveWithAnyArgs().GetSquadAsync(default!, default, default, default!, default, default, default);
+        await game.DidNotReceiveWithAnyArgs().GetSquadAsync(default!, default, default, default!, default, default);
+        await game.DidNotReceiveWithAnyArgs().GetClubSquadAsync(default!, default!, default!, default, default, default!, default, default);
     }
 
     [Fact]
@@ -204,7 +296,7 @@ public class ClubSquadsTests
     {
         var (service, _) = Service();
 
-        var result = await service.GetSquadAsync(includeDiscipline: true, teamSelector: "youth1");
+        var result = await service.GetSquadAsync(includeDiscipline: true, squad: "youth1");
 
         Assert.IsType<ValidationError>(Assert.Single(result.Errors));
     }
@@ -218,5 +310,17 @@ public class ClubSquadsTests
         var result = await service.GetClubTeamsAsync();
 
         Assert.IsType<GameUnavailableError>(Assert.Single(result.Errors));
+    }
+
+    [Fact]
+    public async Task Without_squad_the_club_teams_are_not_looked_up()
+    {
+        var (service, game) = Service();
+
+        var result = await service.GetSquadAsync();
+
+        Assert.True(result.IsSuccess);
+        await game.DidNotReceiveWithAnyArgs().GetClubTeamsAsync(default);
+        await game.DidNotReceiveWithAnyArgs().GetClubSquadAsync(default!, default!, default!, default, default, default!, default, default);
     }
 }

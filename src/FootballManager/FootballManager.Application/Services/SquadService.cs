@@ -20,8 +20,8 @@ public interface ISquadService
         bool includeLoanedOut = false,
         bool includeRegistration = false,
         bool includeDiscipline = false,
-        CancellationToken cancellationToken = default,
-        string? teamSelector = null);
+        string? squad = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>The squads of the user's club (first team, reserves, youth teams), read only.</summary>
     Task<Result<ClubTeams>> GetClubTeamsAsync(CancellationToken cancellationToken = default);
@@ -40,8 +40,8 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         bool includeLoanedOut = false,
         bool includeRegistration = false,
         bool includeDiscipline = false,
-        CancellationToken cancellationToken = default,
-        string? teamSelector = null)
+        string? squad = null,
+        CancellationToken cancellationToken = default)
     {
         // Hidden values are never fetched unless asked for, so they can't leak into an answer by accident.
         var attributes = new List<AttributeDefinition>();
@@ -70,21 +70,23 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
             return wanted.ToResult<Squad>();
         }
 
-        Squad squad;
+        Squad result;
 
         try
         {
             ClubTeam? chosen = null;
+            IReadOnlyList<ClubTeam> clubTeams = [];
 
-            if (!string.IsNullOrWhiteSpace(teamSelector))
+            if (!string.IsNullOrWhiteSpace(squad))
             {
                 var teams = await gameClient.GetClubTeamsAsync(cancellationToken);
-                chosen = Choose(teams.Teams, teamSelector.Trim());
+                clubTeams = teams.Teams;
+                chosen = Choose(teams.Teams, squad.Trim());
 
                 if (chosen is null)
                 {
                     return Result.Fail<Squad>(new ValidationError("squad", [
-                        $"The club has no squad '{teamSelector.Trim()}'. Its squads: {Describe(teams.Teams)}. Pass one's key, id or name as squad (get_club_teams lists them)."
+                        $"The club has no squad '{squad.Trim()}'. Its squads: {Describe(teams.Teams)}. Pass one's key, id or name as squad (get_club_teams lists them)."
                     ]));
                 }
 
@@ -97,31 +99,31 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
                 }
             }
 
-            var otherKey = chosen is { IsFirstTeam: false } ? chosen.Key : null;
-
-            squad = await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, groups.Value, includeContracts, cancellationToken, otherKey);
+            result = chosen is { IsFirstTeam: false }
+                ? await gameClient.GetClubSquadAsync(chosen, clubTeams, attributes, includeHidden, includeStats, groups.Value, includeContracts, cancellationToken)
+                : await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, groups.Value, includeContracts, cancellationToken);
 
             if (chosen is { IsFirstTeam: false })
             {
-                squad.TeamId = chosen.Id;
-                squad.SquadKey = chosen.Key;
-                squad.Warnings =
+                result.TeamId = chosen.Id;
+                result.SquadKey = chosen.Key;
+                result.Warnings =
                 [
-                    .. squad.Warnings ?? [],
-                    "The season numbers (includeStats, statGroups) are what the game gives for each player, read with this team as the context: they may count the player's matches for the whole club, not only this squad's. Compare them with care."
+                    .. result.Warnings ?? [],
+                    "The season numbers (includeStats, statGroups) are what the game gives for each player, read with this team as the context: they may count the player's matches for the whole club, not only this squad's. Compare them with care. Statuses and nextMatch are read with this team as the context too: which next match nextMatch refers to (this squad's or the first team's) is not verified live."
                 ];
             }
 
-            await gameClient.AddExtrasAsync(squad, new SquadExtras(includeRegistration, includeDiscipline), cancellationToken);
+            await gameClient.AddExtrasAsync(result, new SquadExtras(includeRegistration, includeDiscipline), cancellationToken);
 
             if (includeLoanedOut)
             {
                 var loaned = await gameClient.GetLoanedOutAsync(attributes, includeHidden, includeStats, groups.Value, includeContracts, cancellationToken);
-                squad.LoanedOut = loaned.Players;
+                result.LoanedOut = loaned.Players;
 
                 if (loaned.Warnings.Count > 0)
                 {
-                    squad.Warnings = [.. squad.Warnings ?? [], .. loaned.Warnings];
+                    result.Warnings = [.. result.Warnings ?? [], .. loaned.Warnings];
                 }
             }
         }
@@ -131,45 +133,45 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         }
 
         // Hidden values are judged on the whole squad: a few players picked out must not look like a masked game.
-        squad.HiddenDataMasked = includeHidden && !squad.Players.Concat(squad.LoanedOut ?? []).Any(p => p.HasHiddenValues);
+        result.HiddenDataMasked = includeHidden && !result.Players.Concat(result.LoanedOut ?? []).Any(p => p.HasHiddenValues);
 
         // The game's squad list has no filter of its own, so these narrow what is returned, not what is read.
         if (playerIds is { Count: > 0 })
         {
-            var known = squad.Players.Concat(squad.LoanedOut ?? []).Select(p => p.Id).ToHashSet();
+            var known = result.Players.Concat(result.LoanedOut ?? []).Select(p => p.Id).ToHashSet();
             var unknown = playerIds.Distinct().Where(id => !known.Contains(id)).ToList();
 
-            squad.Players = squad.Players.Where(p => playerIds.Contains(p.Id)).ToList();
-            squad.LoanedOut = squad.LoanedOut?.Where(p => playerIds.Contains(p.Id)).ToList();
+            result.Players = result.Players.Where(p => playerIds.Contains(p.Id)).ToList();
+            result.LoanedOut = result.LoanedOut?.Where(p => playerIds.Contains(p.Id)).ToList();
 
             if (unknown.Count > 0)
             {
-                squad.Warnings = [.. squad.Warnings ?? [], $"No player with id {string.Join(", ", unknown)} is in the squad{(includeLoanedOut ? " or on loan out" : " (loaned-out players need includeLoanedOut)")}, so they're left out. Ids come from get_squad."];
+                result.Warnings = [.. result.Warnings ?? [], $"No player with id {string.Join(", ", unknown)} is in the squad{(includeLoanedOut ? " or on loan out" : " (loaned-out players need includeLoanedOut)")}, so they're left out. Ids come from get_squad."];
             }
         }
 
         if (wanted.Value.Count > 0)
         {
-            var unread = squad.Players.Concat(squad.LoanedOut ?? []).Where(p => p.PositionCodes is null).Select(Label).ToList();
+            var unread = result.Players.Concat(result.LoanedOut ?? []).Where(p => p.PositionCodes is null).Select(Label).ToList();
 
-            squad.Players = squad.Players.Where(p => p.PositionCodes?.Intersect(wanted.Value).Any() == true).ToList();
-            squad.LoanedOut = squad.LoanedOut?.Where(p => p.PositionCodes?.Intersect(wanted.Value).Any() == true).ToList();
+            result.Players = result.Players.Where(p => p.PositionCodes?.Intersect(wanted.Value).Any() == true).ToList();
+            result.LoanedOut = result.LoanedOut?.Where(p => p.PositionCodes?.Intersect(wanted.Value).Any() == true).ToList();
 
             if (unread.Count > 0)
             {
-                squad.Warnings = [.. squad.Warnings ?? [], $"Position not read for {string.Join(", ", unread)}, so they're left out of the positions filter."];
+                result.Warnings = [.. result.Warnings ?? [], $"Position not read for {string.Join(", ", unread)}, so they're left out of the positions filter."];
             }
         }
 
         // Said after the filters, so it only names the players in the answer.
-        var incomplete = squad.Players.Concat(squad.LoanedOut ?? []).Where(p => p.ContractIncomplete).Select(Label).ToList();
+        var incomplete = result.Players.Concat(result.LoanedOut ?? []).Where(p => p.ContractIncomplete).Select(Label).ToList();
 
         if (includeContracts && incomplete.Count > 0)
         {
-            squad.Warnings = [.. squad.Warnings ?? [], $"The game hadn't sent all of the contract for {string.Join(", ", incomplete)}: a missing value there is unknown, not zero. Ask again in a moment."];
+            result.Warnings = [.. result.Warnings ?? [], $"The game hadn't sent all of the contract for {string.Join(", ", incomplete)}: a missing value there is unknown, not zero. Ask again in a moment."];
         }
 
-        return Result.Ok(squad);
+        return Result.Ok(result);
     }
 
     public async Task<Result<ClubTeams>> GetClubTeamsAsync(CancellationToken cancellationToken = default)

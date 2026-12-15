@@ -19,14 +19,8 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         bool includeStats,
         IReadOnlyCollection<PlayerStatGroup> statGroups,
         bool includeContracts = false,
-        CancellationToken cancellationToken = default,
-        string? teamKey = null)
+        CancellationToken cancellationToken = default)
     {
-        if (teamKey is not null)
-        {
-            return await GetClubSquadAsync(attributes, includeAbility, includeStats, statGroups, includeContracts, teamKey, cancellationToken);
-        }
-
         var human = await bridge.GetRecordAsync<BridgeHumanDto>(
             BridgeQuery.FromHuman().Props([GameConstants.TeamName]), cancellationToken);
 
@@ -49,31 +43,58 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
     // as the game's "team" context, as get_team reads a squad (the stats come pending without it). That makes it the current team, so
     // the user's own goes back after (OwnTeam.ReadOtherTeamAsync). The squads' ids are read apart, without a context, to tell who is
     // in more than one. A squad with no players is a valid answer.
-    private async Task<Squad> GetClubSquadAsync(
-        IReadOnlyCollection<AttributeDefinition> attributes, bool includeAbility, bool includeStats,
-        IReadOnlyCollection<PlayerStatGroup> statGroups, bool includeContracts, string teamKey, CancellationToken cancellationToken)
+    public async Task<Squad> GetClubSquadAsync(
+        ClubTeam team,
+        IReadOnlyCollection<ClubTeam> clubTeams,
+        IReadOnlyCollection<AttributeDefinition> attributes,
+        bool includeAbility,
+        bool includeStats,
+        IReadOnlyCollection<PlayerStatGroup> statGroups,
+        bool includeContracts = false,
+        CancellationToken cancellationToken = default)
     {
-        var statusKeys = vocabulary.StatusKeysAsync(cancellationToken);
-        var (teams, places) = await ReadClubTeamsAsync(cancellationToken);
-        var team = teams.Teams.FirstOrDefault(t => t.Key == teamKey)
-                   ?? throw new Application.Exceptions.GameUnavailableException($"The club's {teamKey} squad is no longer there: ask for get_club_teams again.");
-        var path = places[teamKey].Path;
+        // Read first: a read that fails after it was started would leave its task unobserved.
+        var statusKeys = await vocabulary.StatusKeysAsync(cancellationToken);
+        var path = TeamConstants.Item(TeamConstants.ClubTeams, team.ListIndex);
+        var paths = PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContracts);
 
-        var list = await OwnTeam.ReadOtherTeamAsync(bridge, () => bridge.GetListAsync<BridgePlayerDto>(
+        // The game may answer some rows before it has built their values: read once more, and say what stays pending.
+        var list = await OwnTeam.ReadOtherTeamAsync(bridge, () => bridge.GetListAnsweredAsync<BridgePlayerDto>(
             BridgeQuery.FromHuman()
                 .FixtureWindow()
                 .Ref(TeamConstants.TeamContext, path)
                 .List($"{path}.{TeamConstants.Players}")
-                .Props(PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContracts)),
+                .Props(paths),
             cancellationToken,
             gapsExpected: true));
 
         var (players, warnings, _) = await ReadPlayersAsync(
-            list.Items, attributes, includeStats, statGroups, includeContracts, await statusKeys, $"players of {team.Name}", "player", cancellationToken);
+            list.Items, attributes, includeStats, statGroups, includeContracts, statusKeys, $"players of {team.Name}", "player", cancellationToken);
+
+        // Season numbers the game left unanswered are unknown, not zero.
+        var statPaths = (includeStats ? GameConstants.PlayerSeasonStats : []).Concat(PlayerStatConstants.PathsFor(statGroups)).ToHashSet();
+        var unanswered = GameBridge.Unanswered(list).Where(statPaths.Contains).ToList();
+
+        if (unanswered.Count > 0)
+        {
+            warnings.Add($"The game left {string.Join(", ", unanswered)} unanswered for some players of {team.Name}: a missing number there is unknown, not zero. Ask again in a moment.");
+        }
+
+        var others = new List<(string Key, HashSet<int> Ids)>();
+
+        foreach (var other in clubTeams.Where(t => t.Id != team.Id))
+        {
+            var otherPath = TeamConstants.Item(TeamConstants.ClubTeams, other.ListIndex);
+            var ids = await bridge.GetListAsync<BridgePlayerDto>(
+                BridgeQuery.FromHuman().List($"{otherPath}.{TeamConstants.Players}").Props([GameConstants.UniqueId]),
+                cancellationToken,
+                gapsExpected: true);
+            others.Add((other.Key, ids.Items.Where(row => row.Values.Id is not null).Select(row => row.Values.Id!.Value).ToHashSet()));
+        }
 
         foreach (var player in players)
         {
-            var also = places.Where(other => other.Key != teamKey && other.Value.Ids.Contains(player.Id)).Select(other => other.Key).ToList();
+            var also = others.Where(other => other.Ids.Contains(player.Id)).Select(other => other.Key).ToList();
             player.AlsoInSquads = also.Count > 0 ? also : null;
         }
 
@@ -90,66 +111,84 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         };
     }
 
-    public async Task<ClubTeams> GetClubTeamsAsync(CancellationToken cancellationToken = default)
-    {
-        return (await ReadClubTeamsAsync(cancellationToken)).Teams;
-    }
-
-    // Where a squad is and who is in it, by its key.
-    private sealed record SquadPlace(string Path, HashSet<int> Ids);
-
     // The club's squads are the items of Club.Teams. The first team is the one with the main team's id; the highest and second-highest
-    // youth teams ("youth1", "youth2") and the reserves ("reserves") are found by their ids; any other is "team<id>". Division.Name is
-    // pending for the youth teams: no league then, and no warning for it. The ids of each team's players come with it.
-    private async Task<(ClubTeams Teams, Dictionary<string, SquadPlace> Places)> ReadClubTeamsAsync(CancellationToken cancellationToken)
+    // youth teams ("youth1", "youth2") and the reserves ("reserves") are found by their ids; any other is "team<id>". What the game left
+    // unanswered is said in the warnings: Division.Name (pending for the youth teams) leaves the league unknown, PlayerCount is
+    // counted from the player list only when it came pending, and a key that couldn't be looked up is named.
+    public async Task<ClubTeams> GetClubTeamsAsync(CancellationToken cancellationToken = default)
     {
         var rows = await bridge.GetListAsync<BridgeClubTeamDto>(
             BridgeQuery.FromHuman().List(TeamConstants.ClubTeams).Props([GameConstants.UniqueId, GameConstants.Name, TeamConstants.DivisionName, TeamConstants.PlayerCount]),
             cancellationToken,
             gapsExpected: true);
+        var warnings = new List<string>();
 
-        var mainId = await IdAsync(TeamConstants.OwnTeam, required: true, cancellationToken);
-        var youth1 = IdAsync(TeamConstants.HighestYouthTeam, required: false, cancellationToken);
-        var youth2 = IdAsync(TeamConstants.SecondYouthTeam, required: false, cancellationToken);
-        var reserves = IdAsync(TeamConstants.ReservesTeam, required: false, cancellationToken);
+        var mainId = (await IdAsync(TeamConstants.OwnTeam, "first", required: true, cancellationToken)).Id;
         var keyed = new Dictionary<int, string> { [mainId!.Value] = "first" };
 
-        foreach (var (id, key) in new[] { (await youth1, "youth1"), (await youth2, "youth2"), (await reserves, "reserves") })
+        foreach (var (path, key) in new[] { (TeamConstants.HighestYouthTeam, "youth1"), (TeamConstants.SecondYouthTeam, "youth2"), (TeamConstants.ReservesTeam, "reserves") })
         {
+            var (id, problem) = await IdAsync(path, key, required: false, cancellationToken);
+
             if (id is { } known)
             {
                 keyed.TryAdd(known, key);
             }
+
+            if (problem is not null)
+            {
+                warnings.Add(problem);
+            }
         }
 
         var teams = new List<ClubTeam>();
-        var places = new Dictionary<string, SquadPlace>();
+        var leagueUnknown = new List<string>();
 
         for (var index = 0; index < rows.Items.Count; index++)
         {
-            if (rows.Items[index].Values is not { Id: { } id, Name: { } name } values || teams.Any(t => t.Id == id))
+            var row = rows.Items[index];
+
+            if (row.Values is not { Id: { } id, Name: { } name } values || teams.Any(t => t.Id == id))
             {
                 continue;
             }
 
-            var key = keyed.GetValueOrDefault(id, $"team{id}");
-            var path = TeamConstants.Item(TeamConstants.ClubTeams, index);
-            var players = await bridge.GetListAsync<BridgePlayerDto>(
-                BridgeQuery.FromHuman().List($"{path}.{TeamConstants.Players}").Props([GameConstants.UniqueId]),
-                cancellationToken,
-                gapsExpected: true);
-            var ids = players.Items.Where(row => row.Values.Id is not null).Select(row => row.Values.Id!.Value).ToHashSet();
+            var unanswered = (row.Pending ?? []).Concat(row.Errors?.Keys ?? Enumerable.Empty<string>()).ToList();
+
+            if (unanswered.Contains(TeamConstants.DivisionName))
+            {
+                leagueUnknown.Add(name);
+            }
+
+            var count = values.PlayerCount;
+
+            if (count is null || unanswered.Contains(TeamConstants.PlayerCount))
+            {
+                try
+                {
+                    var players = await bridge.GetListAsync<BridgePlayerDto>(
+                        BridgeQuery.FromHuman().List($"{TeamConstants.Item(TeamConstants.ClubTeams, index)}.{TeamConstants.Players}").Props([GameConstants.UniqueId]),
+                        cancellationToken,
+                        gapsExpected: true);
+                    count = players.Items.Count;
+                }
+                catch (Application.Exceptions.GameUnavailableException exception)
+                {
+                    count = null;
+                    warnings.Add($"The player count of {name} wasn't answered and its player list couldn't be read ({exception.Message}): playerCount is unknown, not zero.");
+                }
+            }
 
             teams.Add(new ClubTeam
             {
                 Id = id,
-                Key = key,
+                Key = keyed.GetValueOrDefault(id, $"team{id}"),
                 Name = name,
                 League = string.IsNullOrWhiteSpace(values.League) ? null : values.League,
-                PlayerCount = values.PlayerCount ?? players.Items.Count,
-                IsFirstTeam = id == mainId
+                PlayerCount = count,
+                IsFirstTeam = id == mainId,
+                ListIndex = index
             });
-            places[key] = new SquadPlace(path, ids);
         }
 
         if (!teams.Any(t => t.IsFirstTeam))
@@ -157,11 +196,17 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             throw new Application.Exceptions.GameUnavailableException("The game's list of the club's teams doesn't hold the user's own team.");
         }
 
-        return (new ClubTeams { Teams = teams.OrderByDescending(t => t.IsFirstTeam).ToList() }, places);
+        if (leagueUnknown.Count > 0)
+        {
+            warnings.Add($"The game left the league of {string.Join(", ", leagueUnknown)} unanswered: league is unknown there, not 'none'.");
+        }
+
+        return new ClubTeams { Teams = teams.OrderByDescending(t => t.IsFirstTeam).ToList(), Warnings = warnings.Count > 0 ? warnings : null };
     }
 
-    // A team's id by its path; null when the game answers none (a club without reserves). The main team's is required.
-    private async Task<int?> IdAsync(string path, bool required, CancellationToken cancellationToken)
+    // A team's id by its path. Null with no problem when the game answers none (a club without reserves); null with a problem to say
+    // when the read itself failed. The user's own team is required.
+    private async Task<(int? Id, string? Problem)> IdAsync(string path, string key, bool required, CancellationToken cancellationToken)
     {
         try
         {
@@ -173,11 +218,11 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
                 throw new Application.Exceptions.GameUnavailableException($"The game didn't answer for the user's own team ({path}).");
             }
 
-            return record.Values.Id;
+            return (record.Values.Id, null);
         }
-        catch (Application.Exceptions.GameUnavailableException) when (!required)
+        catch (Application.Exceptions.GameUnavailableException exception) when (!required)
         {
-            return null;
+            return (null, $"The club's '{key}' team ({path}) couldn't be read ({exception.Message}): its key isn't set, so it may show as team<id>.");
         }
     }
 
