@@ -71,6 +71,20 @@ public class StaffCoachingTests
     }
 
     [Fact]
+    public void More_people_named_to_a_department_than_the_board_counts_is_said_not_left_to_look_like_a_mistake()
+    {
+        StaffMember Coach(int id) => new() { Id = id, Department = StaffDepartment.Coaching };
+        var summary = new StaffDepartmentSummary { Department = StaffDepartment.Coaching, Count = 1 };
+
+        var warnings = StaffRows.QuotaWarnings([Coach(1), Coach(2), Coach(3)], [summary]);
+
+        Assert.Single(warnings);
+        Assert.Contains("3 people", warnings[0]);
+        Assert.Empty(StaffRows.QuotaWarnings([Coach(1)], [summary]));
+        Assert.Empty(StaffRows.QuotaWarnings([Coach(1), Coach(2)], [new StaffDepartmentSummary { Department = StaffDepartment.Coaching }]));
+    }
+
+    [Fact]
     public async Task The_extra_fields_of_a_person_are_read_with_the_wage_as_amount_and_display()
     {
         var (client, game) = Build();

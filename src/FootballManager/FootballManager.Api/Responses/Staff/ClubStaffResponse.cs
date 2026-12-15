@@ -53,7 +53,7 @@ public class StaffMemberResponse
     /// <summary>The team the job is for (first team, under-20, ...), the game's text, not a key.</summary>
     public string? Team { get; set; }
 
-    /// <summary>Coaching, Recruitment or Medical, named by the job's type number through the board's quotas; left out for jobs in none (board).</summary>
+    /// <summary>Coaching, Recruitment or Medical, named by the job's type number through the board's quotas; left out for jobs in none (board). It covers the youth teams' staff too (see team), so it can name more people than the board's count.</summary>
     public string? Department { get; set; }
 
     /// <summary>The coaching licence, in the game's language.</summary>
@@ -95,7 +95,7 @@ public class StaffAttributesResponse
     public int? AnalysingData { get; set; }
 }
 
-/// <summary>Headcount, board limit and vacancies of one department; vacancies and boardFeedback are the game's text.</summary>
+/// <summary>Headcount (the first team's staff), board limit and vacancies of one department; vacancies and boardFeedback are the game's text.</summary>
 public class StaffDepartmentSummaryResponse
 {
     public required string Department { get; set; }
@@ -113,7 +113,7 @@ public class CoachingCategoryResponse
 
     public RatingResponse? Rating { get; set; }
 
-    /// <summary>Light, Average, Heavy or VeryHeavy; left out when the game didn't answer it.</summary>
+    /// <summary>None, Light, Average, Heavy or VeryHeavy; left out when the game didn't answer it.</summary>
     public string? Workload { get; set; }
 
     /// <summary>The coaches assigned, best first; left out when none.</summary>
