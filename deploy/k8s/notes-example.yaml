@@ -8,7 +8,9 @@
 #   2. ssh-keyscan -t ed25519 github.com > known_hosts   (check the fingerprint against GitHub's published ones)
 #   3. kubectl -n mcpfm create secret generic mcpfm-notes-deploy-key --from-file=deploykey --from-file=known_hosts
 #   4. Clone the notes repository into the volume once (a Job or `kubectl exec`), over SSH:
-#        git clone git@github.com:<owner>/<notes-repo>.git /notes
+#        git clone -c core.symlinks=false git@github.com:<owner>/<notes-repo>.git /notes
+#      (the API also passes core.symlinks=false to every git command: a symlink pushed to the repository is checked out as
+#      a plain file, never as a link out of the notes folder.)
 #      (the clone's remote must be the SSH URL, and the volume's owner must be the user the container runs as.)
 #
 # Then the MCP server (mcp.yaml / configmap) points the notes tools at this API: MCPFM_NOTES_API_URL=http://mcpfm-api:8080
@@ -35,8 +37,11 @@ spec:
   template:
     spec:
       securityContext:
-        # The notes volume must be writable by the container's user (git writes the working tree and .git).
-        fsGroup: 1654 # the "app" user of the .NET images
+        # The image runs as the "app" user of the .NET images (USER $APP_UID); the notes volume must be writable by it
+        # (git writes the working tree and .git) and the deploy key readable.
+        runAsNonRoot: true
+        runAsUser: 1654
+        fsGroup: 1654
       containers:
         - name: api
           env:
@@ -47,7 +52,7 @@ spec:
             - { name: MCPFM_NOTES_SYNC_INTERVAL_S, value: "30" }
             # The deploy key and known_hosts come from the Secret below. The value holds paths only, never the key itself.
             - name: MCPFM_NOTES_GIT_SSH_COMMAND
-              value: ssh -i /secrets/notes/deploykey -o IdentitiesOnly=yes -o UserKnownHostsFile=/secrets/notes/known_hosts -o StrictHostKeyChecking=yes
+              value: ssh -i /secrets/notes/deploykey -o IdentitiesOnly=yes -o UserKnownHostsFile=/secrets/notes/known_hosts -o StrictHostKeyChecking=yes -o ConnectTimeout=10
             # git needs an identity to commit, and to replay commits in a rebase.
             - { name: GIT_AUTHOR_NAME, value: MCPFM }
             - { name: GIT_AUTHOR_EMAIL, value: mcpfm@localhost }
@@ -70,5 +75,6 @@ spec:
         - name: notes-deploy-key
           secret:
             secretName: mcpfm-notes-deploy-key
-            # ssh refuses a private key readable by others.
-            defaultMode: 0400
+            # The files belong to root; the container runs as "app" (1654), which reads them through fsGroup, hence 0440
+            # (0400 would lock it out). ssh only refuses a group-readable key when the key belongs to the user running it.
+            defaultMode: 0440

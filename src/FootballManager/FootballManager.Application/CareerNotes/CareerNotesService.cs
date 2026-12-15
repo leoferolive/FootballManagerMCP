@@ -187,15 +187,15 @@ public sealed partial class CareerNotesService(CareerNotesOptions options) : ICa
     private async Task<Result<NoteWriteReport>> WriteLockedAsync(
         string root, NoteWriteCommand command, CareerNotesPaths.Located located, CancellationToken cancellationToken)
     {
-        var path = located.FullPath;
         var warnings = new List<string>();
 
-        // With push on, bring in what other writers pushed first, so this commit doesn't diverge from the remote. Best effort:
-        // a pull that fails for another reason (offline, no remote) is a warning; a conflict refuses the write.
+        // With git on, bring in what other writers pushed first (the rule: every access syncs first), so this commit doesn't
+        // diverge from the remote. Best effort: a pull that fails for another reason (offline, no upstream) is a warning; a
+        // conflict refuses the write.
         var didPull = false;
         string? pullWarning = null;
 
-        if (!command.DryRun && options.Git && options.GitPush)
+        if (!command.DryRun && options.Git)
         {
             var pulled = await PullAsync(root, cancellationToken);
 
@@ -213,8 +213,20 @@ public sealed partial class CareerNotesService(CareerNotesOptions options) : ICa
                 warnings.Add(pulled.Warning);
                 pullWarning = pulled.Warning;
             }
+
+            // The pull may have changed the tree (a folder or file replaced): check the path again, links included, right
+            // before touching it.
+            var relocated = CareerNotesPaths.File(root, command.Save, command.Season, command.Topic);
+
+            if (relocated.IsFailed)
+            {
+                return relocated.ToResult<NoteWriteReport>();
+            }
+
+            located = relocated.Value;
         }
 
+        var path = located.FullPath;
         var exists = File.Exists(path);
         var original = string.Empty;
 

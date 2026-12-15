@@ -22,6 +22,12 @@ internal static class NoteGit
             CreateNoWindow = true
         };
 
+        // A pulled commit is input from the remote: a symlink in it (mode 120000) would otherwise be checked out as a real
+        // link and could point a note's path outside the notes folder. With this, git writes it as a plain file holding the
+        // target's name. Set for every command, so a clone's own config can't turn it back on.
+        info.ArgumentList.Add("-c");
+        info.ArgumentList.Add("core.symlinks=false");
+
         foreach (var argument in arguments)
         {
             info.ArgumentList.Add(argument);

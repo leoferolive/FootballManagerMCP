@@ -25,7 +25,7 @@ public static class CareerNotesFormat
 
     public const string SyncRule = "Sync rule: with git on (MCPFM_NOTES_GIT), every access syncs first. A read or list pulls " +
         "(git pull --rebase --autostash, throttled to once per MCPFM_NOTES_SYNC_INTERVAL_S, 30 s by default, with a short timeout); " +
-        "a write pulls before and pushes after (with MCPFM_NOTES_GIT_PUSH). The answer's 'sync' says whether it pulled, behind/ahead " +
+        "a write pulls before and pushes after (the push with MCPFM_NOTES_GIT_PUSH). The answer's 'sync' says whether it pulled, behind/ahead " +
         "and a warning ('not synced: <reason>; content may be stale') when it couldn't: a read still returns the local content, " +
         "never fails for a sync; a conflict aborts the pull and loses nothing. When 'sync' carries a warning, say so before trusting the note. " +
         "MCPFM_NOTES_API_URL points these tools at one central notes API shared by several games. ";
@@ -150,7 +150,7 @@ public static class CareerNotesTools
                  "(message 'notes(<save>/<season>): <topic> via MCPFM') and pushed; a git failure is a warning, the file stays " +
                  "written. A file is UTF-8 without BOM, at most 256 KB, and only .md files inside the notes folder are accepted " +
                  "(no folders, '..' or absolute paths in names). Fails when writing is switched off (MCPFM_NOTES_WRITE=false). " +
-                 "With push on, the write first pulls (git pull --rebase --autostash); a conflict refuses the write (409), file untouched. " +
+                 "With git on, the write first pulls (git pull --rebase --autostash); a conflict refuses the write (409), file untouched. " +
                  CareerNotesFormat.Defaults + CareerNotesFormat.SyncRule + CareerNotesFormat.Layout + CareerNotesFormat.Unavailable)]
     public static async Task<string> WriteCareerNote(
         IHttpClientFactory httpFactory,

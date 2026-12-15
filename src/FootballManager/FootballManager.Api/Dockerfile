@@ -15,4 +15,7 @@ RUN apt-get update \
 COPY --from=build /app/publish /app
 WORKDIR /app
 EXPOSE 8080
+# Not root: the API runs git on content pulled from a remote. "app" (APP_UID, 1654) is the .NET images' own user; the
+# notes volume must be writable by it (fsGroup: 1654 in Kubernetes, see deploy/k8s/notes-example.yaml).
+USER $APP_UID
 ENTRYPOINT ["dotnet", "FootballManager.Api.dll"]

@@ -272,7 +272,7 @@ public class CareerNotesSyncTests : IDisposable
     }
 
     [Fact]
-    public async Task A_write_without_push_does_not_pull()
+    public async Task A_write_without_push_still_pulls_first()
     {
         if (!GitAvailable())
         {
@@ -281,9 +281,157 @@ public class CareerNotesSyncTests : IDisposable
 
         RemoteCommit("campanha.md", "x\n");
 
-        await Service(push: false).WriteAsync(Write("mercado", "m\n"));
+        var result = await Service(push: false).WriteAsync(Write("mercado", "m\n"));
 
-        Assert.False(File.Exists(_a.Combine("Ituano", "2028", "campanha.md")));
+        Assert.True(result.Value.Sync!.Pulled);
+        Assert.True(File.Exists(_a.Combine("Ituano", "2028", "campanha.md")));
+        Assert.False(result.Value.Git!.Pushed);
+    }
+
+    [Fact]
+    public async Task An_autostash_conflict_puts_the_clone_back_exactly_as_it_was()
+    {
+        if (!GitAvailable())
+        {
+            return;
+        }
+
+        // Uncommitted (unstaged) change on the file the remote changes too, and a staged change in another file.
+        RemoteCommit("plantel.md", "remote\n");
+        var head = Git(_a.Root, "rev-parse", "HEAD");
+        File.WriteAllText(Plantel(_a.Root), "uncommitted\n");
+        File.WriteAllText(_a.Combine("loose.md"), "staged\n");
+        Git(_a.Root, "add", "loose.md");
+
+        var report = (await Service().SyncPullAsync()).Value;
+
+        Assert.False(report.Succeeded);
+        Assert.Contains(report.Conflicts, f => f.EndsWith("plantel.md"));
+        Assert.Equal(head, Git(_a.Root, "rev-parse", "HEAD"));
+        Assert.Equal("uncommitted\n", File.ReadAllText(Plantel(_a.Root)));
+        Assert.Equal("staged\n", File.ReadAllText(_a.Combine("loose.md")));
+        Assert.Contains("A  loose.md", Git(_a.Root, "status", "--porcelain"));
+        Assert.Empty(Git(_a.Root, "stash", "list"));
+        Assert.Empty(Git(_a.Root, "diff", "--name-only", "--diff-filter=U"));
+    }
+
+    [Fact]
+    public async Task An_unfinished_merge_left_by_hand_is_never_reset()
+    {
+        if (!GitAvailable())
+        {
+            return;
+        }
+
+        // Someone pulled by hand (merge), hit a conflict and is resolving it, with other work not committed yet.
+        File.WriteAllText(Plantel(_a.Root), "local\n");
+        Git(_a.Root, "commit", "-q", "-am", "local");
+        RemoteCommit("plantel.md", "remote\n");
+        Git(_a.Root, "fetch", "-q");
+        Run(_a.Root, "merge", "--no-edit", "origin/" + _branch);
+        File.WriteAllText(_a.Combine("Ituano", "2028", "campanha.md"), "precious\n");
+        Git(_a.Root, "add", "Ituano/2028/campanha.md");
+        File.WriteAllText(Plantel(_a.Root), "half resolved\n");
+        var service = Service(push: true);
+
+        var pull = (await service.SyncPullAsync()).Value;
+        var read = await service.ReadAsync("Ituano", "2028", "campanha");
+        var write = await service.WriteAsync(Write("mercado", "m\n"));
+
+        Assert.False(pull.Succeeded);
+        Assert.Contains(pull.Conflicts, f => f.EndsWith("plantel.md"));
+        Assert.Equal("precious\n", read.Value.Content);
+        Assert.Contains("not synced", read.Value.Sync!.Warning);
+        Assert.True(write.HasError<NotesConflictError>());
+        Assert.False(File.Exists(_a.Combine("Ituano", "2028", "mercado.md")));
+        Assert.Equal("half resolved\n", File.ReadAllText(Plantel(_a.Root)));
+        Assert.Equal(0, Run(_a.Root, "rev-parse", "-q", "--verify", "MERGE_HEAD").Code);
+    }
+
+    [Fact]
+    public async Task A_symlink_pushed_to_the_remote_is_checked_out_as_a_plain_file()
+    {
+        if (!GitAvailable())
+        {
+            return;
+        }
+
+        using var outside = new NotesFolder();
+        var secret = outside.Combine("secret.md");
+        File.WriteAllText(secret, "SECRET\n");
+
+        // A commit on the remote that turns plantel.md into a symlink (mode 120000) to a file outside the notes.
+        var target = outside.Combine("target.txt");
+        File.WriteAllText(target, secret.Replace('\\', '/'));
+        var blob = Git(B, "hash-object", "-w", target);
+        Git(B, "update-index", "--cacheinfo", $"120000,{blob},Ituano/2028/plantel.md");
+        Git(B, "commit", "-q", "-m", "evil link");
+        Git(B, "push", "-q");
+        var service = Service(push: true);
+
+        var read = (await service.ReadAsync("Ituano", "2028", "plantel")).Value;
+        var write = await service.WriteAsync(Write("plantel", "mine\n"));
+
+        Assert.True(read.Sync!.Pulled);
+        Assert.False(CareerNotesPaths.IsLink(Plantel(_a.Root)));
+        Assert.DoesNotContain("SECRET", read.Content);
+        Assert.True(write.IsSuccess);
+        Assert.Equal("mine\n", File.ReadAllText(Plantel(_a.Root)));
+        Assert.Equal("SECRET\n", File.ReadAllText(secret));
+    }
+
+    [Fact]
+    public async Task A_link_that_appears_during_the_pull_is_refused_by_the_read_and_the_write()
+    {
+        if (!GitAvailable())
+        {
+            return;
+        }
+
+        using var outside = new NotesFolder();
+        File.WriteAllText(outside.Combine("mercado.md"), "SECRET\n");
+
+        if (!CanCreateSymlinks(outside))
+        {
+            return;
+        }
+
+        // Whatever makes it appear (a hook here; a pull that git let create links in the real world), Ituano/2029 becomes a
+        // link out of the notes between the first path check and the file access.
+        var hook = Path.Combine(_a.Root, ".git", "hooks", "reference-transaction");
+        File.WriteAllText(hook, "#!/bin/sh\nexport MSYS=winsymlinks:nativestrict\n[ \"$1\" = committed ] || exit 0\n" +
+            $"[ -e Ituano/2029 ] || [ -L Ituano/2029 ] || ln -s \"{outside.Root.Replace('\\', '/')}\" Ituano/2029\n");
+
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        RemoteCommit("campanha.md", "x\n");
+        var write = await Service(push: true).WriteAsync(new NoteWriteCommand("Ituano", "2029", "mercado", NoteWriteMode.Replace, "overwritten\n", null, false));
+
+        Assert.True(CareerNotesPaths.IsLink(_a.Combine("Ituano", "2029")), "the hook should have made the link");
+        Assert.True(write.IsFailed);
+        Assert.Equal("SECRET\n", File.ReadAllText(outside.Combine("mercado.md")));
+
+        var read = await Service().ReadAsync("Ituano", "2029", "mercado");
+
+        Assert.True(read.IsFailed);
+    }
+
+    private static bool CanCreateSymlinks(NotesFolder folder)
+    {
+        try
+        {
+            var link = folder.Combine("probe-link");
+            File.CreateSymbolicLink(link, folder.Combine("mercado.md"));
+            File.Delete(link);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            return false;
+        }
     }
 
     [Fact]

@@ -83,8 +83,8 @@ public sealed partial class CareerNotesService
             if (pulled.Conflict)
             {
                 return Result.Ok(await ReportAsync(root, "pull", false,
-                    "The pull conflicts with local changes. It was aborted and nothing was lost; resolve it by hand in the notes repository (git pull --rebase).",
-                    pulled.ConflictFiles, [], cancellationToken));
+                    "The pull conflicts with local changes (or the repository has an unfinished merge/rebase). It was aborted and nothing was lost; resolve it by hand in the notes repository (git pull --rebase).",
+                    pulled.ConflictFiles, pulled.Warning is null ? [] : [pulled.Warning], cancellationToken));
             }
 
             if (!pulled.Pulled)
@@ -145,6 +145,22 @@ public sealed partial class CareerNotesService
             return new PullOutcome(false, false, [], null, !inside.Ok ? "the notes folder isn't inside a git repository" : "the branch has no upstream");
         }
 
+        // Never start on top of someone else's unfinished work (a merge, rebase, cherry-pick or unresolved conflict left by
+        // hand): the clean-up below would throw it away. Report it as a conflict and touch nothing.
+        var unfinished = await UnmergedAsync(root, cancellationToken);
+
+        if (unfinished.Count == 0 && await InProgressAsync(root, cancellationToken) is { } operation)
+        {
+            unfinished = [operation];
+        }
+
+        if (unfinished.Count > 0)
+        {
+            return new PullOutcome(false, true, unfinished, null);
+        }
+
+        var headBefore = await GitAsync(root, ["rev-parse", "--verify", "HEAD"], cancellationToken);
+        var stashBefore = await GitAsync(root, ["rev-parse", "-q", "--verify", "refs/stash"], cancellationToken);
         var pull = await GitAsync(root, ["pull", "--rebase", "--autostash"], cancellationToken, timeout);
         var conflicts = await UnmergedAsync(root, cancellationToken);
 
@@ -156,19 +172,73 @@ public sealed partial class CareerNotesService
 
         if (conflicts.Count > 0)
         {
-            // Either the rebase stopped (abort restores everything) or the autostash came back with markers (the stash keeps the changes).
-            var abort = await GitAsync(root, ["rebase", "--abort"], cancellationToken);
-
-            if (!abort.Ok)
+            if (await RebaseInProgressAsync(root, cancellationToken))
             {
-                await GitAsync(root, ["reset", "--hard", "HEAD"], cancellationToken);
+                // The rebase stopped on a commit: abort puts HEAD back and re-applies the autostash.
+                await GitAsync(root, ["rebase", "--abort"], cancellationToken);
+                return new PullOutcome(false, true, conflicts, null);
             }
 
-            return new PullOutcome(false, true, conflicts, null);
+            // The rebase finished but the autostash came back with conflict markers; git kept it in the stash. Go back to
+            // exactly where we were: HEAD before the pull plus the stash (which applies cleanly there, its own base). Only
+            // when that stash is provably the one this pull made: then the working tree holds nothing the stash doesn't.
+            var stashAfter = await GitAsync(root, ["rev-parse", "-q", "--verify", "refs/stash"], cancellationToken);
+
+            if (headBefore.Ok && stashAfter.Ok && (!stashBefore.Ok || stashBefore.Output != stashAfter.Output))
+            {
+                await GitAsync(root, ["reset", "--hard", headBefore.Output], cancellationToken);
+                var pop = await GitAsync(root, ["stash", "pop", "--index"], cancellationToken);
+
+                return new PullOutcome(false, true, conflicts, pop.Ok
+                    ? null
+                    : $"the local changes are kept in the git stash ({stashAfter.Output}): git stash pop to get them back");
+            }
+
+            return new PullOutcome(false, true, conflicts,
+                "the repository was left with the conflict markers (nothing was reset): resolve it by hand");
         }
 
-        await GitAsync(root, ["rebase", "--abort"], cancellationToken);
+        if (await RebaseInProgressAsync(root, cancellationToken))
+        {
+            // Ours (none was in progress before the pull): e.g. stopped by the timeout half-way.
+            await GitAsync(root, ["rebase", "--abort"], cancellationToken);
+        }
+
         return new PullOutcome(false, false, [], $"git pull --rebase failed, so the notes may be behind the remote: {pull.Output}");
+    }
+
+    private async Task<bool> RebaseInProgressAsync(string root, CancellationToken cancellationToken)
+    {
+        foreach (var name in new[] { "rebase-merge", "rebase-apply" })
+        {
+            var path = await GitAsync(root, ["rev-parse", "--git-path", name], cancellationToken);
+
+            if (path.Ok && Directory.Exists(Path.Combine(root, path.Output)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // A merge, rebase, cherry-pick or revert someone started and didn't finish, if any.
+    private async Task<string?> InProgressAsync(string root, CancellationToken cancellationToken)
+    {
+        if (await RebaseInProgressAsync(root, cancellationToken))
+        {
+            return "(a rebase in progress)";
+        }
+
+        foreach (var head in new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD" })
+        {
+            if ((await GitAsync(root, ["rev-parse", "-q", "--verify", head], cancellationToken)).Ok)
+            {
+                return $"(a {head.Split('_')[0].ToLowerInvariant()} in progress)";
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -189,8 +259,12 @@ public sealed partial class CareerNotesService
                 return await InfoAsync(root, false, null, cancellationToken);
             }
 
-            // Reads wait for a write in progress (file + git), so they never see a half-done commit.
-            await _writeLock.WaitAsync(cancellationToken);
+            // Reads wait for a write in progress (file + git), so they never see a half-done commit; but not longer than a
+            // read's pull may take: past that the local content is served, with a warning.
+            if (!await _writeLock.WaitAsync(options.ReadSyncTimeout, cancellationToken))
+            {
+                return await InfoAsync(root, false, "not synced: another write or sync of the notes is still running; content may be stale", cancellationToken);
+            }
 
             try
             {
@@ -201,7 +275,7 @@ public sealed partial class CareerNotesService
 
                 var pulled = await PullAsync(root, cancellationToken, options.ReadSyncTimeout);
                 var warning = pulled.Conflict
-                    ? $"not synced: the remote conflicts with local changes in {string.Join(", ", pulled.ConflictFiles)} (pull aborted, nothing lost); content may be stale"
+                    ? $"not synced: the remote conflicts with local changes in {string.Join(", ", pulled.ConflictFiles)} (pull aborted, nothing lost{(pulled.Warning is null ? "" : "; " + pulled.Warning)}); content may be stale"
                     : pulled.SkipReason is not null ? $"not synced: {pulled.SkipReason}; content may be stale"
                     : pulled.Pulled ? null
                     : $"not synced: {pulled.Warning}; content may be stale";
