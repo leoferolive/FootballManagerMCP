@@ -16,6 +16,16 @@ public sealed class Plugin : BasePlugin
     public override void Load()
     {
         var port = Config.Bind("Bridge", "Port", 5121, "Localhost port the MCPFM API talks to the game on.").Value;
+        var token = Config.Bind("Bridge", "Token", "",
+            $"Secret every request must send in the {BridgeAccess.TokenHeader} header (at least {BridgeAccess.MinTokenLength} characters). "
+            + "Empty: no token, and only loopback peers are answered. Always set one when the bridge is exposed on a network "
+            + "(e.g. tailscale serve, whose proxy connects from loopback).").Value.Trim();
+
+        if (BridgeAccess.IsTooShort(token))
+        {
+            Log.LogError($"[Bridge] Token is shorter than {BridgeAccess.MinTokenLength} characters: ignored, the bridge answers loopback peers only.");
+        }
+
         var investigationSave = Config.Bind("Session", "InvestigationSave", "MCPFM investigation",
             "The only save /load opens and the only loaded save /quit closes: a copy of a career in the games folder, named "
             + "without .fm, for an AI to investigate on its own. The user's own saves are never opened or closed.").Value;
@@ -23,7 +33,7 @@ public sealed class Plugin : BasePlugin
         RestoreLastSavedPreferences();
         AddComponent<MainThreadDispatcher>();
 
-        _server = new BridgeServer(port, investigationSave, Log);
+        _server = new BridgeServer(port, investigationSave, token, Log);
         _server.Start();
     }
 

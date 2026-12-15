@@ -24,6 +24,11 @@ public static class ServiceCollectionExtensions
             {
                 client.DefaultRequestHeaders.Host = settings.GameBridgeHostHeader;
             }
+
+            if (!string.IsNullOrWhiteSpace(settings.GameBridgeToken))
+            {
+                client.DefaultRequestHeaders.Add("X-MCPFM-Token", settings.GameBridgeToken);
+            }
         });
 
         services.AddSingleton<OwnTeamState>();
