@@ -529,6 +529,46 @@ public class TacticEditingServiceTests
     }
 
     [Fact]
+    public async Task A_dry_run_whose_slot_players_went_unanswered_says_not_read_instead_of_empty()
+    {
+        _game.Tactic.LineupPlayersUnanswered = true;
+        _game.Tactic.Lineup[10].PlayerId = null;
+        _game.Tactic.Lineup[10].PlayerName = null;
+
+        var edit = await Dry(Changes(c => c.Lineup = [.. Enumerable.Range(1, 10).Select(id => Player(id)), Player(12, "STR", outPosition: "STR")]));
+
+        var pick = Assert.Single(edit.Steps, s => s.Action == "Pick");
+        Assert.Equal(("(not read)", "Player 12"), (pick.From, pick.To));
+        Assert.DoesNotContain(edit.Notes, n => n.Contains("no lineup selected before"));
+        Assert.Contains(edit.Notes, n => n.Contains("didn't answer some slots' players"));
+    }
+
+    [Fact]
+    public async Task A_slot_held_by_a_player_whose_name_did_not_come_is_named_by_his_id_not_empty()
+    {
+        _game.Tactic.Lineup[10].PlayerName = null;
+
+        var edit = await Dry(Changes(c => c.Lineup = [.. Enumerable.Range(1, 10).Select(id => Player(id)), Player(12, "STR", outPosition: "STR")]));
+
+        Assert.Equal("player 11", Assert.Single(edit.Steps, s => s.Action == "Pick").From);
+        Assert.DoesNotContain(edit.Notes, n => n.Contains("no lineup selected before"));
+    }
+
+    [Fact]
+    public async Task A_bench_place_held_by_a_player_outside_the_squad_is_not_shown_or_counted_as_empty()
+    {
+        _game.Tactic.Bench[0].Note = "not in the first-team squad";
+
+        var edit = await Dry(Changes(c => c.Bench = [12]));
+
+        Assert.Equal("(a player outside the first-team squad)", Assert.Single(edit.Steps, s => s.Action == "Bench").From);
+
+        // The other places are empty, but one is held: the bench isn't empty.
+        var untouched = await Dry(Changes(c => c.Mentality = "Positive"));
+        Assert.DoesNotContain(untouched.Notes, n => n.StartsWith("The bench is empty", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_pick_the_game_did_not_keep_is_marked_failed_and_stops_the_rest()
     {
         _game.IgnorePicks = true;
