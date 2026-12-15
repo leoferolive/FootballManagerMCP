@@ -22,12 +22,13 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient(GameBridge.HttpClientName, client => ConfigureBridge(
             client, settings.GameBridgeBaseUrl, settings.GameBridgeHostHeader, settings.GameBridgeToken, settings.TimeoutSeconds));
 
-        // Several games: one client per target, each with its own address and password.
+        // Several games: one client per target, each with its own address and password (GameBridgeToken when it has none).
         foreach (var target in settings.Targets)
         {
             var captured = target;
+            var token = string.IsNullOrWhiteSpace(captured.Token) ? settings.GameBridgeToken : captured.Token;
             services.AddHttpClient(GameTargets.ClientNamePrefix + captured.Name.Trim(), client => ConfigureBridge(
-                client, captured.BaseUrl, captured.HostHeader, captured.Token, settings.TimeoutSeconds));
+                client, captured.BaseUrl, captured.HostHeader, token, settings.TimeoutSeconds));
         }
 
         services.AddSingleton<OwnTeamState>();
@@ -102,7 +103,8 @@ public static class ServiceCollectionExtensions
 
         if (!string.IsNullOrWhiteSpace(token))
         {
-            client.DefaultRequestHeaders.Add(InfrastructureSettings.TokenHeader, token);
+            // Trimmed as the plugin trims its own: a Secret read from a file often ends in a newline, which a header can't carry.
+            client.DefaultRequestHeaders.Add(InfrastructureSettings.TokenHeader, token.Trim());
         }
     }
 }

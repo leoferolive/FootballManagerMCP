@@ -19,7 +19,10 @@ public class InfrastructureSettings
     /// </summary>
     public string? GameBridgeHostHeader { get; set; }
 
-    /// <summary>The bridge's password (sent as X-MCPFM-Token) for the single bridge above; unset sends none.</summary>
+    /// <summary>
+    /// The bridge's password (the plugin's [Bridge] Token), sent as X-MCPFM-Token to the single bridge above and to any
+    /// target without its own Token. Unset sends none.
+    /// </summary>
     public string? GameBridgeToken { get; set; }
 
     /// <summary>
