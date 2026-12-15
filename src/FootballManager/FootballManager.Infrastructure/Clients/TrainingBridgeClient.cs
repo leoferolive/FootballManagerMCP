@@ -37,6 +37,7 @@ internal sealed class TrainingBridgeClient(GameBridge bridge, GameVocabulary voc
         await Task.WhenAll(calendar, sessions, players, keys);
 
         var squad = (await players).Items.Select(item => item.Values).ToList();
+        TrainingSquad.RequireRead(squad);
         var categoryLists = (await sessions).Items;
 
         // The category list and the per-category reads are both in category order.
