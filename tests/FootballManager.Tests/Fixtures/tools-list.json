@@ -155,6 +155,17 @@
     "hasOutputSchema": false
   },
   {
+    "name": "get_fitness",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Squad fitness (Medical Centre)"
+    },
+    "properties": {},
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_function_scores",
     "annotations": {
       "openWorldHint": false,
@@ -262,6 +273,22 @@
     },
     "required": [],
     "hasOutputSchema": true
+  },
+  {
+    "name": "get_opposition_report",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Opposition report"
+    },
+    "properties": {
+      "include": "array|null",
+      "team": "string"
+    },
+    "required": [
+      "team"
+    ],
+    "hasOutputSchema": false
   },
   {
     "name": "get_player_history",

@@ -37,6 +37,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInboxService, InboxService>();
         services.AddScoped<IFinancesService, FinancesService>();
         services.AddScoped<IStaffService, StaffService>();
+        services.AddScoped<IFitnessService, FitnessService>();
+        services.AddScoped<IOppositionService, OppositionService>();
         services.AddScoped<IPromisesService, PromisesService>();
         services.AddScoped<ITransferStatusService, TransferStatusService>();
         services.AddScoped<IDatabaseSearchService, DatabaseSearchService>();
