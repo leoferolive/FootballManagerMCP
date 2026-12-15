@@ -20,6 +20,9 @@ public class ScoutingEditorPlacesTests
 
     private ScoutingEditorBridgeClient Client()
     {
+        // The client adapts with the global Mapster config: without the maps registered (a run that picks this class
+        // first, or alone) Mapster builds default maps and fails on TacticalPosition (#229).
+        FootballManager.Infrastructure.Mappings.MapsterSetup.Ensure();
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(_game) { BaseAddress = new Uri("http://localhost:5121") });
         var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
