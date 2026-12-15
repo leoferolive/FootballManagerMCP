@@ -14,4 +14,7 @@ internal sealed class BridgeClubTeamDto
 
     [JsonPropertyName(TeamConstants.DivisionName)]
     public string? League { get; set; }
+
+    [JsonPropertyName(TeamConstants.PlayerCount)]
+    public int? PlayerCount { get; set; }
 }

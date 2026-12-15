@@ -7,7 +7,7 @@ public class Squad
     /// <summary>The team's FM id when a squad other than the first team was asked for (get_squad's squad); null for the first team.</summary>
     public int? TeamId { get; set; }
 
-    /// <summary>The club slot of that squad (first, reserves, youth, ...); null for the default first team.</summary>
+    /// <summary>The key of that squad (first, youth1, youth2, ...); null for the default first team.</summary>
     public string? SquadKey { get; set; }
 
     public List<Player> Players { get; set; } = [];

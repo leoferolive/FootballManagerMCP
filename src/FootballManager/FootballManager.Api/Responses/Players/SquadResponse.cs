@@ -6,7 +6,7 @@ public class SquadResponse
     /// <summary>The team's FM id; only when a squad other than the first team was asked for.</summary>
     public int? TeamId { get; set; }
 
-    /// <summary>The club slot of the squad (first, reserves, youth, ...); only when a squad other than the first team was asked for.</summary>
+    /// <summary>The key of the squad (first, youth1, youth2, ...); only when a squad other than the first team was asked for.</summary>
     public string? SquadKey { get; set; }
     public bool HiddenDataMasked { get; set; }
 

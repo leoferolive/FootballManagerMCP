@@ -42,7 +42,7 @@ public class Player
     /// <summary>True for a player the club has on loan in (a loan contract is valid and he plays for the club). Not read for other teams' squads.</summary>
     public bool IsOnLoanIn { get; set; }
 
-    /// <summary>The other squads of the club (their keys: first, reserves, youth, ...) this player is also in; null unless a squad other than the first team was asked for, and when he is in no other.</summary>
+    /// <summary>The other squads of the club (their keys: first, youth1, youth2, ...) this player is also in; null unless a squad other than the first team was asked for, and when he is in no other.</summary>
     public List<string>? AlsoInSquads { get; set; }
 
     /// <summary>Squad registration status per competition; only filled with includeRegistration.</summary>

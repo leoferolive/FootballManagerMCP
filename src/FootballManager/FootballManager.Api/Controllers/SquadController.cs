@@ -41,7 +41,7 @@ public class SquadController(ISquadService squadService) : ControllerBase
     /// Add each player's active suspensions (scope, matches left) and his cards per scope with the cards left to the next ban and a warning when one is left.
     /// </param>
     /// <param name="squad">
-    /// Which squad of the club to read: its key (first, reserves, youth, youth3, youth4, youth5), its team id or its name as the game writes it
+    /// Which squad of the club to read: its key (first, youth1, youth2, reserves or team<id>), its team id or its name as the game writes it
     /// (see GET squad/teams). Default: the first team. Another squad has the same fields and options, but not includeRegistration,
     /// includeDiscipline or includeLoanedOut, and each player says which other squads of the club he is in (alsoInSquads).
     /// </param>
@@ -66,7 +66,7 @@ public class SquadController(ISquadService squadService) : ControllerBase
     }
 
     /// <summary>
-    /// The squads of the user's club: its first team and each reserve or youth team, with id, key (first, reserves, youth, ...), name and
+    /// The squads of the user's club: its first team and each reserve or youth team, with id, key (first, youth1, youth2, ...), name and
     /// division as the game writes them, and how many players each has. Read only: the game's current team is not changed.
     /// </summary>
     [HttpGet("teams")]

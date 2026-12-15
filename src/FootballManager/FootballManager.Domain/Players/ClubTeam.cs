@@ -10,8 +10,8 @@ public class ClubTeam
     public int Id { get; set; }
 
     /// <summary>
-    /// Where the game keeps the team on the club, whatever the display language: "first", "reserves", "youth", "youth3",
-    /// "youth4" or "youth5". It says which slot of the club the team is in, not its age group: the age group is in the name.
+    /// A key that doesn't change with the display language: "first" for the user's team, "youth1" and "youth2" for the game's highest and
+    /// second-highest youth team, "reserves" for its reserves, "team&lt;id&gt;" for any other. It doesn't say the age group: the name does.
     /// </summary>
     public required string Key { get; set; }
 
