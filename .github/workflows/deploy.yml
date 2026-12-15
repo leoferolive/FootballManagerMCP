@@ -1,6 +1,6 @@
 name: Deploy
 
-# Production deploy of the API (and the MCP server, once a mcpfm-mcp Deployment exists) to the k3s on the home server.
+# Production deploy of the API (and the MCP server and its public instance, when their Deployments exist) to the k3s on the home server.
 # It only runs `kubectl set image` + annotate + rollout status: the manifests live in the homelab repository, not here.
 # Mirrors the deploy pipeline of leoferolive/nossalista (Tailscale + base64 KUBECONFIG).
 #
@@ -123,9 +123,11 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
+          # deploy <deployment> [image name]: the container is named like the Deployment; the image name defaults to it
+          # (mcpfm-mcp-public runs the same image as mcpfm-mcp).
           deploy() {
-            local app="$1"
-            kubectl set image "deployment/$app" "$app=$IMAGE_REPOSITORY/$app:$TAG" -n "$NAMESPACE"
+            local app="$1" image="${2:-$1}"
+            kubectl set image "deployment/$app" "$app=$IMAGE_REPOSITORY/$image:$TAG" -n "$NAMESPACE"
             kubectl annotate "deployment/$app" \
               "deploy.mcpfm/tag=$TAG" \
               "deploy.mcpfm/sha=${SHA:-$TAG}" \
@@ -135,13 +137,21 @@ jobs:
           }
           deploy mcpfm-api
           # Only today's Deployment is mandatory; the MCP server is deployed once the homelab repo has one.
+          apps="mcpfm-api"
           if kubectl get deployment/mcpfm-mcp -n "$NAMESPACE" >/dev/null 2>&1; then
             deploy mcpfm-mcp
-            echo "DEPLOYED_APPS=mcpfm-api mcpfm-mcp" >> "$GITHUB_ENV"
+            apps="$apps mcpfm-mcp"
           else
-            echo "::notice::Deployment mcpfm-mcp not found in $NAMESPACE; only mcpfm-api was updated."
-            echo "DEPLOYED_APPS=mcpfm-api" >> "$GITHUB_ENV"
+            echo "::notice::Deployment mcpfm-mcp not found in $NAMESPACE; it was not updated."
           fi
+          # The public MCP instance (read-only, for the internet) is a third Deployment with the same image.
+          if kubectl get deployment/mcpfm-mcp-public -n "$NAMESPACE" >/dev/null 2>&1; then
+            deploy mcpfm-mcp-public mcpfm-mcp
+            apps="$apps mcpfm-mcp-public"
+          else
+            echo "::notice::Deployment mcpfm-mcp-public not found in $NAMESPACE; it was not updated."
+          fi
+          echo "DEPLOYED_APPS=$apps" >> "$GITHUB_ENV"
 
       - name: Wait for the rollout
         run: |
