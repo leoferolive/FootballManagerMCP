@@ -98,6 +98,16 @@ public class PlayerProfileBridgeClientTests
     }
 
     [Fact]
+    public async Task A_warning_of_the_place_search_reaches_the_profile_once()
+    {
+        _places.Reported.Add("Recruitment focus 12 no longer exists in the game: left out of the places searched for the player.");
+
+        var profile = await _client.GetPlayerAsync(Outsider, [], includeAbility: false, includeStats: false, includeReport: false);
+
+        Assert.Single(profile!.Warnings, warning => warning.Contains("focus 12", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task The_profile_joins_what_the_scouts_know_with_his_bio_and_contract()
     {
         var profile = await _client.GetPlayerAsync(Outsider, [], includeAbility: false, includeStats: true, includeReport: false);
@@ -202,6 +212,16 @@ public class PlayerProfileBridgeClientTests
     private sealed class Places : IPlayerPlaces
     {
         public Dictionary<int, PlayerPlace> Known { get; set; } = [];
+
+        // What a source reports it couldn't read (a stale recruitment focus), handed to the caller as the real one does.
+        public List<string> Reported { get; } = [];
+
+        public Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(
+            IReadOnlyCollection<int> playerIds, List<string> warnings, CancellationToken cancellationToken = default)
+        {
+            warnings.AddRange(Reported);
+            return PlacesOfAsync(playerIds, cancellationToken);
+        }
 
         public Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)
         {

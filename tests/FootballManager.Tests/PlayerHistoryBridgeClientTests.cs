@@ -75,6 +75,17 @@ public class PlayerHistoryBridgeClientTests
     private List<string> Reads => _game.Paths.Select(Uri.UnescapeDataString).Where(path => path.StartsWith("/get", StringComparison.Ordinal)).ToList();
 
     [Fact]
+    public async Task A_warning_of_the_place_search_reaches_the_report_once_for_several_players()
+    {
+        _places.Reported.Add("Recruitment focus 12 no longer exists in the game: left out of the places searched for the player.");
+
+        var report = await _client.GetHistoryAsync([Hugo, Other], seasons: 3, leagueOnly: true);
+
+        Assert.Equal(2, report.Players.Count);
+        Assert.Single(report.Warnings, warning => warning.Contains("focus 12", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task The_newest_three_years_come_with_each_club_of_a_year_and_a_season_without_matches_keeps_only_its_zero()
     {
         var report = await _client.GetHistoryAsync([Hugo], seasons: 3, leagueOnly: true);
@@ -294,6 +305,16 @@ public class PlayerHistoryBridgeClientTests
         public Dictionary<int, PlayerPlace> Known { get; set; } = [];
 
         public List<int> AskedTogether { get; } = [];
+
+        // What a source reports it couldn't read (a stale recruitment focus), handed to the caller as the real one does.
+        public List<string> Reported { get; } = [];
+
+        public Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(
+            IReadOnlyCollection<int> playerIds, List<string> warnings, CancellationToken cancellationToken = default)
+        {
+            warnings.AddRange(Reported);
+            return PlacesOfAsync(playerIds, cancellationToken);
+        }
 
         public Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)
         {

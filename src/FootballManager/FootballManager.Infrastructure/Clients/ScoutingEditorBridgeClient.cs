@@ -387,7 +387,7 @@ internal sealed class ScoutingEditorBridgeClient(
     private async Task<Dictionary<int, ScoutedPlayer>> FindInAsync(
         IReadOnlyCollection<int> playerIds, List<(string Path, int? SearchType)> lists, List<string>? warnings, CancellationToken cancellationToken)
     {
-        var reads = lists.Select(list => ReadListAsync(list, warnings, cancellationToken)).ToList();
+        var reads = lists.Select(list => ReadListAsync(list, cancellationToken)).ToList();
 
         await Task.WhenAll(reads);
 
@@ -396,7 +396,19 @@ internal sealed class ScoutingEditorBridgeClient(
 
         for (var i = 0; i < lists.Count; i++)
         {
-            foreach (var player in (await reads[i]).Items)
+            var (read, staleFocusId) = await reads[i];
+
+            if (staleFocusId is not null && warnings is not null)
+            {
+                var warning = $"Recruitment focus {staleFocusId} no longer exists in the game: left out of the places searched for the player.";
+
+                if (!warnings.Contains(warning))
+                {
+                    warnings.Add(warning);
+                }
+            }
+
+            foreach (var player in read.Items)
             {
                 if (player.Values.Id is { } id && wanted.Contains(id) && !found.ContainsKey(id))
                 {
@@ -415,34 +427,29 @@ internal sealed class ScoutingEditorBridgeClient(
     }
 
     // One list's players. A recruitment focus's list the game no longer holds (the focus was removed, or the read of the
-    // focuses is older than the game's list) is left out with a warning, never a failure: the player is looked for in the
-    // other sources, and a list that couldn't be read is unknown, not empty.
-    private async Task<BridgeListDto<BridgeScoutedPlayerDto>> ReadListAsync(
-        (string Path, int? SearchType) list, List<string>? warnings, CancellationToken cancellationToken)
+    // focuses is older than the game's list) is read as empty, and said so in a warning: what it holds is unknown. It's not a
+    // failure: the player is looked for in the other sources. The id of such a focus comes back for the caller to warn about,
+    // in order, as these reads run together and share nothing.
+    private async Task<(BridgeListDto<BridgeScoutedPlayerDto> Players, string? StaleFocusId)> ReadListAsync(
+        (string Path, int? SearchType) list, CancellationToken cancellationToken)
     {
         try
         {
-            return await bridge.GetListAsync<BridgeScoutedPlayerDto>(
+            var players = await bridge.GetListAsync<BridgeScoutedPlayerDto>(
                 ScoutingBridgeClient.InSearch(BridgeQuery.FromHuman(), list.SearchType)
                     .List(list.Path)
                     .WithHumanAndTeam()
                     .Props(PlayerFlags),
                 cancellationToken,
                 gapsExpected: true);
+
+            return (players, null);
         }
-        catch (GameUnavailableException exception) when (IsUnlisted(exception) && FocusIdOf(list.Path) is { } focusId)
+        catch (GameUnavailableException exception) when (IsUnlisted(exception)
+            && exception.Message.Contains(ScoutingConstants.Focuses, StringComparison.Ordinal)
+            && FocusIdOf(list.Path) is { })
         {
-            if (warnings is not null)
-            {
-                var warning = $"Recruitment focus {focusId} no longer exists in the game: left out of the places searched for the player.";
-
-                if (!warnings.Contains(warning))
-                {
-                    warnings.Add(warning);
-                }
-            }
-
-            return new BridgeListDto<BridgeScoutedPlayerDto>();
+            return (new BridgeListDto<BridgeScoutedPlayerDto>(), FocusIdOf(list.Path));
         }
     }
 

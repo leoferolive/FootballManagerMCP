@@ -35,6 +35,17 @@ public class PlayerLeagueBridgeClientTests
     }
 
     [Fact]
+    public async Task A_warning_of_the_place_search_reaches_the_leagues_warnings()
+    {
+        Found(77, new PlayerPlace("game", "Search.Results[2].RowData"));
+        _places.Reported.Add("Recruitment focus 12 no longer exists in the game: left out of the places searched for the player.");
+
+        var league = await _leagues.GetLeagueOfPlayerAsync(77);
+
+        Assert.Contains(league!.Warnings!, warning => warning.Contains("focus 12", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_players_league_is_his_clubs_division_with_every_team()
     {
         Found(77, new PlayerPlace("game", "Search.Results[2].RowData"));
@@ -169,6 +180,16 @@ public class PlayerLeagueBridgeClientTests
         {
             DatabaseAsked++;
             return Task.FromResult(Database);
+        }
+
+        // What a source reports it couldn't read (a stale recruitment focus), handed to the caller as the real one does.
+        public List<string> Reported { get; } = [];
+
+        public Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(
+            IReadOnlyCollection<int> playerIds, List<string> warnings, CancellationToken cancellationToken = default)
+        {
+            warnings.AddRange(Reported);
+            return PlacesOfAsync(playerIds, cancellationToken);
         }
 
         public Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)

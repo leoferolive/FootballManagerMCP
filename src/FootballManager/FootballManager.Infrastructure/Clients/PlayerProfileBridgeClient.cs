@@ -49,7 +49,6 @@ internal sealed class PlayerProfileBridgeClient(GameBridge bridge, GameVocabular
         int playerId, PlayerPlace place, IReadOnlyCollection<AttributeDefinition> attributes, bool includeAbility, bool includeStats,
         bool includeReport, CancellationToken cancellationToken)
     {
-
         var keys = vocabulary.KeysAsync(cancellationToken);
         var statusKeys = vocabulary.StatusKeysAsync(cancellationToken);
 
