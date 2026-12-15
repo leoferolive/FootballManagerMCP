@@ -189,6 +189,35 @@
         }
       }
     },
+    "target": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "active": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "conflict": {
+          "type": "boolean"
+        },
+        "connected": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "warnings": {
       "type": "array",
       "items": {

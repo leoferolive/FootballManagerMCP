@@ -1,9 +1,12 @@
 using FootballManager.Application.Interfaces;
+using FootballManager.Application.Targets;
 using FootballManager.Infrastructure.Clients;
 using FootballManager.Infrastructure.Mappings;
 using FootballManager.Infrastructure.Settings;
+using FootballManager.Infrastructure.Targets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace FootballManager.Infrastructure;
 
@@ -15,28 +18,35 @@ public static class ServiceCollectionExtensions
     {
         services.AddSingleton(settings);
 
-        services.AddHttpClient(GameBridge.HttpClientName, client =>
+        // The single bridge (also the one target, "default", when no Targets are configured).
+        AddBridgeClient(services, GameBridge.HttpClientName, client => ConfigureBridge(
+            client, settings.GameBridgeBaseUrl, settings.GameBridgeHostHeader, settings.GameBridgeToken, settings.TimeoutSeconds));
+
+        // Several games: one client per target, each with its own address and password (GameBridgeToken when it has none).
+        foreach (var target in settings.Targets)
         {
-            client.BaseAddress = new Uri(settings.GameBridgeBaseUrl);
-            client.Timeout = TimeSpan.FromSeconds(settings.TimeoutSeconds);
-
-            if (!string.IsNullOrWhiteSpace(settings.GameBridgeHostHeader))
-            {
-                client.DefaultRequestHeaders.Host = settings.GameBridgeHostHeader;
-            }
-
-            if (!string.IsNullOrWhiteSpace(settings.GameBridgeToken))
-            {
-                // Trimmed as the plugin trims its own: a Secret read from a file often ends in a newline, which a header can't carry.
-                client.DefaultRequestHeaders.Add("X-MCPFM-Token", settings.GameBridgeToken.Trim());
-            }
-        })
-        // A new connection per request: the plugin under Wine/Proton (the Steam Deck) stalls the parallel reads of a request
-        // when they share pooled keep-alive connections (get_tactics took 64 s against 5 s, #223). On loopback it costs nothing.
-        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.Zero });
+            var captured = target;
+            var token = string.IsNullOrWhiteSpace(captured.Token) ? settings.GameBridgeToken : captured.Token;
+            AddBridgeClient(services, GameTargets.ClientNamePrefix + captured.Name.Trim(), client => ConfigureBridge(
+                client, captured.BaseUrl, captured.HostHeader, token, settings.TimeoutSeconds));
+        }
 
         services.AddSingleton<OwnTeamState>();
-        services.AddScoped<GameBridge>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<GameTargets>();
+        services.AddSingleton<IGameTargets>(provider => provider.GetRequiredService<GameTargets>());
+        services.AddScoped<RequestTarget>();
+
+        // The user's-team state is the target's, so it doesn't leak from one game to the other.
+        services.AddScoped(provider =>
+        {
+            var targets = provider.GetRequiredService<GameTargets>();
+            var request = provider.GetRequiredService<RequestTarget>();
+
+            return new GameBridge(
+                provider.GetRequiredService<IHttpClientFactory>(), provider.GetRequiredService<ILogger<GameBridge>>(),
+                targets.OwnTeamOf(request.Name), targets, request);
+        });
         services.AddSingleton<RemovedFocusLog>();
         services.AddSingleton<SearchPositions>();
         services.AddSingleton<SearchedRecords>();
@@ -79,5 +89,33 @@ public static class ServiceCollectionExtensions
         Mappings.MapsterSetup.Ensure();
 
         return services;
+    }
+
+    // A new connection per request, for every bridge (the single one and each target, whose probes use the same clients):
+    // the plugin under Wine/Proton (the Steam Deck) stalls the parallel reads of a request when they share pooled keep-alive
+    // connections (get_tactics took 64 s against 5 s, #223). With a zero lifetime a connection is closed when its response
+    // is done instead of going back to the pool. The cost is one TCP handshake per read (microseconds on loopback, about
+    // a round trip on the LAN or Tailscale), small next to the game's own read time.
+    private static void AddBridgeClient(IServiceCollection services, string name, Action<HttpClient> configure)
+    {
+        services.AddHttpClient(name, configure)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.Zero });
+    }
+
+    private static void ConfigureBridge(HttpClient client, string baseUrl, string? hostHeader, string? token, int timeoutSeconds)
+    {
+        client.BaseAddress = new Uri(baseUrl);
+        client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+
+        if (!string.IsNullOrWhiteSpace(hostHeader))
+        {
+            client.DefaultRequestHeaders.Host = hostHeader;
+        }
+
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            // Trimmed as the plugin trims its own: a Secret read from a file often ends in a newline, which a header can't carry.
+            client.DefaultRequestHeaders.Add(InfrastructureSettings.TokenHeader, token.Trim());
+        }
     }
 }

@@ -21,6 +21,9 @@ spec:
               valueFrom: { configMapKeyRef: { name: mcpfm-config, key: GAME_BRIDGE_URL } }
             - name: InfrastructureSettings__GameBridgeHostHeader
               value: "localhost:5121"
+            # Several games (PC + Deck), only one connected at a time: replace the two GameBridge* variables above with
+            # InfrastructureSettings__Targets__<n>__Name/BaseUrl/HostHeader/Token (tokens from the mcpfm-bridge-tokens Secret).
+            # See README "Central unico (PC + Deck)".
             - name: AllowedHosts
               valueFrom: { configMapKeyRef: { name: mcpfm-config, key: API_ALLOWED_HOSTS } }
           readinessProbe:

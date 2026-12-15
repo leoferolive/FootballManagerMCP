@@ -18,5 +18,8 @@ public class GameStatus
 
     public WriteStatus Writes { get; set; } = new();
     public CompatibilityStatus? Compatibility { get; set; }
+
+    /// <summary>Which game this status was read from, and the state of the "one game connected at a time" rule. Only with several targets.</summary>
+    public Targets.TargetInfo? Target { get; set; }
     public List<string> Warnings { get; set; } = [];
 }
