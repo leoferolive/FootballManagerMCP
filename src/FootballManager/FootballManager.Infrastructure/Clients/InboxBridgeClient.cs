@@ -58,7 +58,17 @@ internal sealed class InboxBridgeClient(GameBridge bridge, GameIds gameIds) : II
             var card = await bridge.GetJsonAsync<JsonElement>(
                 $"{InboxConstants.CardEndpoint}?timeoutMs={StatusConstants.WriteCheckTimeoutMs}", cancellationToken, InboxConstants.PluginPredatesMessageCard);
 
-            return MessageCardReader.Read(card);
+            var replyEvent = (await gameIds.GetAsync(cancellationToken)).ValueOf(InboxConstants.ReplyEvent, 0);
+
+            var read = MessageCardReader.Read(card, replyEvent);
+
+            if (read is { Problem: null } && replyEvent == 0 && read.Options.Count > 0)
+            {
+                read.Note = "The game's number for the reply event couldn't be resolved, so each answer's kind is only read from its " +
+                            "flags: an answer that really sends a reply shows as Other.";
+            }
+
+            return read;
         }
         catch (GameRejectedException exception) when (exception.Message == InboxConstants.PluginPredatesMessageCard)
         {

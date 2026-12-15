@@ -14,7 +14,11 @@ internal static class MessageCardReader
 
     private static readonly string[] Lists = ["ActionsForDropdown", "ActionsForButtonsList"];
 
-    public static OpenMessageCard? Read(JsonElement root)
+    /// <param name="replyEvent">
+    /// The game's number for the event that replies to a message (EventFmxNewsResponseAction), 0 when unknown: an answer
+    /// whose row names it is a Reply.
+    /// </param>
+    public static OpenMessageCard? Read(JsonElement root, long replyEvent = 0)
     {
         if (root.ValueKind == JsonValueKind.Object && Property(root, "open") is { ValueKind: JsonValueKind.False }
             && Property(root, "ambiguous") is { ValueKind: JsonValueKind.True })
@@ -52,7 +56,7 @@ internal static class MessageCardReader
         {
             foreach (var row in Rows(actions))
             {
-                var option = ReadOption(row, card.Options.Count);
+                var option = ReadOption(row, card.Options.Count, replyEvent);
 
                 if (card.Options.Any(existing => Same(existing, option)))
                 {
@@ -110,14 +114,16 @@ internal static class MessageCardReader
         }
     }
 
-    private static MessageReplyOption ReadOption(JsonElement row, int index)
+    private static MessageReplyOption ReadOption(JsonElement row, int index, long replyEvent)
     {
         var option = new MessageReplyOption
         {
             Index = index,
             Label = (Text(row, "ActionTitle") ?? string.Empty).Trim(),
             IsDisabled = Flag(row, "IsDisabled"),
-            IsRecommended = Flag(row, "Recommended")
+            IsRecommended = Flag(row, "Recommended"),
+            Kind = KindOf(row, replyEvent),
+            Confirmation = ConfirmationOf(row)
         };
 
         var responseId = Whole(row, "ActionResponseId", "ResponseId");
@@ -148,6 +154,29 @@ internal static class MessageCardReader
         option.IsSupported = option.NotSupported is null;
 
         return option;
+    }
+
+    // Told by the row's native event id and flags, never by its text: a click that raises the reply event answers the
+    // message; one that opens a panel, a popup or runs the message's own action (a contract offer) opens a screen.
+    private static AnswerKind KindOf(JsonElement row, long replyEvent)
+    {
+        if (replyEvent != 0 && Property(row, "Event") is { ValueKind: JsonValueKind.Number } raised
+            && raised.TryGetInt64(out var eventId) && eventId == replyEvent)
+        {
+            return AnswerKind.Reply;
+        }
+
+        return Flag(row, "IsOpenPanelAction") || Flag(row, "IsNewsActionButton") || Flag(row, "IsPopupButton")
+            ? AnswerKind.OpensScreen
+            : AnswerKind.Other;
+    }
+
+    // The question the game asks before running the answer, as it words it.
+    private static string? ConfirmationOf(JsonElement row)
+    {
+        var text = Property(row, "ConfirmationDialogData") is { ValueKind: JsonValueKind.Object } dialog ? Text(dialog, "Description") : null;
+
+        return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
     }
 
     // A property by name, ignoring case.

@@ -17,6 +17,9 @@ public class StepCountsResponse
     /// <summary>Not tried, because an earlier step failed or the request was cancelled (in a dry run, can't be applied).</summary>
     public int Skipped { get; set; }
 
+    /// <summary>Asked for, but the game already holds it: nothing was written.</summary>
+    public int Unchanged { get; set; }
+
     /// <summary>For scout_team, offer_trials and end_trials: the players not tried after the one the run stopped at.</summary>
     public int NotSent { get; set; }
 }

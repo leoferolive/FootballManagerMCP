@@ -270,6 +270,34 @@ public class ScoutingController(
         return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => plan.Stamp(c.Adapt<PlayerScoutingChangeResponse>(), apply, !c.ConfirmationIsWarning));
     }
 
+    /// <summary>
+    /// Adds several players to one of the shortlists, through each player's menu in the game; only with apply=true and
+    /// the planToken of the dry run (its count of players, expectedPlayers, is then optional).
+    /// </summary>
+    [HttpPost("players/shortlist")]
+    public async Task<Results<Ok<ShortlistChangesResponse>, ProblemHttpResult>> ShortlistPlayersAsync(
+        [FromBody] ShortlistPlayersRequest request,
+        [FromQuery] bool apply = false,
+        [FromQuery] string? planToken = null,
+        CancellationToken cancellationToken = default)
+    {
+        var plan = await plans.OpenAsync(PlanTools.ShortlistPlayers, PlanScope.Date, apply, planToken, request, cancellationToken);
+
+        if (plan.Problem is { } problem)
+        {
+            return problem;
+        }
+
+        var result = await editingService.ShortlistPlayersAsync(
+            request.PlayerIds, request.Shortlist, request.Duration, plan.Count ?? request.ExpectedPlayers, apply, cancellationToken, plan.PlayersMatch);
+
+        return result.ToGetResult<ShortlistChanges, ShortlistChangesResponse>(c =>
+        {
+            var response = c.Adapt<ShortlistChangesResponse>();
+            return plan.Stamp(response, apply, response.Counts, c.Players.Select(player => new PlannedPlayer(player.PlayerId, player.Action)));
+        });
+    }
+
     /// <summary>Takes a player off the shortlist; only with apply=true.</summary>
     [HttpDelete("players/{playerId:int}/shortlist")]
     public async Task<Results<Ok<PlayerScoutingChangeResponse>, ProblemHttpResult>> UnshortlistPlayerAsync(

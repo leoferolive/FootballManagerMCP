@@ -16,6 +16,9 @@ public class InboxMessageResponse
     public bool? IsPriority { get; set; }
     public bool? CanReply { get; set; }
     public bool? HasReplied { get; set; }
+
+    /// <summary>Only sent when true: the game won't move on to the next day until it is answered.</summary>
+    public bool? MustReply { get; set; }
     public bool? IsForwarded { get; set; }
 
     /// <summary>Only sent when true: this is the message open in the game, so its answers are known.</summary>

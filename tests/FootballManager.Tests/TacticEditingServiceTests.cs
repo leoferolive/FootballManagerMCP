@@ -251,8 +251,12 @@ public class TacticEditingServiceTests
             c.Formation = new ByPhase<string> { InPossession = "4-4-2", OutOfPossession = "4-4-2" };
         }));
 
-        var step = Assert.Single(edit.Steps);
-        Assert.Equal(("Mentality", "Balanced", "Positive", EditStepStatus.Planned), (step.Action, step.From, step.To, step.Status));
+        var step = Assert.Single(edit.Steps, s => s.Status == EditStepStatus.Planned);
+        Assert.Equal(("Mentality", "Balanced", "Positive"), (step.Action, step.From, step.To));
+        Assert.Equal(["Style", "Team instruction", "Formation", "Formation"],
+            edit.Steps.Where(s => s.Status == EditStepStatus.Unchanged).Select(s => s.Action));
+        Assert.Equal(1, edit.Counts.Planned);
+        Assert.Equal(4, edit.Counts.Unchanged);
         Assert.False(edit.Applied);
         Assert.Empty(_game.Writes);
     }
@@ -611,7 +615,8 @@ public class TacticEditingServiceTests
 
         var edit = await Apply(Changes(c => c.Lineup = [Player(1, role: "Keeper")]));
 
-        Assert.Empty(edit.Steps);
+        var step = Assert.Single(edit.Steps);
+        Assert.Equal(("Role", EditStepStatus.Unchanged), (step.Action, step.Status));
         Assert.Empty(_game.Writes);
     }
 
@@ -647,7 +652,10 @@ public class TacticEditingServiceTests
         };
 
         var kept = await Apply(Changes(c => c.Lineup = [new LineupChange { PlayerId = 1, Instructions = new ByPhase<List<string>> { InPossession = ["More"] } }]));
-        Assert.Empty(kept.Steps);
+        var unchanged = Assert.Single(kept.Steps);
+        Assert.Equal(EditStepStatus.Unchanged, unchanged.Status);
+        Assert.Contains("role or position", unchanged.Detail);
+        Assert.Empty(_game.Writes);
 
         var refused = await Apply(Changes(c => c.Lineup = [new LineupChange { PlayerId = 1, Instructions = new ByPhase<List<string>> { InPossession = ["Less"] } }]));
         var step = Assert.Single(refused.Steps);

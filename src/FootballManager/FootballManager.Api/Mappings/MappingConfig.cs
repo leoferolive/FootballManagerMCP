@@ -66,6 +66,17 @@ public class MappingConfig
 
         Rounded(config.NewConfig<PlayerSeasonStats, PlayerSeasonStatsResponse>());
 
+        config.NewConfig<SquadDepth, SquadDepthResponse>()
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
+        // A candidate's fitness and availability are the squad player's, read the way get_squad reads them.
+        config.NewConfig<DepthCandidate, DepthCandidateResponse>()
+            .Map(dest => dest.Condition, src => src.Player == null ? null : src.Player.Condition)
+            .Map(dest => dest.MatchSharpness, src => src.Player == null ? null : src.Player.MatchSharpness)
+            .Map(dest => dest.IsInjured, src => src.Player != null && src.Player.IsInjured ? true : (bool?)null)
+            .Map(dest => dest.IsStarter, src => src.IsStarter ? true : (bool?)null)
+            .Map(dest => dest.NextMatch, src => src.Player == null || src.Player.StatusesUnread ? null : NextMatchAvailability.Of(src.Player));
+
         config.NewConfig<PercentileReport, PercentileReportResponse>()
             .Map(dest => dest.NotFound, src => src.NotFound.Count > 0 ? src.NotFound : null)
             .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
@@ -197,6 +208,14 @@ public class MappingConfig
         config.NewConfig<CompetitionInfo, CompetitionResponse>()
             .Map(dest => dest.IsUserLeague, src => src.IsUserLeague ? true : (bool?)null);
 
+        config.NewConfig<ExpiringContracts, ExpiringContractsResponse>()
+            .Map(dest => dest.Count, src => src.Teams.Sum(team => team.Players.Count))
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
+        config.NewConfig<ContractedPlayer, ContractedPlayerResponse>()
+            .Map(dest => dest.PlayerId, src => src.Id)
+            .Map(dest => dest.PositionCodes, src => src.Positions);
+
         config.NewConfig<CompetitionPlayer, CompetitionPlayerResponse>()
             .Map(dest => dest.PositionCodes, src => src.Positions)
             .Map(dest => dest.Stats, src => src.Stats.ToDictionary(
@@ -265,6 +284,7 @@ public class MappingConfig
             .Map(dest => dest.IsPriority, src => src.IsPriority ? true : (bool?)null)
             .Map(dest => dest.CanReply, src => src.CanReply ? true : (bool?)null)
             .Map(dest => dest.HasReplied, src => src.HasReplied ? true : (bool?)null)
+            .Map(dest => dest.MustReply, src => src.MustReply ? true : (bool?)null)
             .Map(dest => dest.IsForwarded, src => src.IsForwarded ? true : (bool?)null)
             .Map(dest => dest.IsOpen, src => src.IsOpen ? true : (bool?)null);
 
@@ -315,6 +335,16 @@ public class MappingConfig
             .Map(dest => dest.Statuses, src => src.Statuses.Count > 0 ? src.Statuses : null)
             .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes))
             .Map(dest => dest.StatGroups, src => NameStatGroups(src.StatGroups));
+
+        // A profile is a scouted player (the same fields, named the same) with the bio and the contract on top.
+        config.NewConfig<PlayerProfile, PlayerProfileResponse>()
+            .Inherits<ScoutedPlayer, ScoutedPlayerResponse>()
+            .Map(dest => dest.IsOwnClub, src => src.IsOwnClub ? true : (bool?)null)
+            .Map(dest => dest.PositionCodes, src => src.PositionCodes)
+            .Map(dest => dest.Traits, src => src.Traits.Count > 0 ? src.Traits : null)
+            .Map(dest => dest.IsInjured, src => src.IsInjured ? true : (bool?)null)
+            .Map(dest => dest.HiddenDataMasked, src => src.HiddenDataMasked ? true : (bool?)null)
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
 
         config.NewConfig<ScoutReport, ScoutReportResponse>()
             .Map(dest => dest.Pros, src => src.Pros.Count > 0 ? src.Pros : null)
@@ -414,6 +444,34 @@ public class MappingConfig
                     }
                 }
             });
+
+        // As for a team's scouting: the entry and confirmation are given once, a player's own only when they differ.
+        config.NewConfig<ShortlistChanges, ShortlistChangesResponse>()
+            .Map(dest => dest.Count, src => src.Players.Count)
+            .Map(dest => dest.Choice, src => src.Players.Count > 0 ? src.Players[0].Choice : null)
+            .Map(dest => dest.Confirmation, src => src.Players.Count > 0 ? src.Players[0].Confirmation : null)
+            .Map(dest => dest.Skipped, src => src.Skipped.Count > 0 ? src.Skipped : null)
+            .Map(dest => dest.NotFound, src => src.NotFound.Count > 0 ? src.NotFound : null)
+            .Map(dest => dest.Notes, src => src.Notes.Count > 0 ? src.Notes : null)
+            .AfterMapping((src, dest) =>
+            {
+                for (var i = 0; i < dest.Players.Count && i < src.Players.Count; i++)
+                {
+                    if (SameConfirmation(src.Players[i], src.Players[0]))
+                    {
+                        dest.Players[i].Confirmation = null;
+                    }
+
+                    if (src.Players[i].Choice == src.Players[0].Choice)
+                    {
+                        dest.Players[i].Choice = null;
+                    }
+                }
+            });
+
+        config.NewConfig<PlayerScoutingChange, ShortlistedPlayerResponse>()
+            .Map(dest => dest.Name, src => src.PlayerName)
+            .Map(dest => dest.Unconfirmed, src => src.Unconfirmed ? true : (bool?)null);
 
         config.NewConfig<TransferStatusChanges, TransferStatusChangesResponse>()
             .Map(dest => dest.TransferStatus, src => src.Transfer)

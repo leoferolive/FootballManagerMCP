@@ -49,6 +49,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStatusService, StatusService>();
         services.AddScoped<IContinueGameService, ContinueGameService>();
         services.AddScoped<IPlayerHistoryService, PlayerHistoryService>();
+        services.AddScoped<IPlayerService, PlayerService>();
+        services.AddScoped<ISquadDepthService, SquadDepthService>();
         return services;
     }
 }

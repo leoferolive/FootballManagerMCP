@@ -80,6 +80,21 @@ public class ListIdentityClientsTests
     }
 
     [Fact]
+    public async Task A_message_the_game_waits_on_is_flagged_must_reply()
+    {
+        var game = new Game("CanContinue").Lists((InboxList,
+        [
+            "{\"UniqueId\":1,\"NewsTitleString\":\"Squad\",\"SpeakTo.Actions.HasRequiredAction\":true}",
+            "{\"UniqueId\":2,\"NewsTitleString\":\"News\",\"SpeakTo.Actions.HasRequiredAction\":false}",
+            Message(3)
+        ]));
+
+        var inbox = await Inbox(game).GetInboxAsync(false, 0, 10, false);
+
+        Assert.Equal([true, false, false], inbox.Messages.Select(m => m.MustReply));
+    }
+
+    [Fact]
     public async Task A_healthy_inbox_read_never_asks_the_continue_state()
     {
         var game = new Game("Processing").Lists((InboxList, [Message(1), Message(2, "Two")]));
@@ -477,6 +492,33 @@ public class ListIdentityClientsTests
         var exception = await Assert.ThrowsAsync<GameUnavailableException>(() => client.GetStatTableAsync(1, CompetitionStat.Goals));
 
         Assert.Contains("rows of the table without a player", exception.Message);
+    }
+
+    // ---- a competition's squads: read again when a row is unanswered, and what is still unanswered is counted
+
+    [Fact]
+    public async Task A_leagues_squads_are_read_again_when_a_row_is_unanswered_and_what_stays_unanswered_is_counted()
+    {
+        var game = new Game("CanContinue")
+            .Record("Club.MainTeam.Division", """{"values":{"UniqueId":77,"Name":"Liga"}}""")
+            .Lists(("TeamList", ["""{"UniqueId":5,"Name":"Bangor"}""", """{"Name":"No id"}"""]))
+            .Lists((".Players", [
+                """{"UniqueId":10,"Name":"A","PositionCombined":4680,"FullContract.EndDate":"2030-06-30","FullContract.HasEndDate":true}""",
+                """{"Name":"No id"}"""]));
+        var places = new CompetitionPlaces();
+        var bridge = game.Bridge();
+        var client = new CompetitionsBridgeClient(bridge, new GameVocabulary(bridge), places);
+
+        var read = await client.GetSquadsAsync(77);
+
+        Assert.Equal(1, read.TeamsLeftOut);
+        var squad = Assert.Single(read.Teams);
+        Assert.Equal((5, "Bangor"), (squad.TeamId, squad.TeamName));
+        Assert.Equal("A", Assert.Single(squad.Players).Name);
+        Assert.Equal(1, squad.PlayersLeftOut);
+        Assert.Equal(2, game.ReadsOf(".Players"));
+        Assert.Equal("Club.MainTeam.Division.TeamList[0].Players[UniqueId=10]", places.Of(10)!.Path);
+        Assert.Null(places.Of(0));
     }
 
     // ---- matches: the fixtures' identity (a date, a competition or teams)

@@ -18,7 +18,7 @@ public static class DatabaseTools
                  "nation; a national team's type (men's or women's), nation and continent; a nation's continent. " +
                  "Also how many results the game found. The search is fuzzy: past the close matches come loose ones " +
                  "(searching 'Ferry' also finds 'Kerry' and 'Harry Winks'), so check the names. " +
-                 "Names are in the game's display language ('Écosse' in a French game), and clubs without a licence go " +
+                 "Names are in the game's display language (e.g. 'Escócia' in a Portuguese game), and clubs without a licence go " +
                  "by a short code (Corinthians is 'COR'). It types the text into the game's search box, which shows " +
                  "it afterwards; nothing else changes. The ids found work in the other tools: a club's (or a person's " +
                  "clubId) in get_team, a player's in scout_player and shortlist_player. Returns an error when the game " +

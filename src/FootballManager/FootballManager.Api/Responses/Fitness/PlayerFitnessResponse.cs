@@ -1,3 +1,5 @@
+using FootballManager.Api.Responses.Players;
+
 namespace FootballManager.Api.Responses.Fitness;
 
 public class PlayerFitnessResponse

@@ -15,17 +15,29 @@ public interface ICompetitionsService
 
     /// <summary>A competition's players ranked by a stat, narrowed down, each cross-checked with scouting and contract.</summary>
     Task<Result<CompetitionPlayerStats>> GetPlayerStatsAsync(CompetitionStatsQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The players of the competition's teams (the user's own left out) whose contract ends within
+    /// <paramref name="withinMonths"/> months of the game's date. The user's league unless another is named.
+    /// </summary>
+    Task<Result<ExpiringContracts>> GetExpiringContractsAsync(
+        string? competition, int withinMonths, CancellationToken cancellationToken = default);
 }
 
 // A competition's stats screen ranks its players one stat at a time, keeping the best 100 of each. The stat players are
 // ranked by picks them; the other stats read are added where a player is in their tables too. Only the players kept are
-// read in full: what the user's scouting knows of them, and their contracts.
+// read in full: what the user's scouting knows of them, and their contracts. A competition's teams are read squad by
+// squad, which reaches every player, ranked or not, for his contract.
 public class CompetitionsService(ICompetitionsGameClient gameClient) : ICompetitionsService
 {
     public const int MaxStats = 10;
     public const int MaxLimit = 50;
     public const int MinAge = 14;
     public const int MaxAge = 50;
+    public const int MinMonths = 1;
+    public const int MaxMonths = 24;
+
+    private const string DateFormat = "yyyy-MM-dd";
 
     public async Task<Result<List<CompetitionInfo>>> GetCompetitionsAsync(CancellationToken cancellationToken = default)
     {
@@ -83,6 +95,98 @@ public class CompetitionsService(ICompetitionsGameClient gameClient) : ICompetit
         {
             return Result.Fail<CompetitionPlayerStats>(new GameUnavailableError(exception.Message));
         }
+    }
+
+    public async Task<Result<ExpiringContracts>> GetExpiringContractsAsync(
+        string? competition, int withinMonths, CancellationToken cancellationToken = default)
+    {
+        if (withinMonths is < MinMonths or > MaxMonths)
+        {
+            return Result.Fail<ExpiringContracts>(new ValidationError(nameof(withinMonths),
+                [$"Months run from {MinMonths} to {MaxMonths}."]));
+        }
+
+        try
+        {
+            var found = await ResolveAsync(competition, cancellationToken);
+
+            if (found.IsFailed)
+            {
+                return found.ToResult<ExpiringContracts>();
+            }
+
+            if (await gameClient.GetTodayAsync(cancellationToken) is not { } today)
+            {
+                return Result.Fail<ExpiringContracts>(new GameUnavailableError("The game didn't give its date."));
+            }
+
+            var userTeam = await gameClient.GetUserTeamIdAsync(cancellationToken);
+            var read = await gameClient.GetSquadsAsync(found.Value.Id, cancellationToken);
+
+            var contracts = Expiring(
+                found.Value, read.Teams.Where(squad => squad.TeamId != userTeam).ToList(), read.TeamsLeftOut, today, today.AddMonths(withinMonths));
+
+            if (userTeam is null)
+            {
+                contracts.Warnings.Add("The game didn't give the user's team id, so the user's own team may be in the list.");
+            }
+
+            return Result.Ok(contracts);
+        }
+        catch (GameUnavailableException exception)
+        {
+            return Result.Fail<ExpiringContracts>(new GameUnavailableError(exception.Message));
+        }
+    }
+
+    // A contract without an end date is counted, not listed: it ends when either side gives notice.
+    internal static ExpiringContracts Expiring(
+        CompetitionInfo competition, List<CompetitionSquad> squads, int teamsLeftOut, DateOnly today, DateOnly endingBy)
+    {
+        var players = squads.SelectMany(squad => squad.Players).ToList();
+        var warnings = new List<string>();
+
+        if (teamsLeftOut > 0)
+        {
+            warnings.Add($"The game listed {teamsLeftOut} team(s) without a name or id (it may be busy), so they weren't read: " +
+                         "the list may be short. Ask again in a moment.");
+        }
+
+        warnings.AddRange(squads.Where(squad => squad.PlayersLeftOut > 0).Select(squad =>
+            $"{squad.PlayersLeftOut} player(s) of {squad.TeamName} were left out: the game didn't answer their id or contract end " +
+            "(it may be busy). Ask again in a moment."));
+
+        return new ExpiringContracts
+        {
+            Competition = competition,
+            Today = today,
+            EndingBy = endingBy,
+            TeamsRead = squads.Count,
+            PlayersRead = players.Count,
+            WithoutEndDate = players.Count(player => EndDate(player) is null),
+            Warnings = warnings,
+            Teams = squads
+                .Select(squad => new CompetitionSquad
+                {
+                    TeamId = squad.TeamId,
+                    TeamName = squad.TeamName,
+                    PlayersLeftOut = squad.PlayersLeftOut,
+                    Players = squad.Players
+                        .Where(player => EndDate(player) <= endingBy)
+                        .OrderBy(EndDate)
+                        .ThenBy(player => player.Name, StringComparer.CurrentCulture)
+                        .ToList()
+                })
+                .Where(squad => squad.Players.Count > 0)
+                .ToList()
+        };
+    }
+
+    private static DateOnly? EndDate(ContractedPlayer player)
+    {
+        return DateOnly.TryParseExact(player.Contract.EndDate, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            ? date
+            : null;
     }
 
     internal static List<IError> Check(CompetitionStatsQuery query)

@@ -94,6 +94,11 @@ public class InboxService(IInboxGameClient gameClient, ILogger<InboxService>? lo
             {
                 message.IsOpen = true;
                 message.ReplyOptions = card.Options;
+
+                if (card.Note is not null)
+                {
+                    warnings.Add($"includeReplies: {card.Note}");
+                }
             }
             else
             {

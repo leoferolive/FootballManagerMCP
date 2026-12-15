@@ -1,6 +1,6 @@
 namespace FootballManager.Domain.Scouting;
 
-/// <summary>One of the user's shortlists ("sélections" in a French game): the game keeps a default one and any made by name.</summary>
+/// <summary>One of the user's shortlists (the game's lists of players to watch): the game keeps a default one and any made by name.</summary>
 public class Shortlist
 {
     /// <summary>As the game shows it; the default list's name is the game's label for it, e.g. "(Default)".</summary>

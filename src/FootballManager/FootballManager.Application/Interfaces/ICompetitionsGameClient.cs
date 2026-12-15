@@ -3,7 +3,7 @@ using FootballManager.Domain.Competitions;
 namespace FootballManager.Application.Interfaces;
 
 /// <summary>
-/// Reads competitions' stats screens in the running game. Throws <see cref="Exceptions.GameUnavailableException"/> when
+/// Reads competitions' stats screens and teams in the running game. Throws <see cref="Exceptions.GameUnavailableException"/> when
 /// the game can't be reached.
 /// </summary>
 public interface ICompetitionsGameClient
@@ -29,4 +29,13 @@ public interface ICompetitionsGameClient
     /// </summary>
     Task<List<CompetitionPlayerProfile>> GetPlayersAsync(
         int competitionId, IReadOnlyList<CompetitionRowReference> rows, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Every team of the competition, in its order, with each player of its squad and his contract. Each player read
+    /// can then be shortlisted or scouted.
+    /// </summary>
+    Task<CompetitionSquads> GetSquadsAsync(int competitionId, CancellationToken cancellationToken = default);
+
+    /// <summary>The game's date, or null when the game doesn't give it.</summary>
+    Task<DateOnly?> GetTodayAsync(CancellationToken cancellationToken = default);
 }
