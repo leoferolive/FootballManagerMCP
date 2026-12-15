@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcpfm-config
+  namespace: mcpfm
+data:
+  # Where the game (its MCPFM plugin bridge) runs, reachable from the cluster (e.g. its Tailscale address).
+  # The plugin only answers requests whose Host is localhost:5121, so the API sends that Host header.
+  GAME_BRIDGE_URL: "http://<game-host>:5121"
+  # The API refuses other Host names: list the service names the MCP server uses.
+  API_ALLOWED_HOSTS: "localhost;127.0.0.1;mcpfm-api;mcpfm-api.mcpfm;mcpfm-api.mcpfm.svc;mcpfm-api.mcpfm.svc.cluster.local"
+  # MCP server: HTTP mode, read-only (write tools hidden). Set "false" to expose them.
+  MCPFM_TRANSPORT: "http"
+  MCPFM_READONLY: "true"
+  MCPFM_HTTP_URLS: "http://0.0.0.0:5130"
+  MCPFM_API_URL: "http://mcpfm-api:8080"
