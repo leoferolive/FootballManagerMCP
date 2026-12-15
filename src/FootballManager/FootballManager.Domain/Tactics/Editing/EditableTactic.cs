@@ -19,6 +19,9 @@ public class EditableTactic
     /// <summary>The eleven slots, by the game's index (0 to 10).</summary>
     public List<EditableSlot> Lineup { get; set; } = [];
 
+    /// <summary>True when the game left a slot's player pending or rejected: a slot without a player id may then be held, not empty.</summary>
+    public bool LineupPlayersUnanswered { get; set; }
+
     /// <summary>The substitutes' places, as many as the competition allows, in order (empty ones included).</summary>
     public List<BenchPlace> Bench { get; set; } = [];
 

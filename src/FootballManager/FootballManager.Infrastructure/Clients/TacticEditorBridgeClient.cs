@@ -116,12 +116,16 @@ internal sealed class TacticEditorBridgeClient(
             Lineup = Enumerable.Range(0, Math.Min(inPossession.Count, outOfPossession.Count))
                 .Select(index => Slot(index, inPossession[index].Values, outOfPossession[index].Values, names))
                 .ToList(),
+            LineupPlayersUnanswered = inPossession.Concat(outOfPossession).Any(item =>
+                item.Pending?.Contains(TacticConstants.LineupPlayerId) == true || item.Errors?.ContainsKey(TacticConstants.LineupPlayerId) == true),
             Bench = (await selection)
                 .Where(place => place.Index >= TacticConstants.FirstBenchIndex)
                 .OrderBy(place => place.Index)
-                .Select(place => place.Player?.Index is { } dbIndex && byDatabaseIndex.TryGetValue(dbIndex, out var player)
-                    ? new BenchPlace { Index = place.Index!.Value, PlayerId = player.Id, PlayerName = player.Name }
-                    : new BenchPlace { Index = place.Index!.Value })
+                .Select(place => place.Player?.Index is not { } dbIndex
+                    ? new BenchPlace { Index = place.Index!.Value }
+                    : byDatabaseIndex.TryGetValue(dbIndex, out var player)
+                        ? new BenchPlace { Index = place.Index!.Value, PlayerId = player.Id, PlayerName = player.Name }
+                        : new BenchPlace { Index = place.Index!.Value, Note = TacticsBridgeClient.NotInSquadNote })
                 .ToList(),
             Squad = (await squad).Items
                 .Where(player => player.Values.Id is not null)

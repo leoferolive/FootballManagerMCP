@@ -10,4 +10,7 @@ public class BenchPlace
     public int? PlayerId { get; set; }
 
     public string? PlayerName { get; set; }
+
+    /// <summary>Why a place that is held has no player name or id (e.g. a player outside the first-team squad); null otherwise.</summary>
+    public string? Note { get; set; }
 }
