@@ -1,0 +1,50 @@
+# Least-privilege identity for the GitHub Actions deploy (.github/workflows/deploy.yml). NOT applied by the pipeline and
+# NOT part of deploy/k8s/: apply it once, by hand, on the server:
+#   kubectl apply -f deploy/ci/ci-deployer.yaml
+# Then build the kubeconfig with scripts/make-ci-kubeconfig.sh. It can only read/patch Deployments (set image,
+# annotate, rollout status/undo) and read ReplicaSets and Pods in the mcpfm namespace: no Secrets, nothing cluster-wide.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcpfm-deployer
+  namespace: mcpfm
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcpfm-deployer
+  namespace: mcpfm
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcpfm-deployer
+  namespace: mcpfm
+subjects:
+  - kind: ServiceAccount
+    name: mcpfm-deployer
+    namespace: mcpfm
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcpfm-deployer
+---
+# Long-lived token for the ServiceAccount (filled in by the control plane).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mcpfm-deployer-token
+  namespace: mcpfm
+  annotations:
+    kubernetes.io/service-account.name: mcpfm-deployer
+type: kubernetes.io/service-account-token

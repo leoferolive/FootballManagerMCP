@@ -34,6 +34,7 @@ ocultos continuam ocultos, a menos que você peça por eles.
 - [Ferramentas](#ferramentas)
 - [Segurança](#segurança)
 - [Uso remoto (HTTP)](#uso-remoto-http)
+- [Deploy contínuo (k3s)](#deploy-contínuo-k3s)
 - [Requisitos](#requisitos)
 - [Instalação](#instalação)
 - [Atualização](#atualização)
@@ -753,6 +754,54 @@ Localmente, sem contêiner: `MCPFM_TRANSPORT=http MCPFM_HTTP_TOKEN=<token> dotne
 - Mantenha `MCPFM_READONLY=true` para acesso remoto, a menos que queira mesmo que o aparelho remoto altere o jogo.
 - O token vai no Secret (nunca no ConfigMap nem no git) e circula só dentro do HTTPS do Tailnet; troque-o se vazar (reinicie o MCP).
 - A ponte do plugin (porta 5121) também não tem autenticação (veja #183): não a exponha além do Tailnet.
+
+## Deploy contínuo (k3s)
+
+O `.github/workflows/deploy.yml` publica no k3s do servidor doméstico cada commit da `main`, espelhando o pipeline dos
+repositórios `nossalista` e `nossagrana` (Tailscale + `KUBECONFIG` em base64 + `kubectl set image`). Ele **não** aplica
+manifestos (eles ficam no repositório `homelab`); só troca a imagem.
+
+**O que faz.**
+1. Dispara quando o workflow `Images` termina com sucesso num push na `main` de `leoferolive/FootballManagerMCP` (nunca em pull request, fork ou tag), ou manualmente (`workflow_dispatch`, só a partir da `main`).
+2. Resolve a tag (`<sha de 7 caracteres>`, a mesma que o `Images` publicou) e confere se todos os segredos existem; se faltar algum, falha com mensagem clara.
+3. Entra na Tailnet (`tailscale/github-action`) e grava o kubeconfig.
+4. `kubectl set image deployment/mcpfm-api mcpfm-api=ghcr.io/leoferolive/mcpfm-api:<tag> -n mcpfm` (e o mesmo para `mcpfm-mcp`, se esse Deployment já existir), mais as annotations `deploy.mcpfm/tag|sha|build-time|run`.
+5. `kubectl rollout status` (até 300 s); se falhar, faz `kubectl rollout undo` e marca o job como falho. Termina com um "Deployment Summary" na página da execução.
+
+O job usa `environment: production`, `permissions: contents read`, `concurrency` sem cancelamento e só ele lê os segredos.
+Em Settings > Environments > `production` você pode exigir aprovação de revisores antes de cada deploy e limitar às branches `main`.
+
+**Segredos** (Settings > Secrets and variables > Actions; de preferência no environment `production`):
+
+| Segredo | O que é |
+|---|---|
+| `TAILSCALE_AUTHKEY` | Chave de autenticação do Tailscale, *ephemeral*, *reusable* e *pre-approved* (idealmente com tag, por exemplo `tag:ci`, liberada nas ACLs só para a porta 6443 do servidor). Pode reaproveitar a dos outros repositórios |
+| `KUBECONFIG` | Kubeconfig **em base64** que aponta para `https://100.101.64.60:6443` |
+
+O `Images` continua usando o `GITHUB_TOKEN`; só se o push ao GHCR for negado é que se troca por um `GHCR_PAT` (como no nossalista).
+
+**Kubeconfig com privilégio mínimo.** Os repositórios de referência usam um `KUBECONFIG` do cluster (a chave não é legível, mas o
+fluxo deles faz `kubectl apply` de manifestos, o que exige permissões amplas). Como este repositório é público e só troca
+imagem, use uma ServiceAccount restrita (`deploy/ci/ci-deployer.yaml`: só `get/list/watch/patch` em Deployments e
+`get/list` em ReplicaSets e Pods do namespace `mcpfm`). No servidor (EliteDesk), com o repositório clonado:
+
+```bash
+kubectl apply -f deploy/ci/ci-deployer.yaml
+./scripts/make-ci-kubeconfig.sh | gh secret set KUBECONFIG --repo leoferolive/FootballManagerMCP --env production
+gh secret set TAILSCALE_AUTHKEY --repo leoferolive/FootballManagerMCP --env production   # cola a chave quando pedir
+```
+
+O script recusa imprimir o segredo num terminal (use pipe ou redirecione para um arquivo e apague depois). Para revogar:
+`kubectl delete secret mcpfm-deployer-token -n mcpfm`.
+
+**Rollback.** Escolha uma tag que já existe no GHCR (os commits anteriores da `main`; veja a lista em Packages) e rode:
+
+```bash
+gh workflow run deploy.yml --repo leoferolive/FootballManagerMCP --ref main -f tag=<sha7>
+```
+
+Ou, direto no servidor, `kubectl rollout undo deployment/mcpfm-api -n mcpfm`. Observação: a próxima publicação na `main` volta a
+implantar o commit mais novo.
 
 ## Requisitos
 
