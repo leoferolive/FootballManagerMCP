@@ -25,7 +25,7 @@ public static class OppositionTools
                  "location, per scorer position, assists per location, shot and assist types as {label, value} lists with the game's " +
                  "labels, the game's own findings with its no-data placeholder left out, and its written set-piece notes). " +
                  "Use it before a match to see who the opponent is missing. Reading another team's report briefly " +
-                 " makes it the game's current team and the user's own is put back at the end: don't run it alongside " +
+                 "makes it the game's current team and the user's own is put back at the end: don't run it alongside " +
                  "set_tactic. Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetOppositionReport(
         IHttpClientFactory httpFactory,
