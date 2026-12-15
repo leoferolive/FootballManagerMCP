@@ -11,5 +11,8 @@ public class InfrastructureSettings
     /// </summary>
     public string? GameBridgeHostHeader { get; set; }
 
+    /// <summary>Sent as X-MCPFM-Token on every request to the plugin, when it has a [Bridge] Token set.</summary>
+    public string? GameBridgeToken { get; set; }
+
     public int TimeoutSeconds { get; set; } = 60;
 }
