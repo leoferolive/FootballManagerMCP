@@ -164,7 +164,9 @@
       "readOnlyHint": true,
       "title": "Club finances"
     },
-    "properties": {},
+    "properties": {
+      "includeDetails": "boolean"
+    },
     "required": [],
     "hasOutputSchema": false
   },
@@ -438,8 +440,10 @@
     "properties": {
       "includeAttributes": "boolean",
       "includeContracts": "boolean",
+      "includeDiscipline": "boolean",
       "includeHidden": "boolean",
       "includeLoanedOut": "boolean",
+      "includeRegistration": "boolean",
       "includeStats": "boolean",
       "playerIds": "array|null",
       "positions": "array|null",
@@ -488,6 +492,8 @@
     },
     "properties": {
       "allTeams": "boolean",
+      "department": "string|null",
+      "includeCoaching": "boolean",
       "includeResponsibilities": "boolean"
     },
     "required": [],

@@ -26,7 +26,8 @@ public static class SquadTools
                  "null = a status key we can't classify (see note), so do not assume he is available; true = nothing blocks him. warnings never block: " +
                  "FitnessTest, NeedsRest, OnAYellowCard (one more yellow means suspension), Tired, Jaded, LacksMatchFitness, LowMatchSharpness (below 60%, an assumed threshold), ... " +
                  "A player in rehab (InjuredInLightTraining while isInjured) counts as Injured. Suspended and Ineligible come from the game's status row " +
-                 "with an IneligibilityReason (shown in statuses as Suspended/Ineligible); NotRegistered and InternationalDuty are not yet confirmed live. " +
+                 "with an IneligibilityReason (shown in statuses with the game's own name for the reason, from FM.UI.PlayerIneligibilityReasonFlag, or Suspended/Ineligible when the game doesn't send that enum); NotRegistered and InternationalDuty are not yet confirmed live. " +
+                 "isOnLoanIn (only when true) marks a player the club has on loan in. Optional: includeRegistration (squad registration per competition and each player's Registered/Unregistered/Exempt status, which also feeds nextMatch) and includeDiscipline (suspensions with banLength and countRemaining raw (not yet confirmed live which is the matches left), cards per scope, a warning one card from a ban). " +
                  "Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetSquad(
         IHttpClientFactory httpFactory,
@@ -88,8 +89,16 @@ public static class SquadTools
                      "askingPrice has no display and its unit is inferred (pounds sterling), so say so. Use it for 'who's out of " +
                      "contract soon?', 'what does he earn?', 'who's listed?' or 'did anyone get an offer?' (the offers' " +
                      "details aren't readable yet). A value the game hadn't sent is left out, and the answer's warnings " +
-                     "name the players it happened to: a missing value is then unknown, not zero. About 0.3 KB more " +
-                     "per player.")]
+                     "name the players it happened to: a missing value is then unknown, not zero. The contract also has startDate, " +
+                     "bonuses (appearance, goal, clean sheet, loyalty, ...) and clauses (release clauses of each kind, wage rises, " +
+                     "sell-on, ...), each as the game's text {name, value, info, disabled}, and each player gets squadStatus " +
+                     "{agreed, future, actual, comparedWithAgreed}: the playing time his contract agrees (now and, when set, for a later " +
+                     "season), the one he's getting, and the game's verdict on the two (the game's text; a part it doesn't set is left out). " +
+                     "For the players in loanedOut it adds a 'loan' block: startDate, wage {amount, display} during the loan, " +
+                     "wageContribution (what the club he's at pays, as text), monthlyFee and unusedMonthlyFee (the game's text only), " +
+                     "terms (recall, cups, ...) and options (an option to buy, ...). Payload: about 0.3 KB per player for the basics, " +
+                     "plus roughly 0.5-1.5 KB per player with bonuses and clauses (a squad of 38 can add 20-40 KB), so narrow it with " +
+                     "playerIds when only some players matter.")]
         bool includeContracts = false,
         [Description("Include the club's players who are on loan at other clubs, as a separate 'loanedOut' list (the game's squad " +
                      "list leaves them out, so they are not in 'players' and playerIds for them only works with this on). Each " +
@@ -99,6 +108,19 @@ public static class SquadTools
                      "e.g. when an offer for him arrives. playerIds and positions narrow it too. About 0.35 KB per loaned player, " +
                      "plus the same extras as a squad player. Reads one more list from the game.")]
         bool includeLoanedOut = false,
+        [Description("Include the squad's registration per competition ('registrations': window open, deadline, maximum squad size, " +
+                     "registered and unregistered counts, whether the squad meets the rules) and each player's registration " +
+                     "status in each ('registrations' on the player: Registered, Unregistered or Exempt, e.g. under-21s; " +
+                     "decided by the game's lists, not by text). Also makes nextMatch say NotRegistered for a player not " +
+                     "registered for the competition of the next match, when the game says which that is (a warning says when it " +
+                     "doesn't). A competition whose lists the game left unanswered gives no player status (and a warning names it). Costs three more reads (the squad's ids, the registration competitions and the next match's competition) plus the ineligibility enum; about 0.1 KB per player.")]
+        bool includeRegistration = false,
+        [Description("Include each player's discipline: 'suspensions' (an active ban with its scope, matches left, duration and " +
+                     "reason) and 'discipline' (yellow and red cards per scope, cardsToNextBan, banThreshold, and a warning when " +
+                     "one more card means a suspension). A scope is a competition or country as the game writes it. In suspensions, banLength and " +
+                     "countRemaining are the game's raw numbers: not yet confirmed live which of them is the matches left. Costs one more read of the squad; " +
+                     "about 0.15 KB per player with cards.")]
+        bool includeDiscipline = false,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -115,6 +137,16 @@ public static class SquadTools
         if (includeLoanedOut)
         {
             query += "&includeLoanedOut=true";
+        }
+
+        if (includeRegistration)
+        {
+            query += "&includeRegistration=true";
+        }
+
+        if (includeDiscipline)
+        {
+            query += "&includeDiscipline=true";
         }
 
         foreach (var group in statGroups ?? [])

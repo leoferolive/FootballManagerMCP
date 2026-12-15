@@ -34,4 +34,12 @@ public class PlanTokenToolTests
 
         Assert.StartsWith("Invalid parameters - planToken: Applying needs the planToken", text);
     }
+
+    [Fact]
+    public void A_400_naming_a_stat_is_recognised_so_the_valid_names_are_added()
+    {
+        Assert.True(CompetitionsTools.NamesStat("""{"errors":{"Stats[0]":["bad"]}}"""));
+        Assert.True(CompetitionsTools.NamesStat("""{"errors":{"SortBy":["bad"]}}"""));
+        Assert.False(CompetitionsTools.NamesStat("""{"errors":{"Limit":["bad"]}}"""));
+    }
 }

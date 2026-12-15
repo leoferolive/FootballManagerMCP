@@ -22,10 +22,25 @@ public static class FinancesTools
                  "can be absent, and then it must not be worked out from transferBudget.initial. If canViewBudgets is false the " +
                  "board hides the budgets: transferBudget comes as {} and wageBudget keeps only the spending (not yet confirmed live); an unanswered canViewBudgets is left out and treated as visible. Use it to check what the club can afford before " +
                  "discussing a signing or a contract. Returns an error when the game isn't running or no save is loaded.")]
-    public static async Task<string> GetFinances(IHttpClientFactory httpFactory, CancellationToken cancellationToken = default)
+    public static async Task<string> GetFinances(
+        IHttpClientFactory httpFactory,
+        [Description("Also read the finance screens' detail (two more reads, a few KB): 'thisSeason' and 'lastSeason' (income and expenditure " +
+                     "{amount, display} and profitLoss, with this season's income and expenditure lines largest first, each with its " +
+                     "share and the game's change on the previous month), 'transferSpendingThisSeason', 'debts' (total, net, " +
+                     "transferDebt: what the club owes other clubs less what they owe it, below zero when it is owed more; each loan " +
+                     "with what was borrowed, what is left, the monthly repayment, interest and dates; and 'instalments', the " +
+                     "transfer fees paid in several payments, by the club (isPaidByClub) or to it, with the payments left and the " +
+                     "game's line on the next one), 'transferClauses' (sell-ons, fees after so many appearances, bonuses, buy-backs), " +
+                     "'projections' (the game's balance, profit or loss, turnover and transfer budget at the end of this season and " +
+                     "the next two) and, in wageBudget: usedPercentage, nextSeasonBudget (the game's text only) and bySquadStatus " +
+                     "(the wages of each squad status with the most the game advises paying a player of it: it bounds a renewal or " +
+                     "a signing), and display texts for the wage totals. A screen the board hides is left out; the answer's " +
+                     "warnings name what the game left unanswered.")]
+        bool includeDetails = false,
+        CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
-        var response = await http.GetAsync("/api/v1/club/finances", cancellationToken);
+        var response = await http.GetAsync(includeDetails ? "/api/v1/club/finances?includeDetails=true" : "/api/v1/club/finances", cancellationToken);
         return await response.ReadContentOrError(cancellationToken);
     }
 }

@@ -142,7 +142,8 @@ public class TeamsService(ITeamsGameClient gameClient) : ITeamsService
             Lineup = Usual(competitive),
             Squad = season.Squad.OrderByDescending(p => p.SeasonStats?.Appearances ?? 0).ToList(),
             Played = summaries,
-            Upcoming = season.Matches.Where(m => !m.Summary.IsPlayed).Select(m => m.Summary).ToList()
+            Upcoming = season.Matches.Where(m => !m.Summary.IsPlayed).Select(m => m.Summary).ToList(),
+            Unanswered = season.Unanswered
         };
     }
 

@@ -19,10 +19,15 @@ public class FinancesController(IFinancesService financesService) : ControllerBa
     /// answers it), wage budget (remaining, spending, committed) and balance. Each value is the game's raw number
     /// (amount, pounds sterling: see rawUnit) and, where the game has one, its own text (display).
     /// </summary>
+    /// <param name="includeDetails">
+    /// Add this and last season's income and spending (lines with amount and share), debts (loans, instalments), the transfer clauses,
+    /// the wages per squad status with the game's advised maximum, the projections and this season's transfer spending. Two more reads.
+    /// </param>
     [HttpGet]
-    public async Task<Results<Ok<ClubFinancesResponse>, ProblemHttpResult>> GetAsync(CancellationToken cancellationToken = default)
+    public async Task<Results<Ok<ClubFinancesResponse>, ProblemHttpResult>> GetAsync(
+        [FromQuery] bool includeDetails = false, CancellationToken cancellationToken = default)
     {
-        var result = await financesService.GetFinancesAsync(cancellationToken);
+        var result = await financesService.GetFinancesAsync(includeDetails, cancellationToken);
         return result.ToGetResult<ClubFinances, ClubFinancesResponse>(finances => finances.Adapt<ClubFinancesResponse>());
     }
 }

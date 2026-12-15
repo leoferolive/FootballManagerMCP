@@ -6,6 +6,9 @@ public class Squad
     public required string TeamName { get; set; }
     public List<Player> Players { get; set; } = [];
 
+    /// <summary>Squad registration window and counts per competition the club enters; null unless asked for (includeRegistration).</summary>
+    public List<CompetitionRegistration>? Registrations { get; set; }
+
     /// <summary>The club's players on loan at other clubs; null unless asked for (includeLoanedOut).</summary>
     public List<Player>? LoanedOut { get; set; }
 

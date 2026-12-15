@@ -55,14 +55,34 @@ public class MappingConfig
     {
         config.NewConfig<Squad, SquadResponse>();
 
+        config.NewConfig<PlayerRegistration, PlayerRegistrationResponse>()
+            .Map(dest => dest.Status, src => src.Status.ToString())
+            .Map(dest => dest.IsNextMatchCompetition, src => src.IsNextMatchCompetition ? true : (bool?)null);
+
+        config.NewConfig<CompetitionRegistration, CompetitionRegistrationResponse>()
+            .Map(dest => dest.IsNextMatchCompetition, src => src.IsNextMatchCompetition ? true : (bool?)null);
+
         config.NewConfig<SlotPosition, SlotPositionResponse>()
             .Map(dest => dest.PositionInferred, src => src.PositionInferred ? true : (bool?)null);
 
         config.NewConfig<Player, PlayerResponse>()
             .Map(dest => dest.Statuses, src => src.Statuses.Count > 0 ? src.Statuses : null)
+            .Map(dest => dest.IsOnLoanIn, src => src.IsOnLoanIn ? true : (bool?)null)
+            .Map(dest => dest.Registrations, src => src.Registrations.Count > 0 ? src.Registrations : null)
+            .Map(dest => dest.Suspensions, src => src.Suspensions.Count > 0 ? src.Suspensions : null)
+            .Map(dest => dest.Discipline, src => src.Discipline.Count > 0 ? src.Discipline : null)
             .Map(dest => dest.NextMatch, src => src.StatusesUnread ? null : NextMatchAvailability.Of(src))
             .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes))
             .Map(dest => dest.StatGroups, src => NameStatGroups(src.StatGroups));
+
+        // Empty lists are left out: a contract read without bonuses or clauses has none to show.
+        config.NewConfig<PlayerContract, PlayerContractResponse>()
+            .Map(dest => dest.Bonuses, src => src.Bonuses != null && src.Bonuses.Count > 0 ? src.Bonuses : null)
+            .Map(dest => dest.Clauses, src => src.Clauses != null && src.Clauses.Count > 0 ? src.Clauses : null);
+
+        config.NewConfig<PlayerLoan, PlayerLoanResponse>()
+            .Map(dest => dest.Terms, src => src.Terms != null && src.Terms.Count > 0 ? src.Terms : null)
+            .Map(dest => dest.Options, src => src.Options != null && src.Options.Count > 0 ? src.Options : null);
 
         Rounded(config.NewConfig<PlayerSeasonStats, PlayerSeasonStatsResponse>());
 
@@ -241,8 +261,25 @@ public class MappingConfig
     // The raw numbers' unit isn't confirmed: the response says so next to them.
     private static void RegisterFinances(TypeAdapterConfig config)
     {
+        // The details' lists are left out when empty (a board that hides a screen, or nothing to list).
         config.NewConfig<ClubFinances, ClubFinancesResponse>()
-            .Map(dest => dest.RawUnit, src => ClubFinances.RawUnit);
+            .Map(dest => dest.RawUnit, src => ClubFinances.RawUnit)
+            .Map(dest => dest.TransferClauses, src => src.TransferClauses.Count > 0 ? src.TransferClauses : null)
+            .Map(dest => dest.Projections, src => src.Projections.Count > 0 ? src.Projections : null);
+
+        config.NewConfig<WageBudget, WageBudgetResponse>()
+            .Map(dest => dest.BySquadStatus, src => src.BySquadStatus.Count > 0 ? src.BySquadStatus : null);
+
+        config.NewConfig<FinancePeriod, FinancePeriodResponse>()
+            .Map(dest => dest.IncomeLines, src => src.IncomeLines.Count > 0 ? src.IncomeLines : null)
+            .Map(dest => dest.ExpenditureLines, src => src.ExpenditureLines.Count > 0 ? src.ExpenditureLines : null);
+
+        config.NewConfig<ClubDebts, ClubDebtsResponse>()
+            .Map(dest => dest.Loans, src => src.Loans.Count > 0 ? src.Loans : null)
+            .Map(dest => dest.Instalments, src => src.Instalments.Count > 0 ? src.Instalments : null);
+
+        config.NewConfig<SquadStatusWages, SquadStatusWagesResponse>()
+            .Map(dest => dest.IsOverWages, src => src.IsOverWages ? true : (bool?)null);
     }
 
     // The count is the list's size; the concerns are left out when they weren't read, the warnings when empty.
@@ -259,7 +296,20 @@ public class MappingConfig
     {
         config.NewConfig<ClubStaff, ClubStaffResponse>()
             .Map(dest => dest.Count, src => src.Members.Count)
+            .Map(dest => dest.Departments, src => src.Departments.Count > 0 ? src.Departments : null)
+            .Map(dest => dest.CoachingCategories, src => src.CoachingCategories.Count > 0 ? src.CoachingCategories : null)
             .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
+        config.NewConfig<StaffMember, StaffMemberResponse>()
+            .Map(dest => dest.Department, src => src.Department == null ? null : src.Department.ToString())
+            .Map(dest => dest.CoachingAssignments, src => src.CoachingAssignments.Count > 0 ? src.CoachingAssignments : null);
+
+        config.NewConfig<StaffDepartmentSummary, StaffDepartmentSummaryResponse>()
+            .Map(dest => dest.Department, src => src.Department.ToString());
+
+        config.NewConfig<CoachingCategory, CoachingCategoryResponse>()
+            .Map(dest => dest.Workload, src => src.Workload == null ? null : src.Workload.ToString())
+            .Map(dest => dest.Coaches, src => src.Coaches.Count > 0 ? src.Coaches : null);
 
         config.NewConfig<StaffResponsibilities, StaffResponsibilitiesResponse>()
             .Map(dest => dest.Tabs, src => src.Available ? src.Tabs : null);
@@ -523,6 +573,10 @@ public class MappingConfig
 
         config.NewConfig<SeasonMatches, SeasonMatchesResponse>()
             .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
+        // Left out when the game answered every value.
+        config.NewConfig<TeamReport, TeamReportResponse>()
+            .Map(dest => dest.Unanswered, src => src.Unanswered.Count > 0 ? src.Unanswered : null);
 
         Rounded(config.NewConfig<MatchRecord, MatchRecordResponse>());
         Rounded(config.NewConfig<TeamMatchStats, TeamMatchStatsResponse>());
