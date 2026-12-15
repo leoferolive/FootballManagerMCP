@@ -310,6 +310,18 @@ public class CareerNotesTests : IDisposable
             File.ReadAllText(_folder.Combine("Ituano", "2028", "plantel.md")));
     }
 
+    [Fact]
+    public async Task A_longer_tilde_fence_is_not_closed_by_a_backtick_line_inside_it()
+    {
+        var service = Service();
+        await service.WriteAsync(Write("## Alvo\n\n~~~~\n```\n~~~~\n\n## Manter\n\nmust survive\n", topic: "plantel"));
+
+        await service.WriteAsync(Write("Novo\n", NoteWriteMode.Section, "plantel", section: "Alvo"));
+
+        Assert.Equal("## Alvo\n\nNovo\n\n## Manter\n\nmust survive\n",
+            File.ReadAllText(_folder.Combine("Ituano", "2028", "plantel.md")));
+    }
+
     [Theory]
     [InlineData("## Defesa")]
     [InlineData("defesa")]

@@ -110,6 +110,23 @@ internal static class NoteText
         lines.AddRange(block);
     }
 
+    private static (char Marker, int Length) FenceRun(string trimmed)
+    {
+        if (trimmed.Length == 0 || (trimmed[0] != '`' && trimmed[0] != '~'))
+        {
+            return ('\0', 0);
+        }
+
+        var length = 0;
+
+        while (length < trimmed.Length && trimmed[length] == trimmed[0])
+        {
+            length++;
+        }
+
+        return (trimmed[0], length);
+    }
+
     private static bool IsSectionHeading(string line) => line.StartsWith("## ", StringComparison.Ordinal) || line.TrimEnd() == "##";
 
     private static bool IsAnyTopHeading(string line) => line.StartsWith("# ", StringComparison.Ordinal) || IsSectionHeading(line);
@@ -118,20 +135,35 @@ internal static class NoteText
     // "# " or "## " heading, or to the end. (-1, -1) when there is none.
     private static (int Start, int End) Find(List<string> lines, string name)
     {
-        var fenced = false;
+        var fence = '\0';
+        var fenceLength = 0;
         var start = -1;
 
         for (var i = 0; i < lines.Count; i++)
         {
             var trimmed = lines[i].TrimStart();
 
-            if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
+            var (marker, length) = FenceRun(trimmed);
+
+            if (length >= 3)
             {
-                fenced = !fenced;
+                if (fence == '\0')
+                {
+                    fence = marker;
+                    fenceLength = length;
+                    continue;
+                }
+
+                // Only a fence of the same character, at least as long as the opening one, closes the block.
+                if (marker == fence && length >= fenceLength && trimmed.Skip(length).All(char.IsWhiteSpace))
+                {
+                    fence = '\0';
+                }
+
                 continue;
             }
 
-            if (fenced || !IsAnyTopHeading(lines[i]))
+            if (fence != '\0' || !IsAnyTopHeading(lines[i]))
             {
                 continue;
             }
