@@ -48,6 +48,7 @@ public class NextMatchAvailabilityTests
     [Theory]
     [InlineData("Suspended", 1, "Suspended")]
     [InlineData("Ineligible", 24, "Ineligible")]
+    [InlineData("Ineligible", 10, "NotRegistered")]
     public void A_non_zero_ineligibility_reason_blocks_him(string key, int ineligibility, string reason)
     {
         // As read live on 27.2.0: a flagless team row, "Suspenso" / "Suspenso para o proximo jogo".

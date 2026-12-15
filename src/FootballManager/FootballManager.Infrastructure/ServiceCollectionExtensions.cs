@@ -19,7 +19,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(settings);
 
         // The single bridge (also the one target, "default", when no Targets are configured).
-        services.AddHttpClient(GameBridge.HttpClientName, client => ConfigureBridge(
+        AddBridgeClient(services, GameBridge.HttpClientName, client => ConfigureBridge(
             client, settings.GameBridgeBaseUrl, settings.GameBridgeHostHeader, settings.GameBridgeToken, settings.TimeoutSeconds));
 
         // Several games: one client per target, each with its own address and password (GameBridgeToken when it has none).
@@ -27,7 +27,7 @@ public static class ServiceCollectionExtensions
         {
             var captured = target;
             var token = string.IsNullOrWhiteSpace(captured.Token) ? settings.GameBridgeToken : captured.Token;
-            services.AddHttpClient(GameTargets.ClientNamePrefix + captured.Name.Trim(), client => ConfigureBridge(
+            AddBridgeClient(services, GameTargets.ClientNamePrefix + captured.Name.Trim(), client => ConfigureBridge(
                 client, captured.BaseUrl, captured.HostHeader, token, settings.TimeoutSeconds));
         }
 
@@ -89,6 +89,17 @@ public static class ServiceCollectionExtensions
         Mappings.MapsterSetup.Ensure();
 
         return services;
+    }
+
+    // A new connection per request, for every bridge (the single one and each target, whose probes use the same clients):
+    // the plugin under Wine/Proton (the Steam Deck) stalls the parallel reads of a request when they share pooled keep-alive
+    // connections (get_tactics took 64 s against 5 s, #223). With a zero lifetime a connection is closed when its response
+    // is done instead of going back to the pool. The cost is one TCP handshake per read (microseconds on loopback, about
+    // a round trip on the LAN or Tailscale), small next to the game's own read time.
+    private static void AddBridgeClient(IServiceCollection services, string name, Action<HttpClient> configure)
+    {
+        services.AddHttpClient(name, configure)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.Zero });
     }
 
     private static void ConfigureBridge(HttpClient client, string baseUrl, string? hostHeader, string? token, int timeoutSeconds)
