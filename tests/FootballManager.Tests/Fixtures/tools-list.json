@@ -155,6 +155,17 @@
     "hasOutputSchema": false
   },
   {
+    "name": "get_fitness",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Squad fitness (Medical Centre)"
+    },
+    "properties": {},
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_function_scores",
     "annotations": {
       "openWorldHint": false,
