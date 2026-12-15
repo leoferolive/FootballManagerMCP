@@ -34,6 +34,7 @@ ocultos continuam ocultos, a menos que você peça por eles.
 - [Ferramentas](#ferramentas)
 - [Segurança](#segurança)
 - [Uso remoto (HTTP)](#uso-remoto-http)
+- [Deploy contínuo (k3s)](#deploy-contínuo-k3s)
 - [Requisitos](#requisitos)
 - [Instalação](#instalação)
 - [Atualização](#atualização)
@@ -753,6 +754,62 @@ Localmente, sem contêiner: `MCPFM_TRANSPORT=http MCPFM_HTTP_TOKEN=<token> dotne
 - Mantenha `MCPFM_READONLY=true` para acesso remoto, a menos que queira mesmo que o aparelho remoto altere o jogo.
 - O token vai no Secret (nunca no ConfigMap nem no git) e circula só dentro do HTTPS do Tailnet; troque-o se vazar (reinicie o MCP).
 - A ponte do plugin (porta 5121) também não tem autenticação (veja #183): não a exponha além do Tailnet.
+
+## Deploy contínuo (k3s)
+
+O `.github/workflows/deploy.yml` publica no k3s do servidor doméstico cada commit da `main`, espelhando o pipeline dos
+repositórios `nossalista` e `nossagrana` (Tailscale + `KUBECONFIG` em base64 + `kubectl set image`). Ele **não** aplica
+manifestos (eles ficam no repositório `homelab`); só troca a imagem.
+
+**O que faz.**
+1. É chamado (`workflow_call`) pelo job `deploy` do workflow `Images`, logo depois de ele publicar as imagens de um commit que passou no CI num push na `main` de `leoferolive/FootballManagerMCP` (nunca em pull request, fork ou tag), ou manualmente (`workflow_dispatch`, só a partir da `main`). Enquanto os segredos não existirem, o job `deploy` falha e a execução do `Images` aparece vermelha, mas as imagens já foram publicadas.
+2. Recebe a tag (`<sha de 7 caracteres>`, exatamente a que o `Images` publicou), valida o formato e confere se todos os segredos existem; se faltar algum, falha com mensagem clara.
+3. Entra na Tailnet (`tailscale/github-action`) e grava o kubeconfig.
+4. `kubectl set image deployment/mcpfm-api mcpfm-api=ghcr.io/leoferolive/mcpfm-api:<tag> -n mcpfm` (e o mesmo para `mcpfm-mcp`, se esse Deployment já existir), mais as annotations `deploy.mcpfm/tag|sha|build-time|run`.
+5. `kubectl rollout status` (até 300 s); se falhar, faz `kubectl rollout undo` e marca o job como falho. Termina com um "Deployment Summary" na página da execução.
+
+A `tailscale/github-action` (de terceiros, recebe a chave) está fixada no SHA do commit da v4.4.0; as ações de terceiros novas devem seguir o mesmo padrão, e o Dependabot/Renovate pode atualizá-lo. O deploy não usa nenhuma ação `actions/*`.
+
+O job usa `environment: production`, `permissions: contents read`, `concurrency` sem cancelamento e só ele lê os segredos.
+Em Settings > Environments > `production` você pode exigir aprovação de revisores antes de cada deploy e limitar às branches `main`.
+
+**Segredos** (Settings > Secrets and variables > Actions; de preferência no environment `production`):
+
+| Segredo | O que é |
+|---|---|
+| `TAILSCALE_AUTHKEY` | Chave de autenticação do Tailscale, *ephemeral*, *reusable* e *pre-approved* (idealmente com tag, por exemplo `tag:ci`, liberada nas ACLs só para a porta 6443 do servidor). Pode reaproveitar a dos outros repositórios, mas o recomendado é uma chave própria (ou um cliente OAuth) *ephemeral*, *pre-approved* e com tag, e uma ACL que permita a essa tag só a porta `6443` do EliteDesk (`"src": ["tag:ci"], "dst": ["tag:server:6443"]`) |
+| `KUBECONFIG` | Kubeconfig **em base64** que aponta para `https://100.101.64.60:6443` |
+
+O `Images` continua usando o `GITHUB_TOKEN`; só se o push ao GHCR for negado é que se troca por um `GHCR_PAT` (como no nossalista).
+
+**Kubeconfig com privilégio mínimo.** Os repositórios de referência usam um `KUBECONFIG` do cluster (a chave não é legível, mas o
+fluxo deles faz `kubectl apply` de manifestos, o que exige permissões amplas). Como este repositório é público e só troca
+imagem, `deploy/ci/ci-deployer.yaml` cria uma ServiceAccount restrita, em duas camadas:
+- **RBAC:** `get/list/watch/patch` só nos Deployments `mcpfm-api` e `mcpfm-mcp` (`resourceNames`) e `get/list` em ReplicaSets (o `rollout undo` lê o histórico). Não dá acesso a Secrets, a pods nem a nada fora do namespace `mcpfm`.
+- **ValidatingAdmissionPolicy:** só `patch` no Deployment já seria uma escalada (dá para reescrever o pod, montar qualquer Secret, `hostPath`, outra imagem). Por isso, para essa ServiceAccount, a política só aceita mudar `containers[*].image` para `ghcr.io/leoferolive/mcpfm-(api|mcp):<sha7>` e as annotations `deploy.mcpfm/*`; todo o resto do Deployment (spec, template, volumes, labels) tem de ficar igual. Exige **k3s v1.30 ou mais novo** (ValidatingAdmissionPolicy GA). Teste antes de confiar: aplique com `validationActions: ["Warn", "Audit"]`, rode um deploy e só então troque para `["Deny"]`; confirme também que um `kubectl patch` com a ServiceAccount mudando o `volumes` é recusado. O `rollout undo` restaura o template antigo e só passa se ele diferir do atual apenas na imagem.
+- **Por que não Pod Security Admission:** o `restricted`/`baseline` proíbe `hostPort`, que a API usa para escutar só no IP Tailscale do nó; rotular o namespace derrubaria a carga real.
+
+No servidor (EliteDesk), com o repositório clonado:
+
+```bash
+kubectl apply -f deploy/ci/ci-deployer.yaml
+./scripts/make-ci-kubeconfig.sh | gh secret set KUBECONFIG --repo leoferolive/FootballManagerMCP --env production
+gh secret set TAILSCALE_AUTHKEY --repo leoferolive/FootballManagerMCP --env production   # cola a chave quando pedir
+```
+
+O script recusa imprimir o segredo num terminal (use pipe ou redirecione para um arquivo e apague depois).
+
+**Rotação e revogação do token.** O token da ServiceAccount não expira. Para rotacionar (ou revogar, se vazar):
+`kubectl delete secret mcpfm-deployer-token -n mcpfm`, reaplique `deploy/ci/ci-deployer.yaml` e rode de novo o `make-ci-kubeconfig.sh | gh secret set KUBECONFIG ...`. Um runner hospedado pelo GitHub não consegue pedir um token de curta duração sem já ter uma credencial; a melhoria futura é federação OIDC (tokens do GitHub aceitos pelo apiserver), que exige flags `--kube-apiserver-arg=oidc-*` no k3s (acesso `sudo` ao servidor).
+
+**Rollback.** Escolha uma tag que já existe no GHCR (os commits anteriores da `main`; veja a lista em Packages) e rode:
+
+```bash
+gh workflow run deploy.yml --repo leoferolive/FootballManagerMCP --ref main -f tag=<sha7>
+```
+
+Ou, direto no servidor, `kubectl rollout undo deployment/mcpfm-api -n mcpfm`. Observação: a próxima publicação na `main` volta a
+implantar o commit mais novo.
 
 ## Requisitos
 

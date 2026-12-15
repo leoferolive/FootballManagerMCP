@@ -1,0 +1,173 @@
+name: Deploy
+
+# Continuous deployment of the API (and the MCP server, once a mcpfm-mcp Deployment exists) to the k3s on the home
+# server. It only runs `kubectl set image` + annotate + rollout status: the manifests live in the homelab repository,
+# not here. Mirrors the deploy-environment.yml pipeline of leoferolive/nossalista (Tailscale + base64 KUBECONFIG).
+#
+# Triggers (this is a public repository, so nothing that runs pull request code ever gets here):
+#   - workflow_call: the "deploy" job of images.yml, right after it pushed the images of a commit CI tested on main;
+#     it passes the exact <sha7> tag it published. (Not workflow_run on "Images": an Images run is itself triggered by
+#     workflow_run, so its event is never "push", and its head_sha is whatever main pointed to when it started, not
+#     necessarily the commit it built.)
+#   - workflow_dispatch: manual deploy or rollback of an existing tag (only from main, only for users with write access).
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Image tag that images.yml just pushed (7-char commit sha)"
+        required: true
+        type: string
+      sha:
+        description: "Full commit sha of that tag"
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag to deploy or roll back to: 7-char commit sha (e.g. ad7c208)"
+        required: true
+        type: string
+
+# Nothing in this workflow needs the GitHub API beyond reading the code.
+permissions:
+  contents: read
+
+env:
+  NAMESPACE: mcpfm
+  IMAGE_REPOSITORY: ghcr.io/leoferolive
+
+jobs:
+  deploy:
+    name: Deploy to k3s
+    # workflow_call keeps the caller's context: event_name is "workflow_run" (images.yml) and ref is main.
+    if: >-
+      github.repository == 'leoferolive/FootballManagerMCP'
+      && github.ref == 'refs/heads/main'
+      && (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Never two rollouts at once; a deploy that is running is not cancelled halfway.
+    concurrency:
+      group: deploy-k3s
+      cancel-in-progress: false
+    # Lets the owner add required reviewers / branch rules to the secrets (Settings > Environments).
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: Resolve tag
+        id: meta
+        env:
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^[0-9a-f]{7}$ ]]; then
+            echo "::error::Invalid tag '$TAG'. Use the 7-character commit sha the Images workflow published (e.g. ad7c208)."
+            exit 1
+          fi
+          {
+            echo "tag=$TAG"
+            echo "sha=$SHA"
+            echo "build_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Validate secrets
+        env:
+          TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in TAILSCALE_AUTHKEY KUBECONFIG_B64; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Secret ${name/_B64/} is not set. See the 'Deploy contínuo (k3s)' section of the README."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      # The k3s API server is not on the internet: the kubeconfig points at the node's Tailscale IP, so the runner
+      # has to join the tailnet first (same as nossalista).
+      - name: Connect to Tailscale
+        # Third-party action that receives the auth key: pinned to the commit of v4.4.0, not to a movable tag.
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+
+      - name: Configure kubeconfig
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.kube"
+          echo "$KUBECONFIG_B64" | base64 -d > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+
+      - name: Update the images and the deployment metadata
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          SHA: ${{ steps.meta.outputs.sha }}
+          BUILD_TIME: ${{ steps.meta.outputs.build_time }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          deploy() {
+            local app="$1"
+            kubectl set image "deployment/$app" "$app=$IMAGE_REPOSITORY/$app:$TAG" -n "$NAMESPACE"
+            kubectl annotate "deployment/$app" \
+              "deploy.mcpfm/tag=$TAG" \
+              "deploy.mcpfm/sha=${SHA:-$TAG}" \
+              "deploy.mcpfm/build-time=$BUILD_TIME" \
+              "deploy.mcpfm/run=$RUN_URL" \
+              --overwrite -n "$NAMESPACE"
+          }
+          deploy mcpfm-api
+          # Only today's Deployment is mandatory; the MCP server is deployed once the homelab repo has one.
+          if kubectl get deployment/mcpfm-mcp -n "$NAMESPACE" >/dev/null 2>&1; then
+            deploy mcpfm-mcp
+            echo "DEPLOYED_APPS=mcpfm-api mcpfm-mcp" >> "$GITHUB_ENV"
+          else
+            echo "::notice::Deployment mcpfm-mcp not found in $NAMESPACE; only mcpfm-api was updated."
+            echo "DEPLOYED_APPS=mcpfm-api" >> "$GITHUB_ENV"
+          fi
+
+      - name: Wait for the rollout
+        run: |
+          set -euo pipefail
+          for app in $DEPLOYED_APPS; do
+            # The API uses hostPort + Recreate, so it is down while the new pod starts; a bad image never becomes Ready.
+            if ! kubectl rollout status "deployment/$app" -n "$NAMESPACE" --timeout=300s; then
+              echo "::error::Rollout of $app failed; rolling back to the previous revision."
+              kubectl rollout undo "deployment/$app" -n "$NAMESPACE" || true
+              kubectl rollout status "deployment/$app" -n "$NAMESPACE" --timeout=300s || true
+              exit 1
+            fi
+          done
+
+      - name: Deployment summary
+        if: always()
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          SHA: ${{ steps.meta.outputs.sha }}
+          STATUS: ${{ job.status }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set +e
+          label="SUCCESS"; [ "$STATUS" != "success" ] && label="FAILURE"
+          image="$(kubectl get deployment mcpfm-api -n "$NAMESPACE" -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null)"
+          dtag="$(kubectl get deployment mcpfm-api -n "$NAMESPACE" -o jsonpath='{.metadata.annotations.deploy\.mcpfm/tag}' 2>/dev/null)"
+          {
+            echo "## Deployment Summary"
+            echo
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Result | $label |"
+            echo "| Trigger | $EVENT |"
+            echo "| Requested tag | \`${TAG:-unknown}\` |"
+            echo "| Commit | \`${SHA:-n/a (manual)}\` |"
+            echo "| Image running now | \`${image:-unavailable}\` |"
+            echo "| Tag annotation | \`${dtag:-unavailable}\` |"
+            echo "| Deployment/Namespace | \`mcpfm-api/$NAMESPACE\` |"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,155 @@
+# Least-privilege identity for the GitHub Actions deploy (.github/workflows/deploy.yml). NOT applied by the pipeline and
+# NOT part of deploy/k8s/: apply it once, by hand, on the server (k3s >= v1.30, for the ValidatingAdmissionPolicy):
+#   kubectl apply -f deploy/ci/ci-deployer.yaml
+# Then build the kubeconfig with scripts/make-ci-kubeconfig.sh.
+#
+# Two layers, because RBAC alone is not enough: "patch" on a Deployment can rewrite the whole pod template (mount any
+# Secret of the namespace, hostPath, privileged, another image), so it is an escalation path to everything in the
+# namespace. So:
+#   1. RBAC: only the two named Deployments (mcpfm-api, mcpfm-mcp), plus read of ReplicaSets (needed by `rollout undo`).
+#      It does NOT grant Secrets, but without layer 2 a patched pod could still mount them.
+#   2. ValidatingAdmissionPolicy (below): for this ServiceAccount the only accepted change to a Deployment is the
+#      container image (ghcr.io/leoferolive/mcpfm-api|mcp:<sha7>) and deploy.mcpfm/* annotations.
+# Pod Security Admission is deliberately NOT used as the guard: the API relies on hostPort (a baseline/restricted
+# violation), so labelling the namespace would break the real workload.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcpfm-deployer
+  namespace: mcpfm
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcpfm-deployer
+  namespace: mcpfm
+rules:
+  # set image / annotate = patch; rollout status = get + list/watch with fieldSelector metadata.name (resourceNames
+  # applies to those calls, not to an unfiltered list).
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["mcpfm-api", "mcpfm-mcp"]
+    verbs: ["get", "list", "watch", "patch"]
+  # rollout undo reads the revision history (ReplicaSets cannot be limited by name: they are generated).
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list"]
+  # The workflow probes `kubectl get deployment/mcpfm-mcp` to know whether it exists; "get" of a missing named
+  # object returns NotFound, which the script treats as "not deployed yet".
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcpfm-deployer
+  namespace: mcpfm
+subjects:
+  - kind: ServiceAccount
+    name: mcpfm-deployer
+    namespace: mcpfm
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcpfm-deployer
+---
+# Long-lived token for the ServiceAccount (filled in by the control plane). Rotate it: see the README.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mcpfm-deployer-token
+  namespace: mcpfm
+  annotations:
+    kubernetes.io/service-account.name: mcpfm-deployer
+type: kubernetes.io/service-account-token
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: mcpfm-deployer-image-only
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["deployments"]
+  matchConditions:
+    - name: only-the-ci-deployer
+      expression: request.userInfo.username == 'system:serviceaccount:mcpfm:mcpfm-deployer'
+  variables:
+    # dyn(): the generic "everything except X is unchanged" checks iterate over the keys of typed objects.
+    - name: oldSpec
+      expression: dyn(oldObject.spec)
+    - name: newSpec
+      expression: dyn(object.spec)
+    - name: oldPod
+      expression: dyn(oldObject.spec.template.spec)
+    - name: newPod
+      expression: dyn(object.spec.template.spec)
+    - name: oldMeta
+      expression: dyn(oldObject.metadata)
+    - name: newMeta
+      expression: dyn(object.metadata)
+    - name: metaMutable
+      expression: "['annotations', 'labels', 'resourceVersion', 'generation', 'managedFields']"
+    - name: oldAnn
+      expression: 'has(oldObject.metadata.annotations) ? oldObject.metadata.annotations : {}'
+    - name: newAnn
+      expression: 'has(object.metadata.annotations) ? object.metadata.annotations : {}'
+  validations:
+    - expression: request.operation == 'UPDATE'
+      message: "mcpfm-deployer can only update Deployments (no create/delete)."
+    - expression: "object.metadata.name in ['mcpfm-api', 'mcpfm-mcp']"
+      message: "mcpfm-deployer can only touch mcpfm-api and mcpfm-mcp."
+    # Deployment spec: everything but the pod template is unchanged.
+    - expression: >-
+        variables.newSpec.all(k, k == 'template' || (k in variables.oldSpec && variables.newSpec[k] == variables.oldSpec[k]))
+        && variables.oldSpec.all(k, k == 'template' || k in variables.newSpec)
+      message: "mcpfm-deployer may only change the pod template's container images."
+    # Pod template: its metadata (labels/annotations) is unchanged.
+    - expression: >-
+        object.spec.template.metadata == oldObject.spec.template.metadata
+      message: "mcpfm-deployer may not change the pod template metadata."
+    # Pod spec: everything but containers (volumes, initContainers, hostNetwork, serviceAccount, ...) is unchanged.
+    - expression: >-
+        variables.newPod.all(k, k == 'containers' || (k in variables.oldPod && variables.newPod[k] == variables.oldPod[k]))
+        && variables.oldPod.all(k, k == 'containers' || k in variables.newPod)
+      message: "mcpfm-deployer may only change container images (pod spec outside containers is frozen)."
+    # Containers: same set (by name), same fields except image, and the new image must be ours.
+    - expression: >-
+        object.spec.template.spec.containers.size() == oldObject.spec.template.spec.containers.size()
+        && object.spec.template.spec.containers.all(c,
+          oldObject.spec.template.spec.containers.exists(oc,
+            oc.name == c.name
+            && dyn(c).all(k, k == 'image' || (k in dyn(oc) && dyn(c)[k] == dyn(oc)[k]))
+            && dyn(oc).all(k, k == 'image' || k in dyn(c))
+            && (c.image == oc.image
+                || c.image.matches(r'^ghcr\.io/leoferolive/mcpfm-(api|mcp):[0-9a-f]{7}$'))))
+      message: "mcpfm-deployer may only set container images to ghcr.io/leoferolive/mcpfm-(api|mcp):<sha7>."
+    # Deployment metadata: nothing but annotations/labels (checked below) and the server-managed fields may change, so
+    # no ownerReferences (garbage collection), finalizers (blocking deletion), name/namespace tricks, etc.
+    - expression: >-
+        variables.newMeta.all(k, k in variables.metaMutable || (k in variables.oldMeta && variables.newMeta[k] == variables.oldMeta[k]))
+        && variables.oldMeta.all(k, k in variables.metaMutable || k in variables.newMeta)
+      message: "mcpfm-deployer may not change ownerReferences, finalizers or other Deployment metadata."
+    # Deployment metadata: labels unchanged; only deploy.mcpfm/* annotations may change.
+    - expression: >-
+        (has(object.metadata.labels) ? object.metadata.labels : {}) == (has(oldObject.metadata.labels) ? oldObject.metadata.labels : {})
+      message: "mcpfm-deployer may not change labels."
+    - expression: >-
+        variables.newAnn.all(k, k.startsWith('deploy.mcpfm/') || (k in variables.oldAnn && variables.newAnn[k] == variables.oldAnn[k]))
+        && variables.oldAnn.all(k, k.startsWith('deploy.mcpfm/') || k in variables.newAnn)
+      message: "mcpfm-deployer may only change deploy.mcpfm/* annotations."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: mcpfm-deployer-image-only
+spec:
+  policyName: mcpfm-deployer-image-only
+  # First apply with [Warn, Audit] and run a deploy; switch to [Deny] when the warnings are only the expected ones.
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: mcpfm
