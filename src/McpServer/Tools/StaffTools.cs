@@ -30,13 +30,13 @@ public static class StaffTools
                  "allTeams alone, without includeResponsibilities, reads nothing and warns. If it can't be read the staff still comes back, with a warning. " +
                  "Changing responsibilities is not supported yet. Each person also has age, nationality, team (the team the job is for, the game's text), " +
                  "department (Coaching, Recruitment or Medical, named by the job's type number through the board's quotas, not by its text; left out " +
-                 "for the board), coachingLicence, coachingStyle, bestCoachingCategory, wage {amount, display} (what the club pays; display is the game's text " +
+                 "for the board; it covers the youth teams' staff too, so it can name more people than the board's count, which is the first team's only: a warning says so), coachingLicence, coachingStyle, bestCoachingCategory, wage {amount, display} (what the club pays; display is the game's text " +
                  "in the user's currency and period, amount the raw number per week), contractStart and contractType, and more attributes " +
                  "(setPieces, peopleManagement, analysingData: read the way upstream's author did, not yet confirmed live here; they are left out when the game doesn't answer them). " +
                  "includeCoaching adds two more reads: 'departments' (count, maxAllowed by the board, vacancies and boardFeedback, the game's text) and " +
                  "'coachingCategories' (AttackingTactical, AttackingTechnical, DefendingTactical, DefendingTechnical, PossessionTactical, " +
                  "PossessionTechnical, Goalkeeping, Fitness, SetPieces), each with the main coach's rating (0-20, the game's stars where 20 = five; a " +
-                 "range while knowledge is incomplete), workload (Light, Average, Heavy, VeryHeavy: how loaded the coaches are) and the coaches assigned " +
+                 "range while knowledge is incomplete), workload (None, Light, Average, Heavy, VeryHeavy: None when no one is loaded in it; how loaded the coaches are) and the coaches assigned " +
                  "with their rating; each coach also gets coachingAssignments. department filters the people to one department (the board, in none, is then left out, with a warning). " +
                  "Payload and read cost: the default answer now asks about 14 more paths per person (age, nation, team, licence, style, best category, " +
                  "wage, contract start and type, job type, three more attributes), roughly 0.15-0.25 KB more per person (a few KB more for about 40 people); " +

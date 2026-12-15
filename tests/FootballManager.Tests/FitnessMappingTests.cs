@@ -44,6 +44,17 @@ public class FitnessMappingTests
     }
 
     [Fact]
+    public void A_condition_the_game_has_no_percentage_for_is_null_and_keeps_the_games_label()
+    {
+        var injured = FitnessMapping.Player(new BridgeFitnessDto { Condition = -1, ConditionLabel = "Lesionados" });
+        var fit = FitnessMapping.Player(new BridgeFitnessDto { Condition = 0, ConditionLabel = "Exausto" });
+
+        Assert.Null(injured.Condition);
+        Assert.Equal("Lesionados", injured.ConditionLabel);
+        Assert.Equal(0, fit.Condition);
+    }
+
+    [Fact]
     public void Empty_texts_become_null()
     {
         var fitness = FitnessMapping.Player(new BridgeFitnessDto { InjuryRiskFactorReason = "" });

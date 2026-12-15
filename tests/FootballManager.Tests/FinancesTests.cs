@@ -167,7 +167,7 @@ public class FinancesTests(ApiFactory api) : IClassFixture<ApiFactory>
         var finances = (await new FinancesService(game).GetFinancesAsync()).Value;
 
         Assert.Equal(2, finances.TransferBudget.Initial!.Amount);
-        Assert.Single(finances.Warnings, warning => warning.Contains("not yet confirmed", StringComparison.Ordinal));
+        Assert.Empty(finances.Warnings);
     }
 
     [Fact]

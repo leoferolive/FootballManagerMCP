@@ -100,6 +100,25 @@ public class SlotLabelDecoderTests
         Assert.Null(decoder.Decode("GR (GRC)"));
     }
 
+    // The user's active tactic (4-2-3-1) plays no MC, and the slot-2 tactic (4-1-2-2-1) has two: MC is the one central position
+    // nothing in the active tactic claims, so its labels are told.
+    [Fact]
+    public void The_one_central_position_the_active_tactic_never_claims_is_told_from_its_stem()
+    {
+        (string, string)[] active =
+        [
+            ("GR (GRC)", "GK"), ("DD (LI)", "DR"), ("DCD (CC)", "DCR"), ("DCE (CC)", "DCL"), ("DAE (AP)", "WBL"),
+            ("MDCD (MAA)", "DMR"), ("MOD (Ex)", "AMR"), ("MDCE (CJR)", "DML"), ("MOC (MO)", "AMC"), ("MOE (AI)", "AML"), ("PLC (AA)", "ST")
+        ];
+        var decoder = new SlotLabelDecoder(Calibration(active));
+
+        Assert.Equal(new TacticalPosition(PitchPosition.MC, PositionSide.Right), decoder.Decode("MCD (MC)"));
+        Assert.Equal(new TacticalPosition(PitchPosition.MC, PositionSide.Left), decoder.Decode("MCE (MC)"));
+        Assert.Equal(new TacticalPosition(PitchPosition.MC), decoder.Decode("MC (MC)"));
+        Assert.Null(decoder.Decode("MD (X)"));
+        Assert.Null(decoder.Decode("XYZ (X)"));
+    }
+
     private static IEnumerable<(string?, TacticalPosition?)> Calibration(IEnumerable<(string Label, string Code)> pairs)
     {
         return pairs.Select(pair =>

@@ -7,6 +7,8 @@ namespace FootballManager.Infrastructure.Mappings;
 // real injury. Its texts are the game's, in its language, and are passed through untouched.
 internal static class FitnessMapping
 {
+    // The game sends -1 for a condition it has no percentage for (an injured player: its label is then the injured group's),
+    // so the number is left out rather than shown as a percentage.
     public static PlayerFitness Player(BridgeFitnessDto player)
     {
         var injury = player.CurrentInjury;
@@ -15,7 +17,7 @@ internal static class FitnessMapping
         {
             PlayerId = player.Id,
             Name = player.Name,
-            Condition = player.Condition,
+            Condition = player.Condition is >= 0 ? player.Condition : null,
             ConditionLabel = Text(player.ConditionLabel),
             Sharpness = player.Sharpness,
             SharpnessLabel = Text(player.SharpnessLabel),

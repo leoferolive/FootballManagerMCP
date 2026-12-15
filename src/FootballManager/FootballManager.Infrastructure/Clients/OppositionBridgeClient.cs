@@ -107,7 +107,7 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
 
         var players = await Task.WhenAll(slots.Select((_, i) => bridge.GetRecordAsync<BridgeExpectedPlayerDto>(
             From(root).Base($"{TeamConstants.Item($"{path}.{PreparationConstants.ExpectedPlayers}", i)}.{PreparationConstants.ExpectedPlayer}")
-                .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
+                .RefOn(PreparationConstants.TeamRequestingReport, GameConstants.HumanRoot, TeamConstants.OwnTeam)
                 .Context(TacticConstants.InPossession, true)
                 .Props([GameConstants.UniqueId, GameConstants.Name]),
             cancellationToken)));
@@ -149,7 +149,7 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
     {
         return bridge.GetRecordAsync<BridgeExpectedTacticValuesDto>(
             From(root).Base(path)
-                .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
+                .RefOn(PreparationConstants.TeamRequestingReport, GameConstants.HumanRoot, TeamConstants.OwnTeam)
                 .Context(TacticConstants.InPossession, inPossession)
                 .Props([PreparationConstants.ExpectedTactic]),
             cancellationToken);
@@ -165,7 +165,7 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
     {
         var styleRead = bridge.GetRecordAsync<BridgeTacticalStyleValuesDto>(
             From(root).Base(path)
-                .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
+                .RefOn(PreparationConstants.TeamRequestingReport, GameConstants.HumanRoot, TeamConstants.OwnTeam)
                 .Props([PreparationConstants.TacticalStyle]),
             cancellationToken);
         var managerRead = bridge.GetRecordAsync<BridgeManagerDto>(
@@ -237,9 +237,17 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
     {
         var unanswered = (pending ?? []).Concat(rejected ?? []).ToHashSet();
 
-        foreach (var path in PreparationConstants.ReportPaths.Where(unanswered.Contains))
+        // The report's scout (TeamReportProvider.Name) is never answered, even for a team of the user's own league, so it says nothing
+        // about the game being busy: it stays null without a warning to ask again.
+        foreach (var path in PreparationConstants.ReportPaths.Where(path => path != PreparationConstants.ReportScout && unanswered.Contains(path)))
         {
             report.Warnings.Add($"The game left {path} unanswered, so what depends on it is missing, not empty; ask again in a moment.");
+        }
+
+        if (unanswered.Contains(PreparationConstants.ReportScout))
+        {
+            report.Warnings.Add($"The game left {PreparationConstants.ReportScout} unanswered, so the report's scout is unknown (it may have "
+                                + "one); it is never answered in FM27 27.2.0, so asking again won't help.");
         }
 
         if (!unanswered.Contains(PreparationConstants.Strengths) && !unanswered.Contains(PreparationConstants.Weaknesses)

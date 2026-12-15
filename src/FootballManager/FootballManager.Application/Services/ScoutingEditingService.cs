@@ -439,7 +439,7 @@ public class ScoutingEditingService(
         }
 
         return await ChangeAsync(playerId, PlayerMenuAction.AddToShortlist, apply,
-            (_, menu) => PickShortlist(menu, lists, shortlist, duration), cancellationToken);
+            (player, menu) => PickShortlist(menu, lists, shortlist, duration, player.IsShortlisted), cancellationToken);
     }
 
     // Plans every player from his own menu, a few at a time, then adds them one at a time. Applying needs the count the
@@ -482,7 +482,7 @@ public class ScoutingEditingService(
                     continue;
                 }
 
-                var entry = PickShortlist(menu, lists, shortlist, duration);
+                var entry = PickShortlist(menu, lists, shortlist, duration, player.IsShortlisted);
 
                 if (entry.IsFailed)
                 {
@@ -641,7 +641,10 @@ public class ScoutingEditingService(
 
     // The menu's entry lists the shortlists, each with its durations, once there are several; with only the default
     // one, the durations come straight under it.
-    internal static Result<List<int>> PickShortlist(List<MenuEntry> menu, List<Shortlist> lists, string? shortlist, ShortlistDuration duration)
+    // The game doesn't offer a list a player is on already: a list of the user's own that a shortlisted player's menu lacks is one he
+    // is on, said so rather than as a wrong name.
+    internal static Result<List<int>> PickShortlist(
+        List<MenuEntry> menu, List<Shortlist> lists, string? shortlist, ShortlistDuration duration, bool onAShortlist = false)
     {
         if (menu.Count == 0)
         {
@@ -673,6 +676,12 @@ public class ScoutingEditingService(
         }
 
         var index = add.Children.FindIndex(child => GameNames.Normalise(child.Label) == GameNames.Normalise(shortlist));
+
+        if (index < 0 && onAShortlist && lists.Any(list => GameNames.Normalise(list.Name) == GameNames.Normalise(shortlist)))
+        {
+            return Result.Fail<List<int>>(new ValidationError("shortlist",
+                [$"He is on the shortlist '{shortlist}' already (the game doesn't offer a list a player is on)."]));
+        }
 
         return index < 0
             ? Result.Fail<List<int>>(new ValidationError("shortlist",

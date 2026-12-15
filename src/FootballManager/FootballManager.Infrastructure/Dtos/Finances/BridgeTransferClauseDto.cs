@@ -3,6 +3,10 @@ namespace FootballManager.Infrastructure.Dtos.Finances;
 /// <summary>One clause of a transfer, as the transfer clauses screen shows it. Text in the game's language.</summary>
 internal sealed class BridgeTransferClauseDto
 {
+    /// <summary>The game's number of the clause (one per clause, even for two that read the same).</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("ID")]
+    public int? Id { get; set; }
+
     /// <summary>The clause's kind, e.g. "Instalments", "Sell-on clause".</summary>
     public string? ClauseDescriptionTitle { get; set; }
 

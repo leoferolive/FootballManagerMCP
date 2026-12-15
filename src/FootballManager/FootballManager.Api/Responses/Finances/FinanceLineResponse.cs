@@ -10,8 +10,8 @@ public class FinanceLineResponse
     /// <summary>amount is the raw number (see rawUnit), display the game's text in the user's currency (quote it).</summary>
     public MoneyResponse? Amount { get; set; }
 
-    public int? Percentage { get; set; }
+    public decimal? Percentage { get; set; }
 
     /// <summary>The game's change on the previous month, in percent.</summary>
-    public int? MonthOnMonthChange { get; set; }
+    public decimal? MonthOnMonthChange { get; set; }
 }

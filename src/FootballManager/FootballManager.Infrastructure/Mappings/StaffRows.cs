@@ -53,6 +53,23 @@ internal static class StaffRows
         return map;
     }
 
+    /// <summary>
+    /// A department's person is named by his job, in any of the club's teams; the board's headcount counts only the first
+    /// team's staff. When more people are named to a department than the board counts, the rest work for the youth teams
+    /// (see each person's team), and the caller is told so rather than left comparing two different numbers.
+    /// </summary>
+    public static List<string> QuotaWarnings(IEnumerable<StaffMember> members, IEnumerable<StaffDepartmentSummary> departments)
+    {
+        var all = members.ToList();
+        return departments
+            .Where(summary => summary.Count is not null)
+            .Select(summary => (summary, named: all.Count(member => member.Department == summary.Department)))
+            .Where(item => item.named > item.summary.Count)
+            .Select(item => $"{item.named} people hold a {item.summary.Department} job across the club's teams, but the board counts {item.summary.Count} "
+                            + "(count and maxAllowed cover the first team's staff only): the others work for the youth teams (see each person's team).")
+            .ToList();
+    }
+
     public static List<StaffDepartmentSummary> Departments(BridgeStaffSubGroupsDto subgroups)
     {
         var list = new List<StaffDepartmentSummary>();

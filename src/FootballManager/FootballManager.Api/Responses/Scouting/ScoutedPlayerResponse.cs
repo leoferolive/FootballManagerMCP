@@ -31,7 +31,11 @@ public class ScoutedPlayerResponse
     public RatingResponse? AbilityStars { get; set; }
     public RatingResponse? PotentialStars { get; set; }
 
-    /// <summary>"5/5", with the game's name for it.</summary>
+    /// <summary>
+    /// How complete the user's scouting REPORT on him is, "5/5" with the game's name for it ("none" is "outside the scouts' reach"). It
+    /// is not what the user can see of him: a player of a league the user knows can show exact attributes at 0/5. Left out for the
+    /// user's own players.
+    /// </summary>
     public string? KnowledgeLevel { get; set; }
     public string? Knowledge { get; set; }
 

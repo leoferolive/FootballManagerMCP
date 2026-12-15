@@ -83,6 +83,12 @@ internal sealed class BridgeQuery
     public BridgeQuery Ref(string name, string path) => Add("ref", $"{name}:{path}");
 
     /// <summary>
+    /// Passes the record at <paramref name="path"/> under <paramref name="root"/> as the named context, whatever this query's
+    /// root: a read from the game's root (a club the database search found) still reaches the user's own team.
+    /// </summary>
+    public BridgeQuery RefOn(string name, string root, string path) => Add("ref", $"{name}:{root}/{path}");
+
+    /// <summary>
     /// Passes the record at <paramref name="path"/> under <paramref name="root"/> (the user's manager, or the game),
     /// whatever this query's root, as the one item of a list: the form of the "Records" a menu action applies to.
     /// </summary>

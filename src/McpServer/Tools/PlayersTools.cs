@@ -11,7 +11,7 @@ public static class PlayersTools
                  "respecting the game's fog of war. Always: the fields get_scouted_players gives (club, nation, positions " +
                  "as text, foot with each foot's strength, the scouts' best position and role in and out of possession as the " +
                  "game's English keys, grade and verdict, current and potential ability stars as 0-20 values or ranges, " +
-                 "knowledge level, estimated value and wage ranges, strongest and weakest areas, shortlisted or being " +
+                 "knowledge level (how complete the scouting REPORT is, not whether the attributes are visible: a player of a known league can show exact attributes at 0/5; left out for the club's own players), estimated value and wage ranges, strongest and weakest areas, shortlisted or being " +
                  "scouted, statuses) plus his public bio (date of birth, age, heightCm, nationalities, home-grown nations, " +
                  "natural position, positionCodes as FM's English codes, personality, media description and handling, traits " +
                  "when scouted), international caps and goals, career appearance and goal totals (all and league), average " +

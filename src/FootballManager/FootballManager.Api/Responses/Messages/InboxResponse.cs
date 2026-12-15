@@ -11,4 +11,7 @@ public class InboxResponse
     public int Count { get; set; }
 
     public List<InboxMessageResponse> Messages { get; set; } = [];
+
+    /// <summary>Things the caller should know about the answer (a reply list not read, a message sent without a title); null when none.</summary>
+    public List<string>? Warnings { get; set; }
 }

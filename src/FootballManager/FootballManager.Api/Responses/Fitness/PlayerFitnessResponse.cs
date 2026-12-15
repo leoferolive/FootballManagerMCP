@@ -7,7 +7,7 @@ public class PlayerFitnessResponse
     public int? PlayerId { get; set; }
     public string? Name { get; set; }
 
-    /// <summary>Condition in percent.</summary>
+    /// <summary>Condition in percent; null when the game gives none (an injured player), see <see cref="ConditionLabel"/>.</summary>
     public int? Condition { get; set; }
 
     /// <summary>The game's word for the condition, in its language: not a key.</summary>

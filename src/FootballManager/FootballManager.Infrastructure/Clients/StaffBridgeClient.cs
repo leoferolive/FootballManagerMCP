@@ -76,6 +76,7 @@ internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
         }
 
         staff.Departments = StaffRows.Departments(subgroups);
+        staff.Warnings.AddRange(StaffRows.QuotaWarnings(staff.Members, staff.Departments));
         var unanswered = (subgroupsRecord.Pending ?? []).Concat(subgroupsRecord.Errors?.Keys ?? Enumerable.Empty<string>()).Distinct().ToList();
 
         var summary = await summaryRead!;
