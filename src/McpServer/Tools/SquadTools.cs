@@ -7,7 +7,8 @@ namespace McpServer.Tools;
 public static class SquadTools
 {
     [McpServerTool(Name = "get_squad", Title = "Squad", ReadOnly = true, OpenWorld = false)]
-    [Description("Get the user's first-team squad from their running Football Manager 27 save, read live from the game. " +
+    [Description("Get a squad of the user's club from their running Football Manager 27 save, read live from the game: the first team by default, " +
+                 "or the reserves, B team or a youth team (Sub-23/21/20/19/18/17 ...) with the squad parameter (get_club_teams lists them). " +
                  "For each player: FM id, name, age, positions (the game's label) with positionCodes (every position as FM's " +
                  "English codes: GK, DL, WBL, DM, AMC, ST, ...), his preferred foot (foot: LeftOnly, Left, RightOnly, Right or " +
                  "Either, with the game's label and how well he uses each foot, 1-20), best role, personality, morale, condition (%, absent " +
@@ -28,7 +29,10 @@ public static class SquadTools
                  "A player in rehab (InjuredInLightTraining while isInjured) counts as Injured. Suspended and Ineligible come from the game's status row " +
                  "with an IneligibilityReason (shown in statuses with the game's own name for the reason, from FM.UI.PlayerIneligibilityReasonFlag, or Suspended/Ineligible when the game doesn't send that enum); reason 10 (cannot be registered for the next match) is NotRegistered. InternationalDuty is not yet confirmed live. " +
                  "isOnLoanIn (only when true) marks a player the club has on loan in. Optional: includeRegistration (squad registration per competition and each player's Registered/Unregistered/Exempt status, which also feeds nextMatch) and includeDiscipline (suspensions with banLength and countRemaining raw (not yet confirmed live which is the matches left), cards per scope, a warning one card from a ban). " +
-                 "Returns an error when the game isn't running or no save is loaded.")]
+                 "Another squad (squad set) has the same fields and options, except includeRegistration, includeDiscipline and includeLoanedOut (first team only); " +
+                 "each player has alsoInSquads (the other squads of the club he is also in, e.g. a youth player who trains with the first team), and the answer has teamId and squadKey. " +
+                 "A warning says the season numbers of a player in another squad may count his matches for the whole club, not only that squad's. " +
+                 "Returns an error when the game isn't running or no save is loaded, or when the club has no squad as asked (the error lists the squads it has).")]
     public static async Task<string> GetSquad(
         IHttpClientFactory httpFactory,
         [Description("Include every player's visible attributes. A much larger answer (about 0.9 KB more per player: " +
@@ -121,6 +125,10 @@ public static class SquadTools
                      "countRemaining are the game's raw numbers: not yet confirmed live which of them is the matches left. Costs one more read of the squad; " +
                      "about 0.15 KB per player with cards.")]
         bool includeDiscipline = false,
+        [Description("Which squad of the club to read: its key (first, reserves, youth, youth3, youth4, youth5: the slot the game keeps the team in; " +
+                     "the team's name says the age group), its team id or its name as the game writes it, all from get_club_teams. " +
+                     "Default: the first team. Reading another squad doesn't change the game's current team.")]
+        string? squad = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -149,6 +157,11 @@ public static class SquadTools
             query += "&includeDiscipline=true";
         }
 
+        if (!string.IsNullOrWhiteSpace(squad))
+        {
+            query += $"&squad={Uri.EscapeDataString(squad.Trim())}";
+        }
+
         foreach (var group in statGroups ?? [])
         {
             query += $"&statGroups={group.ToString().ToLowerInvariant()}";
@@ -165,6 +178,20 @@ public static class SquadTools
         }
 
         var response = await http.GetAsync($"/api/v1/squad?{query}", cancellationToken);
+        return await response.ReadContentOrError(cancellationToken);
+    }
+
+    [McpServerTool(Name = "get_club_teams", Title = "Club teams", ReadOnly = true, OpenWorld = false)]
+    [Description("List the squads of the user's own club in their running Football Manager 27 save: the first team and each reserve, B or youth team " +
+                 "(Sub-23/21/20/19/18/17 ... depending on the country) the club has, read live from the game. Each has id (the team's FM id), " +
+                 "key (the slot the club keeps it in: first, reserves, youth, youth3, youth4, youth5; it says where the team is, not the age group), " +
+                 "name and league as the game writes them in its display language (the age group is in the name), playerCount and isFirstTeam. " +
+                 "Pass a key, id or name as get_squad's squad to read that squad's players. Read only, and the game's current team is not changed. " +
+                 "A slot the club doesn't have is left out, with a warning. Returns an error when the game isn't running or no save is loaded.")]
+    public static async Task<string> GetClubTeams(IHttpClientFactory httpFactory, CancellationToken cancellationToken = default)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+        var response = await http.GetAsync("/api/v1/squad/teams", cancellationToken);
         return await response.ReadContentOrError(cancellationToken);
     }
 }

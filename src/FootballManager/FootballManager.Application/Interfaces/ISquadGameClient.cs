@@ -13,7 +13,9 @@ public interface ISquadGameClient
     /// and potential ability when <paramref name="includeAbility"/> is set and this season's numbers when
     /// <paramref name="includeStats"/> is and the <paramref name="statGroups"/> asked for.
     /// <paramref name="includeContracts"/> adds each player's contract and transfer situation.
-    /// Only what is asked for is fetched.
+    /// Only what is asked for is fetched. With a <paramref name="teamKey"/> (one of <see cref="GetClubTeamsAsync"/>'s keys, not
+    /// "first") it reads that other squad of the club instead, with the same fields; the user's own team is put back after, and each
+    /// player is marked with the other squads of the club he is in.
     /// </summary>
     Task<Squad> GetSquadAsync(
         IReadOnlyCollection<AttributeDefinition> attributes,
@@ -21,7 +23,14 @@ public interface ISquadGameClient
         bool includeStats,
         IReadOnlyCollection<PlayerStatGroup> statGroups,
         bool includeContracts = false,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? teamKey = null);
+
+    /// <summary>
+    /// The squads the user's club has: its first team and each reserve or youth team the game keeps for it, each with its id, name,
+    /// division and number of players. A slot the club doesn't have is left out. Read only; the game's current team isn't changed.
+    /// </summary>
+    Task<ClubTeams> GetClubTeamsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Adds to a squad <see cref="GetSquadAsync"/> returned the parts that cost reads of their own: the squad registration per

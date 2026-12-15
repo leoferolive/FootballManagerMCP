@@ -139,6 +139,17 @@
     "hasOutputSchema": false
   },
   {
+    "name": "get_club_teams",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Club teams"
+    },
+    "properties": {},
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_competition_stats",
     "annotations": {
       "openWorldHint": false,
@@ -487,6 +498,7 @@
       "includeStats": "boolean",
       "playerIds": "array|null",
       "positions": "array|null",
+      "squad": "string|null",
       "statGroups": "array|null"
     },
     "required": [],

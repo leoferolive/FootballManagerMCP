@@ -3,6 +3,7 @@ using FootballManager.Domain.Players;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Players;
+using FootballManager.Infrastructure.Dtos.Teams;
 using FootballManager.Infrastructure.Mappings;
 using Mapster;
 
@@ -18,8 +19,14 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         bool includeStats,
         IReadOnlyCollection<PlayerStatGroup> statGroups,
         bool includeContracts = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? teamKey = null)
     {
+        if (teamKey is not null)
+        {
+            return await GetClubSquadAsync(attributes, includeAbility, includeStats, statGroups, includeContracts, teamKey, cancellationToken);
+        }
+
         var human = await bridge.GetRecordAsync<BridgeHumanDto>(
             BridgeQuery.FromHuman().Props([GameConstants.TeamName]), cancellationToken);
 
@@ -36,6 +43,110 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             Players = players,
             Warnings = warnings.Count > 0 ? warnings : null
         };
+    }
+
+    // Another squad of the club (reserves, a youth team) is a team of its own: its players are the list at its path, read with it
+    // as the game's "team" context, as get_team reads a squad (the stats need it). That makes it the current team, so the user's own
+    // goes back after (OwnTeam.ReadOtherTeamAsync). The other squads' ids are read apart, without a context, to tell who is in more
+    // than one.
+    private async Task<Squad> GetClubSquadAsync(
+        IReadOnlyCollection<AttributeDefinition> attributes, bool includeAbility, bool includeStats,
+        IReadOnlyCollection<PlayerStatGroup> statGroups, bool includeContracts, string teamKey, CancellationToken cancellationToken)
+    {
+        var slot = TeamConstants.ClubTeamSlots.FirstOrDefault(s => s.Key == teamKey)
+                   ?? throw new InvalidOperationException($"'{teamKey}' is not a squad of the club.");
+        var statusKeys = vocabulary.StatusKeysAsync(cancellationToken);
+        var (teams, ids) = await ReadClubTeamsAsync(cancellationToken);
+        var team = teams.Teams.FirstOrDefault(t => t.Key == teamKey)
+                   ?? throw new Application.Exceptions.GameUnavailableException($"The club's {teamKey} squad is no longer there: ask for get_club_teams again.");
+
+        var list = await OwnTeam.ReadOtherTeamAsync(bridge, () => bridge.GetListAsync<BridgePlayerDto>(
+            BridgeQuery.FromHuman()
+                .FixtureWindow()
+                .Ref(TeamConstants.TeamContext, slot.Path)
+                .List($"{slot.Path}.{TeamConstants.Players}")
+                .Props(PlayerPaths(attributes, includeAbility, includeStats, statGroups, includeContracts)),
+            cancellationToken,
+            gapsExpected: true));
+
+        var (players, warnings, _) = await ReadPlayersAsync(
+            list.Items, attributes, includeStats, statGroups, includeContracts, await statusKeys, $"players of {team.Name}", "player", cancellationToken);
+
+        foreach (var player in players)
+        {
+            var also = ids.Where(other => other.Key != teamKey && other.Value.Contains(player.Id)).Select(other => other.Key).ToList();
+            player.AlsoInSquads = also.Count > 0 ? also : null;
+        }
+
+        return new Squad
+        {
+            TeamName = team.Name,
+            Players = players,
+            Warnings = warnings.Count > 0 ? warnings : null
+        };
+    }
+
+    public async Task<ClubTeams> GetClubTeamsAsync(CancellationToken cancellationToken = default)
+    {
+        return (await ReadClubTeamsAsync(cancellationToken)).Teams;
+    }
+
+    // Each slot of the club is probed: a team with an id and a name is there. The first team must answer (it is the user's own);
+    // another slot the game rejects or leaves empty is a squad the club doesn't have (or a path the game doesn't know), and is said
+    // in the warnings. The ids of each team's players come with it, for the count and for who is in more than one squad.
+    private async Task<(ClubTeams Teams, Dictionary<string, HashSet<int>> PlayerIds)> ReadClubTeamsAsync(CancellationToken cancellationToken)
+    {
+        var probes = await Task.WhenAll(TeamConstants.ClubTeamSlots.Select(async slot =>
+        {
+            try
+            {
+                var record = await bridge.GetRecordAsync<BridgeClubTeamDto>(
+                    BridgeQuery.FromHuman().Base(slot.Path).Props([GameConstants.UniqueId, GameConstants.Name, TeamConstants.DivisionName]),
+                    cancellationToken);
+
+                if (record.Values is not { Id: { } id, Name: { } name })
+                {
+                    return (slot, Team: (ClubTeam?)null, Ids: (HashSet<int>?)null, Problem: "the game sent no id or name");
+                }
+
+                var list = await bridge.GetListAsync<BridgePlayerDto>(
+                    BridgeQuery.FromHuman().List($"{slot.Path}.{TeamConstants.Players}").Props([GameConstants.UniqueId]),
+                    cancellationToken,
+                    gapsExpected: true);
+                var ids = list.Items.Where(row => row.Values.Id is not null).Select(row => row.Values.Id!.Value).ToHashSet();
+
+                return (slot, Team: new ClubTeam
+                {
+                    Id = id,
+                    Key = slot.Key,
+                    Name = name,
+                    League = string.IsNullOrWhiteSpace(record.Values.League) ? null : record.Values.League,
+                    PlayerCount = list.Items.Count,
+                    IsFirstTeam = slot.Key == TeamConstants.ClubTeamSlots[0].Key
+                }, Ids: ids, Problem: null);
+            }
+            catch (Application.Exceptions.GameUnavailableException exception) when (slot.Key != TeamConstants.ClubTeamSlots[0].Key)
+            {
+                return (slot, Team: null, Ids: null, Problem: exception.Message);
+            }
+        }));
+
+        if (probes[0].Team is null)
+        {
+            throw new Application.Exceptions.GameUnavailableException($"The game didn't answer for the user's own team ({probes[0].Problem}).");
+        }
+
+        var warnings = probes
+            .Where(probe => probe.Team is null)
+            .Select(probe => $"The club's '{probe.slot.Key}' slot ({probe.slot.Path}) gave no team: {probe.Problem}. The club may not have it.")
+            .ToList();
+
+        // Two slots that answer with the same team are one squad.
+        var teams = probes.Where(probe => probe.Team is not null).DistinctBy(probe => probe.Team!.Id).ToList();
+
+        return (
+            new ClubTeams { Teams = teams.Select(probe => probe.Team!).ToList(), Warnings = warnings.Count > 0 ? warnings : null },
+            teams.ToDictionary(probe => probe.slot.Key, probe => probe.Ids!));
     }
 
     // The parts that cost reads of their own, each only when asked for: the squad's registration per competition (the lists

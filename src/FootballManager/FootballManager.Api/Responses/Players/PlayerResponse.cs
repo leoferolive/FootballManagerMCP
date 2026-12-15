@@ -30,6 +30,9 @@ public class PlayerResponse
     /// <summary>Only sent when true: he is on loan at the club from another one.</summary>
     public bool? IsOnLoanIn { get; set; }
 
+    /// <summary>The other squads of the club this player is also in (keys as in get_club_teams); only with get_squad's squad, and when he is in another.</summary>
+    public List<string>? AlsoInSquads { get; set; }
+
     /// <summary>Squad registration status per competition; only with includeRegistration (null when empty).</summary>
     public List<PlayerRegistrationResponse>? Registrations { get; set; }
 

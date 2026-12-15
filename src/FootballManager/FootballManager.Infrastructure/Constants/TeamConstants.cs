@@ -39,8 +39,24 @@ internal static class TeamConstants
     // passed: after reading another team, the user's own goes back, from the club's main team, which doesn't change.
     public const string TeamContext = "team";
 
+    // The club's other squads, each a team of its own on the club. UNCONFIRMED LIVE: the member names come from the game's
+    // metadata (ReservesTeam, YouthTeam, YouthTeam3..5), not from a read; a slot the game doesn't know is left out with a
+    // warning, never guessed. The first one is the club's main team, the user's own.
+    public static readonly IReadOnlyList<ClubTeamSlot> ClubTeamSlots =
+    [
+        new("first", OwnTeam),
+        new("reserves", "Club.ReservesTeam"),
+        new("youth", "Club.YouthTeam"),
+        new("youth3", "Club.YouthTeam3"),
+        new("youth4", "Club.YouthTeam4"),
+        new("youth5", "Club.YouthTeam5"),
+    ];
+
     public static string Item(string listPath, int index)
     {
         return $"{listPath}[{index}]";
     }
 }
+
+/// <summary>A place on the club where one of its teams is kept: the key the API gives it and the path from the human's root.</summary>
+internal sealed record ClubTeamSlot(string Key, string Path);

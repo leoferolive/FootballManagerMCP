@@ -20,7 +20,11 @@ public interface ISquadService
         bool includeLoanedOut = false,
         bool includeRegistration = false,
         bool includeDiscipline = false,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? teamSelector = null);
+
+    /// <summary>The squads of the user's club (first team, reserves, youth teams), read only.</summary>
+    Task<Result<ClubTeams>> GetClubTeamsAsync(CancellationToken cancellationToken = default);
 }
 
 public class SquadService(ISquadGameClient gameClient) : ISquadService
@@ -36,7 +40,8 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         bool includeLoanedOut = false,
         bool includeRegistration = false,
         bool includeDiscipline = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? teamSelector = null)
     {
         // Hidden values are never fetched unless asked for, so they can't leak into an answer by accident.
         var attributes = new List<AttributeDefinition>();
@@ -69,7 +74,43 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
 
         try
         {
-            squad = await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, groups.Value, includeContracts, cancellationToken);
+            ClubTeam? chosen = null;
+
+            if (!string.IsNullOrWhiteSpace(teamSelector))
+            {
+                var teams = await gameClient.GetClubTeamsAsync(cancellationToken);
+                chosen = Choose(teams.Teams, teamSelector.Trim());
+
+                if (chosen is null)
+                {
+                    return Result.Fail<Squad>(new ValidationError("squad", [
+                        $"The club has no squad '{teamSelector.Trim()}'. Its squads: {Describe(teams.Teams)}. Pass one's key, id or name as squad (get_club_teams lists them)."
+                    ]));
+                }
+
+                // Registration, discipline and the loan list read the user's own squad; they have no meaning for another one.
+                if (!chosen.IsFirstTeam && (includeRegistration || includeDiscipline || includeLoanedOut))
+                {
+                    return Result.Fail<Squad>(new ValidationError("squad", [
+                        "includeRegistration, includeDiscipline and includeLoanedOut only exist for the first team: leave them off to read another squad."
+                    ]));
+                }
+            }
+
+            var otherKey = chosen is { IsFirstTeam: false } ? chosen.Key : null;
+
+            squad = await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, groups.Value, includeContracts, cancellationToken, otherKey);
+
+            if (chosen is { IsFirstTeam: false })
+            {
+                squad.TeamId = chosen.Id;
+                squad.SquadKey = chosen.Key;
+                squad.Warnings =
+                [
+                    .. squad.Warnings ?? [],
+                    "The season numbers (includeStats, statGroups) are what the game gives for each player, read with this team as the context: they may count the player's matches for the whole club, not only this squad's. Compare them with care."
+                ];
+            }
 
             await gameClient.AddExtrasAsync(squad, new SquadExtras(includeRegistration, includeDiscipline), cancellationToken);
 
@@ -130,6 +171,30 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
 
         return Result.Ok(squad);
     }
+
+    public async Task<Result<ClubTeams>> GetClubTeamsAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return Result.Ok(await gameClient.GetClubTeamsAsync(cancellationToken));
+        }
+        catch (GameUnavailableException exception)
+        {
+            return Result.Fail<ClubTeams>(new GameUnavailableError(exception.Message));
+        }
+    }
+
+    // By the slot's key, the team's id or its name as the game writes it (the user typing what the game shows); "first" is also
+    // what a missing selector means. Nothing here decides anything from the game's text: the name is only what the user typed.
+    private static ClubTeam? Choose(IReadOnlyList<ClubTeam> teams, string selector)
+    {
+        return teams.FirstOrDefault(t => t.Key.Equals(selector, StringComparison.OrdinalIgnoreCase))
+               ?? (int.TryParse(selector, out var id) ? teams.FirstOrDefault(t => t.Id == id) : null)
+               ?? teams.FirstOrDefault(t => t.Name.Equals(selector, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string Describe(IEnumerable<ClubTeam> teams) =>
+        string.Join("; ", teams.Select(t => $"{t.Key} = {t.Name} (id {t.Id})"));
 
     // A warning never names a player with an empty string ("contract for , :"): without a name, his id says who.
     private static string Label(Player player) => string.IsNullOrWhiteSpace(player.Name) ? $"player {player.Id}" : player.Name;

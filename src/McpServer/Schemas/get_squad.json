@@ -4,6 +4,18 @@
     "teamName": {
       "type": "string"
     },
+    "teamId": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "squadKey": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "hiddenDataMasked": {
       "type": "boolean"
     },
@@ -225,6 +237,15 @@
               "boolean",
               "null"
             ]
+          },
+          "alsoInSquads": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
           },
           "registrations": {
             "type": [

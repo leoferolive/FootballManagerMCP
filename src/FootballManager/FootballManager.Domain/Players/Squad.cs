@@ -4,6 +4,12 @@ namespace FootballManager.Domain.Players;
 public class Squad
 {
     public required string TeamName { get; set; }
+    /// <summary>The team's FM id when a squad other than the first team was asked for (get_squad's squad); null for the first team.</summary>
+    public int? TeamId { get; set; }
+
+    /// <summary>The club slot of that squad (first, reserves, youth, ...); null for the default first team.</summary>
+    public string? SquadKey { get; set; }
+
     public List<Player> Players { get; set; } = [];
 
     /// <summary>Squad registration window and counts per competition the club enters; null unless asked for (includeRegistration).</summary>
