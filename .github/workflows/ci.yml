@@ -84,57 +84,22 @@ jobs:
           if-no-files-found: warn
 
   docker:
-    # Builds the API and MCP server images. On a push to main in leoferolive's repository they are also pushed to GHCR
-    # (what the k3s on the home server pulls); pull requests, forks and tags only build.
+    # Builds the API and MCP server images, never pushes them. Publishing to GHCR is images.yml, after this workflow
+    # passes on main: a job here can't ask for packages: write, because release.yml calls this workflow with contents:
+    # read only and GitHub refuses to start a called workflow whose job asks for more than its caller grants.
     name: Docker images
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
-    env:
-      PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_owner == 'leoferolive' }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
 
-      - name: Short sha
-        id: sha
-        run: echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Build the API's Docker image
+        run: docker build --file src/FootballManager/FootballManager.Api/Dockerfile --tag mcpfm-api:ci .
 
-      - uses: docker/setup-buildx-action@v4
-
-      - name: Log in to GHCR
-        if: ${{ env.PUSH == 'true' }}
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Tags: <short sha> (what the k8s manifest references), sha-<short sha> and latest.
-      - name: Build (and push) the API image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: src/FootballManager/FootballManager.Api/Dockerfile
-          push: ${{ env.PUSH == 'true' }}
-          tags: |
-            ghcr.io/leoferolive/mcpfm-api:${{ steps.sha.outputs.short }}
-            ghcr.io/leoferolive/mcpfm-api:sha-${{ steps.sha.outputs.short }}
-            ghcr.io/leoferolive/mcpfm-api:latest
-
-      - name: Build (and push) the MCP server image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: src/McpServer/Dockerfile
-          push: ${{ env.PUSH == 'true' }}
-          tags: |
-            ghcr.io/leoferolive/mcpfm-mcp:${{ steps.sha.outputs.short }}
-            ghcr.io/leoferolive/mcpfm-mcp:sha-${{ steps.sha.outputs.short }}
-            ghcr.io/leoferolive/mcpfm-mcp:latest
+      - name: Build the MCP server's Docker image
+        run: docker build --file src/McpServer/Dockerfile --tag mcpfm-mcp:ci .
 
   publish:
     # On main, on manual runs and for releases: the binaries Windows users run, as workflow artifacts.

@@ -116,7 +116,7 @@ public class McpHttpTransportTests
             .SelectMany(t => t.GetMethods())
             .Select(m => m.GetCustomAttributes(typeof(McpServerToolAttribute), false).Cast<McpServerToolAttribute>().FirstOrDefault())
             .Where(a => a is not null && a.ReadOnly)
-            .Select(a => a!.Name)
+            .Select(a => a!.Name!)
             .Order()
             .ToList();
 
@@ -129,6 +129,70 @@ public class McpHttpTransportTests
 
         Assert.Equal(expected, kept);
         Assert.DoesNotContain("write_career_note", kept);
+    }
+
+    [Theory]
+    [InlineData("GET")]
+    [InlineData("DELETE")]
+    [InlineData("PUT")]
+    public async Task Every_method_on_mcp_needs_the_token(string method)
+    {
+        await using var app = await StartAsync();
+        using var request = new HttpRequestMessage(new HttpMethod(method), "/mcp");
+        request.Headers.Accept.ParseAdd("text/event-stream");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.GetTestClient().SendAsync(request)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/mcp/sse")]
+    [InlineData("/mcp/message")]
+    [InlineData("/sse")]
+    [InlineData("/HEALTH/extra")]
+    public async Task Legacy_sse_routes_and_health_lookalikes_need_the_token(string path)
+    {
+        await using var app = await StartAsync();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.GetTestClient().GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.GetTestClient().PostAsync(path, new StringContent("{}"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Health_only_answers_get()
+    {
+        await using var app = await StartAsync();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.GetTestClient().PostAsync("/health", new StringContent("{}"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Readonly_refuses_a_direct_call_of_a_hidden_tool()
+    {
+        await using var app = await StartAsync();
+        var http = app.GetTestClient();
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+        await using var client = await McpClient.CreateAsync(
+            new HttpClientTransport(new HttpClientTransportOptions { Endpoint = new Uri("http://localhost/mcp") }, http));
+
+        // The SDK answers an unknown tool with a protocol error; nothing reaches the API (there is none in this test).
+        var exception = await Assert.ThrowsAnyAsync<ModelContextProtocol.McpException>(() => client.CallToolAsync(
+            "write_career_note", new Dictionary<string, object?> { ["save"] = "x", ["season"] = "2028", ["topic"] = "t", ["content"] = "c" }).AsTask());
+        Assert.Contains("write_career_note", exception.Message);
+    }
+
+    [Fact]
+    public void Readonly_filter_fails_closed_for_a_tool_without_annotations()
+    {
+        var services = new ServiceCollection();
+        services.AddMcpServer()
+            .WithTools([
+                McpServerTool.Create(() => "no annotations", new McpServerToolCreateOptions { Name = "unannotated" }),
+                McpServerTool.Create(() => "explicitly not read-only", new McpServerToolCreateOptions { Name = "writer", ReadOnly = false }),
+                McpServerTool.Create(() => "read-only", new McpServerToolCreateOptions { Name = "reader", ReadOnly = true }),
+            ]);
+        services.AddReadOnlyToolFilter();
+        using var provider = services.BuildServiceProvider();
+        var kept = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<McpServerOptions>>().Value
+            .ToolCollection!.Select(t => t.ProtocolTool.Name).ToList();
+
+        Assert.Equal(["reader"], kept);
     }
 
     [Theory]

@@ -1,0 +1,58 @@
+# Ingress rules for the mcpfm namespace. k3s enforces NetworkPolicy out of the box (its embedded kube-router controller);
+# without a policy controller these objects are accepted and do nothing.
+#
+# Kubelet probes (and `tailscale serve` on the node itself, reaching the Services by ClusterIP) come from the pod's own
+# node: kube-router accepts traffic whose source is a local address of the node, so neither needs a rule here. On another
+# CNI/policy controller, check that the probes still pass after applying this file (`kubectl -n mcpfm get pods`).
+
+# 1. Nothing reaches a pod in the namespace unless a rule below allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: mcpfm
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# 2. The API has no authentication and changes the game: only the MCP server's pods may call it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mcpfm-api-from-mcp-only
+  namespace: mcpfm
+spec:
+  podSelector:
+    matchLabels: { app: mcpfm-api }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: mcpfm-mcp }
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+# 3. The MCP server: its port only (every request but GET /health needs the bearer token).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mcpfm-mcp-port
+  namespace: mcpfm
+spec:
+  podSelector:
+    matchLabels: { app: mcpfm-mcp }
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 5130 }
+      # No `from`: any source may reach port 5130. With `tailscale serve` on the node, nothing more is needed (see the
+      # top). To narrow it, add a `from` with the real source, for example:
+      # from:
+      #   # an ingress controller in the cluster (e.g. k3s's Traefik in kube-system)
+      #   - namespaceSelector:
+      #       matchLabels: { kubernetes.io/metadata.name: kube-system }
+      #     podSelector:
+      #       matchLabels: { app.kubernetes.io/name: traefik }
+      #   # the Tailscale Kubernetes operator's proxy pods
+      #   - namespaceSelector:
+      #       matchLabels: { kubernetes.io/metadata.name: tailscale }
