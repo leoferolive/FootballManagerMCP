@@ -5,13 +5,23 @@ name: Deploy
 # not here. Mirrors the deploy-environment.yml pipeline of leoferolive/nossalista (Tailscale + base64 KUBECONFIG).
 #
 # Triggers (this is a public repository, so nothing that runs pull request code ever gets here):
-#   - workflow_run: after "Images" succeeded for a push to main, deploys that commit's <sha7> tag.
+#   - workflow_call: the "deploy" job of images.yml, right after it pushed the images of a commit CI tested on main;
+#     it passes the exact <sha7> tag it published. (Not workflow_run on "Images": an Images run is itself triggered by
+#     workflow_run, so its event is never "push", and its head_sha is whatever main pointed to when it started, not
+#     necessarily the commit it built.)
 #   - workflow_dispatch: manual deploy or rollback of an existing tag (only from main, only for users with write access).
 on:
-  workflow_run:
-    workflows: [Images]
-    types: [completed]
-    branches: [main]
+  workflow_call:
+    inputs:
+      tag:
+        description: "Image tag that images.yml just pushed (7-char commit sha)"
+        required: true
+        type: string
+      sha:
+        description: "Full commit sha of that tag"
+        required: false
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       tag:
@@ -23,11 +33,6 @@ on:
 permissions:
   contents: read
 
-# Never two rollouts at once; a deploy that is running is not cancelled halfway.
-concurrency:
-  group: deploy-k3s
-  cancel-in-progress: false
-
 env:
   NAMESPACE: mcpfm
   IMAGE_REPOSITORY: ghcr.io/leoferolive
@@ -35,20 +40,17 @@ env:
 jobs:
   deploy:
     name: Deploy to k3s
+    # workflow_call keeps the caller's context: event_name is "workflow_run" (images.yml) and ref is main.
     if: >-
       github.repository == 'leoferolive/FootballManagerMCP'
-      && (
-        (
-          github.event_name == 'workflow_run'
-          && github.event.workflow_run.conclusion == 'success'
-          && github.event.workflow_run.event == 'push'
-          && github.event.workflow_run.head_branch == 'main'
-          && github.event.workflow_run.head_repository.full_name == github.repository
-        )
-        || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-      )
+      && github.ref == 'refs/heads/main'
+      && (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run')
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Never two rollouts at once; a deploy that is running is not cancelled halfway.
+    concurrency:
+      group: deploy-k3s
+      cancel-in-progress: false
     # Lets the owner add required reviewers / branch rules to the secrets (Settings > Environments).
     environment: production
     permissions:
@@ -57,18 +59,10 @@ jobs:
       - name: Resolve tag
         id: meta
         env:
-          EVENT: ${{ github.event_name }}
-          INPUT_TAG: ${{ inputs.tag }}
-          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ inputs.sha }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" = "workflow_dispatch" ]; then
-            TAG="$INPUT_TAG"
-            SHA=""
-          else
-            TAG="${RUN_SHA:0:7}"
-            SHA="$RUN_SHA"
-          fi
           if [[ ! "$TAG" =~ ^[0-9a-f]{7}$ ]]; then
             echo "::error::Invalid tag '$TAG'. Use the 7-character commit sha the Images workflow published (e.g. ad7c208)."
             exit 1

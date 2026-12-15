@@ -762,8 +762,8 @@ repositórios `nossalista` e `nossagrana` (Tailscale + `KUBECONFIG` em base64 + 
 manifestos (eles ficam no repositório `homelab`); só troca a imagem.
 
 **O que faz.**
-1. Dispara quando o workflow `Images` termina com sucesso num push na `main` de `leoferolive/FootballManagerMCP` (nunca em pull request, fork ou tag), ou manualmente (`workflow_dispatch`, só a partir da `main`).
-2. Resolve a tag (`<sha de 7 caracteres>`, a mesma que o `Images` publicou) e confere se todos os segredos existem; se faltar algum, falha com mensagem clara.
+1. É chamado (`workflow_call`) pelo job `deploy` do workflow `Images`, logo depois de ele publicar as imagens de um commit que passou no CI num push na `main` de `leoferolive/FootballManagerMCP` (nunca em pull request, fork ou tag), ou manualmente (`workflow_dispatch`, só a partir da `main`). Enquanto os segredos não existirem, o job `deploy` falha e a execução do `Images` aparece vermelha, mas as imagens já foram publicadas.
+2. Recebe a tag (`<sha de 7 caracteres>`, exatamente a que o `Images` publicou), valida o formato e confere se todos os segredos existem; se faltar algum, falha com mensagem clara.
 3. Entra na Tailnet (`tailscale/github-action`) e grava o kubeconfig.
 4. `kubectl set image deployment/mcpfm-api mcpfm-api=ghcr.io/leoferolive/mcpfm-api:<tag> -n mcpfm` (e o mesmo para `mcpfm-mcp`, se esse Deployment já existir), mais as annotations `deploy.mcpfm/tag|sha|build-time|run`.
 5. `kubectl rollout status` (até 300 s); se falhar, faz `kubectl rollout undo` e marca o job como falho. Termina com um "Deployment Summary" na página da execução.

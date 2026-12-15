@@ -27,6 +27,8 @@ jobs:
       && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.sha.outputs.short }}
     permissions:
       contents: read
       packages: write
@@ -36,9 +38,13 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
+      # Exactly 7 characters (git rev-parse --short may print more if ambiguous): deploy.yml and the admission
+      # policy of deploy/ci/ci-deployer.yaml only accept <sha7>.
       - name: Short sha
         id: sha
-        run: echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: echo "short=${HEAD_SHA:0:7}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v4
 
@@ -70,3 +76,15 @@ jobs:
             ghcr.io/leoferolive/mcpfm-mcp:${{ steps.sha.outputs.short }}
             ghcr.io/leoferolive/mcpfm-mcp:sha-${{ steps.sha.outputs.short }}
             ghcr.io/leoferolive/mcpfm-mcp:latest
+
+  # Continuous deployment of the tag just pushed (deploy.yml; it only gets the secrets of the production environment).
+  deploy:
+    name: Deploy
+    needs: push
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      tag: ${{ needs.push.outputs.tag }}
+      sha: ${{ github.event.workflow_run.head_sha }}
+    secrets: inherit

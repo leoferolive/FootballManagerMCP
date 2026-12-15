@@ -86,6 +86,12 @@ spec:
       expression: dyn(oldObject.spec.template.spec)
     - name: newPod
       expression: dyn(object.spec.template.spec)
+    - name: oldMeta
+      expression: dyn(oldObject.metadata)
+    - name: newMeta
+      expression: dyn(object.metadata)
+    - name: metaMutable
+      expression: "['annotations', 'labels', 'resourceVersion', 'generation', 'managedFields']"
     - name: oldAnn
       expression: 'has(oldObject.metadata.annotations) ? oldObject.metadata.annotations : {}'
     - name: newAnn
@@ -120,6 +126,12 @@ spec:
             && (c.image == oc.image
                 || c.image.matches(r'^ghcr\.io/leoferolive/mcpfm-(api|mcp):[0-9a-f]{7}$'))))
       message: "mcpfm-deployer may only set container images to ghcr.io/leoferolive/mcpfm-(api|mcp):<sha7>."
+    # Deployment metadata: nothing but annotations/labels (checked below) and the server-managed fields may change, so
+    # no ownerReferences (garbage collection), finalizers (blocking deletion), name/namespace tricks, etc.
+    - expression: >-
+        variables.newMeta.all(k, k in variables.metaMutable || (k in variables.oldMeta && variables.newMeta[k] == variables.oldMeta[k]))
+        && variables.oldMeta.all(k, k in variables.metaMutable || k in variables.newMeta)
+      message: "mcpfm-deployer may not change ownerReferences, finalizers or other Deployment metadata."
     # Deployment metadata: labels unchanged; only deploy.mcpfm/* annotations may change.
     - expression: >-
         (has(object.metadata.labels) ? object.metadata.labels : {}) == (has(oldObject.metadata.labels) ? oldObject.metadata.labels : {})
