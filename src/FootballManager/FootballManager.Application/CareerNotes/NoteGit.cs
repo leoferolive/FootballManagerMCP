@@ -10,7 +10,7 @@ internal static class NoteGit
         public bool Ok => ExitCode == 0;
     }
 
-    public static async Task<Outcome> RunAsync(string workingDirectory, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+    public static async Task<Outcome> RunAsync(string workingDirectory, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancellationToken, string? sshCommand = null)
     {
         var info = new ProcessStartInfo("git")
         {
@@ -31,6 +31,12 @@ internal static class NoteGit
         info.Environment["GIT_TERMINAL_PROMPT"] = "0";
         // Nor for a Git Credential Manager window (the API has no one to answer it; the timeout would be the only way out).
         info.Environment["GCM_INTERACTIVE"] = "never";
+
+        if (!string.IsNullOrWhiteSpace(sshCommand))
+        {
+            // For a deploy key: which key and known_hosts ssh uses. Set in the environment, never in the arguments or the output.
+            info.Environment["GIT_SSH_COMMAND"] = sshCommand;
+        }
 
         Process process;
 

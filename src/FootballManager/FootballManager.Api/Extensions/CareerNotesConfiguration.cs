@@ -16,9 +16,14 @@ public static class CareerNotesConfiguration
             Path = Text(configuration["MCPFM_NOTES_PATH"]) ?? Text(configuration["CareerNotes:Path"]),
             Write = Flag(configuration["MCPFM_NOTES_WRITE"] ?? configuration["CareerNotes:Write"], defaultValue: true),
             Git = Flag(configuration["MCPFM_NOTES_GIT"] ?? configuration["CareerNotes:Git"], defaultValue: false),
-            GitPush = Flag(configuration["MCPFM_NOTES_GIT_PUSH"] ?? configuration["CareerNotes:GitPush"], defaultValue: false)
+            GitPush = Flag(configuration["MCPFM_NOTES_GIT_PUSH"] ?? configuration["CareerNotes:GitPush"], defaultValue: false),
+            SyncInterval = TimeSpan.FromSeconds(Seconds(configuration["MCPFM_NOTES_SYNC_INTERVAL_S"] ?? configuration["CareerNotes:SyncIntervalS"], 30)),
+            GitSshCommand = Text(configuration["MCPFM_NOTES_GIT_SSH_COMMAND"] ?? configuration["CareerNotes:GitSshCommand"])
         };
     }
+
+    private static double Seconds(string? value, double defaultValue) =>
+        double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds) && seconds >= 0 ? seconds : defaultValue;
 
     private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : Environment.ExpandEnvironmentVariables(value.Trim());
 
