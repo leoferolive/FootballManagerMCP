@@ -98,7 +98,7 @@ public class OppositionSectionsTests
         Assert.Equal(OppositionSections.ExpectedLineup | OppositionSections.Formations, parsed.Value);
         Assert.True(OppositionSectionNames.Parse(["none"]).IsFailed);
         Assert.True(OppositionSectionNames.Parse(["3"]).IsFailed);
-        Assert.True(OppositionSectionNames.Parse(["tactics,formations"]).IsFailed);
+        Assert.Equal(OppositionSections.Tactics | OppositionSections.Formations, OppositionSectionNames.Parse(["tactics,formations"]).Value);
         Assert.Equal(OppositionSections.None, OppositionSectionNames.Parse(null).Value);
     }
 

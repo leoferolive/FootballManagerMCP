@@ -17,9 +17,10 @@ public static class OppositionSectionNames
         var sections = OppositionSections.None;
         var errors = new List<string>();
 
-        foreach (var name in (names ?? []).Select(n => n.Trim()))
+        // A section per value, or several in one ("expectedLineup,tactics"): split here, matched by name below.
+        foreach (var name in (names ?? []).SelectMany(n => n.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))
         {
-            // Matched by name: Enum.TryParse would also take a number ("3") or a list ("tactics,formations").
+            // Matched by name: Enum.TryParse would also take a number ("3").
             if (Enum.GetNames<OppositionSections>().FirstOrDefault(n => n != nameof(OppositionSections.None)
                                                                         && n.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } known)
             {

@@ -88,6 +88,26 @@ public class OppositionReportTests
     }
 
     [Fact]
+    public void The_reports_scout_never_answered_is_no_reason_to_ask_again()
+    {
+        var report = new OppositionReport { Strengths = [new ReportNote { Topic = "x", Detail = "y" }] };
+
+        OppositionBridgeClient.Warn(report, pending: ["TeamReportProvider.Name"], rejected: null);
+
+        Assert.Empty(report.Warnings);
+    }
+
+    [Fact]
+    public void Sections_come_repeated_or_separated_by_commas()
+    {
+        var sections = OppositionSectionNames.Parse(["expectedLineup, tactics", "formations"]);
+
+        Assert.True(sections.IsSuccess);
+        Assert.Equal(OppositionSections.ExpectedLineup | OppositionSections.Tactics | OppositionSections.Formations, sections.Value);
+        Assert.True(OppositionSectionNames.Parse(["tactics,nonsense"]).IsFailed);
+    }
+
+    [Fact]
     public async Task The_service_resolves_the_team_like_get_team_and_reads_its_report()
     {
         var client = new FakeOpposition();
