@@ -4,8 +4,10 @@ name: Release deploy
 # v0.16.0-br.1): "always cut a release before deploying to prod". The flow is:
 #   1. git tag vX.Y.Z-br.N && git push --tags  ->  release.yml: CI, win-x64 binaries, DRAFT release.
 #   2. The maintainer attaches the plugin DLL and publishes the draft (gh release edit <tag> --draft=false).
-#   3. This workflow fires on that publication: builds and pushes the images tagged with the release tag, then calls
-#      deploy.yml, which rolls the k3s Deployments to that tag (environment "production").
+#   3. This workflow fires on that publication: builds and pushes the images tagged with the release tag, then
+#      DISPATCHES deploy.yml on main (gh workflow run --ref main), which re-validates the release and rolls the k3s
+#      Deployments to that tag (environment "production", restricted to main). This file runs at the tag, so it never
+#      touches the production secrets: deploy.yml is not called (workflow_call would run the tag's copy of it).
 # Pushes to main only run ci.yml and images.yml (images by commit sha, never deployed). Rollback or redeploy of an
 # older release: run deploy.yml by hand (workflow_dispatch).
 #
@@ -114,14 +116,21 @@ jobs:
             ghcr.io/leoferolive/mcpfm-mcp:${{ needs.check.outputs.tag }}
             ghcr.io/leoferolive/mcpfm-mcp:sha-${{ steps.sha.outputs.short }}
 
-  # Production deploy of the release just published (deploy.yml; it alone gets the secrets of the production environment).
+  # Production deploy of the release just published: dispatched on main, so main's deploy.yml (not the tag's) runs with
+  # the production secrets. A GITHUB_TOKEN-triggered workflow_dispatch does start a run (the documented exception).
   deploy:
-    name: Deploy
+    name: Dispatch the deploy
     needs: [check, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
-      contents: read
-    uses: ./.github/workflows/deploy.yml
-    with:
-      tag: ${{ needs.check.outputs.tag }}
-      sha: ${{ needs.check.outputs.sha }}
-    secrets: inherit
+      actions: write
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Dispatch deploy.yml on main
+        run: |
+          set -euo pipefail
+          gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
+          echo "Deploy of $TAG dispatched on main: see the Deploy workflow runs." >> "$GITHUB_STEP_SUMMARY"

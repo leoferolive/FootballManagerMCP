@@ -766,13 +766,13 @@ pipeline dos repositórios `nossalista` e `nossagrana` (Tailscale + `KUBECONFIG`
 1. Suba `VersionPrefix`/`VersionSuffix` em `Directory.Build.props` (e `Plugin.Version`), faça merge na `main` e espere o CI ficar verde.
 2. Crie e envie a tag: `git tag v0.16.0-br.1 && git push origin v0.16.0-br.1`. O `release.yml` roda o CI completo, compila os binários win-x64 e abre uma **release em rascunho**.
 3. Anexe o plugin (que não compila no CI) e publique o rascunho: `gh release upload v0.16.0-br.1 <FootballManager.Plugin.dll> --repo leoferolive/FootballManagerMCP && gh release edit v0.16.0-br.1 --draft=false --repo leoferolive/FootballManagerMCP`.
-4. Publicar como release estável (ou promover uma pré-release a release) dispara o `release-deploy.yml` (evento `release: released`): confere que a tag é estável (sem alpha/beta/rc/preview) e que o commit está na `main`, publica no GHCR as imagens `ghcr.io/leoferolive/mcpfm-{api,mcp}:v0.16.0-br.1` (e `sha-<sha7>`) e chama o `deploy.yml`, que implanta essa tag. Se o environment `production` tiver revisores, o deploy espera a aprovação.
+4. Publicar como release estável (ou promover uma pré-release a release) dispara o `release-deploy.yml` (evento `release: released`): confere que a tag é estável (sem alpha/beta/rc/preview) e que o commit está na `main`, publica no GHCR as imagens `ghcr.io/leoferolive/mcpfm-{api,mcp}:v0.16.0-br.1` (e `sha-<sha7>`) e dispara o `deploy.yml` **na `main`** (`gh workflow run deploy.yml --ref main -f tag=<tag>`), que revalida a release e implanta essa tag. Se o environment `production` tiver revisores, o deploy espera a aprovação.
 
 Os pushes na `main` só rodam o `ci.yml` e o `images.yml` (imagens `<sha7>`, `sha-<sha7>` e `latest`, só para teste): nenhum deploy sai deles. Pré-releases (`-alpha|beta|rc|preview`) nunca vão para produção.
 
 **O que o `deploy.yml` faz.**
-1. É chamado (`workflow_call`) pelo `release-deploy.yml`, ou manualmente (`workflow_dispatch`, só a partir da `main`, para reimplantar ou fazer rollback). Enquanto os segredos não existirem, o job `deploy` falha e a execução aparece vermelha, mas as imagens já foram publicadas.
-2. Valida a tag (`vX.Y.Z[-sufixo]`), confere pela API do GitHub que existe uma release **publicada e estável** com ela (rascunho ou pré-release é recusado) e que todos os segredos existem; se faltar algo, falha com mensagem clara.
+1. Só roda por `workflow_dispatch` a partir da `main`: disparado pelo `release-deploy.yml` ou manualmente (para reimplantar ou fazer rollback). Nunca roda na ref da tag: assim o arquivo executado com os segredos de produção é sempre o da `main` protegida, e não uma cópia alterada num commit marcado com tag. Enquanto os segredos não existirem, o job `deploy` falha e a execução aparece vermelha, mas as imagens já foram publicadas.
+2. Valida a tag (`vX.Y.Z[-sufixo]`), confere pela API do GitHub que existe uma release **publicada e estável** com ela (rascunho ou pré-release é recusado), que o commit da tag está na `main` e que todos os segredos existem; se faltar algo, falha com mensagem clara.
 3. Entra na Tailnet (`tailscale/github-action`) e grava o kubeconfig.
 4. `kubectl set image deployment/mcpfm-api mcpfm-api=ghcr.io/leoferolive/mcpfm-api:<tag> -n mcpfm` (e o mesmo para `mcpfm-mcp`, se esse Deployment já existir), mais as annotations `deploy.mcpfm/tag|sha|build-time|run`.
 5. `kubectl rollout status` (até 300 s); se falhar, faz `kubectl rollout undo` e marca o job como falho. Termina com um "Deployment Summary" na página da execução.
@@ -780,9 +780,9 @@ Os pushes na `main` só rodam o `ci.yml` e o `images.yml` (imagens `<sha7>`, `sh
 A `tailscale/github-action` (de terceiros, recebe a chave) está fixada no SHA do commit da v4.4.0; as ações de terceiros novas devem seguir o mesmo padrão, e o Dependabot/Renovate pode atualizá-lo. O deploy não usa nenhuma ação `actions/*`.
 
 O job usa `environment: production`, `permissions: contents read`, `concurrency` sem cancelamento e só ele lê os segredos.
-Em Settings > Environments > `production` exija aprovação de revisores antes de cada deploy e configure **Deployment branches and tags** como *Selected branches and tags* com a regra de **tag** `v*` (os deploys de release rodam na tag) e a de branch `main` (só para o rollback manual). Assim nenhuma outra ref consegue ler os segredos de produção. O `deploy.yml` também recusa, por conta própria, execuções fora dessas duas situações.
+Em Settings > Environments > `production` exija aprovação de revisores antes de cada deploy e configure **Deployment branches and tags** como *Selected branches and tags* só com a regra de branch `main` (**sem** regra de tag): todo deploy, automático ou manual, roda na `main`. Os segredos `KUBECONFIG` e `TAILSCALE_AUTHKEY` devem existir **só** no environment, nunca como segredos do repositório (esses qualquer ref leria). Recomendado também: em Settings > Rules > Rulesets, um *tag ruleset* para `v*` restringindo criação, atualização e exclusão ao dono (bypass só para o admin), para que só ele crie tags de release.
 
-**Segredos** (Settings > Secrets and variables > Actions; de preferência no environment `production`):
+**Segredos** (Settings > Secrets and variables > Actions; **só** no environment `production`):
 
 | Segredo | O que é |
 |---|---|
