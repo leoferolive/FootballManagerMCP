@@ -51,12 +51,23 @@ internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
 
         await Task.WhenAll(new Task?[] { subgroupsRead, summaryRead, rowsRead }.OfType<Task>());
 
-        var subgroups = (await subgroupsRead).Values;
+        var subgroupsRecord = await subgroupsRead;
+        var subgroups = subgroupsRecord.Values;
+        var subgroupsAnswered = !(subgroupsRecord.Pending ?? []).Any(path => StaffConstants.SubGroupProperties.Contains(path))
+                                && !(subgroupsRecord.Errors ?? []).Keys.Any(path => StaffConstants.SubGroupProperties.Contains(path));
         var byJobType = StaffRows.DepartmentByJobType(subgroups);
+
+        // The quotas' jobs must have come for a department to mean anything: pending or rejected, nobody has one (not "the board").
+        staff.DepartmentsRead = subgroupsAnswered && byJobType.Count > 0;
+
+        if (!staff.DepartmentsRead)
+        {
+            staff.Warnings.Add("The game didn't send the board's staff quotas (pending or rejected): nobody's department could be named, and the departments' counts are unread. Ask again in a moment.");
+        }
 
         foreach (var member in staff.Members)
         {
-            member.Department = member.JobType is { } jobType && byJobType.TryGetValue(jobType, out var department) ? department : null;
+            member.Department = !staff.DepartmentsRead ? null : member.JobType is { } jobType && byJobType.TryGetValue(jobType, out var department) ? department : null;
         }
 
         if (!includeCoaching)
@@ -65,6 +76,7 @@ internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
         }
 
         staff.Departments = StaffRows.Departments(subgroups);
+        var unanswered = (subgroupsRecord.Pending ?? []).Concat(subgroupsRecord.Errors?.Keys ?? Enumerable.Empty<string>()).Distinct().ToList();
 
         var summary = await summaryRead!;
         var rows = await rowsRead!;
@@ -91,9 +103,21 @@ internal sealed class StaffBridgeClient(GameBridge bridge) : IStaffGameClient
             }
         }
 
-        if (staff.CoachingCategories.All(category => category.Workload == CoachingWorkload.None && category.Rating is null))
+        unanswered.AddRange((summary.Pending ?? []).Concat(summary.Errors?.Keys ?? Enumerable.Empty<string>()));
+
+        if (unanswered.Count > 0)
         {
-            staff.Warnings.Add("The game gave no training category ratings or workloads (it may be busy, or the training view isn't built yet): ask again in a moment.");
+            staff.Warnings.Add($"The game left these unanswered after a second read: {string.Join(", ", unanswered.Distinct())}; the matching departments or categories are left blank, not zero.");
+        }
+
+        var noWorkload = staff.CoachingCategories.Where(category => category.Workload is null).Select(category => category.Category).ToList();
+        var noRating = staff.CoachingCategories.Where(category => category.Rating is null).Select(category => category.Category).ToList();
+
+        if (noWorkload.Count > 0 || noRating.Count > 0)
+        {
+            staff.Warnings.Add("The game gave no "
+                               + string.Join(" and no ", new[] { noWorkload.Count > 0 ? $"workload for {string.Join(", ", noWorkload)}" : null, noRating.Count > 0 ? $"rating for {string.Join(", ", noRating)}" : null }.OfType<string>())
+                               + " (busy, the training view isn't built yet, or no coach has it): they are left out, not zero.");
         }
     }
 

@@ -38,6 +38,10 @@ public static class StaffTools
                  "PossessionTechnical, Goalkeeping, Fitness, SetPieces), each with the main coach's rating (0-20, the game's stars where 20 = five; a " +
                  "range while knowledge is incomplete), workload (Light, Average, Heavy, VeryHeavy: how loaded the coaches are) and the coaches assigned " +
                  "with their rating; each coach also gets coachingAssignments. department filters the people to one department (the board, in none, is then left out, with a warning). " +
+                 "Payload and read cost: the default answer now asks about 14 more paths per person (age, nation, team, licence, style, best category, " +
+                 "wage, contract start and type, job type, three more attributes), roughly 0.15-0.25 KB more per person (a few KB more for about 40 people); " +
+                 "department alone, or includeCoaching, adds one read of the board's quotas, and includeCoaching two more (the categories and the coaches' assignments). " +
+                 "If a read comes back unanswered, a warning says so: a department or workload left out is unread, never zero or 'the board'. " +
                  "Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetStaff(
         IHttpClientFactory httpFactory,
@@ -49,7 +53,7 @@ public static class StaffTools
                      "Leave out for everyone, the board included.")]
         string? department = null,
         [Description("Also read the departments' headcounts against the board's limits and vacancies, and the training coaching categories " +
-                     "with the main coach's rating, the workload and the coaches assigned (two more reads). Off by default.")]
+                     "with the main coach's rating, the workload and the coaches assigned (three more reads in all). Off by default.")]
         bool includeCoaching = false,
         CancellationToken cancellationToken = default)
     {

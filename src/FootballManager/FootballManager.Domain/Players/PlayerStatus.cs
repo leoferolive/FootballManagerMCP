@@ -6,8 +6,9 @@ namespace FootballManager.Domain.Players;
 /// </summary>
 public class PlayerStatus
 {
-    /// <summary>The game's English key for it (FM.UI.PlayerStatusFlag), e.g. "FutureTransfer" or "TransferListed"; "Suspended" or
-    /// "Ineligible" (ours) for a flagless row the game sends with an IneligibilityReason.</summary>
+    /// <summary>The game's English key for it (FM.UI.PlayerStatusFlag), e.g. "FutureTransfer" or "TransferListed"; for a flagless row the
+    /// game sends with an IneligibilityReason, the game's own name for the reason (FM.UI.PlayerIneligibilityReasonFlag), or "Suspended"
+    /// (reason 1) / "Ineligible" (ours) when the game doesn't send that enum.</summary>
     public string? Key { get; set; }
 
     /// <summary>As the game names it, e.g. "Transfer agreed".</summary>

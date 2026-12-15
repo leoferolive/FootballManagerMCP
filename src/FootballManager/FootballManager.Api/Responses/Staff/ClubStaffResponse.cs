@@ -99,7 +99,7 @@ public class StaffAttributesResponse
 public class StaffDepartmentSummaryResponse
 {
     public required string Department { get; set; }
-    public int Count { get; set; }
+    public int? Count { get; set; }
     public int? MaxAllowed { get; set; }
     public string? Vacancies { get; set; }
     public string? BoardFeedback { get; set; }
@@ -113,8 +113,8 @@ public class CoachingCategoryResponse
 
     public RatingResponse? Rating { get; set; }
 
-    /// <summary>None, Light, Average, Heavy or VeryHeavy.</summary>
-    public required string Workload { get; set; }
+    /// <summary>Light, Average, Heavy or VeryHeavy; left out when the game didn't answer it.</summary>
+    public string? Workload { get; set; }
 
     /// <summary>The coaches assigned, best first; left out when none.</summary>
     public List<CategoryCoachResponse>? Coaches { get; set; }

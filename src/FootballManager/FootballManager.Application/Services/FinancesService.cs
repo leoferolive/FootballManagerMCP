@@ -43,10 +43,22 @@ public class FinancesService(IFinancesGameClient gameClient) : IFinancesService
             finances.WageBudget = new WageBudget
             {
                 CurrentSpending = finances.WageBudget.CurrentSpending,
-                CommittedSpending = finances.WageBudget.CommittedSpending
+                CommittedSpending = finances.WageBudget.CommittedSpending,
+                // What includeDetails read from the wages screen is not the budget: it stays.
+                UsedPercentage = finances.WageBudget.UsedPercentage,
+                NextSeasonBudget = finances.WageBudget.NextSeasonBudget,
+                BySquadStatus = finances.WageBudget.BySquadStatus
             };
             finances.Warnings.Add("The board doesn't let the user view the club's budgets (canViewBudgets is false): the transfer "
                                   + "and wage budgets are left out.");
+
+            // The details' paths (not the budget's "Club.*" ones) the game left unanswered still need saying.
+            var detailsUnanswered = finances.Unanswered.Where(path => !path.StartsWith("Club.", StringComparison.Ordinal)).ToList();
+
+            if (detailsUnanswered.Count > 0)
+            {
+                finances.Warnings.Add($"The game didn't answer: {string.Join(", ", detailsUnanswered)}; those values are left out.");
+            }
 
             return Result.Ok(finances);
         }

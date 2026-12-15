@@ -31,7 +31,10 @@
             "type": "string"
           },
           "isWindowOpen": {
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "windowStatus": {
             "type": [
@@ -52,10 +55,16 @@
             ]
           },
           "registeredCount": {
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "unregisteredCount": {
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "meetsRules": {
             "type": [
@@ -261,7 +270,13 @@
                     "null"
                   ]
                 },
-                "matchesRemaining": {
+                "banLength": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "countRemaining": {
                   "type": [
                     "integer",
                     "null"

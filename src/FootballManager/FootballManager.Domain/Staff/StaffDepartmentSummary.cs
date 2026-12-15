@@ -4,7 +4,8 @@ namespace FootballManager.Domain.Staff;
 public class StaffDepartmentSummary
 {
     public StaffDepartment Department { get; set; }
-    public int Count { get; set; }
+    /// <summary>Null when the game didn't answer it.</summary>
+    public int? Count { get; set; }
     public int? MaxAllowed { get; set; }
     public string? Vacancies { get; set; }
     public string? BoardFeedback { get; set; }

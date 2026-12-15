@@ -17,6 +17,7 @@ public class StaffCoachingTests
     static StaffCoachingTests()
     {
         FootballManager.Infrastructure.Mappings.MapsterSetup.Ensure();
+        FootballManager.Api.Mappings.MapsterSetup.Ensure();
     }
 
     // Two coaches and a scout: ContextJob.JobType 2 is a coach (the board's combined coaching quota row is 104), 5 a scout.
@@ -120,7 +121,7 @@ public class StaffCoachingTests
         Assert.Equal(("8-10", CoachingWorkload.Light), (fitness.Rating!.Display, fitness.Workload));
         Assert.Equal(CoachingWorkload.Average, staff.CoachingCategories.Single(c => c.Category == "SetPieces").Workload);
         Assert.Empty(staff.CoachingCategories.Single(c => c.Category == "SetPieces").Coaches);
-        Assert.Equal(CoachingWorkload.None, staff.CoachingCategories.Single(c => c.Category == "Goalkeeping").Workload);
+        Assert.Null(staff.CoachingCategories.Single(c => c.Category == "Goalkeeping").Workload);
 
         Assert.Equal(["AttackingTactical", "Fitness"], staff.Members[0].CoachingAssignments.Select(a => a.Category));
         Assert.Empty(staff.Members[1].CoachingAssignments);
@@ -157,17 +158,66 @@ public class StaffCoachingTests
         {
             Members =
             [
-                new StaffMember { Id = 1, Name = "A", Department = StaffDepartment.Coaching },
-                new StaffMember { Id = 2, Name = "B", Department = StaffDepartment.Recruitment },
-                new StaffMember { Id = 3, Name = "Board" }
-            ]
+                new StaffMember { Id = 1, Name = "A", JobType = 2, Department = StaffDepartment.Coaching },
+                new StaffMember { Id = 2, Name = "B", JobType = 5, Department = StaffDepartment.Recruitment },
+                new StaffMember { Id = 3, Name = "Board", JobType = 99 },
+                new StaffMember { Id = 4, Name = "Unread" }
+            ],
+            DepartmentsRead = true
         });
 
         var result = (await new StaffService(game).GetStaffAsync(false, false, "recruitment")).Value;
 
         Assert.Equal("B", Assert.Single(result.Members).Name);
-        Assert.Contains("1 people whose job belongs to no department", Assert.Single(result.Warnings, w => w.Contains("department")));
+        Assert.Contains("1 people whose job belongs to no department", Assert.Single(result.Warnings, w => w.Contains("no department")));
+        Assert.Contains("1 people came without a job type", Assert.Single(result.Warnings, w => w.Contains("job type")));
         await game.Received(1).AddCoachingAsync(Arg.Any<ClubStaff>(), false, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_filter_is_not_applied_when_the_boards_quotas_were_not_read()
+    {
+        var game = Substitute.For<IStaffGameClient>();
+        game.GetStaffAsync(default, default, default).ReturnsForAnyArgs(_ => new ClubStaff { Members = [new StaffMember { Id = 1, Name = "A" }, new StaffMember { Id = 2, Name = "B" }] });
+
+        var result = (await new StaffService(game).GetStaffAsync(false, false, "Medical")).Value;
+
+        Assert.Equal(2, result.Members.Count);
+        Assert.Contains(result.Warnings, w => w.Contains("wasn't applied") && w.Contains("quotas"));
+    }
+
+    [Fact]
+    public async Task Quotas_left_pending_name_no_department_and_say_so_instead_of_blaming_the_board()
+    {
+        var game = new RouteHandler(path =>
+        {
+            var url = Uri.UnescapeDataString(path);
+            return url.Contains("list=Team.StaffAllList") ? Members
+                : url.Contains("StaffCoachingSubGroup") ? """{"values":{},"pending":["StaffCoachingSubGroup.StaffSubGroupJobsData"]}"""
+                : Summary;
+        });
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(game) { BaseAddress = new Uri("http://localhost:5121") });
+        var client = new StaffBridgeClient(new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState()));
+        var staff = await client.GetStaffAsync(false, false);
+
+        await client.AddCoachingAsync(staff, includeCoaching: false);
+
+        Assert.False(staff.DepartmentsRead);
+        Assert.All(staff.Members, m => Assert.Null(m.Department));
+        Assert.Contains(staff.Warnings, w => w.Contains("staff quotas"));
+    }
+
+    [Fact]
+    public async Task A_workload_the_game_did_not_answer_is_left_out_and_named_in_a_warning()
+    {
+        var (client, _) = Build();
+        var staff = await client.GetStaffAsync(false, false);
+
+        await client.AddCoachingAsync(staff, includeCoaching: true);
+
+        Assert.Null(staff.CoachingCategories.Single(c => c.Category == "Goalkeeping").Workload);
+        Assert.Contains(staff.Warnings, w => w.Contains("no workload for") && w.Contains("Goalkeeping"));
     }
 
     [Fact]

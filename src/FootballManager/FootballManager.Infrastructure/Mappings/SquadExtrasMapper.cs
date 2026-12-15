@@ -22,7 +22,8 @@ internal static class SquadExtrasMapper
                 suspensions.Add(new PlayerSuspension
                 {
                     Scope = Text(ban.BanScopeString),
-                    MatchesRemaining = ban.BanDuration > 0 ? ban.BanDuration : ban.BanCountRemaining > 0 ? ban.BanCountRemaining : null,
+                    BanLength = ban.BanDuration > 0 ? ban.BanDuration : null,
+                    CountRemaining = ban.BanCountRemaining > 0 ? ban.BanCountRemaining : null,
                     Duration = Text(ban.BanDurationString),
                     Reason = Text(ban.Reason),
                     Description = Text(ban.Name)
@@ -52,12 +53,12 @@ internal static class SquadExtrasMapper
         {
             CompetitionId = comp.CompetitionId ?? 0,
             Competition = Text(comp.CompetitionName) ?? string.Empty,
-            IsWindowOpen = comp.IsWindowOpen ?? false,
+            IsWindowOpen = comp.IsWindowOpen,
             WindowStatus = Text(comp.RegistrationDaysLeft),
             DeadlineDate = Blank(comp.DeadlineDate) ? null : Text(comp.DeadlineDate),
             MaxSquadSize = comp.MaxSquadSize > 0 ? comp.MaxSquadSize : null,
-            RegisteredCount = comp.RegisteredPlayersCount ?? 0,
-            UnregisteredCount = comp.UnregisteredPlayersCount ?? 0,
+            RegisteredCount = comp.RegisteredPlayersCount,
+            UnregisteredCount = comp.UnregisteredPlayersCount,
             MeetsRules = comp.CurrentlyMeetsRule,
             IsNextMatchCompetition = nextCompetitionId is { } next && comp.CompetitionId == next
         }).ToList();
@@ -68,12 +69,19 @@ internal static class SquadExtrasMapper
     /// (the squad row's source index), exempt when in neither (e.g. under-21s) unless he's on trial.
     /// </summary>
     public static List<PlayerRegistration> Registrations(
-        int sourceIndex, bool onTrial, IReadOnlyList<BridgeSquadRegistrationDto> comps, IReadOnlyList<CompetitionRegistration> mapped)
+        int sourceIndex, bool onTrial, IReadOnlyList<BridgeSquadRegistrationDto> comps, IReadOnlyList<CompetitionRegistration> mapped,
+        IReadOnlyList<bool> listsRead)
     {
         var result = new List<PlayerRegistration>();
 
         for (var i = 0; i < comps.Count; i++)
         {
+            // A competition whose lists the game left pending or rejected says nothing about anyone: no status, not "exempt".
+            if (!listsRead[i])
+            {
+                continue;
+            }
+
             var status = Has(comps[i].RegisteredPlayers, sourceIndex) ? RegistrationStatus.Registered
                 : Has(comps[i].UnregisteredPlayers, sourceIndex) ? RegistrationStatus.Unregistered
                 : onTrial ? (RegistrationStatus?)null
@@ -92,6 +100,15 @@ internal static class SquadExtrasMapper
         }
 
         return result;
+    }
+
+    /// <summary>Whether both of a competition's player lists came back (neither pending, rejected nor missing).</summary>
+    public static bool ListsRead(BridgeSquadRegistrationDto comp, IEnumerable<string>? pending, IEnumerable<string>? errors)
+    {
+        var missing = (pending ?? []).Concat(errors ?? []);
+
+        return comp.RegisteredPlayers is not null && comp.UnregisteredPlayers is not null
+               && !missing.Any(path => path is Constants.GameConstants.RegistrationRegisteredPlayers or Constants.GameConstants.RegistrationUnregisteredPlayers);
     }
 
     private static bool Has(List<Dtos.BridgeReferenceDto>? references, int index)

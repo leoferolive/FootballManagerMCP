@@ -196,6 +196,20 @@ public class FinanceDetailsTests
     }
 
     [Fact]
+    public async Task Hidden_budgets_keep_the_details_and_still_warn_about_what_the_details_left_unanswered()
+    {
+        var game = Substitute.For<FootballManager.Application.Interfaces.IFinancesGameClient>();
+        game.GetFinancesAsync(default).ReturnsForAnyArgs(new ClubFinances { CanViewBudgets = false, Unanswered = ["TotalIncomeThisSeason"] });
+        game.When(g => g.AddDetailsAsync(Arg.Any<ClubFinances>(), Arg.Any<CancellationToken>())).Do(call =>
+            call.Arg<ClubFinances>().WageBudget = new WageBudget { UsedPercentage = 101.5 });
+
+        var finances = (await new FootballManager.Application.Services.FinancesService(game).GetFinancesAsync(true)).Value;
+
+        Assert.Equal(101.5, finances.WageBudget.UsedPercentage);
+        Assert.Contains(finances.Warnings, w => w.Contains("TotalIncomeThisSeason"));
+    }
+
+    [Fact]
     public void The_answer_leaves_out_empty_lists_and_keeps_the_money_shape()
     {
         var details = Caernarfon();

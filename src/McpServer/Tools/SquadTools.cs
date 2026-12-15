@@ -26,8 +26,8 @@ public static class SquadTools
                  "null = a status key we can't classify (see note), so do not assume he is available; true = nothing blocks him. warnings never block: " +
                  "FitnessTest, NeedsRest, OnAYellowCard (one more yellow means suspension), Tired, Jaded, LacksMatchFitness, LowMatchSharpness (below 60%, an assumed threshold), ... " +
                  "A player in rehab (InjuredInLightTraining while isInjured) counts as Injured. Suspended and Ineligible come from the game's status row " +
-                 "with an IneligibilityReason (shown in statuses as Suspended/Ineligible); NotRegistered and InternationalDuty are not yet confirmed live. " +
-                 "isOnLoanIn (only when true) marks a player the club has on loan in. Optional: includeRegistration (squad registration per competition and each player's Registered/Unregistered/Exempt status, which also feeds nextMatch) and includeDiscipline (suspensions with matches left, cards per scope, a warning one card from a ban). " +
+                 "with an IneligibilityReason (shown in statuses with the game's own name for the reason, from FM.UI.PlayerIneligibilityReasonFlag, or Suspended/Ineligible when the game doesn't send that enum); NotRegistered and InternationalDuty are not yet confirmed live. " +
+                 "isOnLoanIn (only when true) marks a player the club has on loan in. Optional: includeRegistration (squad registration per competition and each player's Registered/Unregistered/Exempt status, which also feeds nextMatch) and includeDiscipline (suspensions with banLength and countRemaining raw (not yet confirmed live which is the matches left), cards per scope, a warning one card from a ban). " +
                  "Returns an error when the game isn't running or no save is loaded.")]
     public static async Task<string> GetSquad(
         IHttpClientFactory httpFactory,
@@ -113,12 +113,13 @@ public static class SquadTools
                      "status in each ('registrations' on the player: Registered, Unregistered or Exempt, e.g. under-21s; " +
                      "decided by the game's lists, not by text). Also makes nextMatch say NotRegistered for a player not " +
                      "registered for the competition of the next match, when the game says which that is (a warning says when it " +
-                     "doesn't). Reads two more lists from the game; about 0.1 KB per player.")]
+                     "doesn't). A competition whose lists the game left unanswered gives no player status (and a warning names it). Costs three more reads (the squad's ids, the registration competitions and the next match's competition) plus the ineligibility enum; about 0.1 KB per player.")]
         bool includeRegistration = false,
         [Description("Include each player's discipline: 'suspensions' (an active ban with its scope, matches left, duration and " +
                      "reason) and 'discipline' (yellow and red cards per scope, cardsToNextBan, banThreshold, and a warning when " +
-                     "one more card means a suspension). A scope is a competition or country as the game writes it. Reads one " +
-                     "more list from the game; about 0.15 KB per player with cards.")]
+                     "one more card means a suspension). A scope is a competition or country as the game writes it. In suspensions, banLength and " +
+                     "countRemaining are the game's raw numbers: not yet confirmed live which of them is the matches left. Costs one more read of the squad; " +
+                     "about 0.15 KB per player with cards.")]
         bool includeDiscipline = false,
         CancellationToken cancellationToken = default)
     {

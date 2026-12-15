@@ -5,7 +5,7 @@ public class CompetitionRegistration
 {
     public int CompetitionId { get; set; }
     public required string Competition { get; set; }
-    public bool IsWindowOpen { get; set; }
+    public bool? IsWindowOpen { get; set; }
 
     /// <summary>The game's window countdown text, in the display language.</summary>
     public string? WindowStatus { get; set; }
@@ -14,8 +14,8 @@ public class CompetitionRegistration
     public string? DeadlineDate { get; set; }
 
     public int? MaxSquadSize { get; set; }
-    public int RegisteredCount { get; set; }
-    public int UnregisteredCount { get; set; }
+    public int? RegisteredCount { get; set; }
+    public int? UnregisteredCount { get; set; }
     public bool? MeetsRules { get; set; }
 
     /// <summary>True when this is the competition of the club's next match.</summary>

@@ -53,18 +53,32 @@ public class StaffService(IStaffGameClient gameClient) : IStaffService
         if (filter is { } wanted)
         {
             // The department is read from the job's type number; a person whose job isn't in any department's quota (the board) has none.
-            var unplaced = staff.Members.Count(member => member.Department is null);
-            staff.Members = staff.Members.Where(member => member.Department == wanted).ToList();
-            staff.Departments = staff.Departments.Where(summary => summary.Department == wanted).ToList();
-
-            if (wanted != StaffDepartment.Coaching)
+            if (!staff.DepartmentsRead)
             {
-                staff.CoachingCategories = [];
+                // Without the board's quotas nobody's department is known: the filter would drop everyone for the wrong reason.
+                staff.Warnings.Add($"The department filter '{wanted}' wasn't applied: the board's staff quotas couldn't be read, so every person is listed unfiltered.");
             }
-
-            if (unplaced > 0)
+            else
             {
-                staff.Warnings.Add($"{unplaced} people whose job belongs to no department (e.g. the board) are left out by the department filter.");
+                var noJobType = staff.Members.Count(member => member.JobType is null);
+                var noDepartment = staff.Members.Count(member => member.JobType is not null && member.Department is null);
+                staff.Members = staff.Members.Where(member => member.Department == wanted).ToList();
+                staff.Departments = staff.Departments.Where(summary => summary.Department == wanted).ToList();
+
+                if (wanted != StaffDepartment.Coaching)
+                {
+                    staff.CoachingCategories = [];
+                }
+
+                if (noJobType > 0)
+                {
+                    staff.Warnings.Add($"{noJobType} people came without a job type (not read), so their department is unknown and the filter left them out.");
+                }
+
+                if (noDepartment > 0)
+                {
+                    staff.Warnings.Add($"{noDepartment} people whose job belongs to no department (e.g. the board) are left out by the department filter.");
+                }
             }
         }
 

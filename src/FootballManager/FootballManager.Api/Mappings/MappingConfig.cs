@@ -289,7 +289,7 @@ public class MappingConfig
             .Map(dest => dest.Department, src => src.Department.ToString());
 
         config.NewConfig<CoachingCategory, CoachingCategoryResponse>()
-            .Map(dest => dest.Workload, src => src.Workload.ToString())
+            .Map(dest => dest.Workload, src => src.Workload == null ? null : src.Workload.ToString())
             .Map(dest => dest.Coaches, src => src.Coaches.Count > 0 ? src.Coaches : null);
 
         config.NewConfig<StaffResponsibilities, StaffResponsibilitiesResponse>()

@@ -87,7 +87,7 @@ internal static class StaffRows
             {
                 Category = spec.Name,
                 Rating = summary?.LeadCoachRating is { } lead ? ToRating(spec.LeadRating(lead)) : null,
-                Workload = summary?.CoachWorkload is { } workload ? ToWorkload(spec.Workload(workload)) : CoachingWorkload.None,
+                Workload = summary?.CoachWorkload is { } workload ? ToWorkload(spec.Workload(workload)) : null,
                 Coaches = coaches
             };
         }).ToList();
@@ -136,7 +136,7 @@ internal static class StaffRows
         list.Add(new StaffDepartmentSummary
         {
             Department = department,
-            Count = count ?? 0,
+            Count = count,
             MaxAllowed = maxAllowed,
             Vacancies = string.IsNullOrWhiteSpace(vacancies) ? null : vacancies,
             BoardFeedback = string.IsNullOrWhiteSpace(feedback) ? null : feedback
@@ -148,10 +148,11 @@ internal static class StaffRows
         return dto is { MinValue: >= 0, MaxValue: > 0 } ? new Rating(dto.MinValue.Value, dto.MaxValue.Value) : null;
     }
 
-    private static CoachingWorkload ToWorkload(int? raw)
+    private static CoachingWorkload? ToWorkload(int? raw)
     {
         return raw switch
         {
+            null => null,
             1 => CoachingWorkload.Light,
             2 => CoachingWorkload.Average,
             3 => CoachingWorkload.Heavy,

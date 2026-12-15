@@ -99,7 +99,9 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
         if (comps is not null && next is not null)
         {
-            var competitions = (await comps).Items.Select(item => item.Values).Where(comp => comp.CompetitionId is not null).ToList();
+            var rowsRead = (await comps).Items.Where(item => item.Values.CompetitionId is not null).ToList();
+            var competitions = rowsRead.Select(item => item.Values).ToList();
+            var listsRead = rowsRead.Select(item => SquadExtrasMapper.ListsRead(item.Values, item.Pending, item.Errors?.Keys)).ToList();
             var nextRecord = await next;
             var nextAnswered = !(nextRecord.Pending ?? []).Contains(GameConstants.NextFixtureCompetitionId)
                                && !(nextRecord.Errors ?? []).ContainsKey(GameConstants.NextFixtureCompetitionId);
@@ -107,21 +109,43 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
             squad.Registrations = mapped;
 
+            var noIndex = new List<string>();
+
             foreach (var player in squad.Players)
             {
                 if (byId.TryGetValue(player.Id, out var row) && row.Source?.Index is { } index)
                 {
-                    player.Registrations = SquadExtrasMapper.Registrations(index, player.TrialUntil is not null, competitions, mapped);
+                    player.Registrations = SquadExtrasMapper.Registrations(index, player.TrialUntil is not null, competitions, mapped, listsRead);
+                }
+                else
+                {
+                    noIndex.Add(player.Name);
                 }
             }
 
-            if (!nextAnswered)
+            var unreadComps = mapped.Where((_, i) => !listsRead[i]).Select(comp => comp.Competition).ToList();
+
+            if (unreadComps.Count > 0)
+            {
+                warnings.Add($"The game left the registered/unregistered lists of {string.Join(", ", unreadComps)} unanswered: no player status is given for them (not exempt), and nextMatch can't check them. Ask again in a moment.");
+            }
+
+            if (noIndex.Count > 0)
+            {
+                warnings.Add($"The registration of {string.Join(", ", noIndex)} couldn't be matched (the game didn't send his place in its database): no registration status for them.");
+            }
+
+            if (mapped.Count == 0)
+            {
+                warnings.Add("The game sent no list of registration competitions (not read, or the club registers none): no registration status or nextMatch check.");
+            }
+            else if (!nextAnswered)
             {
                 warnings.Add("The competition of the next match wasn't read, so nextMatch doesn't check the registration for it; registrations still list every competition.");
             }
             else if (mapped.All(comp => !comp.IsNextMatchCompetition))
             {
-                warnings.Add("The next match's competition isn't one the club registers a squad for, so nextMatch has no registration check.");
+                warnings.Add("The next match's competition isn't among the competitions the club registers a squad for (the registration list was read), so nextMatch has no registration check.");
             }
         }
 
@@ -156,6 +180,9 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
         var (players, warnings, rows) = await ReadPlayersAsync(
             loaned.Items, attributes, includeStats, statGroups, includeContracts, await statusKeys, "players on loan", "loaned-out player", cancellationToken);
+
+        // LoanContract.IsValid is read with the squad's paths: on a player on loan out it means the loan away, not a loan in.
+        players.ForEach(player => player.IsOnLoanIn = false);
 
         // The rows kept and the players made from them are in the same order: no matching by id (which may be missing or repeated).
         for (var index = 0; index < players.Count; index++)

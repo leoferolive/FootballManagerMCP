@@ -50,6 +50,86 @@ public class SquadRegistrationDisciplineTests
         return (new SquadBridgeClient(bridge, new GameVocabulary(bridge)), game);
     }
 
+    private static (SquadBridgeClient Client, RouteHandler Game) BuildWith(string comps, string squadRows = Squad)
+    {
+        var game = new RouteHandler(path =>
+        {
+            var url = Uri.UnescapeDataString(path);
+            return url.Contains("SquadRegistrationComps", StringComparison.Ordinal) ? comps
+                : url.StartsWith("/squad", StringComparison.Ordinal) ? squadRows
+                : url.Contains("NextFixture.Competition", StringComparison.Ordinal) ? """{"values":{"Team.NextFixture.Competition.UniqueId":20}}"""
+                : "{}";
+        });
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(game) { BaseAddress = new Uri("http://localhost:5121") });
+        var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
+        return (new SquadBridgeClient(bridge, new GameVocabulary(bridge)), game);
+    }
+
+    // The Cup's lists pending and its counts and window not sent: nobody gets a status there, and the unknowns stay null.
+    private const string PendingComps = """
+        {"count":2,"items":[
+          {"values":{"Competition.UniqueId":10,"Competition.Name":"Liga","RegisteredPlayers":[{"$ref":"Person","index":100}],"UnregisteredPlayers":[]}},
+          {"values":{"Competition.UniqueId":20,"Competition.Name":"Taca"},"pending":["RegisteredPlayers","UnregisteredPlayers","IsWindowOpen","RegisteredPlayersCount"]}]}
+        """;
+
+    [Fact]
+    public async Task A_competition_whose_lists_are_pending_gives_no_status_and_a_warning_naming_it()
+    {
+        var (client, _) = BuildWith(PendingComps);
+        var squad = TwoPlayers();
+
+        await client.AddExtrasAsync(squad, new SquadExtras(Registration: true), CancellationToken.None);
+
+        Assert.Equal(["Liga"], squad.Players[0].Registrations.Select(r => r.Competition));
+        Assert.Equal([RegistrationStatus.Exempt], squad.Players[1].Registrations.Select(r => r.Status));
+        Assert.Null(squad.Registrations![1].IsWindowOpen);
+        Assert.Null(squad.Registrations[1].RegisteredCount);
+        Assert.True(NextMatchAvailability.Of(squad.Players[0]).Available);
+        Assert.Contains(squad.Warnings!, w => w.Contains("Taca") && w.Contains("unanswered"));
+    }
+
+    [Fact]
+    public async Task A_player_without_a_source_index_gets_no_registration_and_is_named()
+    {
+        var (client, _) = BuildWith(Comps, """{"count":1,"items":[{"values":{"UniqueId":1,"BansOverview":[]}}]}""");
+        var squad = TwoPlayers();
+
+        await client.AddExtrasAsync(squad, new SquadExtras(Registration: true), CancellationToken.None);
+
+        Assert.Empty(squad.Players[0].Registrations);
+        Assert.Contains(squad.Warnings!, w => w.Contains("A, B") && w.Contains("couldn't be matched"));
+    }
+
+    [Fact]
+    public async Task An_empty_competition_list_is_told_apart_from_a_next_match_outside_the_registered_competitions()
+    {
+        var (empty, _) = BuildWith("""{"count":0,"items":[]}""");
+        var squadEmpty = TwoPlayers();
+        await empty.AddExtrasAsync(squadEmpty, new SquadExtras(Registration: true), CancellationToken.None);
+        Assert.Contains(squadEmpty.Warnings!, w => w.Contains("sent no list of registration competitions"));
+
+        var other = Comps.Replace("\"Competition.UniqueId\":20", "\"Competition.UniqueId\":30");
+        var (client, _) = BuildWith(other);
+        var squad = TwoPlayers();
+        await client.AddExtrasAsync(squad, new SquadExtras(Registration: true), CancellationToken.None);
+        Assert.Contains(squad.Warnings!, w => w.Contains("isn't among the competitions"));
+    }
+
+    [Fact]
+    public async Task A_loaned_out_player_with_a_valid_loan_contract_is_not_marked_on_loan_in()
+    {
+        const string row = """{"count":1,"items":[{"values":{"UniqueId":7,"Name":"Luis","LoanClub.Name":"X","LoanContract.IsValid":true}}]}""";
+        var game = new RouteHandler(path => Uri.UnescapeDataString(path).Contains("PlayersOutOnLoan") ? row : path.StartsWith("/enums") ? "{}" : """{"values":{"TeamName":"RV"}}""");
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(game) { BaseAddress = new Uri("http://localhost:5121") });
+        var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
+
+        var loaned = await new SquadBridgeClient(bridge, new GameVocabulary(bridge)).GetLoanedOutAsync([], false, false, [], cancellationToken: CancellationToken.None);
+
+        Assert.False(Assert.Single(loaned.Players).IsOnLoanIn);
+    }
+
     private static Squad TwoPlayers() => new()
     {
         TeamName = "RV",
@@ -76,7 +156,8 @@ public class SquadRegistrationDisciplineTests
 
         var suspension = Assert.Single(squad.Players[0].Suspensions);
         Assert.Equal("Taca", suspension.Scope);
-        Assert.Equal(2, suspension.MatchesRemaining);
+        Assert.Equal(2, suspension.BanLength);
+        Assert.Null(suspension.CountRemaining);
         Assert.Equal("Vermelho", suspension.Reason);
         var cards = Assert.Single(squad.Players[0].Discipline);
         Assert.Equal(4, cards.YellowCards);

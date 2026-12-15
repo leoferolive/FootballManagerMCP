@@ -21,7 +21,8 @@ public class CoachingCategory
     /// <summary>The main coach's rating in the category (a range while the user's knowledge of him is incomplete).</summary>
     public Rating? Rating { get; set; }
 
-    public CoachingWorkload Workload { get; set; }
+    /// <summary>Null when the game didn't answer it (never read as None).</summary>
+    public CoachingWorkload? Workload { get; set; }
     public List<CategoryCoach> Coaches { get; set; } = [];
 }
 

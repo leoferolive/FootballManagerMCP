@@ -12,6 +12,9 @@ public class ClubStaff
     public StaffResponsibilities Responsibilities { get; set; } = new();
 
     /// <summary>Headcount, board limit and vacancies per department; only with includeCoaching.</summary>
+    /// <summary>True when the board's quotas were read, so each person's department could be named (the answer's department is only trustworthy then).</summary>
+    public bool DepartmentsRead { get; set; }
+
     public List<StaffDepartmentSummary> Departments { get; set; } = [];
 
     /// <summary>The training coaching categories with the main coach's rating, workload and coaches; only with includeCoaching.</summary>
