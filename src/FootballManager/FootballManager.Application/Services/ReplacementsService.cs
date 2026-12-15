@@ -334,7 +334,7 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
 
         if (source == ReplacementSource.Squad)
         {
-            yield return "Candidates are players of another squad of the club, compared on their own season numbers (no percentile among peers, no level adjustment): " +
+            yield return "Candidates are players of the squad asked for (a squad of the user's club: the first team, the reserves or a youth team), compared on their own season numbers (no percentile among peers, no level adjustment): " +
                          "the game doesn't say which division that squad plays in, and a youth or reserve league's numbers aren't worth the first team's, so read productionRatio as rough. " +
                          "Their wage is what the club pays them now, not what the incumbent's replacement would cost.";
         }
@@ -353,6 +353,11 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
         List<MetricSpec>? specs = null;
         var fromSquad = !string.IsNullOrWhiteSpace(query.Squad);
         var effective = fromSquad ? ReplacementSource.Squad : query.Source ?? ReplacementSource.League;
+
+        if (!fromSquad && query.Source == ReplacementSource.Squad)
+        {
+            errors.Add(new ValidationError("source", ["Squad is chosen with the squad parameter: pass squad (key, id or name) instead."]));
+        }
 
         if (fromSquad && query.Source is { } given && given != ReplacementSource.Squad)
         {
@@ -556,7 +561,8 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
                 continue;
             }
 
-            if (player.StatGroups is null || player.StatGroups.Usage.Detailed == false)
+            // Detailed null is the game's "little or no time played": no tracked numbers either, so he is counted, never dropped silently.
+            if (player.StatGroups is null || player.StatGroups.Usage.Detailed != true)
             {
                 untracked++;
                 continue;
@@ -581,12 +587,12 @@ public class ReplacementsService(ISquadService squadService, IPercentilesService
 
         if (untracked > 0)
         {
-            warnings.Add($"{untracked} player(s) of the squad are left out: the game has no detailed season numbers for them (unread, or a league it doesn't track).");
+            warnings.Add($"{untracked} player(s) of the squad are left out: the game has no detailed season numbers for them (unread, too little time played for the game to track, or a league it doesn't track).");
         }
 
         if (tooFew > 0)
         {
-            warnings.Add($"{tooFew} player(s) of the squad are left out: under {minMinutes} season minutes (lower minMinutes to see them; their numbers are then rough).");
+            warnings.Add($"{tooFew} player(s) of the squad are left out: under {Math.Max(minMinutes, 1)} season minute(s) (lower minMinutes to see them; their numbers are then rough).");
         }
 
         return Result.Ok((candidates, metrics));

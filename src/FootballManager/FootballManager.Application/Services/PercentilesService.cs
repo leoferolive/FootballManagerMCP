@@ -122,10 +122,22 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
         var wanted = query.Players.ToHashSet();
         var read = squad.Value.Players.Where(p => wanted.Contains(p.Id)).ToList();
         var missing = query.Players.Except(read.Select(p => p.Id)).ToList();
-        var result = await RunAsync(query with { External = read }, MaxPlayers, findLeagues: true, cancellationToken);
+
+        // A player the squad doesn't have is never looked up in the game's search: he is not ranked, said in a warning.
+        Result<PercentileReport> result;
+
+        if (read.Count == 0)
+        {
+            result = Result.Ok(new PercentileReport { Competition = string.Empty, MinMinutes = checkedQuery.Value.Minutes });
+        }
+        else
+        {
+            result = await RunAsync(query with { Players = read.Select(p => p.Id).ToList(), External = read }, MaxPlayers, findLeagues: true, cancellationToken);
+        }
 
         if (result.IsSuccess)
         {
+            result.Value.NotFound.AddRange(missing);
             var notes = new List<string>(squad.Value.Warnings ?? []);
 
             if (missing.Count > 0)
@@ -760,6 +772,23 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
                 run = runs.FirstOrDefault(r => ReferenceEquals(r.Competition, peersOfExternal));
                 player = run is null ? null : PeerOf(other);
                 fromSquad.Add(other.Name);
+
+                // His season numbers weren't answered: that is unknown, not "0 minutes", and nothing is ranked from it.
+                if (run is not null && other.StatGroups is null)
+                {
+                    report.Players.Add(new PlayerPercentiles
+                    {
+                        PlayerId = other.Id,
+                        Name = other.Name,
+                        Team = string.Empty,
+                        PositionGroup = forced ?? PositionGroups.Default(other),
+                        PositionGroups = PositionGroups.Of(other),
+                        Competition = run.Pool.Competition,
+                        Excluded = "The game didn't answer his season numbers (unread): unknown, not 0 minutes."
+                    });
+                    rankedRuns.Add(run);
+                    continue;
+                }
             }
 
             if (run is null || player is null)
@@ -777,7 +806,7 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
         if (fromSquad.Count > 0)
         {
             report.Warnings.Add(
-                $"{string.Join(", ", fromSquad)}: read from another squad of the club and ranked against the players of {peersOfExternal.Name}'s clubs (their first teams), " +
+                $"{fromSquad.Count} player(s) read from another squad of the club and ranked against the players of {peersOfExternal.Name}'s clubs (their first teams), " +
                 "not against the peers of their own squad's league: the game doesn't say which division the squad plays in, and youth and reserve leagues often have no " +
                 "detailed season numbers. Their minutes and level differ from the first teams', so read the percentiles as rough; a stat the game has no number for is unavailable, not zero.");
         }

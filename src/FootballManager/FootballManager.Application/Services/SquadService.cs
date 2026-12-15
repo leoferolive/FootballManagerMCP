@@ -130,7 +130,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
                 result.Warnings =
                 [
                     .. result.Warnings ?? [],
-                    "The season numbers (includeStats, statGroups) are what the game gives for each player, read with this team as the context: they may count the player's matches for the whole club, not only this squad's. Compare them with care. Statuses and nextMatch are read with this team as the context too: which next match nextMatch refers to (this squad's or the first team's) is not verified live.",
+                    "The season numbers (includeStats, statGroups) are what the game gives for each player, read with this team as the context: they may count the player's matches for the whole club, not only this squad's, and a loaned-in player's may also include matches for other clubs. Compare them with care. Statuses and nextMatch are read with this team as the context too: which next match nextMatch refers to (this squad's or the first team's) is not verified live.",
                     .. unreadSquads > 0
                         ? [$"The game left {unreadSquads} of the club's squads unread: alsoInSquads can't name them, so a missing entry there is unknown, not 'only in this squad'. Ask again in a moment."]
                         : Array.Empty<string>()

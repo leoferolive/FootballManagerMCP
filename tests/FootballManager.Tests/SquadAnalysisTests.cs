@@ -90,7 +90,7 @@ public class SquadAnalysisTests
         Assert.Equal("Liga", player.Competition);
         Assert.Equal(6.5, player.Metrics.Single().Value);
         Assert.Empty(result.Value.NotFound);
-        Assert.Contains(result.Value.Warnings, w => w.Contains("another squad of the club") && w.Contains("Player 100"));
+        Assert.Contains(result.Value.Warnings, w => w.Contains("1 player(s) read from another squad of the club"));
         Assert.Contains("season numbers may count the whole club", result.Value.Warnings);
         await fakes.Leagues.DidNotReceiveWithAnyArgs().GetLeagueOfPlayerAsync(default, default);
     }
@@ -119,6 +119,38 @@ public class SquadAnalysisTests
         Assert.Equal(100, Assert.Single(result.Value.Players).PlayerId);
         Assert.Contains(101, result.Value.NotFound);
         Assert.Contains(result.Value.Warnings, w => w.Contains("101") && w.Contains("youth1"));
+    }
+
+    [Fact]
+    public async Task A_player_missing_from_the_squad_is_never_searched_in_the_game_even_when_none_is_in_it()
+    {
+        var fakes = new Percentiles();
+        fakes.Leagues.GetLeagueOfPlayerAsync(101, Arg.Any<CancellationToken>()).Returns(new CompetitionTeams("Liga", [new KnownTeam(1, "Alfa", "Liga")]));
+        fakes.Squads.GetSquadAsync(default, default, default, default, default, default, default, default).ReturnsForAnyArgs(Result.Ok(Youth(WithStats(100, 1500, 6.5, 6.5))));
+
+        var some = await fakes.Service.GetPercentilesAsync(new PercentilesQuery([100, 101], Metrics: [Tackles], Squad: "youth1"));
+        var none = await fakes.Service.GetPercentilesAsync(new PercentilesQuery([101], Metrics: [Tackles], Squad: "youth1"));
+
+        Assert.Equal([101], some.Value.NotFound);
+        Assert.Equal([101], none.Value.NotFound);
+        Assert.Empty(none.Value.Players);
+        Assert.Contains(none.Value.Warnings, w => w.Contains("101") && w.Contains("youth1"));
+        await fakes.Leagues.DidNotReceiveWithAnyArgs().GetLeagueOfPlayerAsync(default, default);
+    }
+
+    [Fact]
+    public async Task A_youth_player_whose_season_numbers_were_not_answered_is_unknown_not_zero_minutes()
+    {
+        var fakes = new Percentiles();
+        var unread = new Player { Id = 100, Name = "Player 100", PositionCodes = [PitchPosition.DC] };
+        fakes.Squads.GetSquadAsync(default, default, default, default, default, default, default, default).ReturnsForAnyArgs(Result.Ok(Youth(unread)));
+
+        var result = await fakes.Service.GetPercentilesAsync(new PercentilesQuery([100], Metrics: [Tackles], Squad: "youth1"));
+
+        var player = Assert.Single(result.Value.Players);
+        Assert.Contains("unknown, not 0 minutes", player.Excluded);
+        Assert.DoesNotContain("0 minutes this season", player.Excluded);
+        Assert.Empty(player.Metrics);
     }
 
     [Fact]
@@ -197,6 +229,20 @@ public class SquadAnalysisTests
         Assert.Contains("season numbers may count the whole club", report.Value.Warnings);
     }
 
+    [Fact]
+    public async Task Cost_benefit_of_a_loaned_in_youth_player_uses_the_full_contract_wage_and_says_so()
+    {
+        var loanedIn = WithStats(100, 1500, 3, 3, null);
+        loanedIn.Contract = new PlayerContract { FullWage = new MoneyValue { Amount = 200, Display = "200" }, EndDate = "2028-06-30" };
+        var (service, _, _) = CostBenefit(Youth(loanedIn, WithStats(101, 1500, 3, 3, 100)));
+
+        var report = await service.GetSquadCostBenefitAsync(new CostBenefitQuery(Squad: "youth1"));
+
+        var player = report.Value.Players.Single(p => p.PlayerId == 100);
+        Assert.Equal("fullContract", player.WageBasis);
+        Assert.Contains(report.Value.Warnings, w => w.Contains("fullContract") && w.Contains("Player 100"));
+    }
+
     // ---- find_replacements
 
     private static (ReplacementsService Service, ISquadService Squads) Replacements(Player incumbent, Squad? other)
@@ -229,9 +275,9 @@ public class SquadAnalysisTests
         Assert.Equal([100], audit.Candidates.Select(c => c.PlayerId));
         Assert.Equal(ReplacementAudit.CostConfidenceKnown, audit.Candidates[0].CostConfidence);
         Assert.Equal(0.1, audit.Candidates[0].WageVsIncumbent);
-        Assert.Contains(audit.Warnings, w => w.Contains("under 900 season minutes"));
+        Assert.Contains(audit.Warnings, w => w.Contains("under 900 season minute(s)"));
         Assert.Contains(audit.Warnings, w => w.Contains("can't play CB"));
-        Assert.Contains(audit.Warnings, w => w.Contains("another squad of the club") && w.Contains("rough"));
+        Assert.Contains(audit.Warnings, w => w.Contains("the squad asked for") && w.Contains("rough"));
         Assert.Contains("season numbers may count the whole club", audit.Warnings);
         var other = squads.ReceivedCalls().Select(c => SquadArg(c)).ToList();
         Assert.Equal([null, "youth1"], other);
@@ -245,9 +291,50 @@ public class SquadAnalysisTests
         var both = await service.FindReplacementsAsync(new ReplacementsQuery(1, ReplacementSource.Shortlist, Squad: "youth1"));
         Assert.True(both.HasError<ValidationError>());
 
+        var bare = await service.FindReplacementsAsync(new ReplacementsQuery(1, ReplacementSource.Squad));
+        Assert.True(bare.HasError<ValidationError>());
+        Assert.DoesNotContain(squads.ReceivedCalls(), c => c.GetMethodInfo().Name == nameof(ISquadService.GetSquadAsync));
+
         var plain = await service.FindReplacementsAsync(new ReplacementsQuery(1, ReplacementSource.League));
         Assert.DoesNotContain(squads.ReceivedCalls(), c => SquadArg(c) is not null);
         Assert.True(plain.IsFailed);
+    }
+
+    [Fact]
+    public async Task A_candidate_without_tracked_numbers_is_counted_even_when_minMinutes_is_zero_and_a_loaned_in_wage_falls_back_to_the_full_contract()
+    {
+        var incumbent = WithStats(1, 2000, 4, 10, 1000);
+        var loanedIn = WithStats(100, 1200, 4.4, 9, null);
+        loanedIn.Contract = new PlayerContract { FullWage = new MoneyValue { Amount = 200, Display = "200" }, EndDate = "2028-06-30" };
+        var barely = WithStats(101, 40, 4.4, 9, 50);
+        barely.StatGroups!.Usage.Detailed = null;
+        var (service, _) = Replacements(incumbent, Youth(loanedIn, barely));
+
+        var result = await service.FindReplacementsAsync(new ReplacementsQuery(1, Squad: "youth1", PositionGroup: "CB", MinMinutes: 0, Metrics: [Tackles, Lost]));
+
+        Assert.True(result.IsSuccess);
+        var candidate = Assert.Single(result.Value.Candidates);
+        Assert.Equal(100, candidate.PlayerId);
+        Assert.Equal("fullContract", candidate.WageBasis);
+        Assert.Equal(0.2, candidate.WageVsIncumbent);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("1 player(s) of the squad are left out: the game has no detailed season numbers"));
+        Assert.DoesNotContain(result.Value.Warnings, w => w.Contains("under 0 "));
+    }
+
+    [Fact]
+    public async Task The_first_team_chosen_as_candidate_squad_is_not_called_another_squad()
+    {
+        var incumbent = WithStats(1, 2000, 4, 10, 1000);
+        var squads = Substitute.For<ISquadService>();
+        squads.GetSquadAsync(default, default, default, default, default, default, default, default).ReturnsForAnyArgs(
+            Result.Ok(new Squad { TeamName = "Ituano", Players = [incumbent, WithStats(100, 1200, 4.4, 9, 100)] }));
+        var percentiles = Substitute.For<IPercentilesService>();
+        var service = new ReplacementsService(squads, percentiles, Substitute.For<IScoutingService>());
+
+        var result = await service.FindReplacementsAsync(new ReplacementsQuery(1, Squad: "first", PositionGroup: "CB", Metrics: [Tackles, Lost]));
+
+        Assert.True(result.IsSuccess);
+        Assert.DoesNotContain(result.Value.Warnings, w => w.Contains("another squad"));
     }
 
     // ---- get_function_scores
