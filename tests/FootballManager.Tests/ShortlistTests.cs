@@ -76,6 +76,19 @@ public class ShortlistTests
     }
 
     [Fact]
+    public void A_list_the_game_doesnt_offer_a_shortlisted_player_is_one_he_is_on_already()
+    {
+        var menu = SeveralListsMenu();
+        menu[0].Children.RemoveAt(1);
+
+        var onIt = ScoutingEditingService.PickShortlist(menu, [Default, Moneyball], "(Par défaut)", ShortlistDuration.Indefinitely, onAShortlist: true);
+        var notOnAny = ScoutingEditingService.PickShortlist(menu, [Default, Moneyball], "(Par défaut)", ShortlistDuration.Indefinitely);
+
+        Assert.Contains("on the shortlist '(Par défaut)' already", Assert.IsType<ValidationError>(onIt.Errors[0]).ErrorMessages.Single());
+        Assert.Contains("No shortlist called", Assert.IsType<ValidationError>(notOnAny.Errors[0]).ErrorMessages.Single());
+    }
+
+    [Fact]
     public async Task The_dry_run_names_the_list_and_duration_without_sending()
     {
         _editor.GetMenuAsync(Player, PlayerMenuAction.AddToShortlist, Arg.Any<CancellationToken>()).Returns(SeveralListsMenu());
