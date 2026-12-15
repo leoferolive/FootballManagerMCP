@@ -165,28 +165,39 @@ internal sealed class ScoutingEditorBridgeClient(
         }
     }
 
-    public async Task<ScoutedPlayer?> FindPlayerAsync(int playerId, CancellationToken cancellationToken = default)
+    public Task<ScoutedPlayer?> FindPlayerAsync(int playerId, CancellationToken cancellationToken = default)
+    {
+        return FindPlayerAsync(playerId, null, cancellationToken);
+    }
+
+    private async Task<ScoutedPlayer?> FindPlayerAsync(int playerId, List<string>? warnings, CancellationToken cancellationToken)
     {
         // The scouting lists and the club's players on loan elsewhere (as FindPlayersAsync reads them).
         List<(string Path, int? SearchType)> lists = [(TeamConstants.OutOnLoan, null), .. await ScoutingListsAsync(cancellationToken)];
 
         // The player search last, and on its own: it can hold a thousand players or more, read in half a minute.
-        return (await FindInAsync([playerId], lists, cancellationToken)).GetValueOrDefault(playerId)
+        return (await FindInAsync([playerId], lists, warnings, cancellationToken)).GetValueOrDefault(playerId)
                ?? await FindInSearchAsync(playerId, cancellationToken)
                ?? await FindInCompetitionsAsync(playerId, cancellationToken)
                ?? await FindInDatabaseSearchAsync(playerId, cancellationToken)
-               ?? (await FindInAsync([playerId], [(ScoutingConstants.PersonSearch, ScoutingConstants.PlayerSearch)], cancellationToken))
+               ?? (await FindInAsync([playerId], [(ScoutingConstants.PersonSearch, ScoutingConstants.PlayerSearch)], warnings, cancellationToken))
                .GetValueOrDefault(playerId);
     }
 
-    public async Task<Dictionary<int, ScoutedPlayer>> FindPlayersAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)
+    public Task<Dictionary<int, ScoutedPlayer>> FindPlayersAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)
+    {
+        return FindPlayersAsync(playerIds, null, cancellationToken);
+    }
+
+    private async Task<Dictionary<int, ScoutedPlayer>> FindPlayersAsync(
+        IReadOnlyCollection<int> playerIds, List<string>? warnings, CancellationToken cancellationToken)
     {
         // The club's own squad (trialists are in it) and the scouting lists first: they reach a player by his id, where
         // the player search reaches him by his place in its results, which moves as the game updates them.
         List<(string Path, int? SearchType)> lists =
             [($"{TeamConstants.OwnTeam}.{TeamConstants.Players}", null), (TeamConstants.OutOnLoan, null), .. await ScoutingListsAsync(cancellationToken)];
 
-        var found = await FindInAsync(playerIds, lists, cancellationToken);
+        var found = await FindInAsync(playerIds, lists, warnings, cancellationToken);
 
         // Then where the player search listed the rest, one read each.
         foreach (var id in Missing(playerIds, found))
@@ -217,9 +228,15 @@ internal sealed class ScoutingEditorBridgeClient(
         return found;
     }
 
-    public async Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)
+    public Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)
     {
-        var found = await FindPlayersAsync(playerIds, cancellationToken);
+        return PlacesOfAsync(playerIds, new List<string>(), cancellationToken);
+    }
+
+    public async Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(
+        IReadOnlyCollection<int> playerIds, List<string> warnings, CancellationToken cancellationToken = default)
+    {
+        var found = await FindPlayersAsync(playerIds, warnings, cancellationToken);
         return found.Keys.ToDictionary(id => id, id => _players[id]);
     }
 
@@ -368,15 +385,9 @@ internal sealed class ScoutingEditorBridgeClient(
 
     // The players of these ids that the lists hold, each in the first list holding him.
     private async Task<Dictionary<int, ScoutedPlayer>> FindInAsync(
-        IReadOnlyCollection<int> playerIds, List<(string Path, int? SearchType)> lists, CancellationToken cancellationToken)
+        IReadOnlyCollection<int> playerIds, List<(string Path, int? SearchType)> lists, List<string>? warnings, CancellationToken cancellationToken)
     {
-        var reads = lists.Select(list => bridge.GetListAsync<BridgeScoutedPlayerDto>(
-            ScoutingBridgeClient.InSearch(BridgeQuery.FromHuman(), list.SearchType)
-                .List(list.Path)
-                .WithHumanAndTeam()
-                .Props(PlayerFlags),
-            cancellationToken,
-            gapsExpected: true)).ToList();
+        var reads = lists.Select(list => ReadListAsync(list, warnings, cancellationToken)).ToList();
 
         await Task.WhenAll(reads);
 
@@ -401,6 +412,52 @@ internal sealed class ScoutingEditorBridgeClient(
         }
 
         return found;
+    }
+
+    // One list's players. A recruitment focus's list the game no longer holds (the focus was removed, or the read of the
+    // focuses is older than the game's list) is left out with a warning, never a failure: the player is looked for in the
+    // other sources, and a list that couldn't be read is unknown, not empty.
+    private async Task<BridgeListDto<BridgeScoutedPlayerDto>> ReadListAsync(
+        (string Path, int? SearchType) list, List<string>? warnings, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await bridge.GetListAsync<BridgeScoutedPlayerDto>(
+                ScoutingBridgeClient.InSearch(BridgeQuery.FromHuman(), list.SearchType)
+                    .List(list.Path)
+                    .WithHumanAndTeam()
+                    .Props(PlayerFlags),
+                cancellationToken,
+                gapsExpected: true);
+        }
+        catch (GameUnavailableException exception) when (IsUnlisted(exception) && FocusIdOf(list.Path) is { } focusId)
+        {
+            if (warnings is not null)
+            {
+                var warning = $"Recruitment focus {focusId} no longer exists in the game: left out of the places searched for the player.";
+
+                if (!warnings.Contains(warning))
+                {
+                    warnings.Add(warning);
+                }
+            }
+
+            return new BridgeListDto<BridgeScoutedPlayerDto>();
+        }
+    }
+
+    // The id in a path through a recruitment focus ("ScoutingInfo.RecruitmentFocusesList[UniqueId=12].CurrentPlayerPool").
+    private static string? FocusIdOf(string path)
+    {
+        var prefix = $"{ScoutingConstants.Focuses}[{GameConstants.UniqueId}=";
+
+        if (!path.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var end = path.IndexOf(']', prefix.Length);
+        return end < 0 ? null : path[prefix.Length..end];
     }
 
     public async Task<HashSet<PlayerMenuAction>> GetOfferedActionsAsync(int playerId, CancellationToken cancellationToken = default)
