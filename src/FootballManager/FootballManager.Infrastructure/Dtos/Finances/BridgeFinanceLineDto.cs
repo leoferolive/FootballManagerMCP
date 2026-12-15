@@ -12,6 +12,6 @@ internal sealed class BridgeFinanceLineDto
     /// <summary>The raw number (pounds).</summary>
     public decimal? PropertyValue { get; set; }
 
-    public int? Percentage { get; set; }
-    public int? MonthToMonthPercentage { get; set; }
+    public decimal? Percentage { get; set; }
+    public decimal? MonthToMonthPercentage { get; set; }
 }

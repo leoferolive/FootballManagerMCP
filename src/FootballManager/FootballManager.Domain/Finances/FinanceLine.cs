@@ -12,8 +12,8 @@ public class FinanceLine
     public MoneyValue? Amount { get; set; }
 
     /// <summary>Its share of the total, in percent.</summary>
-    public int? Percentage { get; set; }
+    public decimal? Percentage { get; set; }
 
     /// <summary>The game's change on the previous month, in percent.</summary>
-    public int? MonthOnMonthChange { get; set; }
+    public decimal? MonthOnMonthChange { get; set; }
 }
