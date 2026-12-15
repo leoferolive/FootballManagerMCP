@@ -66,6 +66,14 @@ public class MappingConfig
 
         Rounded(config.NewConfig<PlayerSeasonStats, PlayerSeasonStatsResponse>());
 
+        // A candidate's fitness and availability are the squad player's, read the way get_squad reads them.
+        config.NewConfig<DepthCandidate, DepthCandidateResponse>()
+            .Map(dest => dest.Condition, src => src.Player == null ? null : src.Player.Condition)
+            .Map(dest => dest.MatchSharpness, src => src.Player == null ? null : src.Player.MatchSharpness)
+            .Map(dest => dest.IsInjured, src => src.Player != null && src.Player.IsInjured ? true : (bool?)null)
+            .Map(dest => dest.IsStarter, src => src.IsStarter ? true : (bool?)null)
+            .Map(dest => dest.NextMatch, src => src.Player == null || src.Player.StatusesUnread ? null : NextMatchAvailability.Of(src.Player));
+
         config.NewConfig<PercentileReport, PercentileReportResponse>()
             .Map(dest => dest.NotFound, src => src.NotFound.Count > 0 ? src.NotFound : null)
             .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);

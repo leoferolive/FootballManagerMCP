@@ -439,6 +439,20 @@
     "hasOutputSchema": false
   },
   {
+    "name": "get_squad_depth",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Squad depth"
+    },
+    "properties": {
+      "slot": "integer|null",
+      "top": "integer"
+    },
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_staff",
     "annotations": {
       "openWorldHint": false,
