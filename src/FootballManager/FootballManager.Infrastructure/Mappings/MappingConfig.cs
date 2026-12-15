@@ -103,6 +103,7 @@ public partial class MappingConfig
                 : Text(src.ContractTransferStatus.TransferStatusDescription.Text));
 
         config.NewConfig<BridgePlayerDto, PlayerSeasonStats>();
+        config.NewConfig<BridgePlayerBioDto, PlayerSeasonStats>();
 
         RegisterTactics(config);
         RegisterMatches(config);
@@ -257,6 +258,72 @@ public partial class MappingConfig
             .Map(dest => dest.Name, src => src.Name ?? string.Empty)
             .Map(dest => dest.Positions, src => src.Positions == null ? new List<PitchPosition>() : PositionMasks.All(src.Positions.Value))
             .Map(dest => dest.Contract, src => (BridgePlayerContractDto)src);
+    }
+
+    // The bio and public situation of a single player's profile, on top of what the scouts know of him: his own contract summary
+    // (every player has one), career totals, injury and loan. A count the game sends as -1 is none read; the 1900 date is none.
+    internal static void AddBio(PlayerProfile profile, BridgePlayerBioDto bio)
+    {
+        profile.DateOfBirth = IsBlankDate(bio.DateOfBirth) ? null : Text(bio.DateOfBirth);
+        profile.HeightCm = bio.Height > 0 ? bio.Height : null;
+        profile.ClubId = bio.ClubId > 0 ? bio.ClubId : null;
+        profile.Nationalities = Text(bio.Nationalities);
+        profile.HomeGrown = Text(bio.HomeGrown);
+        profile.NaturalPosition = Text(bio.NaturalPosition);
+        profile.PositionCodes = bio.PositionMask is { } mask ? PositionMasks.All(mask) : null;
+        profile.Personality = Text(bio.Personality);
+        profile.MediaDescription = Text(bio.MediaDescription);
+        profile.MediaHandling = Text(bio.MediaHandling);
+        profile.Traits = (bio.Traits ?? [])
+            .Where(trait => !string.IsNullOrWhiteSpace(trait.Text))
+            .Select(trait => new PlayerTrait { Name = Text(trait.Text) ?? string.Empty, Description = Text(trait.Hint) })
+            .ToList();
+        profile.InternationalCaps = CountOrNull(bio.InternationalCaps);
+        profile.InternationalGoals = CountOrNull(bio.InternationalGoals);
+        profile.CareerAppearances = CountOrNull(bio.CareerAppearances);
+        profile.CareerGoals = CountOrNull(bio.CareerGoals);
+        profile.CareerLeagueAppearances = CountOrNull(bio.CareerLeagueAppearances);
+        profile.CareerLeagueGoals = CountOrNull(bio.CareerLeagueGoals);
+        profile.IsInjured = bio.IsInjured ?? false;
+        profile.AverageRating = bio.AverageRating > 0 ? Math.Round(bio.AverageRating.Value, 2) : null;
+        profile.Injury = bio.CurrentInjury?.IsActive == true
+            ? new PlayerInjury
+            {
+                Description = Text(bio.CurrentInjury.InjuryDescription),
+                Cause = Text(bio.CurrentInjury.InjuryCauseString),
+                ReceivedIn = Text(bio.CurrentInjury.InjuryReceivedTypeString),
+                Date = Text(bio.CurrentInjury.InjuryDate),
+                ReturnDays = bio.CurrentInjury.InjuryReturnDays,
+                Return = Text(bio.CurrentInjury.InjuryDurationLong),
+                NextMatchAdvice = Text(bio.CurrentInjury.InjuryReturnMinutesRecommendedForNextMatch),
+                IsRecurring = bio.CurrentInjuryIsRecurring
+            }
+            : null;
+        profile.LoanStatus = bio.LoanStatus?.TransferStatusDescription is { } loan ? Text(loan.Text) : null;
+        profile.Loan = bio.LoanIsValid == true
+            ? new PlayerLoanSummary
+            {
+                FromClub = Text(bio.ContractClub),
+                ToClub = Text(bio.Club),
+                EndDate = IsBlankDate(bio.LoanEndDate) ? null : bio.LoanEndDate
+            }
+            : null;
+        profile.InterestedClubsCount = CountOrNull(bio.InterestedClubsCount);
+        profile.ActiveTransferOffersCount = CountOrNull(bio.ActiveTransferOffersCount);
+        profile.TrialUntil = bio.TrialIsValid == true && !IsBlankDate(bio.TrialEndDate) ? bio.TrialEndDate : null;
+        profile.SeasonStats = bio.Appearances == null ? null : bio.Adapt<PlayerSeasonStats>();
+
+        var contract = bio.Adapt<BridgePlayerContractDto, PlayerContract>();
+
+        if (contract is not { Status: null, Type: null, EndDate: null, Wage: null, FullWage: null, Value: null, AskingPrice: null, TransferStatus: null })
+        {
+            profile.Contract = contract;
+        }
+    }
+
+    private static int? CountOrNull(int? value)
+    {
+        return value is >= 0 ? value : null;
     }
 
     // A player's training as his individual training screen shows it: the position and role he trains in (those he plays
@@ -544,6 +611,10 @@ public partial class MappingConfig
             .Map(dest => dest.StatGroups, src => PlayerStatGroupsMapper.Read(src, RequestedStatGroups(), StatUsageRequested()))
             // The report's date always comes back when the report was asked for; a player never scouted has a blank one.
             .Map(dest => dest.Report, src => IsBlankDate(src.ReportDate) ? null : src);
+
+        // A single player's profile is a scouted player with more on top (see AddBio): the same rules.
+        config.NewConfig<BridgeScoutedPlayerDto, PlayerProfile>()
+            .Inherits<BridgeScoutedPlayerDto, ScoutedPlayer>();
 
         // The contract of a scouted player, read like a squad player's (the same paths and rules).
         config.NewConfig<BridgeScoutedPlayerDto, PlayerContract>()

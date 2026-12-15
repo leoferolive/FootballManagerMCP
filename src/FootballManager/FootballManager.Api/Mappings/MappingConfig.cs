@@ -325,6 +325,16 @@ public class MappingConfig
             .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes))
             .Map(dest => dest.StatGroups, src => NameStatGroups(src.StatGroups));
 
+        // A profile is a scouted player (the same fields, named the same) with the bio and the contract on top.
+        config.NewConfig<PlayerProfile, PlayerProfileResponse>()
+            .Inherits<ScoutedPlayer, ScoutedPlayerResponse>()
+            .Map(dest => dest.IsOwnClub, src => src.IsOwnClub ? true : (bool?)null)
+            .Map(dest => dest.PositionCodes, src => src.PositionCodes)
+            .Map(dest => dest.Traits, src => src.Traits.Count > 0 ? src.Traits : null)
+            .Map(dest => dest.IsInjured, src => src.IsInjured ? true : (bool?)null)
+            .Map(dest => dest.HiddenDataMasked, src => src.HiddenDataMasked ? true : (bool?)null)
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
         config.NewConfig<ScoutReport, ScoutReportResponse>()
             .Map(dest => dest.Pros, src => src.Pros.Count > 0 ? src.Pros : null)
             .Map(dest => dest.Cons, src => src.Cons.Count > 0 ? src.Cons : null);

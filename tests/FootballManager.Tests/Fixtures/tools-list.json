@@ -278,6 +278,25 @@
     "hasOutputSchema": true
   },
   {
+    "name": "get_player",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Player profile"
+    },
+    "properties": {
+      "includeAttributes": "boolean",
+      "includeHidden": "boolean",
+      "includeReport": "boolean",
+      "includeStats": "boolean",
+      "playerId": "integer"
+    },
+    "required": [
+      "playerId"
+    ],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_player_history",
     "annotations": {
       "openWorldHint": false,
