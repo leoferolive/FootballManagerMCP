@@ -1,0 +1,124 @@
+name: Release deploy
+
+# PRODUCTION deploys only come from a published GitHub release (version tag vMAJOR.MINOR.PATCH[-suffix], e.g.
+# v0.16.0-br.1): "always cut a release before deploying to prod". The flow is:
+#   1. git tag vX.Y.Z-br.N && git push --tags  ->  release.yml: CI, win-x64 binaries, DRAFT release.
+#   2. The maintainer attaches the plugin DLL and publishes the draft (gh release edit <tag> --draft=false).
+#   3. This workflow fires on that publication: builds and pushes the images tagged with the release tag, then calls
+#      deploy.yml, which rolls the k3s Deployments to that tag (environment "production").
+# Pushes to main only run ci.yml and images.yml (images by commit sha, never deployed). Rollback or redeploy of an
+# older release: run deploy.yml by hand (workflow_dispatch).
+#
+# Nothing here runs pull request code: the release event needs write access to the repository.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the release
+    # Pre-releases (alpha/beta/rc/preview, see release.yml) never go to production; drafts don't fire this event.
+    if: >-
+      github.repository == 'leoferolive/FootballManagerMCP'
+      && !github.event.release.prerelease
+      && !github.event.release.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
+
+      - name: Validate tag
+        id: check
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || [[ "$TAG" =~ -(alpha|beta|rc|preview) ]]; then
+            echo "::error::Release tag '$TAG' isn't a production tag (vMAJOR.MINOR.PATCH[-suffix], e.g. v0.16.0-br.1, no alpha/beta/rc/preview)."
+            exit 1
+          fi
+          sha=$(git rev-parse "$TAG^{commit}")
+          # Only code that went through main (and so through CI and review) can reach production.
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::Tag $TAG ($sha) isn't an ancestor of main."
+            exit 1
+          fi
+          {
+            echo "tag=$TAG"
+            echo "sha=$sha"
+          } >> "$GITHUB_OUTPUT"
+
+  images:
+    name: Push release images
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: release-images
+      cancel-in-progress: false
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+      SHA: ${{ needs.check.outputs.sha }}
+    steps:
+      # The tagged commit itself, not main.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+
+      - name: Short sha
+        id: sha
+        run: echo "short=${SHA:0:7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tags: the release tag (what deploy.yml and the admission policy accept) and sha-<short sha>.
+      - name: Build and push the API image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: src/FootballManager/FootballManager.Api/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/leoferolive/mcpfm-api:${{ needs.check.outputs.tag }}
+            ghcr.io/leoferolive/mcpfm-api:sha-${{ steps.sha.outputs.short }}
+
+      - name: Build and push the MCP server image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: src/McpServer/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/leoferolive/mcpfm-mcp:${{ needs.check.outputs.tag }}
+            ghcr.io/leoferolive/mcpfm-mcp:sha-${{ steps.sha.outputs.short }}
+
+  # Production deploy of the release just published (deploy.yml; it alone gets the secrets of the production environment).
+  deploy:
+    name: Deploy
+    needs: [check, images]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      tag: ${{ needs.check.outputs.tag }}
+      sha: ${{ needs.check.outputs.sha }}
+    secrets: inherit

@@ -757,13 +757,22 @@ Localmente, sem contêiner: `MCPFM_TRANSPORT=http MCPFM_HTTP_TOKEN=<token> dotne
 
 ## Deploy contínuo (k3s)
 
-O `.github/workflows/deploy.yml` publica no k3s do servidor doméstico cada commit da `main`, espelhando o pipeline dos
-repositórios `nossalista` e `nossagrana` (Tailscale + `KUBECONFIG` em base64 + `kubectl set image`). Ele **não** aplica
-manifestos (eles ficam no repositório `homelab`); só troca a imagem.
+Regra: **produção só recebe uma release publicada no GitHub** (tag `vX.Y.Z[-sufixo]`, por exemplo `v0.16.0-br.1`). Um
+commit da `main` nunca é implantado. O `.github/workflows/deploy.yml` publica no k3s do servidor doméstico, espelhando o
+pipeline dos repositórios `nossalista` e `nossagrana` (Tailscale + `KUBECONFIG` em base64 + `kubectl set image`). Ele
+**não** aplica manifestos (eles ficam no repositório `homelab`); só troca a imagem.
 
-**O que faz.**
-1. É chamado (`workflow_call`) pelo job `deploy` do workflow `Images`, logo depois de ele publicar as imagens de um commit que passou no CI num push na `main` de `leoferolive/FootballManagerMCP` (nunca em pull request, fork ou tag), ou manualmente (`workflow_dispatch`, só a partir da `main`). Enquanto os segredos não existirem, o job `deploy` falha e a execução do `Images` aparece vermelha, mas as imagens já foram publicadas.
-2. Recebe a tag (`<sha de 7 caracteres>`, exatamente a que o `Images` publicou), valida o formato e confere se todos os segredos existem; se faltar algum, falha com mensagem clara.
+**Como cortar uma release (e implantar).**
+1. Suba `VersionPrefix`/`VersionSuffix` em `Directory.Build.props` (e `Plugin.Version`), faça merge na `main` e espere o CI ficar verde.
+2. Crie e envie a tag: `git tag v0.16.0-br.1 && git push origin v0.16.0-br.1`. O `release.yml` roda o CI completo, compila os binários win-x64 e abre uma **release em rascunho**.
+3. Anexe o plugin (que não compila no CI) e publique o rascunho: `gh release upload v0.16.0-br.1 <FootballManager.Plugin.dll> && gh release edit v0.16.0-br.1 --draft=false --repo leoferolive/FootballManagerMCP`.
+4. Publicar dispara o `release-deploy.yml`: confere que a tag é estável (sem alpha/beta/rc/preview) e que o commit está na `main`, publica no GHCR as imagens `ghcr.io/leoferolive/mcpfm-{api,mcp}:v0.16.0-br.1` (e `sha-<sha7>`) e chama o `deploy.yml`, que implanta essa tag. Se o environment `production` tiver revisores, o deploy espera a aprovação.
+
+Os pushes na `main` só rodam o `ci.yml` e o `images.yml` (imagens `<sha7>`, `sha-<sha7>` e `latest`, só para teste): nenhum deploy sai deles. Pré-releases (`-alpha|beta|rc|preview`) nunca vão para produção.
+
+**O que o `deploy.yml` faz.**
+1. É chamado (`workflow_call`) pelo `release-deploy.yml`, ou manualmente (`workflow_dispatch`, só a partir da `main`, para reimplantar ou fazer rollback). Enquanto os segredos não existirem, o job `deploy` falha e a execução aparece vermelha, mas as imagens já foram publicadas.
+2. Valida a tag (`vX.Y.Z[-sufixo]`), confere pela API do GitHub que existe uma release **publicada e estável** com ela (rascunho ou pré-release é recusado) e que todos os segredos existem; se faltar algo, falha com mensagem clara.
 3. Entra na Tailnet (`tailscale/github-action`) e grava o kubeconfig.
 4. `kubectl set image deployment/mcpfm-api mcpfm-api=ghcr.io/leoferolive/mcpfm-api:<tag> -n mcpfm` (e o mesmo para `mcpfm-mcp`, se esse Deployment já existir), mais as annotations `deploy.mcpfm/tag|sha|build-time|run`.
 5. `kubectl rollout status` (até 300 s); se falhar, faz `kubectl rollout undo` e marca o job como falho. Termina com um "Deployment Summary" na página da execução.
@@ -771,7 +780,7 @@ manifestos (eles ficam no repositório `homelab`); só troca a imagem.
 A `tailscale/github-action` (de terceiros, recebe a chave) está fixada no SHA do commit da v4.4.0; as ações de terceiros novas devem seguir o mesmo padrão, e o Dependabot/Renovate pode atualizá-lo. O deploy não usa nenhuma ação `actions/*`.
 
 O job usa `environment: production`, `permissions: contents read`, `concurrency` sem cancelamento e só ele lê os segredos.
-Em Settings > Environments > `production` você pode exigir aprovação de revisores antes de cada deploy e limitar às branches `main`.
+Em Settings > Environments > `production` exija aprovação de revisores antes de cada deploy e configure **Deployment branches and tags** como *Selected branches and tags* com a regra de **tag** `v*` (os deploys de release rodam na tag) e a de branch `main` (só para o rollback manual). Assim nenhuma outra ref consegue ler os segredos de produção. O `deploy.yml` também recusa, por conta própria, execuções fora dessas duas situações.
 
 **Segredos** (Settings > Secrets and variables > Actions; de preferência no environment `production`):
 
@@ -786,7 +795,7 @@ O `Images` continua usando o `GITHUB_TOKEN`; só se o push ao GHCR for negado é
 fluxo deles faz `kubectl apply` de manifestos, o que exige permissões amplas). Como este repositório é público e só troca
 imagem, `deploy/ci/ci-deployer.yaml` cria uma ServiceAccount restrita, em duas camadas:
 - **RBAC:** `get/list/watch/patch` só nos Deployments `mcpfm-api` e `mcpfm-mcp` (`resourceNames`) e `get/list` em ReplicaSets (o `rollout undo` lê o histórico). Não dá acesso a Secrets, a pods nem a nada fora do namespace `mcpfm`.
-- **ValidatingAdmissionPolicy:** só `patch` no Deployment já seria uma escalada (dá para reescrever o pod, montar qualquer Secret, `hostPath`, outra imagem). Por isso, para essa ServiceAccount, a política só aceita mudar `containers[*].image` para `ghcr.io/leoferolive/mcpfm-(api|mcp):<sha7>` e as annotations `deploy.mcpfm/*`; todo o resto do Deployment (spec, template, volumes, labels) tem de ficar igual. Exige **k3s v1.30 ou mais novo** (ValidatingAdmissionPolicy GA). Teste antes de confiar: aplique com `validationActions: ["Warn", "Audit"]`, rode um deploy e só então troque para `["Deny"]`; confirme também que um `kubectl patch` com a ServiceAccount mudando o `volumes` é recusado. O `rollout undo` restaura o template antigo e só passa se ele diferir do atual apenas na imagem.
+- **ValidatingAdmissionPolicy:** só `patch` no Deployment já seria uma escalada (dá para reescrever o pod, montar qualquer Secret, `hostPath`, outra imagem). Por isso, para essa ServiceAccount, a política só aceita mudar `containers[*].image` para `ghcr.io/leoferolive/mcpfm-(api|mcp):vX.Y.Z[-sufixo]` (só tags de release; sha e `latest` são recusados) e as annotations `deploy.mcpfm/*`; todo o resto do Deployment (spec, template, volumes, labels) tem de ficar igual. Exige **k3s v1.30 ou mais novo** (ValidatingAdmissionPolicy GA). Teste antes de confiar: aplique com `validationActions: ["Warn", "Audit"]`, rode um deploy e só então troque para `["Deny"]`; confirme também que um `kubectl patch` com a ServiceAccount mudando o `volumes` é recusado. O `rollout undo` restaura o template antigo e só passa se ele diferir do atual apenas na imagem **e** se a imagem antiga for uma tag de release (voltar para uma revisão com imagem `<sha7>` é recusado). Depois de mudar a política, reaplique-a no cluster: `kubectl apply -f deploy/ci/ci-deployer.yaml`.
 - **Por que não Pod Security Admission:** o `restricted`/`baseline` proíbe `hostPort`, que a API usa para escutar só no IP Tailscale do nó; rotular o namespace derrubaria a carga real.
 
 No servidor (EliteDesk), com o repositório clonado:
@@ -802,14 +811,15 @@ O script recusa imprimir o segredo num terminal (use pipe ou redirecione para um
 **Rotação e revogação do token.** O token da ServiceAccount não expira. Para rotacionar (ou revogar, se vazar):
 `kubectl delete secret mcpfm-deployer-token -n mcpfm`, reaplique `deploy/ci/ci-deployer.yaml` e rode de novo o `make-ci-kubeconfig.sh | gh secret set KUBECONFIG ...`. Um runner hospedado pelo GitHub não consegue pedir um token de curta duração sem já ter uma credencial; a melhoria futura é federação OIDC (tokens do GitHub aceitos pelo apiserver), que exige flags `--kube-apiserver-arg=oidc-*` no k3s (acesso `sudo` ao servidor).
 
-**Rollback.** Escolha uma tag que já existe no GHCR (os commits anteriores da `main`; veja a lista em Packages) e rode:
+**Rollback.** Escolha uma release anterior, publicada e com imagens no GHCR (releases feitas antes deste fluxo não têm imagem), e rode:
 
 ```bash
-gh workflow run deploy.yml --repo leoferolive/FootballManagerMCP --ref main -f tag=<sha7>
+gh workflow run deploy.yml --repo leoferolive/FootballManagerMCP --ref main -f tag=v0.15.0-br.1
 ```
 
-Ou, direto no servidor, `kubectl rollout undo deployment/mcpfm-api -n mcpfm`. Observação: a próxima publicação na `main` volta a
-implantar o commit mais novo.
+O `deploy.yml` valida que a release existe e é estável antes de tocar no cluster. Ou, direto no servidor,
+`kubectl rollout undo deployment/mcpfm-api -n mcpfm` (só funciona se a revisão anterior também usou uma tag de release).
+A próxima release publicada volta a implantar a versão mais nova.
 
 ## Requisitos
 
