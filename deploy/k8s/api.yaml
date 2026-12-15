@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcpfm-api
+  namespace: mcpfm
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: mcpfm-api }
+  template:
+    metadata:
+      labels: { app: mcpfm-api }
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/leoferolive/mcpfm-api:latest # CI pushes <short sha> and latest; pin the sha tag. Needs an imagePullSecret if the package is private
+          ports:
+            - containerPort: 8080
+          env:
+            - name: InfrastructureSettings__GameBridgeBaseUrl
+              valueFrom: { configMapKeyRef: { name: mcpfm-config, key: GAME_BRIDGE_URL } }
+            - name: InfrastructureSettings__GameBridgeHostHeader
+              value: "localhost:5121"
+            - name: AllowedHosts
+              valueFrom: { configMapKeyRef: { name: mcpfm-config, key: API_ALLOWED_HOSTS } }
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+---
+# ClusterIP only: the API has no authentication and changes the game; only the MCP server in the cluster reaches it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcpfm-api
+  namespace: mcpfm
+spec:
+  selector: { app: mcpfm-api }
+  ports:
+    - port: 8080
+      targetPort: 8080

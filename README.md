@@ -33,6 +33,7 @@ ocultos continuam ocultos, a menos que você peça por eles.
 - [Como funciona](#como-funciona)
 - [Ferramentas](#ferramentas)
 - [Segurança](#segurança)
+- [Uso remoto (HTTP)](#uso-remoto-http)
 - [Requisitos](#requisitos)
 - [Instalação](#instalação)
 - [Atualização](#atualização)
@@ -555,7 +556,7 @@ Como funciona: são operações de arquivo, então vivem na API (`/api/v1/career
 | Configuração | Padrão | O que é |
 |---|---|---|
 | `MCPFM_NOTES_PATH` | (não configurado: as ferramentas dizem isso) | A pasta raiz das notas. No Windows local, sugestão: a pasta `Save` dentro da pasta do FM27 (`C:\Program Files (x86)\Steam\steamapps\common\Football Manager 27\Save`). Também aceita `CareerNotes:Path` no `appsettings.json` da API |
-| `MCPFM_NOTES_WRITE` | `true` | `false` recusa toda escrita (a simulação `dryRun` e a leitura seguem). Ainda não existe um modo `READONLY` global (#183); quando existir, vale também para as notas |
+| `MCPFM_NOTES_WRITE` | `true` | `false` recusa toda escrita (a simulação `dryRun` e a leitura seguem). Com `MCPFM_READONLY=true` (padrão no modo HTTP) `write_career_note` nem aparece na lista de ferramentas; veja "Uso remoto (HTTP)" |
 | `MCPFM_NOTES_GIT` | `false` | `true` faz um commit por escrita (`notes(<save>/<temporada>): <assunto> via MCPFM`), só do arquivo escrito, com o `git` do PATH; a pasta precisa estar dentro de um repositório. Falha do git vira aviso: o arquivo continua escrito |
 | `MCPFM_NOTES_GIT_PUSH` | `false` | `true` faz `git push` depois do commit (precisa de credenciais que funcionem sem perguntar nada) |
 
@@ -713,6 +714,43 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
   continuam valendo. O dia de jogo vale para o time atual (`Team`) e também para o próprio time (`Club.MainTeam`), que não depende do contexto: qualquer um dos dois com a data de hoje (ou já passada) recusa. Se `Club.MainTeam.NextFixture` nunca responder (técnico sem clube ou só de seleção), todo `/continue` é recusado (fail-fechado). Com `dryRun=true` nada é apertado e a resposta traz `wouldRefuse` (o motivo, ou nulo). As demais escritas (`set_tactic` etc.) não mudam: o pré-jogo segue permitido para elas.
 - **Dados ocultos só se pedir.** Os atributos ocultos e a habilidade atual/potencial só são lidos quando solicitados
   (`includeHidden`), e o jogo os mascara, a menos que você tenha o In-Game Editor.
+
+## Uso remoto (HTTP)
+
+Por padrão o servidor MCP fala por stdio (o cliente o inicia na mesma máquina). Com `MCPFM_TRANSPORT=http` ele sobe como
+servidor HTTP (Streamable HTTP, sem sessão) em `/mcp`, para rodar a API e o MCP num servidor sempre ligado (por exemplo
+num k3s) e usá-los de qualquer aparelho do Tailnet, com `tailscale serve` na frente.
+
+| Variável | Padrão | O que faz |
+|---|---|---|
+| `MCPFM_TRANSPORT` | `stdio` | `stdio` ou `http`. Outro valor impede o servidor de iniciar |
+| `MCPFM_HTTP_TOKEN` | (obrigatório no modo HTTP) | O token Bearer, com pelo menos 32 caracteres. Sem ele o servidor **se recusa a iniciar** (código de saída 1). Gere com `openssl rand -base64 36` |
+| `MCPFM_HTTP_URLS` | `http://127.0.0.1:5130` | Onde escutar; vários separados por `;`. Em contêiner use `http://0.0.0.0:5130` |
+| `MCPFM_READONLY` | `true` no HTTP, `false` no stdio | `true` registra **somente** as ferramentas marcadas como somente leitura; as demais (inclusive as que só simulam com `dryRun`, como `write_career_note`, `set_tactic`, `continue_game`) não aparecem na lista nem podem ser chamadas. Vale também no stdio |
+| `MCPFM_API_URL` | `http://localhost:5120` | A API que o MCP usa (em contêiner: `http://mcpfm-api:8080`) |
+
+Todo pedido, menos `GET /health`, precisa de `Authorization: Bearer <token>` (comparação em tempo constante); sem ele a
+resposta é 401. `/health` responde só `ok`, sem token, para as sondas do orquestrador.
+
+Registro no Claude Code (a URL é a do `tailscale serve`):
+
+```
+claude mcp add --transport http mcpfm https://<host>.ts.net/mcp --header "Authorization: Bearer <token>"
+```
+
+Localmente, sem contêiner: `MCPFM_TRANSPORT=http MCPFM_HTTP_TOKEN=<token> dotnet run --project src/McpServer`.
+
+**Empacotamento.**
+- `scripts/publish-linux.ps1` publica o servidor MCP (arquivo único) e a API como linux-x64 autocontidos.
+- `src/McpServer/Dockerfile` (e o da API) geram as imagens; a raiz do repositório é o contexto: `docker build -f src/McpServer/Dockerfile -t mcpfm-mcp .`.
+- `deploy/k8s/` traz manifestos de exemplo (namespace `mcpfm`; Deployment e Service da API e do MCP, ConfigMap, Secret de exemplo, sondas em `/health`): `kubectl apply -f deploy/k8s/` (crie o Secret antes, com o comando do comentário em `secret.example.yaml`; ajuste `GAME_BRIDGE_URL` para onde o jogo roda).
+- A CI (`.github/workflows/ci.yml`, job "Docker images") sempre constrói as duas imagens; em push na `main` do repositório `leoferolive` ela também as publica no GHCR com `GITHUB_TOKEN` (`packages: write` só nesse job): `ghcr.io/leoferolive/mcpfm-api` e `ghcr.io/leoferolive/mcpfm-mcp`, com as tags `<sha curto de 7 caracteres>`, `sha-<sha curto>` e `latest`. Pull requests (inclusive de forks) só constroem. Para um pacote privado, o k3s precisa de um `imagePullSecret` do GHCR.
+
+**Segurança.**
+- A API não tem autenticação e altera o jogo: deixe-a em ClusterIP/loopback; só o MCP (com token) fica exposto, e só ao Tailnet via `tailscale serve`, nunca a um Ingress público.
+- Mantenha `MCPFM_READONLY=true` para acesso remoto, a menos que queira mesmo que o aparelho remoto altere o jogo.
+- O token vai no Secret (nunca no ConfigMap nem no git) e circula só dentro do HTTPS do Tailnet; troque-o se vazar (reinicie o MCP).
+- A ponte do plugin (porta 5121) também não tem autenticação (veja #183): não a exponha além do Tailnet.
 
 ## Requisitos
 

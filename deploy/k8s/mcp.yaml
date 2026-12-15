@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcpfm-mcp
+  namespace: mcpfm
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: mcpfm-mcp }
+  template:
+    metadata:
+      labels: { app: mcpfm-mcp }
+    spec:
+      containers:
+        - name: mcp
+          image: ghcr.io/leoferolive/mcpfm-mcp:latest # CI pushes <short sha> and latest; pin the sha tag. Needs an imagePullSecret if the package is private
+          ports:
+            - containerPort: 5130
+          envFrom:
+            - configMapRef: { name: mcpfm-config }
+          env:
+            - name: MCPFM_HTTP_TOKEN
+              valueFrom: { secretKeyRef: { name: mcpfm-secrets, key: MCPFM_HTTP_TOKEN } }
+          # /health answers "ok" without the token and says nothing else.
+          readinessProbe:
+            httpGet: { path: /health, port: 5130 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 5130 }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+---
+# Expose it to your tailnet with `tailscale serve` (HTTPS, https://<host>.ts.net/mcp -> this Service), not with a public
+# Ingress or LoadBalancer.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcpfm-mcp
+  namespace: mcpfm
+spec:
+  selector: { app: mcpfm-mcp }
+  ports:
+    - port: 5130
+      targetPort: 5130

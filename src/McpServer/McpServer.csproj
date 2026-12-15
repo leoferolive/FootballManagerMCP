@@ -11,6 +11,12 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.14" />
     <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
+    <!-- The HTTP transport (MCPFM_TRANSPORT=http). stdio, the default, doesn't use it. -->
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <!-- Output schemas of the read tools with structured output, named after the tool (get_squad.json). Generated from the
