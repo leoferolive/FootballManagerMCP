@@ -88,13 +88,15 @@ public class OppositionReportTests
     }
 
     [Fact]
-    public void The_reports_scout_never_answered_is_no_reason_to_ask_again()
+    public void The_reports_scout_never_answered_is_said_without_asking_again()
     {
         var report = new OppositionReport { Strengths = [new ReportNote { Topic = "x", Detail = "y" }] };
 
         OppositionBridgeClient.Warn(report, pending: ["TeamReportProvider.Name"], rejected: null);
 
-        Assert.Empty(report.Warnings);
+        var warning = Assert.Single(report.Warnings);
+        Assert.Contains("TeamReportProvider.Name", warning);
+        Assert.DoesNotContain("ask again in a moment", warning);
     }
 
     [Fact]

@@ -244,6 +244,12 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
             report.Warnings.Add($"The game left {path} unanswered, so what depends on it is missing, not empty; ask again in a moment.");
         }
 
+        if (unanswered.Contains(PreparationConstants.ReportScout))
+        {
+            report.Warnings.Add($"The game left {PreparationConstants.ReportScout} unanswered, so the report's scout is unknown (it may have "
+                                + "one); it is never answered in FM27 27.2.0, so asking again won't help.");
+        }
+
         if (!unanswered.Contains(PreparationConstants.Strengths) && !unanswered.Contains(PreparationConstants.Weaknesses)
             && report.Strengths.Count == 0 && report.Weaknesses.Count == 0)
         {
