@@ -784,8 +784,12 @@ O `Images` continua usando o `GITHUB_TOKEN`; só se o push ao GHCR for negado é
 
 **Kubeconfig com privilégio mínimo.** Os repositórios de referência usam um `KUBECONFIG` do cluster (a chave não é legível, mas o
 fluxo deles faz `kubectl apply` de manifestos, o que exige permissões amplas). Como este repositório é público e só troca
-imagem, use uma ServiceAccount restrita (`deploy/ci/ci-deployer.yaml`: só `get/list/watch/patch` em Deployments e
-`get/list` em ReplicaSets e Pods do namespace `mcpfm`). No servidor (EliteDesk), com o repositório clonado:
+imagem, `deploy/ci/ci-deployer.yaml` cria uma ServiceAccount restrita, em duas camadas:
+- **RBAC:** `get/list/watch/patch` só nos Deployments `mcpfm-api` e `mcpfm-mcp` (`resourceNames`) e `get/list` em ReplicaSets (o `rollout undo` lê o histórico). Não dá acesso a Secrets, a pods nem a nada fora do namespace `mcpfm`.
+- **ValidatingAdmissionPolicy:** só `patch` no Deployment já seria uma escalada (dá para reescrever o pod, montar qualquer Secret, `hostPath`, outra imagem). Por isso, para essa ServiceAccount, a política só aceita mudar `containers[*].image` para `ghcr.io/leoferolive/mcpfm-(api|mcp):<sha7>` e as annotations `deploy.mcpfm/*`; todo o resto do Deployment (spec, template, volumes, labels) tem de ficar igual. Exige **k3s v1.30 ou mais novo** (ValidatingAdmissionPolicy GA). Teste antes de confiar: aplique com `validationActions: ["Warn", "Audit"]`, rode um deploy e só então troque para `["Deny"]`; confirme também que um `kubectl patch` com a ServiceAccount mudando o `volumes` é recusado. O `rollout undo` restaura o template antigo e só passa se ele diferir do atual apenas na imagem.
+- **Por que não Pod Security Admission:** o `restricted`/`baseline` proíbe `hostPort`, que a API usa para escutar só no IP Tailscale do nó; rotular o namespace derrubaria a carga real.
+
+No servidor (EliteDesk), com o repositório clonado:
 
 ```bash
 kubectl apply -f deploy/ci/ci-deployer.yaml
@@ -793,8 +797,10 @@ kubectl apply -f deploy/ci/ci-deployer.yaml
 gh secret set TAILSCALE_AUTHKEY --repo leoferolive/FootballManagerMCP --env production   # cola a chave quando pedir
 ```
 
-O script recusa imprimir o segredo num terminal (use pipe ou redirecione para um arquivo e apague depois). Para revogar:
-`kubectl delete secret mcpfm-deployer-token -n mcpfm`.
+O script recusa imprimir o segredo num terminal (use pipe ou redirecione para um arquivo e apague depois).
+
+**Rotação e revogação do token.** O token da ServiceAccount não expira. Para rotacionar (ou revogar, se vazar):
+`kubectl delete secret mcpfm-deployer-token -n mcpfm`, reaplique `deploy/ci/ci-deployer.yaml` e rode de novo o `make-ci-kubeconfig.sh | gh secret set KUBECONFIG ...`. Um runner hospedado pelo GitHub não consegue pedir um token de curta duração sem já ter uma credencial; a melhoria futura é federação OIDC (tokens do GitHub aceitos pelo apiserver), que exige flags `--kube-apiserver-arg=oidc-*` no k3s (acesso `sudo` ao servidor).
 
 **Rollback.** Escolha uma tag que já existe no GHCR (os commits anteriores da `main`; veja a lista em Packages) e rode:
 
