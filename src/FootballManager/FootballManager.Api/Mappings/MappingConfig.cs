@@ -242,8 +242,25 @@ public class MappingConfig
     // The raw numbers' unit isn't confirmed: the response says so next to them.
     private static void RegisterFinances(TypeAdapterConfig config)
     {
+        // The details' lists are left out when empty (a board that hides a screen, or nothing to list).
         config.NewConfig<ClubFinances, ClubFinancesResponse>()
-            .Map(dest => dest.RawUnit, src => ClubFinances.RawUnit);
+            .Map(dest => dest.RawUnit, src => ClubFinances.RawUnit)
+            .Map(dest => dest.TransferClauses, src => src.TransferClauses.Count > 0 ? src.TransferClauses : null)
+            .Map(dest => dest.Projections, src => src.Projections.Count > 0 ? src.Projections : null);
+
+        config.NewConfig<WageBudget, WageBudgetResponse>()
+            .Map(dest => dest.BySquadStatus, src => src.BySquadStatus.Count > 0 ? src.BySquadStatus : null);
+
+        config.NewConfig<FinancePeriod, FinancePeriodResponse>()
+            .Map(dest => dest.IncomeLines, src => src.IncomeLines.Count > 0 ? src.IncomeLines : null)
+            .Map(dest => dest.ExpenditureLines, src => src.ExpenditureLines.Count > 0 ? src.ExpenditureLines : null);
+
+        config.NewConfig<ClubDebts, ClubDebtsResponse>()
+            .Map(dest => dest.Loans, src => src.Loans.Count > 0 ? src.Loans : null)
+            .Map(dest => dest.Instalments, src => src.Instalments.Count > 0 ? src.Instalments : null);
+
+        config.NewConfig<SquadStatusWages, SquadStatusWagesResponse>()
+            .Map(dest => dest.IsOverWages, src => src.IsOverWages ? true : (bool?)null);
     }
 
     // The count is the list's size; the concerns are left out when they weren't read, the warnings when empty.

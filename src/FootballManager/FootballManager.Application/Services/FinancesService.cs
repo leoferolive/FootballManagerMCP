@@ -9,18 +9,24 @@ namespace FootballManager.Application.Services;
 public interface IFinancesService
 {
     /// <summary>The user's club's finances: transfer and wage budgets, wage costs and balance. Reads only.</summary>
-    Task<Result<ClubFinances>> GetFinancesAsync(CancellationToken cancellationToken = default);
+    /// <param name="includeDetails">Also read the income and spending lines, debts, transfer clauses, wages per squad status and projections (two more reads).</param>
+    Task<Result<ClubFinances>> GetFinancesAsync(bool includeDetails = false, CancellationToken cancellationToken = default);
 }
 
 public class FinancesService(IFinancesGameClient gameClient) : IFinancesService
 {
-    public async Task<Result<ClubFinances>> GetFinancesAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<ClubFinances>> GetFinancesAsync(bool includeDetails = false, CancellationToken cancellationToken = default)
     {
         ClubFinances finances;
 
         try
         {
             finances = await gameClient.GetFinancesAsync(cancellationToken);
+
+            if (includeDetails)
+            {
+                await gameClient.AddDetailsAsync(finances, cancellationToken);
+            }
         }
         catch (GameUnavailableException exception)
         {

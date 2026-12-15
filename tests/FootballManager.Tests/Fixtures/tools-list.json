@@ -150,7 +150,9 @@
       "readOnlyHint": true,
       "title": "Club finances"
     },
-    "properties": {},
+    "properties": {
+      "includeDetails": "boolean"
+    },
     "required": [],
     "hasOutputSchema": false
   },

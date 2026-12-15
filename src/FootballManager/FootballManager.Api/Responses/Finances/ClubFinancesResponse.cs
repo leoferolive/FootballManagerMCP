@@ -19,6 +19,25 @@ public class ClubFinancesResponse
     public MoneyResponse? Balance { get; set; }
     public MoneyResponse? LastYearTransferFeesPaid { get; set; }
 
+    // The parts below only come with includeDetails.
+
+    /// <summary>What the club spent on transfers this season.</summary>
+    public MoneyResponse? TransferSpendingThisSeason { get; set; }
+
+    /// <summary>This season's income and expenditure with their lines.</summary>
+    public FinancePeriodResponse? ThisSeason { get; set; }
+
+    /// <summary>Last season's income and expenditure (totals only).</summary>
+    public FinancePeriodResponse? LastSeason { get; set; }
+
+    public ClubDebtsResponse? Debts { get; set; }
+
+    /// <summary>The other clauses of the club's transfers (sell-ons, appearance fees, ...); left out when there are none.</summary>
+    public List<TransferClauseResponse>? TransferClauses { get; set; }
+
+    /// <summary>The game's projections for the end of this season and the next two; left out when it shows none.</summary>
+    public List<FinanceProjectionResponse>? Projections { get; set; }
+
     /// <summary>What is missing or uncertain, to pass on to the user.</summary>
     public List<string> Warnings { get; set; } = [];
 }
@@ -46,4 +65,13 @@ public class WageBudgetResponse
 
     /// <summary>What they cost counting the contracts already agreed.</summary>
     public MoneyResponse? CommittedSpending { get; set; }
+
+    /// <summary>Only with includeDetails: the share of the wage budget the wages take, in percent (over 100 when over budget).</summary>
+    public double? UsedPercentage { get; set; }
+
+    /// <summary>Only with includeDetails: next season's wage budget as the game writes it (display only).</summary>
+    public MoneyResponse? NextSeasonBudget { get; set; }
+
+    /// <summary>Only with includeDetails: the wages per squad status with the most the game advises paying a player of that status; left out when none.</summary>
+    public List<SquadStatusWagesResponse>? BySquadStatus { get; set; }
 }
