@@ -261,6 +261,20 @@ public class ClubSquadsTests
     }
 
     [Fact]
+    public async Task A_players_injury_or_statuses_left_unanswered_make_his_availability_unknown()
+    {
+        var (client, _) = Build(answer: path => Uri.UnescapeDataString(path).Contains("list=Club.Teams[2].Players&") && !Uri.UnescapeDataString(path).Contains("props=UniqueId&")
+            ? """{"count":2,"items":[{"values":{"UniqueId":11,"Name":"Prospect"},"pending":["IsInjured"]},{"values":{"UniqueId":13,"Name":"Boy"}}]}"""
+            : Answer(path));
+
+        var squad = await ReadAsync(client, "youth2");
+
+        Assert.True(squad.Players.Single(p => p.Id == 11).StatusesUnread);
+        Assert.False(squad.Players.Single(p => p.Id == 13).StatusesUnread);
+        Assert.Contains(squad.Warnings!, w => w.Contains("Prospect (IsInjured)"));
+    }
+
+    [Fact]
     public async Task With_squads_left_unread_a_key_still_picks_its_squad()
     {
         var (service, game) = Service();
@@ -278,6 +292,7 @@ public class ClubSquadsTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(300, result.Value.TeamId);
+        Assert.Contains(result.Value.Warnings!, w => w.Contains("alsoInSquads can't name them"));
     }
 
     [Fact]

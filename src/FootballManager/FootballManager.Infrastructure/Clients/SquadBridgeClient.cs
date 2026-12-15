@@ -78,8 +78,28 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             cancellationToken,
             gapsExpected: true));
 
-        var (players, warnings, _) = await ReadPlayersAsync(
+        var (players, warnings, kept) = await ReadPlayersAsync(
             list.Items, attributes, includeStats, statGroups, includeContracts, statusKeys, $"players of {team.Name}", "player", cancellationToken);
+
+        // An injury flag or status list left unanswered would read as fit: that player's availability is unknown instead.
+        string[] availability = [GameConstants.IsInjured, GameConstants.Statuses, GameConstants.TeamStatuses];
+        var statusesUnread = new List<string>();
+
+        for (var index = 0; index < players.Count; index++)
+        {
+            var unansweredHere = (kept[index].Pending ?? []).Concat((IEnumerable<string>?)kept[index].Errors?.Keys ?? []).Intersect(availability).ToList();
+
+            if (unansweredHere.Count > 0)
+            {
+                players[index].StatusesUnread = true;
+                statusesUnread.Add($"{players[index].Name} ({string.Join(", ", unansweredHere)})");
+            }
+        }
+
+        if (statusesUnread.Count > 0)
+        {
+            warnings.Add($"The game left the injury or statuses of {string.Join("; ", statusesUnread)} unanswered: their availability (nextMatch) is unknown, not fit. Ask again in a moment.");
+        }
 
         // Season numbers the game left unanswered are unknown, not zero.
         var statPaths = (includeStats ? GameConstants.PlayerSeasonStats : []).Concat(PlayerStatConstants.PathsFor(statGroups)).ToHashSet();
