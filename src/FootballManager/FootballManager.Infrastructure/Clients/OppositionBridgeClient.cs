@@ -107,7 +107,7 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
 
         var players = await Task.WhenAll(slots.Select((_, i) => bridge.GetRecordAsync<BridgeExpectedPlayerDto>(
             From(root).Base($"{TeamConstants.Item($"{path}.{PreparationConstants.ExpectedPlayers}", i)}.{PreparationConstants.ExpectedPlayer}")
-                .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
+                .RefOn(PreparationConstants.TeamRequestingReport, GameConstants.HumanRoot, TeamConstants.OwnTeam)
                 .Context(TacticConstants.InPossession, true)
                 .Props([GameConstants.UniqueId, GameConstants.Name]),
             cancellationToken)));
@@ -149,7 +149,7 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
     {
         return bridge.GetRecordAsync<BridgeExpectedTacticValuesDto>(
             From(root).Base(path)
-                .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
+                .RefOn(PreparationConstants.TeamRequestingReport, GameConstants.HumanRoot, TeamConstants.OwnTeam)
                 .Context(TacticConstants.InPossession, inPossession)
                 .Props([PreparationConstants.ExpectedTactic]),
             cancellationToken);
@@ -165,7 +165,7 @@ internal sealed class OppositionBridgeClient(GameBridge bridge, GameVocabulary v
     {
         var styleRead = bridge.GetRecordAsync<BridgeTacticalStyleValuesDto>(
             From(root).Base(path)
-                .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
+                .RefOn(PreparationConstants.TeamRequestingReport, GameConstants.HumanRoot, TeamConstants.OwnTeam)
                 .Props([PreparationConstants.TacticalStyle]),
             cancellationToken);
         var managerRead = bridge.GetRecordAsync<BridgeManagerDto>(
