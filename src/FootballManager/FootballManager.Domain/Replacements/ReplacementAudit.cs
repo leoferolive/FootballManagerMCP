@@ -16,7 +16,10 @@ public enum ReplacementSource
     Shortlist,
 
     /// <summary>The game's player search as its screen holds it.</summary>
-    Search
+    Search,
+
+    /// <summary>Another squad of the user's club (a youth team, the reserves), chosen with the squad parameter.</summary>
+    Squad
 }
 
 /// <summary>

@@ -65,13 +65,14 @@ public class PercentilesServiceTests
     private readonly ITeamsGameClient _game = Substitute.For<ITeamsGameClient>();
     private readonly IPlayerLeagueGameClient _leagues = Substitute.For<IPlayerLeagueGameClient>();
     private readonly PeerPoolCache _cache = new();
+    private readonly ISquadService _squadService = Substitute.For<ISquadService>();
     private readonly PercentilesService _service;
     private readonly Dictionary<int, List<Player>> _squads = [];
     private DateOnly? _date = new(2026, 10, 1);
 
     public PercentilesServiceTests()
     {
-        _service = new PercentilesService(_game, _leagues, _cache);
+        _service = new PercentilesService(_game, _leagues, _cache, _squadService);
         // The cup has the league's two clubs too: a team is in every competition it plays.
         _game.GetCompetitionTeamsAsync(Arg.Any<CancellationToken>()).Returns(
         [

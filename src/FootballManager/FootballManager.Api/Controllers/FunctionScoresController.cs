@@ -40,7 +40,7 @@ public class FunctionScoresController(IFunctionScoresService scores) : Controlle
                 new FunctionScoresQuery(
                     profile, request.Players, request.Pool, request.Competition, request.PositionGroup, request.MinMinutes,
                     request.Normalization, caps, floors, request.Invert, request.Limit, request.ScanLimit, request.Refresh,
-                    request.Format, request.Columns, request.ReadLimit, derived, request.ColumnPercentiles, ratios, request.MaxValue, request.MaxWage),
+                    request.Format, request.Columns, request.ReadLimit, derived, request.ColumnPercentiles, ratios, request.MaxValue, request.MaxWage, request.Squad),
                 cancellationToken);
 
         if (result.IsSuccess && result.Value.Table is { } table)

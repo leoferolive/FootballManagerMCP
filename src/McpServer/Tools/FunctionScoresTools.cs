@@ -21,7 +21,7 @@ public static class FunctionScoresTools
                  "component, floor default 0; a metric with no cap falls back to percentile; attributes default to cap 20, rating to " +
                  "floor 5 / cap 8; where less is better the CAP scores ZERO and the floor the full mark). pool: 'league' (default; " +
                  "the competition's clubs; other clubs' players have no attributes), 'search' (first scanLimit results ranked, best " +
-                 "readLimit read), 'shortlist', 'recommendations', 'squad' or 'players' (at most 20 ids, each read from his own league). " +
+                 "readLimit read), 'shortlist', 'recommendations', 'squad' (the user's first team, or with the squad parameter another squad of the club, e.g. the Sub-20: players are then normalised among that squad's own players, so a score says who is best WITHIN that squad, not against a league) or 'players' (at most 20 ids, each read from his own league). " +
                  "Team-context composites (relativeDefensiveActions, attackingActionShare, defensiveActionShare) need league, players " +
                  "or squad. Normalised over the pool's players with minMinutes (default 900 with a stat or rating, else 0) who can play " +
                  "positionGroup. Without players the whole pool is scored and the best `limit` (50) listed, ranks over all; with players " +
@@ -77,6 +77,8 @@ public static class FunctionScoresTools
         double? maxValue = null,
         [Description("Leave out of the pool players whose wage (wageAmount, raw pounds sterling per week like wageRaw, e.g. get_finances' remaining wage budget raw) is above this. Players with no wage read stay.")]
         double? maxWage = null,
+        [Description("Only with pool 'squad': which squad of the user's club to score: its key (first, youth1, youth2, reserves, team<id>), team id, or its name as the game writes it or a part only one squad has (ignoring case, accents and hyphens), from get_club_teams. Left out: the first team, read as ever. Reading another squad doesn't change the game's current team; its warnings (season numbers may count the whole club, unread values) come with the answer.")]
+        string? squad = null,
         CancellationToken cancellationToken = default)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
@@ -133,6 +135,7 @@ public static class FunctionScoresTools
         Add("maxValue", maxValue?.ToString("R", CultureInfo.InvariantCulture));
         Add("maxWage", maxWage?.ToString("R", CultureInfo.InvariantCulture));
         Add("pool", pool);
+        Add("squad", squad);
         Add("competition", competition);
         Add("positionGroup", positionGroup);
         Add("normalization", normalization);

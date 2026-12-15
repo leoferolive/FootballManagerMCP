@@ -131,7 +131,8 @@
       "playerId": "integer",
       "positionGroup": "string|null",
       "rankBy": "string|null",
-      "source": "string|null"
+      "source": "string|null",
+      "squad": "string|null"
     },
     "required": [
       "playerId"
@@ -249,7 +250,8 @@
       "ratios": "object|null",
       "readLimit": "integer|null",
       "refresh": "boolean",
-      "scanLimit": "integer|null"
+      "scanLimit": "integer|null",
+      "squad": "string|null"
     },
     "required": [
       "profile"
@@ -407,7 +409,8 @@
       "minMinutes": "integer|null",
       "players": "array",
       "positionGroup": "string|null",
-      "refresh": "boolean"
+      "refresh": "boolean",
+      "squad": "string|null"
     },
     "required": [
       "players"
@@ -516,7 +519,8 @@
       "metrics": "array|null",
       "minMinutes": "integer|null",
       "players": "array|null",
-      "positionGroup": "string|null"
+      "positionGroup": "string|null",
+      "squad": "string|null"
     },
     "required": [],
     "hasOutputSchema": false

@@ -48,6 +48,14 @@ public sealed record PeerMetricsQuery(
 /// <param name="Metrics">Stat keys and composites to rank; null for the group's defaults.</param>
 /// <param name="Composites">Add the group's composites to the default stats.</param>
 /// <param name="Refresh">Read the clubs again even when they were read on this game date.</param>
+/// <param name="Squad">
+/// Another squad of the user's club (key, id or name, as for get_squad) the players are read from, with their season numbers: they are then
+/// ranked against the peers of the user's league (or of <paramref name="Competition"/>), never against their own squad's league.
+/// </param>
+/// <param name="External">
+/// For other services: players already read elsewhere (another squad of the club, with their season numbers) who are ranked against the
+/// peers of the one competition read, whatever league they play in. Left out of the league lookups.
+/// </param>
 public sealed record PercentilesQuery(
     IReadOnlyList<int> Players,
     string? Competition = null,
@@ -55,13 +63,15 @@ public sealed record PercentilesQuery(
     int? MinMinutes = null,
     IReadOnlyList<string>? Metrics = null,
     bool Composites = false,
-    bool Refresh = false);
+    bool Refresh = false,
+    string? Squad = null,
+    IReadOnlyList<Player>? External = null);
 
 // The peers are the players of a competition's clubs: each squad is one read (all stat groups, so any stat can be ranked
 // from one pool), the clubs read a few at a time, and each squad is kept for the game date (a club that failed is read
 // again by the next request, the others aren't). A player's percentile in a stat is the share of the players of his
 // position group (those who can play it, with the minutes) that he beats, ties counting half.
-public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameClient leagues, PeerPoolCache cache) : IPercentilesService, IPeerPoolReader
+public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeagueGameClient leagues, PeerPoolCache cache, ISquadService squads) : IPercentilesService, IPeerPoolReader
 {
     public const int MaxPlayers = 10;
     public const int MaxMetrics = 30;
@@ -79,9 +89,66 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
 
     private static readonly PositionGroup[] Groups = Enum.GetValues<PositionGroup>();
 
-    public Task<Result<PercentileReport>> GetPercentilesAsync(PercentilesQuery query, CancellationToken cancellationToken = default)
+    public async Task<Result<PercentileReport>> GetPercentilesAsync(PercentilesQuery query, CancellationToken cancellationToken = default)
     {
-        return RunAsync(query, MaxPlayers, findLeagues: true, cancellationToken);
+        if (string.IsNullOrWhiteSpace(query.Squad))
+        {
+            return await RunAsync(query, MaxPlayers, findLeagues: true, cancellationToken);
+        }
+
+        // The players of another squad aren't in any league's clubs: they are read from their squad (with the season numbers every
+        // stat needs) and ranked against the peers of the user's league, which the report says.
+        var checkedQuery = Check(query, MaxPlayers);
+
+        if (checkedQuery.IsFailed)
+        {
+            return checkedQuery.ToResult<PercentileReport>();
+        }
+
+        var squad = await squads.GetSquadAsync(
+            includeStats: true, statGroups: Enum.GetNames<PlayerStatGroup>(), includeContracts: true, squad: query.Squad, cancellationToken: cancellationToken);
+
+        if (squad.IsFailed)
+        {
+            return squad.ToResult<PercentileReport>();
+        }
+
+        // The first team is in its league's clubs already: the usual way finds and ranks it.
+        if (squad.Value.SquadKey is null)
+        {
+            return await RunAsync(query, MaxPlayers, findLeagues: true, cancellationToken);
+        }
+
+        var wanted = query.Players.ToHashSet();
+        var read = squad.Value.Players.Where(p => wanted.Contains(p.Id)).ToList();
+        var missing = query.Players.Except(read.Select(p => p.Id)).ToList();
+
+        // A player the squad doesn't have is never looked up in the game's search: he is not ranked, said in a warning.
+        Result<PercentileReport> result;
+
+        if (read.Count == 0)
+        {
+            result = Result.Ok(new PercentileReport { Competition = string.Empty, MinMinutes = checkedQuery.Value.Minutes });
+        }
+        else
+        {
+            result = await RunAsync(query with { Players = read.Select(p => p.Id).ToList(), External = read }, MaxPlayers, findLeagues: true, cancellationToken);
+        }
+
+        if (result.IsSuccess)
+        {
+            result.Value.NotFound.AddRange(missing);
+            var notes = new List<string>(squad.Value.Warnings ?? []);
+
+            if (missing.Count > 0)
+            {
+                notes.Add($"No player with id {string.Join(", ", missing)} is in the squad {squad.Value.SquadKey}, so they are not ranked (a player of another squad of the club needs that squad). Ids come from get_squad.");
+            }
+
+            result.Value.Warnings.InsertRange(0, notes.Where(n => !result.Value.Warnings.Contains(n)));
+        }
+
+        return result;
     }
 
     public Task<Result<PercentileReport>> GetPercentilesForManyAsync(PercentilesQuery query, CancellationToken cancellationToken = default)
@@ -133,7 +200,11 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
             }
             else
             {
-                var unanswered = await PoolsByLeagueAsync(query, own, date, runs, warnings, cancellationToken);
+                // The players read from another squad belong to no league's clubs: they aren't looked up (no search in the game) and
+                // are ranked against the user's league, read here when no looked-up player brought it.
+                var external = query.External?.Select(p => p.Id).ToHashSet() ?? [];
+                var lookups = external.Count == 0 ? query : query with { Players = query.Players.Where(id => !external.Contains(id)).ToList() };
+                var unanswered = lookups.Players.Count > 0 && await PoolsByLeagueAsync(lookups, own, date, runs, warnings, cancellationToken);
 
                 // Nothing ranked because the game didn't answer (busy, gone, a league unreadable): that is the error, not a
                 // report of players not found.
@@ -148,9 +219,19 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
                 {
                     return Result.Fail<PercentileReport>(new ValidationError("competition", warnings));
                 }
+
+                if (external.Count > 0 && !runs.Any(run => ReferenceEquals(run.Competition, own)))
+                {
+                    if (TooBig(own) is { } tooBig)
+                    {
+                        return tooBig;
+                    }
+
+                    runs.Add(await ReadPoolAsync(own, date, cancellationToken));
+                }
             }
 
-            return Result.Ok(Report(query, runs, warnings, group, minutes, metrics, byLeague));
+            return Result.Ok(Report(query, runs, warnings, group, minutes, metrics, byLeague, own));
         }
         catch (GameUnavailableException exception)
         {
@@ -625,7 +706,7 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
 
     private static PercentileReport Report(
         PercentilesQuery query, List<PoolRun> runs, List<string> warnings, PositionGroup? forced, int minMinutes, List<MetricSpec>? named,
-        bool byLeague)
+        bool byLeague, CompetitionTeams peersOfExternal)
     {
         var first = runs.FirstOrDefault();
         var report = new PercentileReport
@@ -678,22 +759,63 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
         }
 
         var rankedRuns = new List<PoolRun>();
+        var fromSquad = new List<string>();
 
         foreach (var id in query.Players)
         {
-            var run = runs.FirstOrDefault(r => r.Pool.Players.Any(p => p.Id == id));
+            PoolRun? run;
+            PeerPlayer? player;
 
-            if (run is null)
+            // A player read from another squad of the club is ranked against the peers of the one league he is set against, with the
+            // numbers just read with that squad: even when he is also in the first team (so in the league's pool), the pool is only
+            // whom he is compared with, never where his own numbers come from.
+            if (query.External?.FirstOrDefault(p => p.Id == id) is { } other)
+            {
+                run = runs.FirstOrDefault(r => ReferenceEquals(r.Competition, peersOfExternal));
+                player = run is null ? null : PeerOf(other);
+                fromSquad.Add(other.Name);
+
+                // His season numbers weren't answered: that is unknown, not "0 minutes", and nothing is ranked from it.
+                if (run is not null && other.StatGroups is null)
+                {
+                    report.Players.Add(new PlayerPercentiles
+                    {
+                        PlayerId = other.Id,
+                        Name = other.Name,
+                        Team = string.Empty,
+                        PositionGroup = forced ?? PositionGroups.Default(other),
+                        PositionGroups = PositionGroups.Of(other),
+                        Competition = run.Pool.Competition,
+                        Excluded = "The game didn't answer his season numbers (unread): unknown, not 0 minutes."
+                    });
+                    rankedRuns.Add(run);
+                    continue;
+                }
+            }
+            else
+            {
+                run = runs.FirstOrDefault(r => r.Pool.Players.Any(p => p.Id == id));
+                player = run?.Pool.Players.First(p => p.Id == id);
+            }
+
+            if (run is null || player is null)
             {
                 report.NotFound.Add(id);
                 continue;
             }
 
-            var player = run.Pool.Players.First(p => p.Id == id);
             var ranked = Rank(player, run.Pool, forced, minMinutes, named, query.Composites);
             ranked.Competition = run.Pool.Competition;
             report.Players.Add(ranked);
             rankedRuns.Add(run);
+        }
+
+        if (fromSquad.Count > 0)
+        {
+            report.Warnings.Add(
+                $"{fromSquad.Count} player(s) read from another squad of the club and ranked against the players of {peersOfExternal.Name}'s clubs (their first teams), " +
+                "not against the peers of their own squad's league: the game doesn't say which division the squad plays in, and youth and reserve leagues often have no " +
+                "detailed season numbers. Their minutes and level differ from the first teams', so read the percentiles as rough; a stat the game has no number for is unavailable, not zero.");
         }
 
         // By pool, not by name: two leagues can share a display name.
@@ -723,6 +845,15 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
         }
 
         return report;
+    }
+
+    // A player read from another squad: no club of the peers' league holds him, so he has no team in the pool (-1, as a reference's).
+    internal static PeerPlayer PeerOf(Player player)
+    {
+        return new PeerPlayer(
+            player.Id, player.Name, -1, string.Empty, PositionGroups.Of(player), PositionGroups.Default(player),
+            player.StatGroups?.Usage.Minutes ?? 0, player.StatGroups, player.Age, player.Contract, player.ClubWageUnanswered,
+            player.AverageRating is > 0 ? player.AverageRating : null);
     }
 
     private static PlayerPercentiles Rank(

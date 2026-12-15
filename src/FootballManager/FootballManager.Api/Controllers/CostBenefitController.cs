@@ -24,7 +24,7 @@ public class CostBenefitController(ICostBenefitService costBenefitService) : Con
         [FromQuery] CostBenefitRequest request,
         CancellationToken cancellationToken = default)
     {
-        var query = new CostBenefitQuery(request.Players, request.Competition, request.PositionGroup, request.MinMinutes, request.Metrics);
+        var query = new CostBenefitQuery(request.Players, request.Competition, request.PositionGroup, request.MinMinutes, request.Metrics, request.Squad);
         var result = await costBenefitService.GetSquadCostBenefitAsync(query, cancellationToken);
         return result.ToGetResult<SquadCostBenefit, SquadCostBenefitResponse>(report => report.Adapt<SquadCostBenefitResponse>());
     }

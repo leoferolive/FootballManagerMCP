@@ -32,7 +32,7 @@ public class FunctionScoresServiceTests
 
     public FunctionScoresServiceTests()
     {
-        var percentiles = new PercentilesService(_game, _leagues, new PeerPoolCache());
+        var percentiles = new PercentilesService(_game, _leagues, new PeerPoolCache(), _squad);
         _service = new FunctionScoresService(percentiles, _squad, _scouting);
         _game.GetCompetitionTeamsAsync(Arg.Any<CancellationToken>()).Returns(
         [

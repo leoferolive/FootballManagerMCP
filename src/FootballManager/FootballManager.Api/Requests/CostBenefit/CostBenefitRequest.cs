@@ -16,4 +16,7 @@ public class CostBenefitRequest
 
     /// <summary>Stat keys or composites whose percentiles are averaged (repeat the parameter), as for percentiles; the group's default set when left out.</summary>
     public List<string>? Metrics { get; set; }
+
+    /// <summary>Another squad of the user's club (key, id or name, as GET squad takes it); the first team when left out. Its players are ranked against the peers of the user's league (or competition), with a warning.</summary>
+    public string? Squad { get; set; }
 }

@@ -27,7 +27,7 @@ public class ReplacementsController(IReplacementsService replacementsService) : 
         var query = new ReplacementsQuery(
             request.PlayerId, request.Source, request.Competition, request.PositionGroup, request.MinMinutes, request.Metrics,
             request.MinProduction, request.MaxWageRatio, request.MaxAge, request.Limit, request.IncludeUnknownCost, request.RankBy,
-            request.CandidatesRead);
+            request.CandidatesRead, request.Squad);
         var result = await replacementsService.FindReplacementsAsync(query, cancellationToken);
         return result.ToGetResult<ReplacementAudit, ReplacementAuditResponse>(audit => audit.Adapt<ReplacementAuditResponse>());
     }

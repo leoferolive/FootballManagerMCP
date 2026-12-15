@@ -22,4 +22,7 @@ public class PercentilesRequest
 
     /// <summary>Read the clubs again even when they were read on this game date (after a match was played or a save was reloaded on the same date).</summary>
     public bool Refresh { get; set; }
+
+    /// <summary>A squad of the user's club the players are in (key, id or name, as GET squad takes it): for a youth or reserve player. He is ranked against the peers of the user's league (or competition) with a warning; the first team when left out.</summary>
+    public string? Squad { get; set; }
 }

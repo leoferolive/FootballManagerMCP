@@ -44,6 +44,7 @@ public interface IFunctionScoresService
 /// (valueMin, valueMax, valueMid, wageAmount) or a derived metric. Usable like a derived one (profile key, caps, invert, column, percentile). The
 /// operation is the server's, the metrics are the caller's: no weights.
 /// </param>
+/// <param name="Squad">For the squad pool: which squad of the user's club to score (key, id or name, as for get_squad); the first team when null. Players are normalised among that squad's own.</param>
 /// <param name="MaxValue">Leave out of the pool players whose value (the middle of the game's range, valueMid) is above this; players with no value read stay.</param>
 /// <param name="MaxWage">Leave out of the pool players whose wage (wageAmount, raw GBP per week) is above this; players with no wage read stay.</param>
 /// <param name="ColumnPercentiles">For table and csv: after each column that is a metric, sum, derived metric, attribute or the rating, a "&lt;key&gt;.pct" column with his percentile (0-100, higher always better) among the pool's scored players.</param>
@@ -68,7 +69,8 @@ public sealed record FunctionScoresQuery(
     bool ColumnPercentiles = false,
     IReadOnlyDictionary<string, string>? Ratios = null,
     double? MaxValue = null,
-    double? MaxWage = null);
+    double? MaxWage = null,
+    string? Squad = null);
 
 // The score of a player is the sum of weight x normalised value over the profile's components that have a value, divided by the
 // weights that were present, times 100: a component he has no number for is left out and the rest renormalised (never a zero),
@@ -193,6 +195,11 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         if (query.Competition is not null && pool != PoolKind.League)
         {
             errors.Add(new ValidationError("competition", ["A competition goes with the league pool."]));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Squad) && pool != PoolKind.Squad)
+        {
+            errors.Add(new ValidationError("squad", ["A squad goes with the squad pool: set pool to squad to score a squad of the club."]));
         }
 
         if (query.ScanLimit is not null && pool != PoolKind.Search)
@@ -716,7 +723,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
                     }
 
                 case PoolKind.Squad:
-                    return await LoadSquadAsync(request, cancellationToken);
+                    return await LoadSquadAsync(request, query.Squad, cancellationToken);
 
                 default:
                     return await LoadScoutedAsync(query, request, cancellationToken);
@@ -746,7 +753,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
             || request.Entries.Any(e => e.Metrics?.Any(PercentileMetrics.ReadsPrice) == true));
     }
 
-    private async Task<Result<Loaded>> LoadSquadAsync(Checked request, CancellationToken cancellationToken)
+    private async Task<Result<Loaded>> LoadSquadAsync(Checked request, string? squadName, CancellationToken cancellationToken)
     {
         var (groups, attributes, contract) = Needs(request);
 
@@ -757,7 +764,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         }
 
         var squad = await squadService.GetSquadAsync(
-            includeAttributes: attributes, includeStats: true, statGroups: groups, includeContracts: contract, cancellationToken: cancellationToken);
+            includeAttributes: attributes, includeStats: true, statGroups: groups, includeContracts: contract, squad: squadName, cancellationToken: cancellationToken);
 
         if (squad.IsFailed)
         {
