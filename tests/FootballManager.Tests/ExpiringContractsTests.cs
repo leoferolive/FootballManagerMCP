@@ -59,6 +59,16 @@ public class ExpiringContractsTests
     }
 
     [Fact]
+    public async Task Without_the_users_team_id_the_answer_says_it_may_include_the_own_team()
+    {
+        _game.GetUserTeamIdAsync(Arg.Any<CancellationToken>()).Returns((int?)null);
+
+        var contracts = (await _competitions.GetExpiringContractsAsync(null, withinMonths: 6)).Value;
+
+        Assert.Contains(contracts.Warnings, warning => warning.Contains("own team", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_contract_without_an_end_date_is_counted_not_listed()
     {
         var contracts = (await _competitions.GetExpiringContractsAsync(null, withinMonths: 24)).Value;

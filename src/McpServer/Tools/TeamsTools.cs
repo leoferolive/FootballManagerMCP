@@ -28,8 +28,8 @@ public static class TeamsTools
                  "it alongside set_tactic. Returns an error when the game isn't running.")]
     public static async Task<string> GetTeam(
         IHttpClientFactory httpFactory,
-        [Description("The team's name as the game writes it, in its display language (e.g. 'Barcelone' in a French " +
-                     "game); case and accents don't matter, and part of the name works when it's unambiguous. Or the " +
+        [Description("The team's name as the game writes it, in its display language (e.g. 'Barcelona' or 'Sporting' " +
+                     "as the game spells it); case and accents don't matter, and part of the name works when it's unambiguous. Or the " +
                      "team's FM id, which also works for any club search_database has found. An unknown name returns the closest " +
                      "teams of the user's competitions with their ids.")]
         string team,

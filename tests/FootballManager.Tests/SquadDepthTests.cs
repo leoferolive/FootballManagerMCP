@@ -112,6 +112,23 @@ public class SquadDepthTests
     }
 
     [Fact]
+    public async Task Squad_warnings_and_unread_statuses_are_passed_on()
+    {
+        _squad.GetSquadAsync(default!, default, default, default!, default, default).ReturnsForAnyArgs(new Squad
+        {
+            TeamName = "Real Vilanova",
+            Warnings = ["the game was busy"],
+            Players = [new Player { Id = 2, Name = "P2", StatusesUnread = true }]
+        });
+
+        var depth = (await _service.GetSquadDepthAsync(null)).Value;
+
+        Assert.Equal(2, depth.Warnings.Count);
+        Assert.Contains("the game was busy", depth.Warnings);
+        Assert.Contains("unread", depth.Warnings[1]);
+    }
+
+    [Fact]
     public async Task An_inactive_slot_is_in_possession_only_and_finds_a_role_by_its_unique_abbreviation()
     {
         var depth = (await _service.GetSquadDepthAsync(2, top: 3)).Value;

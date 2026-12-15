@@ -123,8 +123,15 @@ public class CompetitionsService(ICompetitionsGameClient gameClient) : ICompetit
             var userTeam = await gameClient.GetUserTeamIdAsync(cancellationToken);
             var read = await gameClient.GetSquadsAsync(found.Value.Id, cancellationToken);
 
-            return Result.Ok(Expiring(
-                found.Value, read.Teams.Where(squad => squad.TeamId != userTeam).ToList(), read.TeamsLeftOut, today, today.AddMonths(withinMonths)));
+            var contracts = Expiring(
+                found.Value, read.Teams.Where(squad => squad.TeamId != userTeam).ToList(), read.TeamsLeftOut, today, today.AddMonths(withinMonths));
+
+            if (userTeam is null)
+            {
+                contracts.Warnings.Add("The game didn't give the user's team id, so the user's own team may be in the list.");
+            }
+
+            return Result.Ok(contracts);
         }
         catch (GameUnavailableException exception)
         {

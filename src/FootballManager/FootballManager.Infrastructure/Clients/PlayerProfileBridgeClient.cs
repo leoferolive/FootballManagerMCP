@@ -98,6 +98,16 @@ internal sealed class PlayerProfileBridgeClient(GameBridge bridge, GameVocabular
         var warnings = profile.Warnings;
         var unanswered = (bioRecord.Pending ?? []).Concat((IEnumerable<string>?)bioRecord.Errors?.Keys ?? []).ToList();
 
+        if (unanswered.Contains(GameConstants.IsInjured) || unanswered.Contains(PlayerProfileConstants.CurrentInjury))
+        {
+            warnings.Add("The game left his injury unanswered (it may be busy): isInjured and injury are unknown, not false or none.");
+        }
+
+        if (unanswered.Contains(PlayerProfileConstants.Traits))
+        {
+            warnings.Add("The game left his traits unanswered (it may be busy): an empty list is unknown, not none.");
+        }
+
         if (unanswered.Intersect(ContractConstants.Properties).Any())
         {
             warnings.Add("The game left part of his contract unanswered (it may be busy): a missing contract value is unknown, not none.");

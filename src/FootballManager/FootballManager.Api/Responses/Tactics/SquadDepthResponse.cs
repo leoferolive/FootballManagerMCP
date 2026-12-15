@@ -10,5 +10,8 @@ public class SquadDepthResponse
     public string? OutOfPossessionFormation { get; set; }
     public bool OutOfPossessionIncluded { get; set; }
     public string? Note { get; set; }
+
+    /// <summary>Only sent when there are: the squad read's warnings, and candidates without a nextMatch and why.</summary>
+    public List<string>? Warnings { get; set; }
     public List<LineupDepthSlotResponse> Positions { get; set; } = [];
 }

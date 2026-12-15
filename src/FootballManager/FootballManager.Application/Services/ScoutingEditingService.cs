@@ -518,7 +518,9 @@ public class ScoutingEditingService(
                 });
             }
 
-            if (planned.Count == 0 && choiceError is not null)
+            // Players already on a shortlist aren't offered it again, so a list the menu lacks is a wrong name only when none of
+            // them is on a shortlist already; otherwise they are skipped (each with its reason).
+            if (planned.Count == 0 && choiceError is not null && !players.Any(player => player.IsShortlisted))
             {
                 return Result.Fail<ShortlistChanges>(choiceError);
             }

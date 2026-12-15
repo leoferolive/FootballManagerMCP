@@ -15,5 +15,8 @@ public class SquadDepth
     public bool OutOfPossessionIncluded { get; set; }
 
     public string? Note { get; set; }
+
+    /// <summary>What the squad read left unanswered, and candidates whose availability couldn't be read.</summary>
+    public List<string> Warnings { get; set; } = [];
     public List<LineupDepthSlot> Positions { get; set; } = [];
 }

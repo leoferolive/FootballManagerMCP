@@ -573,6 +573,7 @@ public class InboxReplyTests
         var card = await client.GetOpenMessageCardAsync();
 
         Assert.Equal(Open, card!.MessageId);
+        Assert.Contains("reply event", card.Note);
         Assert.StartsWith("/message-card", handler.Paths.Single(path => path.StartsWith("/message-card")));
     }
 

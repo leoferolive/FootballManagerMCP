@@ -87,8 +87,18 @@ public class SquadDepthService(ITacticsGameClient gameClient, ISquadGameClient s
 
             var unread = active ? [] : specs.Where(spec => spec.InPossession?.Position is null).Select(spec => spec.Index).ToList();
 
+            var warnings = new List<string>(squad.Warnings ?? []);
+            var unreadStatuses = players.Values.Where(player => player.StatusesUnread).Select(player => player.Name).ToList();
+
+            if (unreadStatuses.Count > 0)
+            {
+                warnings.Add($"The squad read left the statuses of {unreadStatuses.Count} player(s) unread, so they come without nextMatch: " +
+                             "that says nothing about their availability.");
+            }
+
             return Result.Ok(new SquadDepth
             {
+                Warnings = warnings,
                 Slot = selected.Slot,
                 Name = selected.Name,
                 IsActive = selected.IsActive,

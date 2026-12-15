@@ -57,6 +57,18 @@ public class ShortlistPlayersTests
     }
 
     [Fact]
+    public async Task Players_already_on_a_shortlist_are_skipped_not_taken_for_a_wrong_list_name()
+    {
+        _editor.GetMenuAsync(3, PlayerMenuAction.AddToShortlist, Arg.Any<CancellationToken>()).Returns(Menu(Default.Name, "Moneyball"));
+
+        var result = await _editing.ShortlistPlayersAsync([3], SoonToBeFree, ShortlistDuration.Indefinitely, null, apply: false);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value.Players);
+        Assert.Equal(3, Assert.Single(result.Value.Skipped).PlayerId);
+    }
+
+    [Fact]
     public async Task A_shortlist_no_players_menu_offers_is_refused()
     {
         var result = await _editing.ShortlistPlayersAsync([1, 2], "Targets", ShortlistDuration.Indefinitely, null, apply: false);

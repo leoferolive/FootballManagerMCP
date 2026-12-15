@@ -18,6 +18,7 @@ public class PlayerProfileBridgeClientTests
     private readonly RouteHandler _game;
     private readonly PlayerProfileBridgeClient _client;
     private readonly Places _places = new();
+    private string _bioPending = string.Empty;
 
     static PlayerProfileBridgeClientTests()
     {
@@ -43,7 +44,7 @@ public class PlayerProfileBridgeClientTests
     private IEnumerable<string> Reads => _game.Paths.Select(Uri.UnescapeDataString).Where(path => path.StartsWith("/get", StringComparison.Ordinal));
 
     // The record at a place: the scouted paths, the bio's, or (own squad) the contract's private side; told apart by a path only it asks.
-    private static string Answer(string rawPath)
+    private string Answer(string rawPath)
     {
         var path = Uri.UnescapeDataString(rawPath);
 
@@ -83,8 +84,8 @@ public class PlayerProfileBridgeClientTests
                 "ContextContractWeeklyWage":{"DisplayValue":"N/D","PropertyValue":0},
                 "FullContract.Wage":{"DisplayValue":"5.000 € p/s","SortValue":5000},
                 "TransferValueRange":{"TransferValueRangeString":"1M € - 2M €","AskingPrice":-1},
-                "Appearances":20,"Minutes":1500,"Goals":3,"Assists":4,"ExpectedGoals":2.5}}
-                """.Replace("__ID__", id.ToString());
+                "Appearances":20,"Minutes":1500,"Goals":3,"Assists":4,"ExpectedGoals":2.5}__PENDING__}
+                """.Replace("__ID__", id.ToString()).Replace("__PENDING__", _bioPending);
         }
 
         // The scouted record.
@@ -129,6 +130,17 @@ public class PlayerProfileBridgeClientTests
         // The private side of a contract isn't read for another club's player.
         Assert.Null(profile.SquadStatus);
         Assert.DoesNotContain(Reads, path => path.Contains("FullContract.ContractBonuses", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_injury_and_traits_the_game_left_pending_are_said_unknown()
+    {
+        _bioPending = ",\"pending\":[\"IsInjured\",\"PlayerTraits\"]";
+
+        var profile = await _client.GetPlayerAsync(Outsider, [], false, false, false);
+
+        Assert.Contains(profile!.Warnings, warning => warning.Contains("injury", StringComparison.Ordinal) && warning.Contains("unknown", StringComparison.Ordinal));
+        Assert.Contains(profile.Warnings, warning => warning.Contains("traits", StringComparison.Ordinal));
     }
 
     [Fact]

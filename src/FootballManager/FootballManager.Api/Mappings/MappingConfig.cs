@@ -66,6 +66,9 @@ public class MappingConfig
 
         Rounded(config.NewConfig<PlayerSeasonStats, PlayerSeasonStatsResponse>());
 
+        config.NewConfig<SquadDepth, SquadDepthResponse>()
+            .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
         // A candidate's fitness and availability are the squad player's, read the way get_squad reads them.
         config.NewConfig<DepthCandidate, DepthCandidateResponse>()
             .Map(dest => dest.Condition, src => src.Player == null ? null : src.Player.Condition)
