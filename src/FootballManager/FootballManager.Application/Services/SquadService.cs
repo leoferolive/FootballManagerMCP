@@ -156,7 +156,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         }
 
         // Hidden values are judged on the whole squad: a few players picked out must not look like a masked game.
-        result.HiddenDataMasked = includeHidden && !result.Players.Concat(result.LoanedOut ?? []).Any(p => p.HasHiddenValues);
+        result.HiddenDataMasked = includeHidden && !result.HiddenUnread && !result.Players.Concat(result.LoanedOut ?? []).Any(p => p.HasHiddenValues);
 
         // The game's squad list has no filter of its own, so these narrow what is returned, not what is read.
         if (playerIds is { Count: > 0 })

@@ -110,6 +110,19 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             warnings.Add($"The game left {string.Join(", ", unanswered)} unanswered for some players of {team.Name}: a missing number there is unknown, not zero. Ask again in a moment.");
         }
 
+        // Any other value left unanswered (attributes, ability, contract, ...) is unknown too; the identity and the availability are
+        // said above. A hidden value the game never answered is not the game masking it.
+        var handled = statPaths.Concat(availability).Append(GameConstants.UniqueId).Append(GameConstants.Name).ToHashSet();
+        var otherUnanswered = GameBridge.Unanswered(list).Where(path => !handled.Contains(path)).ToList();
+
+        if (otherUnanswered.Count > 0)
+        {
+            warnings.Add($"The game left {string.Join(", ", otherUnanswered)} unanswered for some players of {team.Name}: a missing value there is unknown, not zero or none. Ask again in a moment.");
+        }
+
+        var hiddenUnread = includeAbility && otherUnanswered.Any(path =>
+            path is GameConstants.CurrentAbility or GameConstants.PotentialAbility || path.StartsWith("Attribute", StringComparison.Ordinal));
+
         var others = new List<(string Key, HashSet<int> Ids)>();
         var partly = new List<string>();
 
@@ -153,6 +166,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         {
             TeamName = team.Name,
             Players = players,
+            HiddenUnread = hiddenUnread,
             Warnings = warnings.Count > 0 ? warnings : null
         };
     }

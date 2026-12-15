@@ -275,6 +275,33 @@ public class ClubSquadsTests
     }
 
     [Fact]
+    public async Task Hidden_values_left_unanswered_are_said_and_not_read_as_masked()
+    {
+        var (client, _) = Build(answer: path => Uri.UnescapeDataString(path).Contains("list=Club.Teams[2].Players&") && !Uri.UnescapeDataString(path).Contains("props=UniqueId&")
+            ? """{"count":1,"items":[{"values":{"UniqueId":11,"Name":"Prospect"},"pending":["PlayerCurrentAbility","PlayerPotentialAbility"]}]}"""
+            : Answer(path));
+        var teams = (await client.GetClubTeamsAsync()).Teams;
+
+        var squad = await client.GetClubSquadAsync(teams.Single(t => t.Key == "youth2"), teams, [], true, false, [], false, CancellationToken.None);
+
+        Assert.True(squad.HiddenUnread);
+        Assert.Contains(squad.Warnings!, w => w.Contains("PlayerCurrentAbility") && w.Contains("unknown"));
+    }
+
+    [Fact]
+    public async Task Hidden_values_the_game_didnt_answer_are_not_called_masked()
+    {
+        var (service, game) = Service();
+        game.GetClubSquadAsync(default!, default!, default!, default, default, default!, default, default)
+            .ReturnsForAnyArgs(_ => new Squad { TeamName = "x", Players = [new Player { Id = 1, Name = "A" }], HiddenUnread = true });
+
+        var result = await service.GetSquadAsync(includeHidden: true, squad: "youth1");
+
+        Assert.True(result.IsSuccess);
+        Assert.False(result.Value.HiddenDataMasked);
+    }
+
+    [Fact]
     public async Task With_squads_left_unread_a_key_still_picks_its_squad()
     {
         var (service, game) = Service();
