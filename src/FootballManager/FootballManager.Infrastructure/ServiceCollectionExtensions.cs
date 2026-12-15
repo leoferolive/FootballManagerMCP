@@ -30,7 +30,10 @@ public static class ServiceCollectionExtensions
                 // Trimmed as the plugin trims its own: a Secret read from a file often ends in a newline, which a header can't carry.
                 client.DefaultRequestHeaders.Add("X-MCPFM-Token", settings.GameBridgeToken.Trim());
             }
-        });
+        })
+        // A new connection per request: the plugin under Wine/Proton (the Steam Deck) stalls the parallel reads of a request
+        // when they share pooled keep-alive connections (get_tactics took 64 s against 5 s, #223). On loopback it costs nothing.
+        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.Zero });
 
         services.AddSingleton<OwnTeamState>();
         services.AddScoped<GameBridge>();

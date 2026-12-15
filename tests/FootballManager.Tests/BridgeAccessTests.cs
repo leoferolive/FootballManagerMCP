@@ -77,6 +77,23 @@ public class BridgeAccessTests
         return services.BuildServiceProvider().GetRequiredService<IHttpClientFactory>().CreateClient(GameBridge.HttpClientName);
     }
 
+    // Under Wine/Proton (the Steam Deck) a pooled keep-alive connection to the plugin stalls the parallel reads of get_tactics
+    // (64 s against 5 s with a fresh connection each, #223), so the bridge's connections aren't reused.
+    [Fact]
+    public void The_bridge_connections_are_not_reused()
+    {
+        var services = new ServiceCollection();
+        services.AddInfrastructureServices(new InfrastructureSettings { GameBridgeBaseUrl = "http://localhost:5121" });
+        var handler = services.BuildServiceProvider().GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(GameBridge.HttpClientName);
+
+        while (handler is DelegatingHandler delegating)
+        {
+            handler = delegating.InnerHandler!;
+        }
+
+        Assert.Equal(TimeSpan.Zero, Assert.IsType<SocketsHttpHandler>(handler).PooledConnectionLifetime);
+    }
+
     [Fact]
     public void The_api_sends_the_token_to_the_bridge_when_configured()
     {

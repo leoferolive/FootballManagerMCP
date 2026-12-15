@@ -7,13 +7,16 @@ namespace FootballManager.Api.Mappings;
 /// Reads "can he play the next match?" off a player's status icons, by the exact key names of the game's
 /// FM.UI.PlayerStatusFlag enum (captured live on FM 27.2.0: 178 values). There is no suspension flag in that enum: the
 /// game sends a suspension or an ineligibility as a team status row with flag -1 and a non-zero IneligibilityReason (seen
-/// live: 1 = suspended for the next match, 24 = a trialist not eligible for the competition), keyed "Suspended" or
+/// live: 1 = suspended for the next match, 10 = not registrable for the next match, 24 = a trialist not eligible for the competition), keyed "Suspended" or
 /// "Ineligible" by the infrastructure. Keys the enum does not have (a newer game) leave availability unknown.
 /// </summary>
 public static class NextMatchAvailability
 {
     // Below this match sharpness (%) the player is flagged (assumed threshold, not a game rule).
     public const int LowSharpness = 60;
+
+    // IneligibilityReason 10, seen live on 27.2.0: "Nao pode ser inscrito para o proximo jogo".
+    private const int NotRegisteredReason = 10;
 
     // Blocking flags -> stable reason key. "International" (43) is assumed to mean called up for international duty
     // (SeniorInternational, 62, looks like a category and is harmless); not yet confirmed live.
@@ -83,8 +86,9 @@ public static class NextMatchAvailability
 
             if (status.IneligibilityReason is > 0)
             {
-                // 1 = suspended (seen live); any other non-zero reason keeps him out of the competition.
-                Add(reasons, status.IneligibilityReason == 1 ? "Suspended" : "Ineligible", status.Label,
+                // 1 = suspended, 10 = "cannot be registered for the next match" (the game's "Nao Inscrito"), both seen live;
+                // any other non-zero reason keeps him out of the competition.
+                Add(reasons, status.IneligibilityReason switch { 1 => "Suspended", NotRegisteredReason => "NotRegistered", _ => "Ineligible" }, status.Label,
                     $"IneligibilityReason {status.IneligibilityReason}" + (status.Detail != null ? $": {status.Detail}" : ""));
                 continue;
             }
