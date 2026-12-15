@@ -54,6 +54,17 @@ internal static class CompetitionConstants
         RowPlayerId, RowName, RowAge, RowPositions, RowMinutes, RowTeamId, RowTeam, RowValue, RowRank
     ];
 
+    // A competition's teams, in its order; a team's squad is its Players (TeamConstants.Players).
+    public const string TeamList = "TeamList";
+
+    // On a squad's player: who he is, every position he can play (a mask of position bits), and his contract.
+    public const string PlayerPositions = "PositionCombined";
+
+    public static readonly string[] SquadPlayerProperties =
+    [
+        GameConstants.UniqueId, GameConstants.Name, GameConstants.Age, PlayerPositions, .. ContractConstants.Properties
+    ];
+
     public static string Row(int index)
     {
         return TeamConstants.Item(Rows, index) + ".Player";

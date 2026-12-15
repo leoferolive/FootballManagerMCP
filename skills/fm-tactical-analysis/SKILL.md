@@ -192,7 +192,9 @@ When the user asks for a tactic to be built or changed in the game:
    position offers and who suits them, and `get_squad` for player ids and attributes. Choose players on ability and
    role fit; condition recovers between matches.
 4. **Dry run.** Call `set_tactic` without `apply`. It checks every key, and every role against the player's role table
-   at the position, and returns the planned steps. A 400 lists what's wrong. When a step can't be applied, the dry run says so:
+   at the position, and returns the planned steps. A 400 lists what's wrong. A step marked Unchanged is already in the
+   tactic, often because the role sets it (playmaker roles take more risks): tell the user rather than present it as a
+   change. When a step can't be applied, the dry run says so:
    the call returns an error "The plan can't be applied: ..." with the full report (the steps after it are Skipped);
    fix the cause and dry-run again. A good dry run returns a `planToken`: keep it for step 6.
 5. **Show the plan** in plain football terms (shape in each phase, XI with roles and ratings, mentality, instructions),
@@ -203,7 +205,7 @@ When the user asks for a tactic to be built or changed in the game:
 6. **Apply** with `apply: true` and the dry run's `planToken` (every other argument as in the dry run) once the user
    agrees. A 409 means the request or the tactic changed since the dry run, or the token expired (10 minutes) or was
    used: nothing was written, so dry-run again and show the new plan; never retry an apply without the user seeing
-   what it will do. Each step comes back Done, Failed, Unknown or Skipped, with a
+   what it will do. Each step comes back Done, Failed, Unknown, Skipped or Unchanged, with a
    `summary` line ("3 Done, 1 Failed, 5 Skipped") first; the first failure stops the rest. When some steps were written
    and one failed, the text starts with "Partially applied:": the Done steps are in the game, so fix the cause and send
    only what's left. When the game stopped answering or didn't show a step (Unknown), the text starts with "Not

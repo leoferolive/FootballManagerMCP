@@ -420,8 +420,8 @@ public class StaffTests(ApiFactory api) : IClassFixture<ApiFactory>
         await client.GetAsync("/api/v1/club/staff?includeResponsibilities=true&allTeams=true");
         await client.GetAsync("/api/v1/club/staff");
 
-        await service.Received(1).GetStaffAsync(true, true, Arg.Any<CancellationToken>());
-        await service.Received(1).GetStaffAsync(false, false, Arg.Any<CancellationToken>());
+        await service.Received(1).GetStaffAsync(true, true, null, false, Arg.Any<CancellationToken>());
+        await service.Received(1).GetStaffAsync(false, false, null, false, Arg.Any<CancellationToken>());
     }
 
     [Fact]

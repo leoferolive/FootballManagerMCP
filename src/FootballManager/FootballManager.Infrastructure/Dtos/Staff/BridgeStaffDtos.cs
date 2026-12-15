@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using FootballManager.Infrastructure.Constants;
+using FootballManager.Infrastructure.Dtos.Scouting;
 
 namespace FootballManager.Infrastructure.Dtos.Staff;
 
@@ -78,6 +79,50 @@ internal sealed class BridgeStaffMemberDto
 
     [JsonPropertyName(StaffConstants.JudgingStaffAbility)]
     public BridgeStaffAttributeDto? JudgingStaffAbility { get; set; }
+
+    [JsonPropertyName(StaffConstants.SetPieces)]
+    public BridgeStaffAttributeDto? SetPieces { get; set; }
+
+    [JsonPropertyName(StaffConstants.PeopleManagement)]
+    public BridgeStaffAttributeDto? PeopleManagement { get; set; }
+
+    [JsonPropertyName(StaffConstants.AnalysingData)]
+    public BridgeStaffAttributeDto? AnalysingData { get; set; }
+
+    [JsonPropertyName(GameConstants.Age)]
+    public int? Age { get; set; }
+
+    [JsonPropertyName(StaffConstants.Nationality)]
+    public string? Nationality { get; set; }
+
+    /// <summary>The job as a record: its JobType names the department through the board's quotas.</summary>
+    [JsonPropertyName(StaffConstants.ContextJob)]
+    public BridgeStaffJobDto? ContextJob { get; set; }
+
+    [JsonPropertyName(StaffConstants.TeamType)]
+    public string? Team { get; set; }
+
+    [JsonPropertyName(StaffConstants.CoachingBadges)]
+    public BridgeCoachingBadgesDto? CoachingBadges { get; set; }
+
+    [JsonPropertyName(StaffConstants.CoachingStyle)]
+    public string? CoachingStyle { get; set; }
+
+    [JsonPropertyName(StaffConstants.BestCategory)]
+    public string? BestCoachingCategory { get; set; }
+
+    /// <summary>What the user's club pays him: the number and the game's text.</summary>
+    [JsonPropertyName(ContractConstants.Wage)]
+    public BridgeOptionDto? Wage { get; set; }
+
+    [JsonPropertyName(ContractConstants.StartDate)]
+    public string? ContractStart { get; set; }
+
+    [JsonPropertyName(ContractConstants.Status)]
+    public BridgeSortedValueDto? ContractStatus { get; set; }
+
+    [JsonPropertyName(ContractConstants.Type)]
+    public BridgeSortedValueDto? ContractType { get; set; }
 }
 
 /// <summary>One tab of the responsibilities screen.</summary>

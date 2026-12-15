@@ -17,6 +17,63 @@ public class GameBridgeTests
         _bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
     }
 
+    // A busy game answers some rows before it has built their values: Villa's squad came back with only names.
+    private const string PendingRow = """{ "count": 1, "items": [ { "values": { "Name": "Zion Suzuki" }, "pending": ["Appearances", "Goals"] } ] }""";
+    private const string AnsweredRow = """{ "count": 1, "items": [ { "values": { "Name": "Zion Suzuki", "Appearances": 21, "Goals": 0 } } ] }""";
+
+    private (GameBridge Bridge, RouteHandler Handler) BridgeReading(params string[] answers)
+    {
+        var reads = 0;
+        var handler = new RouteHandler(_ => answers[Math.Min(reads++, answers.Length - 1)]);
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5121") });
+        return (new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState()), handler);
+    }
+
+    [Fact]
+    public async Task A_list_left_pending_is_read_once_more()
+    {
+        var (bridge, handler) = BridgeReading(PendingRow, AnsweredRow);
+
+        var list = await bridge.GetListAnsweredAsync<JsonElement>(BridgeQuery.FromHuman().List("Players"), CancellationToken.None);
+
+        Assert.Equal(2, handler.Paths.Count);
+        Assert.Equal(21, list.Items[0].Values.GetProperty("Appearances").GetInt32());
+        Assert.Empty(GameBridge.Unanswered(list));
+    }
+
+    [Fact]
+    public async Task A_list_fully_answered_is_read_once()
+    {
+        var (bridge, handler) = BridgeReading(AnsweredRow);
+
+        await bridge.GetListAnsweredAsync<JsonElement>(BridgeQuery.FromHuman().List("Players"), CancellationToken.None);
+
+        Assert.Single(handler.Paths);
+    }
+
+    [Fact]
+    public async Task Paths_still_pending_after_the_second_read_are_named()
+    {
+        var (bridge, handler) = BridgeReading(PendingRow, PendingRow);
+
+        var list = await bridge.GetListAnsweredAsync<JsonElement>(BridgeQuery.FromHuman().List("Players"), CancellationToken.None);
+
+        Assert.Equal(2, handler.Paths.Count);
+        Assert.Equal(["Appearances", "Goals"], GameBridge.Unanswered(list));
+    }
+
+    // A path the game rejected is as unanswered as a pending one: a caller must warn of the incomplete read.
+    [Fact]
+    public async Task Paths_the_game_rejected_are_named_as_unanswered()
+    {
+        var (bridge, _) = BridgeReading("""{ "count": 1, "items": [ { "values": { "Name": "X" }, "errors": { "Clauses": "no such property" } } ] }""");
+
+        var list = await bridge.GetListAnsweredAsync<JsonElement>(BridgeQuery.FromHuman().List("Players"), CancellationToken.None);
+
+        Assert.Equal(["Clauses"], GameBridge.Unanswered(list));
+    }
+
     // A web page can't send a custom header to localhost without a CORS check the plugin never answers: writes carry
     // one, so only this client can change the game. HTTP.sys also refuses a POST that doesn't state its length.
     private const string AllowedCheck = "{\"allowed\":true,\"reason\":null,\"date\":\"2028-07-11\"}";

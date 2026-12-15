@@ -18,6 +18,8 @@ public interface ISquadService
         IReadOnlyCollection<string>? positions = null,
         bool includeContracts = false,
         bool includeLoanedOut = false,
+        bool includeRegistration = false,
+        bool includeDiscipline = false,
         CancellationToken cancellationToken = default);
 }
 
@@ -32,6 +34,8 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         IReadOnlyCollection<string>? positions = null,
         bool includeContracts = false,
         bool includeLoanedOut = false,
+        bool includeRegistration = false,
+        bool includeDiscipline = false,
         CancellationToken cancellationToken = default)
     {
         // Hidden values are never fetched unless asked for, so they can't leak into an answer by accident.
@@ -66,6 +70,8 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         try
         {
             squad = await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, groups.Value, includeContracts, cancellationToken);
+
+            await gameClient.AddExtrasAsync(squad, new SquadExtras(includeRegistration, includeDiscipline), cancellationToken);
 
             if (includeLoanedOut)
             {

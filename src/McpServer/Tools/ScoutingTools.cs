@@ -369,19 +369,21 @@ public static class ScoutingTools
     }
 
     [McpServerTool(Name = "shortlist_player", Title = "Shortlist player", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Add a player to one of the user's shortlists ('sélections' in a French game), or take him off, " +
+    [Description("Add a player to one of the user's shortlists, or take him off, " +
                  "through the player's own menu in the running game. The player must be in one of the user's scouting " +
                  "lists, the player search's results included (get_scouted_players), or have been listed by " +
-                 "search_database or get_competition_stats. The user's shortlists are in get_scouting; once there are " +
-                 "several, name the one to add him to. By default a dry run that returns the menu entry it would pick " +
+                 "search_database, get_competition_stats or get_expiring_contracts_by_league. The user's shortlists are " +
+                 "in get_scouting; once there are several, name the one to add him to. To add several players at once, " +
+                 "use shortlist_players. By default a dry run that returns the menu entry it would pick " +
                  "(e.g. 'Add to shortlist > Moneyball > Indefinitely'); call again with apply=true once the user has " +
                  "agreed. Refused while a match is being played." + PlanTokenQuery.ApplyNote)]
     public static async Task<string> ShortlistPlayer(
         IHttpClientFactory httpFactory,
-        [Description("The player's FM id, from get_scouted_players, search_database or get_competition_stats.")]
+        [Description("The player's FM id, from get_scouted_players, search_database, get_competition_stats or " +
+                     "get_expiring_contracts_by_league.")]
         int playerId,
-        [Description("When adding, the shortlist's name as get_scouting lists it (the default one's is the game's label " +
-                     "for it, e.g. '(Par défaut)'). Needed once the user has several.")]
+        [Description("When adding, the shortlist's name as get_scouting lists it (the default one has the game's own " +
+                     "label for it, in its display language). Needed once the user has several.")]
         string? shortlist = null,
         [Description("True to take him off the shortlist instead of adding him.")]
         bool remove = false,
@@ -403,8 +405,48 @@ public static class ScoutingTools
         return await response.ReadContentOrError(cancellationToken);
     }
 
+    [McpServerTool(Name = "shortlist_players", Title = "Shortlist players", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Add several players to one of the user's shortlists at once, through each player's own menu in " +
+                 "the running game, as shortlist_player does for one. Up to 50 players per call, by FM id: players the " +
+                 "user's scouting lists hold (get_scouted_players), or that search_database, get_competition_stats or " +
+                 "get_expiring_contracts_by_league has listed; e.g. every player get_expiring_contracts_by_league found " +
+                 "in a league. The user's shortlists are in get_scouting; once there are several, name the one to add " +
+                 "them to. Players the game doesn't offer to add right now (on a shortlist already, say) are skipped " +
+                 "with the reason, as are those it warns against; ids no list holds come back as notFound. By default a " +
+                 "dry run that lists the players and the menu entry it would pick (e.g. 'Add to shortlist > Moneyball > " +
+                 "Indefinitely'), in the game's language. Show the user how many players it covers and ask. If the plan " +
+                 "has changed by the apply (the count of players differs), nothing is sent. Applying stops at the " +
+                 "first player the game refuses and says so, keeping the ones already added. About a second per player. " +
+                 "Refused while a match is being played. " +
+                 WriteReports.ResultNote + PlanTokenQuery.ApplyNote)]
+    public static async Task<string> ShortlistPlayers(
+        IHttpClientFactory httpFactory,
+        [Description("The players' FM ids (at most 50).")]
+        List<int> playerIds,
+        [Description("The shortlist's name as get_scouting lists it (the default one has the game's own label for it, " +
+                     "in its display language). Needed once the user has several.")]
+        string? shortlist = null,
+        [Description("How long they stay: Indefinitely (the default), OneMonth, ThreeMonths, SixMonths or OneYear.")]
+        string duration = "Indefinitely",
+        [Description("False (the default) only checks. True adds them: only once the user has agreed.")]
+        bool apply = false,
+        [Description(PlanTokenQuery.ArgumentDescription)]
+        string? planToken = null,
+        [Description("Optional with the planToken: the number of players the dry run listed (its count); the apply is refused if it differs.")]
+        int? expectedPlayers = null,
+        CancellationToken cancellationToken = default)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+
+        var response = await http.PostAsJsonAsync(
+            $"/api/v1/scouting/players/shortlist?{PlanTokenQuery.Of(apply, planToken)}",
+            new { playerIds, shortlist, duration, expectedPlayers }, cancellationToken);
+
+        return await response.ReadWriteReportOrError("get_scouted_players", cancellationToken);
+    }
+
     [McpServerTool(Name = "create_shortlist", Title = "Create shortlist", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Make a new shortlist ('sélection' in a French game) in the running game, by name, as its 'new " +
+    [Description("Make a new shortlist in the running game, by name, as its 'new " +
                  "shortlist' dialog does, e.g. to gather players found with get_competition_stats; shortlist_player " +
                  "then adds players to it by name. By default a dry run that checks the name (1 to 100 characters, not " +
                  "already a shortlist's) and lists the user's shortlists; call again with apply=true once the user has " +

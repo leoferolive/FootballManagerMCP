@@ -7,8 +7,9 @@ namespace FootballManager.Api.Mappings;
 /// Reads "can he play the next match?" off a player's status icons, by the exact key names of the game's
 /// FM.UI.PlayerStatusFlag enum (captured live on FM 27.2.0: 178 values). There is no suspension flag in that enum: the
 /// game sends a suspension or an ineligibility as a team status row with flag -1 and a non-zero IneligibilityReason (seen
-/// live: 1 = suspended for the next match, 10 = not registrable for the next match, 24 = a trialist not eligible for the competition), keyed "Suspended" or
-/// "Ineligible" by the infrastructure (reason 10 becomes the NotRegistered reason here). Keys the enum does not have (a newer game) leave availability unknown.
+/// live: 1 = suspended for the next match, 10 = not registrable for the next match, 24 = a trialist not eligible for the competition), keyed by the infrastructure with the
+/// game's own name for the reason (FM.UI.PlayerIneligibilityReasonFlag), or "Suspended"/"Ineligible" when the enum doesn't come (reason 10, or a reason the enum names as
+/// unregistered, becomes the NotRegistered reason here). Keys the enum does not have (a newer game) leave availability unknown.
 /// </summary>
 public static class NextMatchAvailability
 {
@@ -87,8 +88,14 @@ public static class NextMatchAvailability
             if (status.IneligibilityReason is > 0)
             {
                 // 1 = suspended, 10 = "cannot be registered for the next match" (the game's "Nao Inscrito"), both seen live;
-                // any other non-zero reason keeps him out of the competition.
-                Add(reasons, status.IneligibilityReason switch { 1 => "Suspended", NotRegisteredReason => "NotRegistered", _ => "Ineligible" }, status.Label,
+                // any other non-zero reason keeps him out of the competition. A reason the game's enum names as unregistered
+                // (FM.UI.PlayerIneligibilityReasonFlag, e.g. UnregisteredOutsideWindow) is NotRegistered too.
+                Add(reasons, status.IneligibilityReason switch
+                {
+                    1 => "Suspended",
+                    NotRegisteredReason => "NotRegistered",
+                    _ => IsUnregisteredKey(key) ? "NotRegistered" : "Ineligible",
+                }, status.Label,
                     $"IneligibilityReason {status.IneligibilityReason}" + (status.Detail != null ? $": {status.Detail}" : ""));
                 continue;
             }
@@ -116,6 +123,12 @@ public static class NextMatchAvailability
             }
         }
 
+        // Read with includeRegistration: not registered for the competition of the club's next match (by id, not by name).
+        if (player.Registrations.FirstOrDefault(r => r is { IsNextMatchCompetition: true, Status: RegistrationStatus.Unregistered }) is { } unregistered)
+        {
+            Add(reasons, "NotRegistered", "Not registered", unregistered.Competition);
+        }
+
         if (player.IsInjured && reasons.All(r => r.Key != "Injured"))
         {
             Add(reasons, "Injured", "Injured", null);
@@ -140,6 +153,12 @@ public static class NextMatchAvailability
             Warnings = warnings.Count > 0 ? warnings : null,
             Note = available == null ? "Status keys not in the known FM 27.2.0 list: " + string.Join(", ", unknown.Distinct()) : null
         };
+    }
+
+    // An ineligibility reason the game's enum names as one of the unregistered kinds; the fallback keys ("Ineligible") never match.
+    private static bool IsUnregisteredKey(string? key)
+    {
+        return key != null && key.StartsWith("Unregistered", StringComparison.OrdinalIgnoreCase);
     }
 
     // DoesntNeedRegistered, IsU21, IsO35, Homegrown..., Mls..., Nwsl...: registration categories, not blockers.

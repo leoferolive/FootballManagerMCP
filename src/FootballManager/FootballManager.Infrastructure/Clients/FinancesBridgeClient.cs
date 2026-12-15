@@ -1,7 +1,9 @@
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Finances;
 using FootballManager.Infrastructure.Constants;
+using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Finances;
+using FootballManager.Infrastructure.Mappings;
 using Mapster;
 
 namespace FootballManager.Infrastructure.Clients;
@@ -27,5 +29,50 @@ internal sealed class FinancesBridgeClient(GameBridge bridge) : IFinancesGameCli
         var finances = record.Values.Adapt<ClubFinances>();
         finances.Unanswered = (record.Pending ?? []).Concat(record.Errors?.Keys ?? Enumerable.Empty<string>()).Distinct().ToList();
         return finances;
+    }
+
+    // The finance screens beyond the budgets, in one read of the club and its transfer clauses screen in one list. The game
+    // answers a session's first read of them mostly pending, as it builds the screens' data; a second read answers.
+    public async Task AddDetailsAsync(ClubFinances finances, CancellationToken cancellationToken = default)
+    {
+        var detailsRead = ReadDetailsAsync(cancellationToken);
+        var clausesRead = ClausesAsync(cancellationToken);
+        await Task.WhenAll(detailsRead, clausesRead);
+
+        var details = await detailsRead;
+        var clauses = await clausesRead;
+
+        if (details.Pending is { Count: > 0 })
+        {
+            details = await ReadDetailsAsync(cancellationToken);
+        }
+
+        if (clauses.Items.Any(row => row.Pending is { Count: > 0 } || row.Errors is { Count: > 0 }))
+        {
+            clauses = await ClausesAsync(cancellationToken);
+        }
+
+        FinanceRows.AddDetails(finances, details.Values, clauses.Items.Select(row => row.Values));
+
+        // What the game still left out after the second read, so the answer can say it is incomplete.
+        finances.Unanswered = finances.Unanswered
+            .Concat(details.Pending ?? [])
+            .Concat(details.Errors?.Keys ?? Enumerable.Empty<string>())
+            .Concat(GameBridge.Unanswered(clauses).Select(path => $"{FinanceConstants.ClausePlayers}.{path}"))
+            .Distinct()
+            .ToList();
+    }
+
+    private Task<BridgeRecordDto<BridgeFinanceDetailsDto>> ReadDetailsAsync(CancellationToken cancellationToken)
+    {
+        return bridge.GetRecordAsync<BridgeFinanceDetailsDto>(
+            BridgeQuery.FromHuman().Base(FinanceConstants.Club).WithHumanAndTeam().Props(FinanceConstants.DetailProperties), cancellationToken);
+    }
+
+    private Task<BridgeListDto<BridgeClausePlayerDto>> ClausesAsync(CancellationToken cancellationToken)
+    {
+        return bridge.GetListAsync<BridgeClausePlayerDto>(
+            BridgeQuery.FromHuman().List(FinanceConstants.ClausePlayers).WithHumanAndTeam().Props(FinanceConstants.ClauseProperties),
+            cancellationToken);
     }
 }

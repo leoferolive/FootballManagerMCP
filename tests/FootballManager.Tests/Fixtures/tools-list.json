@@ -173,11 +173,38 @@
     "hasOutputSchema": false
   },
   {
+    "name": "get_expiring_contracts_by_league",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Expiring contracts by league"
+    },
+    "properties": {
+      "competition": "string|null",
+      "withinMonths": "integer"
+    },
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_finances",
     "annotations": {
       "openWorldHint": false,
       "readOnlyHint": true,
       "title": "Club finances"
+    },
+    "properties": {
+      "includeDetails": "boolean"
+    },
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
+    "name": "get_fitness",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Squad fitness (Medical Centre)"
     },
     "properties": {},
     "required": [],
@@ -304,6 +331,41 @@
     "hasOutputSchema": true
   },
   {
+    "name": "get_opposition_report",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Opposition report"
+    },
+    "properties": {
+      "include": "array|null",
+      "team": "string"
+    },
+    "required": [
+      "team"
+    ],
+    "hasOutputSchema": false
+  },
+  {
+    "name": "get_player",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Player profile"
+    },
+    "properties": {
+      "includeAttributes": "boolean",
+      "includeHidden": "boolean",
+      "includeReport": "boolean",
+      "includeStats": "boolean",
+      "playerId": "integer"
+    },
+    "required": [
+      "playerId"
+    ],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_player_history",
     "annotations": {
       "openWorldHint": false,
@@ -418,8 +480,10 @@
     "properties": {
       "includeAttributes": "boolean",
       "includeContracts": "boolean",
+      "includeDiscipline": "boolean",
       "includeHidden": "boolean",
       "includeLoanedOut": "boolean",
+      "includeRegistration": "boolean",
       "includeStats": "boolean",
       "playerIds": "array|null",
       "positions": "array|null",
@@ -446,6 +510,20 @@
     "hasOutputSchema": false
   },
   {
+    "name": "get_squad_depth",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Squad depth"
+    },
+    "properties": {
+      "slot": "integer|null",
+      "top": "integer"
+    },
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_staff",
     "annotations": {
       "openWorldHint": false,
@@ -454,6 +532,8 @@
     },
     "properties": {
       "allTeams": "boolean",
+      "department": "string|null",
+      "includeCoaching": "boolean",
       "includeResponsibilities": "boolean"
     },
     "required": [],
@@ -811,6 +891,28 @@
     },
     "required": [
       "playerId"
+    ],
+    "hasOutputSchema": false
+  },
+  {
+    "name": "shortlist_players",
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Shortlist players"
+    },
+    "properties": {
+      "apply": "boolean",
+      "duration": "string",
+      "expectedPlayers": "integer|null",
+      "planToken": "string|null",
+      "playerIds": "array",
+      "shortlist": "string|null"
+    },
+    "required": [
+      "playerIds"
     ],
     "hasOutputSchema": false
   },

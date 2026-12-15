@@ -17,6 +17,7 @@ public static class PlanTools
     public const string ScoutPlayer = "scout_player";
     public const string ScoutTeam = "scout_team";
     public const string ShortlistPlayer = "shortlist_player";
+    public const string ShortlistPlayers = "shortlist_players";
     public const string UnshortlistPlayer = "shortlist_player.remove";
     public const string CreateShortlist = "create_shortlist";
     public const string CreateFocus = "create_recruitment_focus";

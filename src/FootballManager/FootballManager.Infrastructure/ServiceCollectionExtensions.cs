@@ -73,10 +73,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IScoutingEditorGameClient>(provider => provider.GetRequiredService<ScoutingEditorBridgeClient>());
         services.AddScoped<IPlayerPlaces>(provider => provider.GetRequiredService<ScoutingEditorBridgeClient>());
         services.AddScoped<IPlayerHistoryGameClient, PlayerHistoryBridgeClient>();
+        services.AddScoped<IPlayerGameClient, PlayerProfileBridgeClient>();
         services.AddScoped<IPlayerSearchGameClient, PlayerSearchBridgeClient>();
         services.AddScoped<IInboxGameClient, InboxBridgeClient>();
         services.AddScoped<IFinancesGameClient, FinancesBridgeClient>();
         services.AddScoped<IStaffGameClient, StaffBridgeClient>();
+        services.AddScoped<IFitnessGameClient, FitnessBridgeClient>();
+        services.AddScoped<IOppositionGameClient, OppositionBridgeClient>();
         services.AddScoped<IPromisesGameClient, PromisesBridgeClient>();
         services.AddScoped<ITransfersGameClient, TransfersBridgeClient>();
         services.AddScoped<ITrainingGameClient, TrainingBridgeClient>();

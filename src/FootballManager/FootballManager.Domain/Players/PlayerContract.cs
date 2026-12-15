@@ -14,6 +14,9 @@ public class PlayerContract
     /// <summary>Its term, e.g. "Monthly" (rolling, as amateurs have) or a fixed-term contract.</summary>
     public string? Type { get; set; }
 
+    /// <summary>yyyy-MM-dd; only with includeContracts in the user's squad; null when the game gives none.</summary>
+    public string? StartDate { get; set; }
+
     /// <summary>yyyy-MM-dd; null when the contract has no end date (amateur and non-contract terms).</summary>
     public string? EndDate { get; set; }
 
@@ -44,4 +47,10 @@ public class PlayerContract
 
     /// <summary>E.g. "Not set", "Listed for transfer".</summary>
     public string? TransferStatus { get; set; }
+
+    /// <summary>Appearance, goal, clean sheet, loyalty, ... bonuses as the contract screen lists them; null when the game didn't send the list.</summary>
+    public List<Transfers.ContractAddOn>? Bonuses { get; set; }
+
+    /// <summary>Release clauses, wage rises, sell-on, ... as the contract screen lists them; null when the game didn't send the list.</summary>
+    public List<Transfers.ContractAddOn>? Clauses { get; set; }
 }

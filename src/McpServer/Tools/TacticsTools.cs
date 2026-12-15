@@ -162,7 +162,9 @@ public static class TacticsTools
                  "The game applies changes in its own order: switching to the slot, style, mentality, team " +
                  "instructions, formations, then the lineup (picks, position moves, roles, player instructions), then the " +
                  "bench (substitutes); the " +
-                 "first failed step stops the rest, and the answer reports each step as Done, Failed or Skipped. " +
+                 "first failed step stops the rest, and the answer reports each step as Done, Failed or Skipped, and " +
+                 "each setting asked for that the tactic already holds as Unchanged (a role can set a player " +
+                 "instruction itself: playmakers take more risks). " +
                  "Effects to tell the user about: writing a slot makes it the tactic the team plays, and it stays " +
                  "active afterwards; a new style resets the mentality and every team instruction to that style's own " +
                  "(the ones given here are set after it); a formation change makes the game put players in other slots " +

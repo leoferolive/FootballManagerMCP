@@ -14,5 +14,8 @@ public enum EditStepStatus
     Unknown,
 
     /// <summary>Not tried, because an earlier step failed or the request was cancelled (in a dry run, because an earlier step can't be applied).</summary>
-    Skipped
+    Skipped,
+
+    /// <summary>The game already holds what was asked (a role can set a player instruction itself): nothing to write.</summary>
+    Unchanged
 }

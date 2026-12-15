@@ -48,7 +48,35 @@ internal static class GameConstants
     // A trial at the club: every player has a trial contract record, valid only while he's on trial.
     public const string TrialIsValid = "TrialContract.IsValid";
     public const string TrialEndDate = "TrialContract.EndDate";
+    // A player's bans and card counts per competition scope (a list; one entry per scope).
+    public const string BansOverview = "BansOverview";
+
+    // The competition of the user's next fixture, by id (matches the registration list's Competition.UniqueId). Not yet read live.
+    public const string NextFixtureCompetitionId = "Team.NextFixture.Competition.UniqueId";
+
+    // Club squad registration per competition (on Team).
+    public const string SquadRegistrationComps = Team + ".SquadRegistrationComps";
+    public const string RegistrationCompetitionId = "Competition.UniqueId";
+    public const string RegistrationCompetitionName = "Competition.Name";
+    public const string RegistrationIsWindowOpen = "IsWindowOpen";
+    public const string RegistrationDaysLeft = "RegistrationDaysLeft";
+    public const string RegistrationDeadlineDate = "DeadlineDate";
+    public const string RegistrationMaxSquadSize = "MaxSquadSize";
+    public const string RegistrationMeetsRules = "CurrentlyMeetsRule";
+    public const string RegistrationRegisteredCount = "RegisteredPlayersCount";
+    public const string RegistrationUnregisteredCount = "UnregisteredPlayersCount";
+    public const string RegistrationRegisteredPlayers = "RegisteredPlayers";
+    public const string RegistrationUnregisteredPlayers = "UnregisteredPlayers";
+
+    public static readonly string[] RegistrationProperties =
+    [
+        RegistrationCompetitionId, RegistrationCompetitionName, RegistrationIsWindowOpen, RegistrationDaysLeft,
+        RegistrationDeadlineDate, RegistrationMaxSquadSize, RegistrationMeetsRules, RegistrationRegisteredCount,
+        RegistrationUnregisteredCount, RegistrationRegisteredPlayers, RegistrationUnregisteredPlayers
+    ];
+
     public const string StatusFlagsEnum = "FM.UI.PlayerStatusFlag";
+    public const string IneligibilityReasonsEnum = "FM.UI.PlayerIneligibilityReasonFlag";
 
     public static readonly string[] PlayerBasics =
     [

@@ -37,6 +37,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInboxService, InboxService>();
         services.AddScoped<IFinancesService, FinancesService>();
         services.AddScoped<IStaffService, StaffService>();
+        services.AddScoped<IFitnessService, FitnessService>();
+        services.AddScoped<IOppositionService, OppositionService>();
         services.AddScoped<IPromisesService, PromisesService>();
         services.AddScoped<ITransferStatusService, TransferStatusService>();
         services.AddScoped<IDatabaseSearchService, DatabaseSearchService>();
@@ -47,6 +49,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStatusService, StatusService>();
         services.AddScoped<IContinueGameService, ContinueGameService>();
         services.AddScoped<IPlayerHistoryService, PlayerHistoryService>();
+        services.AddScoped<IPlayerService, PlayerService>();
+        services.AddScoped<ISquadDepthService, SquadDepthService>();
         return services;
     }
 }

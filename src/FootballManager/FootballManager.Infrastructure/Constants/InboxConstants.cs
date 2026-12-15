@@ -27,6 +27,9 @@ internal static class InboxConstants
     // The kind of card the message opens (NewsItemAction) and the text of the answer already given.
     public const string ActionType = "NewsActionData.NewsItemAction";
     public const string LatestResponse = "LatestResponseString";
+    // The message's conversation with the sender: the game won't move on to the next day while one of its messages has a
+    // required answer pending.
+    public const string MustReply = "SpeakTo.Actions.HasRequiredAction";
     public const string IsForwarded = "IsForwarded";
     public const string Source = "NewsMediaSource.Name";
 
@@ -47,6 +50,6 @@ internal static class InboxConstants
     public static readonly string[] MessageProperties =
     [
         GameConstants.UniqueId, Date, Time, Sender, Title, Subtitle, Body, IsRead, IsImportant, IsPriority, CanReply,
-        HasReplied, ActionType, LatestResponse, IsForwarded, Source
+        HasReplied, MustReply, ActionType, LatestResponse, IsForwarded, Source
     ];
 }

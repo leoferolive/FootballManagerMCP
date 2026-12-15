@@ -13,14 +13,17 @@ public static class InboxTools
                  "players asking to talk, press conferences, and press articles the staff forward. For each message: " +
                  "its id, date and time, sender, title, subtitle (what it's about), body, whether it's been read, and " +
                  "flags the game sets: isImportant, isPriority, canReply (the game offers answers to pick in the " +
-                 "message), hasReplied, latestResponse (the answer already given, in the game's words), actionType (the " +
+                 "message), hasReplied, mustReply (the game won't move on to the next day until it is answered; only sent when " +
+                 "true), latestResponse (the answer already given, in the game's words), actionType (the " +
                  "game's card type for the message, a number: the same one can come with different kinds of message), " +
                  "isForwarded (a press article; source is where it was published). Also the " +
                  "inbox's total and how many are unread, and warnings when the game sent some messages without a title " +
                  "(it may be busy). Text is in the game's display language. This only reads: " +
                  "it doesn't mark anything as read. A message's answers (what reply_to_message sends) exist in the " +
                  "game only for the message OPEN on its Messages screen: with includeReplies, that message (isOpen) " +
-                 "carries replyOptions, each with index, label, isDisabled, isRecommended and isSupported (false, with " +
+                 "carries replyOptions, each with index, label, isDisabled, isRecommended, kind (Reply: sends the answer; OpensScreen: " +
+                 "opens one of the game's screens or the message's own action, e.g. a contract offer, which isn't an " +
+                 "answer; Other), confirmation (the question the game asks before running it) and isSupported (false, with " +
                  "notSupported, when it opens a dialog or panel the tool doesn't drive). If none is open, a warning " +
                  "says so: ask the user to open the message in the game. Returns an error when the game isn't running " +
                  "or no save is loaded.")]

@@ -33,6 +33,13 @@ public class SquadController(ISquadService squadService) : ControllerBase
     /// Add a "loanedOut" list: the club's players on loan at other clubs (not in "players"), each with loanClub and loanEndDate, plus the contract,
     /// attributes and stats the other options ask for.
     /// </param>
+    /// <param name="includeRegistration">
+    /// Add the squad's registration per competition (window, deadline, counts) and each player's status in each (Registered, Unregistered, Exempt);
+    /// nextMatch then also flags a player not registered for the competition of the next match. Costs two more reads.
+    /// </param>
+    /// <param name="includeDiscipline">
+    /// Add each player's active suspensions (scope, matches left) and his cards per scope with the cards left to the next ban and a warning when one is left.
+    /// </param>
     [HttpGet]
     public async Task<Results<Ok<SquadResponse>, ProblemHttpResult>> GetAsync(
         [FromQuery] bool includeAttributes = false,
@@ -43,10 +50,12 @@ public class SquadController(ISquadService squadService) : ControllerBase
         [FromQuery] List<string>? positions = null,
         [FromQuery] bool includeContracts = false,
         [FromQuery] bool includeLoanedOut = false,
+        [FromQuery] bool includeRegistration = false,
+        [FromQuery] bool includeDiscipline = false,
         CancellationToken cancellationToken = default)
     {
         var result = await squadService.GetSquadAsync(
-            includeAttributes, includeHidden, includeStats, statGroups, playerIds, positions, includeContracts, includeLoanedOut, cancellationToken);
+            includeAttributes, includeHidden, includeStats, statGroups, playerIds, positions, includeContracts, includeLoanedOut, includeRegistration, includeDiscipline, cancellationToken);
         return result.ToGetResult<Squad, SquadResponse>(s => s.Adapt<SquadResponse>());
     }
 }

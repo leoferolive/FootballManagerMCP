@@ -18,6 +18,16 @@ public class MessageReplyOption
     public bool IsRecommended { get; set; }
 
     /// <summary>
+    /// What picking it does in the game: Reply sends the answer, OpensScreen opens one of the game's screens or runs the
+    /// message's own action (a contract offer), Other raises something else. Read from the row's native event id and flags,
+    /// never from its text.
+    /// </summary>
+    public AnswerKind Kind { get; set; }
+
+    /// <summary>The question the game asks before running it (e.g. before handing a duty over to staff), as it words it.</summary>
+    public string? Confirmation { get; set; }
+
+    /// <summary>
     /// MCPFM can send it: a plain answer button. One that opens a dialog or a panel (a popup, a negotiation, a list to
     /// tick) is shown but not sent, see <see cref="NotSupported"/>.
     /// </summary>

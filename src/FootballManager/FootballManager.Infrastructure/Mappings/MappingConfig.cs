@@ -55,6 +55,9 @@ public partial class MappingConfig
     /// <summary>The Mapster parameter saying (a bool) that a scouted player's season usage is wanted even when no stat group is.</summary>
     public const string StatUsageParameter = "statUsage";
 
+    /// <summary>The Mapster parameter giving the game's names for ineligibility reasons (GameVocabulary.IneligibilityKeysAsync); optional.</summary>
+    public const string IneligibilityKeysParameter = "ineligibilityKeys";
+
     /// <summary>The Mapster parameter saying whether the user's team was at home, for which side a match incident was.</summary>
     public const string IsHomeParameter = "isHome";
 
@@ -82,6 +85,9 @@ public partial class MappingConfig
             // Status keys need the game's names for the flags, passed as StatusKeysParameter.
             .Map(dest => dest.Statuses, src => AllStatuses(src.Statuses, src.TeamStatuses))
             .Map(dest => dest.TrialUntil, src => src.TrialIsValid == true ? src.TrialEndDate : null)
+            .Map(dest => dest.IsOnLoanIn, src => src.LoanIsValid == true)
+            .Map(dest => dest.SquadStatus, src => SquadStatusOf(src))
+            .Map(dest => dest.Loan, src => LoanOf(src))
             .Map(dest => dest.Attributes, src => AttributeBoundsMapper.ToAttributes(src.ExtraPaths))
             // The groups asked for, given as StatGroupsParameter (none when it isn't).
             .Map(dest => dest.StatGroups, src => PlayerStatGroupsMapper.Read(src, RequestedStatGroups()))
@@ -100,9 +106,13 @@ public partial class MappingConfig
             .Map(dest => dest.AskingPrice, src => Money.Price(src.ContractValue == null ? null : src.ContractValue.AskingPrice))
             .Map(dest => dest.TransferStatus, src => src.ContractTransferStatus == null || src.ContractTransferStatus.TransferStatusDescription == null
                 ? null
-                : Text(src.ContractTransferStatus.TransferStatusDescription.Text));
+                : Text(src.ContractTransferStatus.TransferStatusDescription.Text))
+            .Map(dest => dest.StartDate, src => IsBlankDate(src.ContractStartDate) ? null : src.ContractStartDate)
+            .Map(dest => dest.Bonuses, src => AddOns(src.ContractBonuses))
+            .Map(dest => dest.Clauses, src => AddOns(src.ContractClauses));
 
         config.NewConfig<BridgePlayerDto, PlayerSeasonStats>();
+        config.NewConfig<BridgePlayerBioDto, PlayerSeasonStats>();
 
         RegisterTactics(config);
         RegisterMatches(config);
@@ -171,10 +181,66 @@ public partial class MappingConfig
         return terms is { FeeNote: null, Clauses.Count: 0, Options.Count: 0, Duration: null, Summary: null, MoreClauses: null } ? null : terms;
     }
 
-    // A contract's bonuses or clauses as its screen lists them; null when the game didn't send the list, entries without a name left out.
-    private static List<ContractAddOn>? AddOns(BridgeAddOnListDto? list)
+    // The squad status of a player read with his contract; null when none of its parts was read. The screen writes a part
+    // that isn't set as "-" with a sort value of 0 (a later season's playing time when none is agreed): that is no status.
+    private static SquadStatus? SquadStatusOf(BridgePlayerDto player)
     {
-        return list?.List?
+        var status = new SquadStatus
+        {
+            Agreed = PlayingTime(player.ContractSquadStatus),
+            Future = PlayingTime(player.FutureSquadStatus),
+            Actual = PlayingTime(player.ActualPlayingTime),
+            ComparedWithAgreed = Dash(player.ComparedWithAgreed)
+        };
+
+        return status is { Agreed: null, Future: null, Actual: null, ComparedWithAgreed: null } ? null : status;
+    }
+
+    private static string? PlayingTime(BridgeSortedValueDto? value)
+    {
+        return value is null or { SortValue: 0 } ? null : Dash(value.DisplayValue);
+    }
+
+    // The terms of a loan from the loan contract's own values; null when none of them was read (the paths are asked for only
+    // for the players on loan out).
+    private static PlayerLoan? LoanOf(BridgePlayerDto player)
+    {
+        var loan = new PlayerLoan
+        {
+            StartDate = IsBlankDate(player.LoanStartDate) ? null : player.LoanStartDate,
+            Wage = Money.FullWage(player.LoanWage),
+            WageContribution = Dash(player.LoanWageContribution),
+            MonthlyFee = DisplayOnly(player.LoanMonthlyFee),
+            UnusedMonthlyFee = DisplayOnly(player.LoanUnusedMonthlyFee),
+            Terms = AddOns(player.LoanTerms),
+            Options = AddOns(player.LoanOptions)
+        };
+
+        return loan is { StartDate: null, Wage: null, WageContribution: null, MonthlyFee: null, UnusedMonthlyFee: null, Terms: null, Options: null }
+            ? null
+            : loan;
+    }
+
+    // A fee whose raw unit isn't verified: the game's text only, and nothing when it sets none ("-" or a sort value of 0).
+    private static MoneyValue? DisplayOnly(BridgeSortedValueDto? value)
+    {
+        if (value is null or { SortValue: 0 })
+        {
+            return null;
+        }
+
+        return Dash(value.DisplayValue) is { } text ? new MoneyValue { Display = text } : null;
+    }
+
+    // A contract's bonuses or clauses as its screen lists them; null when the game didn't send the list, entries without a name left out.
+    internal static List<ContractAddOn>? AddOns(BridgeAddOnListDto? list)
+    {
+        return AddOns(list?.List);
+    }
+
+    internal static List<ContractAddOn>? AddOns(List<BridgeAddOnDto>? list)
+    {
+        return list?
             .Where(entry => Dash(entry.AddOnNameString) is not null)
             .Select(entry => new ContractAddOn
             {
@@ -250,6 +316,79 @@ public partial class MappingConfig
             .Map(dest => dest.TransferStatus, src => src.TransferStatus == null || src.TransferStatus.TransferStatusDescription == null
                 ? null
                 : Text(src.TransferStatus.TransferStatusDescription.Text));
+
+        // A squad's player comes with his contract in the same record, which maps as a contract read on its own.
+        config.NewConfig<BridgeContractedPlayerDto, ContractedPlayer>()
+            .Map(dest => dest.Id, src => src.Id ?? 0)
+            .Map(dest => dest.Name, src => src.Name ?? string.Empty)
+            .Map(dest => dest.Positions, src => src.Positions == null ? new List<PitchPosition>() : PositionMasks.All(src.Positions.Value))
+            .Map(dest => dest.Contract, src => (BridgePlayerContractDto)src);
+    }
+
+    // The bio and public situation of a single player's profile, on top of what the scouts know of him: his own contract summary
+    // (every player has one), career totals, injury and loan. A count the game sends as -1 is none read; the 1900 date is none.
+    internal static void AddBio(PlayerProfile profile, BridgePlayerBioDto bio)
+    {
+        profile.DateOfBirth = IsBlankDate(bio.DateOfBirth) ? null : Text(bio.DateOfBirth);
+        profile.HeightCm = bio.Height > 0 ? bio.Height : null;
+        profile.ClubId = bio.ClubId > 0 ? bio.ClubId : null;
+        profile.Nationalities = Text(bio.Nationalities);
+        profile.HomeGrown = Text(bio.HomeGrown);
+        profile.NaturalPosition = Text(bio.NaturalPosition);
+        profile.PositionCodes = bio.PositionMask is { } mask ? PositionMasks.All(mask) : null;
+        profile.Personality = Text(bio.Personality);
+        profile.MediaDescription = Text(bio.MediaDescription);
+        profile.MediaHandling = Text(bio.MediaHandling);
+        profile.Traits = (bio.Traits ?? [])
+            .Where(trait => !string.IsNullOrWhiteSpace(trait.Text))
+            .Select(trait => new PlayerTrait { Name = Text(trait.Text) ?? string.Empty, Description = Text(trait.Hint) })
+            .ToList();
+        profile.InternationalCaps = CountOrNull(bio.InternationalCaps);
+        profile.InternationalGoals = CountOrNull(bio.InternationalGoals);
+        profile.CareerAppearances = CountOrNull(bio.CareerAppearances);
+        profile.CareerGoals = CountOrNull(bio.CareerGoals);
+        profile.CareerLeagueAppearances = CountOrNull(bio.CareerLeagueAppearances);
+        profile.CareerLeagueGoals = CountOrNull(bio.CareerLeagueGoals);
+        profile.IsInjured = bio.IsInjured ?? false;
+        profile.AverageRating = bio.AverageRating > 0 ? Math.Round(bio.AverageRating.Value, 2) : null;
+        profile.Injury = bio.CurrentInjury?.IsActive == true
+            ? new PlayerInjury
+            {
+                Description = Text(bio.CurrentInjury.InjuryDescription),
+                Cause = Text(bio.CurrentInjury.InjuryCauseString),
+                ReceivedIn = Text(bio.CurrentInjury.InjuryReceivedTypeString),
+                Date = Text(bio.CurrentInjury.InjuryDate),
+                ReturnDays = bio.CurrentInjury.InjuryReturnDays,
+                Return = Text(bio.CurrentInjury.InjuryDurationLong),
+                NextMatchAdvice = Text(bio.CurrentInjury.InjuryReturnMinutesRecommendedForNextMatch),
+                IsRecurring = bio.CurrentInjuryIsRecurring
+            }
+            : null;
+        profile.LoanStatus = bio.LoanStatus?.TransferStatusDescription is { } loan ? Text(loan.Text) : null;
+        profile.Loan = bio.LoanIsValid == true
+            ? new PlayerLoanSummary
+            {
+                FromClub = Text(bio.ContractClub),
+                ToClub = Text(bio.Club),
+                EndDate = IsBlankDate(bio.LoanEndDate) ? null : bio.LoanEndDate
+            }
+            : null;
+        profile.InterestedClubsCount = CountOrNull(bio.InterestedClubsCount);
+        profile.ActiveTransferOffersCount = CountOrNull(bio.ActiveTransferOffersCount);
+        profile.TrialUntil = bio.TrialIsValid == true && !IsBlankDate(bio.TrialEndDate) ? bio.TrialEndDate : null;
+        profile.SeasonStats = bio.Appearances == null ? null : bio.Adapt<PlayerSeasonStats>();
+
+        var contract = bio.Adapt<BridgePlayerContractDto, PlayerContract>();
+
+        if (contract is not { Status: null, Type: null, EndDate: null, Wage: null, FullWage: null, Value: null, AskingPrice: null, TransferStatus: null })
+        {
+            profile.Contract = contract;
+        }
+    }
+
+    private static int? CountOrNull(int? value)
+    {
+        return value is >= 0 ? value : null;
     }
 
     // A player's training as his individual training screen shows it: the position and role he trains in (those he plays
@@ -493,6 +632,7 @@ public partial class MappingConfig
             .Map(dest => dest.IsPriority, src => src.IsPriority == true)
             .Map(dest => dest.CanReply, src => src.CanReply == true)
             .Map(dest => dest.HasReplied, src => src.HasReplied == true)
+            .Map(dest => dest.MustReply, src => src.MustReply == true)
             .Map(dest => dest.LatestResponse, src => Text(src.LatestResponse))
             .Map(dest => dest.IsForwarded, src => src.IsForwarded == true)
             .Map(dest => dest.Source, src => src.IsForwarded == true ? Text(src.Source) : null)
@@ -536,6 +676,10 @@ public partial class MappingConfig
             .Map(dest => dest.StatGroups, src => PlayerStatGroupsMapper.Read(src, RequestedStatGroups(), StatUsageRequested()))
             // The report's date always comes back when the report was asked for; a player never scouted has a blank one.
             .Map(dest => dest.Report, src => IsBlankDate(src.ReportDate) ? null : src);
+
+        // A single player's profile is a scouted player with more on top (see AddBio): the same rules.
+        config.NewConfig<BridgeScoutedPlayerDto, PlayerProfile>()
+            .Inherits<BridgeScoutedPlayerDto, ScoutedPlayer>();
 
         // The contract of a scouted player, read like a squad player's (the same paths and rules).
         config.NewConfig<BridgeScoutedPlayerDto, PlayerContract>()
@@ -1003,12 +1147,17 @@ public partial class MappingConfig
     }
 
     // A status flag by the game's English name, given as StatusKeysParameter.
-    // A flagless row with an IneligibilityReason gets a key of ours: "Suspended" for reason 1 (seen live), "Ineligible" otherwise.
+    // A flagless row with an IneligibilityReason gets the enum's name for it (IneligibilityKeysParameter) or a key of ours: "Suspended" for reason 1 (seen live), "Ineligible" otherwise.
     private static string? StatusKey(int? flag, int? ineligibilityReason)
     {
         if (flag is < 0 && ineligibilityReason is > 0)
         {
-            return ineligibilityReason == 1 ? "Suspended" : "Ineligible";
+            // The game's own name for the reason when it sent its enum; our fallback keys otherwise.
+            return MapContext.Current?.Parameters.TryGetValue(IneligibilityKeysParameter, out var reasons) == true
+                   && reasons is Dictionary<long, string> reasonKeys
+                   && reasonKeys.GetValueOrDefault(ineligibilityReason.Value) is { } reasonName
+                ? reasonName
+                : ineligibilityReason == 1 ? "Suspended" : "Ineligible";
         }
 
         return flag is { } value
