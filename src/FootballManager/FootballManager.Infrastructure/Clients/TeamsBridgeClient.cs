@@ -260,7 +260,8 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
     }
 
     // Five reads in all, each over the whole fixture list (rows in the same order): the summaries with the lineup in
-    // possession, the home side's numbers, the away side's, the lineup out of possession; and the squad.
+    // possession, the home side's numbers, the away side's, the lineup out of possession; and the squad. A busy game can leave values pending, so each list is read once more when it does
+    // (GetListAnsweredAsync).
     private async Task<TeamSeason> ReadSeasonAsync(
         int teamId, TeamPlace team, IReadOnlyCollection<PlayerStatGroup> statGroups,
         CancellationToken cancellationToken)
@@ -269,22 +270,31 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         var fixtureList = $"{path}.{TeamConstants.FixtureList}";
 
         var keys = vocabulary.KeysAsync(cancellationToken);
-        var fixtures = bridge.GetListAsync<BridgeFixtureDto>(
+        var fixtures = bridge.GetListAnsweredAsync<BridgeFixtureDto>(
             OnTeam(team).List(fixtureList).Context(TacticConstants.InPossession, true).Props(MatchConstants.Summary),
             cancellationToken,
             gapsExpected: true);
         var homeStats = SidesAsync(team, fixtureList, isHome: true, cancellationToken);
         var awayStats = SidesAsync(team, fixtureList, isHome: false, cancellationToken);
-        var withoutBall = bridge.GetListAsync<BridgeMatchLineupDto>(
+        var withoutBall = bridge.GetListAnsweredAsync<BridgeMatchLineupDto>(
             OnTeam(team).List(fixtureList).Context(TacticConstants.InPossession, false).Props([MatchConstants.Lineup]),
             cancellationToken,
             gapsExpected: true);
-        var squad = bridge.GetListAsync<BridgePlayerDto>(
+        var squad = bridge.GetListAnsweredAsync<BridgePlayerDto>(
             OnTeam(team).List($"{path}.{TeamConstants.Players}").Props(SquadPathsFor(statGroups)),
             cancellationToken,
             gapsExpected: true);
 
         await Task.WhenAll(keys, fixtures, homeStats, awayStats, withoutBall, squad);
+
+        // What the game still left pending after the second read, so the report can say it's incomplete.
+        var unanswered = GameBridge.Unanswered(await fixtures)
+            .Concat(GameBridge.Unanswered(await homeStats))
+            .Concat(GameBridge.Unanswered(await awayStats))
+            .Concat(GameBridge.Unanswered(await withoutBall))
+            .Concat(GameBridge.Unanswered(await squad))
+            .Distinct()
+            .ToList();
 
         // The season of one team (get_team), which names lineups from the squad: like get_squad, a few rows the game left empty
         // are named by their id or left out, with the rest of the read standing.
@@ -329,7 +339,8 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             TeamId = teamId,
             TeamName = name,
             Matches = matches.ToList(),
-            Squad = players.Values.ToList()
+            Squad = players.Values.ToList(),
+            Unanswered = unanswered
         };
     }
 
@@ -420,7 +431,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
     private Task<BridgeListDto<BridgeMatchSideDto>> SidesAsync(
         TeamPlace team, string fixtureList, bool isHome, CancellationToken cancellationToken)
     {
-        return bridge.GetListAsync<BridgeMatchSideDto>(
+        return bridge.GetListAnsweredAsync<BridgeMatchSideDto>(
             OnTeam(team).List(fixtureList).Context(MatchConstants.IsHomeTeam, isHome).Props([MatchConstants.TeamStats]),
             cancellationToken,
             gapsExpected: true);

@@ -466,6 +466,10 @@ public class MappingConfig
         config.NewConfig<SeasonMatches, SeasonMatchesResponse>()
             .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
 
+        // Left out when the game answered every value.
+        config.NewConfig<TeamReport, TeamReportResponse>()
+            .Map(dest => dest.Unanswered, src => src.Unanswered.Count > 0 ? src.Unanswered : null);
+
         Rounded(config.NewConfig<MatchRecord, MatchRecordResponse>());
         Rounded(config.NewConfig<TeamMatchStats, TeamMatchStatsResponse>());
         Rounded(config.NewConfig<PlayerMatchStats, PlayerMatchStatsResponse>());

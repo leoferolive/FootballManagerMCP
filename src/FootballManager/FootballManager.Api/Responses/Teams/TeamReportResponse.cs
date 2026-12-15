@@ -25,4 +25,10 @@ public class TeamReportResponse
     public List<MatchSummaryResponse> Played { get; set; } = [];
 
     public List<MatchSummaryResponse> Upcoming { get; set; } = [];
+
+    /// <summary>
+    /// Game values left unanswered even after a second read (the game was busy), so parts of the report may be blank:
+    /// read the team again. Left out when the report is complete.
+    /// </summary>
+    public List<string>? Unanswered { get; set; }
 }

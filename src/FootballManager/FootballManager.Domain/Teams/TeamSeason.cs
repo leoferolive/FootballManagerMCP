@@ -11,4 +11,7 @@ public class TeamSeason
 
     /// <summary>The first team, with what the user's scouting knows of each player.</summary>
     public List<Player> Squad { get; set; } = [];
+
+    /// <summary>Game paths left unanswered even after a second read (a busy game); empty when the read is complete.</summary>
+    public List<string> Unanswered { get; set; } = [];
 }

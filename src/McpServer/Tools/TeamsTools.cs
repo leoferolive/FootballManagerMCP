@@ -23,7 +23,9 @@ public static class TeamsTools
                  "numbers for each player); every competitive match " +
                  "from its side with the shapes it played; and its next fixtures. Use it to scout an opponent before " +
                  "setting up a tactic. Some results the game only simulated have no numbers, so averages can cover " +
-                 "fewer matches than the record. Team and player names are in the game's display language. Reading a " +
+                 "fewer matches than the record. When the game was too busy to answer some values, even after a " +
+                 "second read, 'unanswered' lists them and parts of the report may be blank: read the team again. " +
+                 "Team and player names are in the game's display language. Reading a " +
                  "team briefly makes it the game's current team, and the user's own is put back at the end: don't run " +
                  "it alongside set_tactic. Returns an error when the game isn't running.")]
     public static async Task<string> GetTeam(

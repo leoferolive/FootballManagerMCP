@@ -27,4 +27,7 @@ public class TeamReport
     public List<MatchSummary> Played { get; set; } = [];
 
     public List<MatchSummary> Upcoming { get; set; } = [];
+
+    /// <summary>Game paths left unanswered, so parts of the report may be blank; empty when complete.</summary>
+    public List<string> Unanswered { get; set; } = [];
 }
