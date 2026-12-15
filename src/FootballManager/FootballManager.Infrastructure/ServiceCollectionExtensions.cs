@@ -1,9 +1,12 @@
 using FootballManager.Application.Interfaces;
+using FootballManager.Application.Targets;
 using FootballManager.Infrastructure.Clients;
 using FootballManager.Infrastructure.Mappings;
 using FootballManager.Infrastructure.Settings;
+using FootballManager.Infrastructure.Targets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace FootballManager.Infrastructure;
 
@@ -15,19 +18,34 @@ public static class ServiceCollectionExtensions
     {
         services.AddSingleton(settings);
 
-        services.AddHttpClient(GameBridge.HttpClientName, client =>
-        {
-            client.BaseAddress = new Uri(settings.GameBridgeBaseUrl);
-            client.Timeout = TimeSpan.FromSeconds(settings.TimeoutSeconds);
+        // The single bridge (also the one target, "default", when no Targets are configured).
+        services.AddHttpClient(GameBridge.HttpClientName, client => ConfigureBridge(
+            client, settings.GameBridgeBaseUrl, settings.GameBridgeHostHeader, settings.GameBridgeToken, settings.TimeoutSeconds));
 
-            if (!string.IsNullOrWhiteSpace(settings.GameBridgeHostHeader))
-            {
-                client.DefaultRequestHeaders.Host = settings.GameBridgeHostHeader;
-            }
-        });
+        // Several games: one client per target, each with its own address and password.
+        foreach (var target in settings.Targets)
+        {
+            var captured = target;
+            services.AddHttpClient(GameTargets.ClientNamePrefix + captured.Name.Trim(), client => ConfigureBridge(
+                client, captured.BaseUrl, captured.HostHeader, captured.Token, settings.TimeoutSeconds));
+        }
 
         services.AddSingleton<OwnTeamState>();
-        services.AddScoped<GameBridge>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<GameTargets>();
+        services.AddSingleton<IGameTargets>(provider => provider.GetRequiredService<GameTargets>());
+        services.AddScoped<RequestTarget>();
+
+        // The user's-team state is the target's, so it doesn't leak from one game to the other.
+        services.AddScoped(provider =>
+        {
+            var targets = provider.GetRequiredService<GameTargets>();
+            var request = provider.GetRequiredService<RequestTarget>();
+
+            return new GameBridge(
+                provider.GetRequiredService<IHttpClientFactory>(), provider.GetRequiredService<ILogger<GameBridge>>(),
+                targets.OwnTeamOf(request.Name), targets, request);
+        });
         services.AddSingleton<RemovedFocusLog>();
         services.AddSingleton<SearchPositions>();
         services.AddSingleton<SearchedRecords>();
@@ -70,5 +88,21 @@ public static class ServiceCollectionExtensions
         Mappings.MapsterSetup.Ensure();
 
         return services;
+    }
+
+    private static void ConfigureBridge(HttpClient client, string baseUrl, string? hostHeader, string? token, int timeoutSeconds)
+    {
+        client.BaseAddress = new Uri(baseUrl);
+        client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+
+        if (!string.IsNullOrWhiteSpace(hostHeader))
+        {
+            client.DefaultRequestHeaders.Host = hostHeader;
+        }
+
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            client.DefaultRequestHeaders.Add(InfrastructureSettings.TokenHeader, token);
+        }
     }
 }

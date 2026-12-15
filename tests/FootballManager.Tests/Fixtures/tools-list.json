@@ -201,6 +201,17 @@
     "hasOutputSchema": true
   },
   {
+    "name": "get_game_targets",
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Game targets"
+    },
+    "properties": {},
+    "required": [],
+    "hasOutputSchema": false
+  },
+  {
     "name": "get_inbox",
     "annotations": {
       "openWorldHint": false,

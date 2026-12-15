@@ -35,6 +35,7 @@ ocultos continuam ocultos, a menos que você peça por eles.
 - [Segurança](#segurança)
 - [Uso remoto (HTTP)](#uso-remoto-http)
 - [Deploy contínuo (k3s)](#deploy-contínuo-k3s)
+- [Central único (PC + Deck)](#central-único-pc--deck)
 - [Requisitos](#requisitos)
 - [Instalação](#instalação)
 - [Atualização](#atualização)
@@ -87,6 +88,7 @@ Tudo roda no seu PC. Nada é enviado para lugar nenhum, exceto o que o próprio 
 
 | Área | Ferramenta | O que faz |
 |---|---|---|
+| Estado | `get_game_targets` | Só leitura: os jogos que a API alcança (PC, Deck) com `reachable`, save carregado, versão, `active` e `conflict`; só um fica conectado por vez, e com dois as escritas são recusadas (veja [Central único (PC + Deck)](#central-único-pc--deck)) |
 | Estado | `get_game_status` | O estado do jogo e da ponte, sem alterar nada: se o plugin responde, versões do jogo e do plugin, o save aberto, a data e o time da carreira, o estado do Continuar, se há partida ao vivo, se as alterações seriam aceitas e se esta versão do jogo foi testada. Com a próxima partida hoje ou amanhã e o jogo ocioso, lê também a escalação (uma leitura pequena, só dos 11 ids de jogador do tático ativo) e, se a seleção estiver vazia ou incompleta (o jogo a limpa depois de algumas partidas), acrescenta um aviso em `warnings` mandando reaplicar com `set_tactic` (`lineup`); leitura que falha ou não responde não gera aviso. Nunca falha: com o jogo fechado ou sem save, devolve o que souber |
 | Elenco | `get_squad` | O seu time principal: posições, condição física, moral, números da temporada; atributos e contratos se pedir; só alguns jogadores (`playerIds`, `positions`). Cada jogador traz `nextMatch` {`available`, `reasons`, `warnings`, `note`}: a disponibilidade para a próxima partida, derivada dos status já lidos (sem leitura extra). `available=false` com `reasons` (`Injured`, `Suspended`, `NotRegistered`, `Ineligible`, `InternationalDuty`, `OnLoan`, cada uma com chave, rótulo e detalhe); `null` quando há um status que não sabemos classificar (veja `note`; não presuma disponível); `true` quando nada bloqueia. `warnings` não bloqueiam: `FitnessTest`, `NeedsRest`, `OnAYellowCard`, `LowMatchSharpness` (ritmo abaixo de 60%, limiar assumido). Chaves do `FM.UI.PlayerStatusFlag` real (FM 27.2.0, 178 valores): bloqueiam `InjuredNotInTraining`/`HasDoesNotTrainInjury` (Injured), `CupTied` e `NoWorkPermit` (Ineligible), `UnregisteredWithRestrictedRule` e `RegisteredForDifferentTeam` (NotRegistered), `International` (InternationalDuty, ainda não visto ao vivo) e `OnLoanTo` (OnLoan); `InjuredInLightTraining` bloqueia como `Injured` quando o jogo marca o jogador como lesionado (reabilitação, visto ao vivo) e só avisa sem isso; só avisam `Tired`, `Jaded`, `LacksMatchFitness`, `NeedsARest`, `OnAYellowCard`, `FitnessTestResult`, `Play45Mins`, `ReceivingInjections` e `IsBeingRested`; o resto (categorias de inscrição, transferência, `SlightConcern`, que é insatisfação, eventos de partida) é inofensivo. **Não existe flag de suspensão**: o jogo manda a suspensão ou a inelegibilidade como uma linha de status sem flag (-1) com `IneligibilityReason` diferente de 0 (visto ao vivo no 27.2.0: 1 = "Suspenso para o próximo jogo", 24 = jogador à experiência inelegível na competição); ela aparece em `statuses` com a chave `Suspended` (motivo 1) ou `Ineligible` (outros) e bloqueia. `NotRegistered` ainda não foi visto ao vivo. Chave fora da lista deixa `available` nulo |
 | Táticas | `get_tactics` | Os seus três slots de tática com as avaliações de eficácia do jogo, e a tática ativa completa; um slot só (`slot`) ou sem as notas em outras funções (`includeRoleOptions`); cada posição da tática ativa traz `instructions` (instruções individuais com e sem bola); a tática ativa traz também o banco do dia de jogo em `bench` (`index` 11 em diante, `playerId` e `playerName`, na ordem que o `bench` do `set_tactic` aceita, para ler e gravar de volta; lista vazia = ninguém no banco, com aviso; `bench` ausente = o jogo não respondeu) e `noLineupSelected: true` quando o jogo não tem nenhum titular selecionado (nomes vazios por falta de seleção, com aviso) |
@@ -821,6 +823,73 @@ O `deploy.yml` valida que a release existe e é estável antes de tocar no clust
 `kubectl rollout undo deployment/mcpfm-api -n mcpfm` (só funciona se a revisão anterior também usou uma tag de release).
 A próxima release publicada volta a implantar a versão mais nova.
 
+## Central único (PC + Deck)
+
+Uma única API (por exemplo no k3s do servidor doméstico) pode falar com **vários jogos**, cada um com a sua ponte: o PC
+(`pc`) e o Steam Deck (`deck`). A regra é que **só um jogo fica conectado por vez**: um alvo está *conectado* quando o plugin
+responde **e** há um save carregado. O alvo ativo é o único conectado; a API sonda todos em paralelo (timeout curto de 1,5 s) e
+guarda o resultado por 4 s (ele é descartado quando um pedido ao jogo falha, então a troca de aparelho aparece na hora).
+
+| Situação | O que acontece |
+|---|---|
+| Nenhum conectado | Pedidos que precisam do jogo falham com 503 dizendo os alvos tentados e o estado de cada um (fechado, ou aberto sem save) |
+| Um conectado | Ele é o ativo: leituras e escritas vão para ele. Fechou um e abriu o outro: a API passa para o novo sozinha |
+| Dois conectados | **Conflito.** Escritas são recusadas (`Dois jogos conectados: pc (save X) e deck (save Y) - feche um`); leituras só com alvo explícito. Se os dois abriram o **mesmo save**, o aviso é forte: o Syncthing vai gerar conflito entre as cópias |
+
+Um alvo que estava conectado e deixa de responder no prazo (um jogo processando o Continuar prende a thread principal) continua
+contando como conectado por até 60 s, para que o outro aparelho não passe a ser tomado como "o único". Um jogo fechado (conexão
+recusada) deixa de contar na hora.
+
+**Configuração** (`InfrastructureSettings:Targets`; vazio = a ponte única de antes, `GameBridgeBaseUrl`/`GameBridgeHostHeader`, chamada `default`, sem nada a mudar):
+
+```
+InfrastructureSettings__Targets__0__Name=pc
+InfrastructureSettings__Targets__0__BaseUrl=http://100.120.3.5:5121
+InfrastructureSettings__Targets__0__HostHeader=localhost:5121
+InfrastructureSettings__Targets__0__Token=<senha da ponte do PC>
+InfrastructureSettings__Targets__1__Name=deck
+InfrastructureSettings__Targets__1__BaseUrl=http://100.69.133.69:5121
+InfrastructureSettings__Targets__1__HostHeader=localhost:5121
+InfrastructureSettings__Targets__1__Token=<senha da ponte do Deck>
+```
+
+`Token` é opcional e vai no cabeçalho `X-MCPFM-Token` de toda chamada à ponte desse alvo (a ponte com `[Bridge] Token` o exige).
+Para a ponte única, o mesmo vale com `InfrastructureSettings__GameBridgeToken`. Os nomes são únicos (sem distinguir maiúsculas).
+Nenhuma resposta da API mostra tokens.
+
+**No k3s**, as senhas ficam num Secret (nunca no repositório) e entram no Deployment como variáveis:
+
+```bash
+kubectl -n mcpfm create secret generic mcpfm-bridge-tokens \
+  --from-literal=PC="$(openssl rand -base64 36)" --from-literal=DECK="$(openssl rand -base64 36)"
+```
+
+```yaml
+env:
+  - { name: InfrastructureSettings__Targets__0__Name, value: pc }
+  - { name: InfrastructureSettings__Targets__0__BaseUrl, value: "http://100.120.3.5:5121" }
+  - { name: InfrastructureSettings__Targets__0__HostHeader, value: "localhost:5121" }
+  - name: InfrastructureSettings__Targets__0__Token
+    valueFrom: { secretKeyRef: { name: mcpfm-bridge-tokens, key: PC } }
+  - { name: InfrastructureSettings__Targets__1__Name, value: deck }
+  - { name: InfrastructureSettings__Targets__1__BaseUrl, value: "http://100.69.133.69:5121" }
+  - { name: InfrastructureSettings__Targets__1__HostHeader, value: "localhost:5121" }
+  - name: InfrastructureSettings__Targets__1__Token
+    valueFrom: { secretKeyRef: { name: mcpfm-bridge-tokens, key: DECK } }
+```
+
+A mesma senha vai em `[Bridge] Token` do `mcpfm.bridge.cfg` de cada aparelho.
+
+**Escolher o alvo numa leitura.** Com um jogo conectado nem é preciso: vai para ele. Num conflito, a leitura nomeia o alvo pelo
+cabeçalho `X-MCPFM-Target: pc` ou por `?target=deck` (nome desconhecido: 400). **Escritas** (qualquer método diferente de
+GET/HEAD) nunca aceitam alvo: exigem exatamente um jogo conectado e vão para ele; nomear outro alvo é recusado.
+
+**Ver o estado.** `GET /api/v1/targets` (ferramenta `get_game_targets`) lista cada alvo: `name`, `reachable`, `saveLoaded`,
+`saveName`, `gameVersion`, `active` e `conflict`, mais `active`, `conflict`, `sameSave` e `warning` no topo. O `get_game_status`
+ganha `target` (`name`: o aparelho lido; `active`; `conflict`; `connected`) e põe o aviso do conflito em `warnings`; sem
+`Targets` configurados, `target` não aparece. O estado do time do usuário (a restauração depois de ler outros times) é mantido
+por alvo e não vaza de um jogo para o outro.
+
 ## Requisitos
 
 - **Windows 10 ou 11**, com o **Football Manager 27 na Steam**. Desenvolvido e testado originalmente na versão
@@ -1166,6 +1235,8 @@ ambiente:
 | Configuração | Padrão | O que é |
 |---|---|---|
 | `InfrastructureSettings__GameBridgeBaseUrl` | `http://localhost:5121` | Onde o plugin responde. Mude a porta aqui se você mudou a do plugin |
+| `InfrastructureSettings__GameBridgeToken` | vazio | A senha da ponte única (cabeçalho `X-MCPFM-Token`), se o plugin tem `[Bridge] Token` |
+| `InfrastructureSettings__Targets__<n>__Name/BaseUrl/HostHeader/Token` | vazio | Vários jogos (PC + Deck), só um conectado por vez; veja [Central único (PC + Deck)](#central-único-pc--deck). Vazio mantém a ponte única acima |
 | `InfrastructureSettings__TimeoutSeconds` | `60` | Quanto tempo a API espera por uma resposta do jogo |
 | `PlanTokens__Required` | `true` | Se `apply: true` exige o `planToken` da simulação (veja [Segurança](#segurança)). `false` volta ao comportamento anterior, sem token (o `scout_team`, o `offer_trials` e o `end_trials` voltam a exigir `expectedPlayers`); um token enviado ainda é conferido |
 | `PlanTokens__TtlMinutes` | `10` | Quantos minutos um `planToken` vale (mínimo 1) |

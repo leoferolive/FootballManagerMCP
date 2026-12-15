@@ -1,5 +1,6 @@
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.Status;
+using FootballManager.Application.Targets;
 using FootballManager.Domain.Status;
 
 namespace FootballManager.Application.Services;
@@ -24,7 +25,8 @@ public interface IStatusService
 }
 
 public class StatusService(
-    IStatusGameClient gameClient, IGameIdsClient idsClient, KnownGameVersions knownVersions, ILineupGameClient? lineupClient = null) : IStatusService
+    IStatusGameClient gameClient, IGameIdsClient idsClient, KnownGameVersions knownVersions, ILineupGameClient? lineupClient = null,
+    IGameTargets? targets = null, RequestTarget? requestTarget = null) : IStatusService
 {
     // The status is called often: the selection is read (one small list read) only with a match today or tomorrow and the
     // game idle, and it gives up quickly (an unanswered read says nothing).
@@ -56,6 +58,7 @@ public class StatusService(
             warnings.AddRange(SaveWarnings(readings));
         }
 
+        var target = await TargetOfAsync(warnings, cancellationToken);
         var compatibility = CompatibilityOf(readings, warnings);
 
         if (compatibility is not null)
@@ -95,7 +98,36 @@ public class StatusService(
             Flow = loaded ? new FlowStatus { ContinueState = readings.ContinueState, LiveMatch = readings.LiveMatch, MatchPeriod = readings.MatchPeriod, MatchTime = readings.MatchTime } : null,
             Writes = WritesOf(readings, loaded),
             Compatibility = compatibility,
+            Target = target,
             Warnings = warnings
+        };
+    }
+
+    // With several targets: which one was read, and the rule's state; a conflict is a warning too. Not at all with the single bridge.
+    private async Task<Domain.Targets.TargetInfo?> TargetOfAsync(List<string> warnings, CancellationToken cancellationToken)
+    {
+        if (targets is not { IsMultiTarget: true })
+        {
+            return null;
+        }
+
+        var overview = await targets.GetAsync(cancellationToken);
+
+        if (overview.Warning is not null)
+        {
+            warnings.Insert(0, overview.Warning);
+        }
+        else if (overview.Active is null)
+        {
+            warnings.Insert(0, "Nenhum jogo conectado em nenhum dos alvos (" + string.Join(", ", targets.Names) + ").");
+        }
+
+        return new Domain.Targets.TargetInfo
+        {
+            Name = requestTarget?.Name,
+            Active = overview.Active,
+            Conflict = overview.Conflict,
+            Connected = overview.Targets.Where(target => target.Connected).Select(target => target.Name).ToList()
         };
     }
 
