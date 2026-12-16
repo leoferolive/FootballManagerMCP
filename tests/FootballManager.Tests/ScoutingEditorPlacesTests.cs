@@ -347,6 +347,27 @@ public class ScoutingEditorPlacesTests
         await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(() => client.FindPlayersAsync([5]));
     }
 
+    // Codex on #243: a list timeout while the Continue state says the game is busy is the bridge's busy failure (its message
+    // keeps the plugin's "didn't send ... in time"), not a slow list: it propagates, and isn't a warning.
+    [Fact]
+    public async Task A_list_timeout_while_the_game_is_busy_propagates_and_is_not_a_tolerated_warning()
+    {
+        var handler = new RouteHandler(
+            path => path.StartsWith("/get?root=continue", StringComparison.Ordinal) ? """{"values":{"State":"Processing"}}"""
+                : Reads(path, "RecruitmentFocusesList[UniqueId=2].RecommendedPlayerPool") ? TimeoutMessage
+                : Reads(path, Elsewhere) ? Row(Scouted)
+                : """{"count":0,"items":[]}""",
+            path => Reads(path, "RecruitmentFocusesList[UniqueId=2].RecommendedPlayerPool") ? HttpStatusCode.InternalServerError : HttpStatusCode.OK);
+        var client = ClientOver(handler, [1, 2]);
+        var warnings = new List<string>();
+
+        var error = await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(
+            () => ((IPlayerPlaces)client).PlacesOfAsync([Scouted], warnings));
+
+        Assert.StartsWith("The game is busy (Processing)", error.Message);
+        Assert.Empty(warnings);
+    }
+
     // Codex on #243: a read that fails (not a tolerated timeout) must stop the queued ones, not let them run wave after wave.
     [Fact]
     public async Task A_failed_list_read_stops_the_queued_reads_and_its_failure_is_the_answer()

@@ -549,9 +549,12 @@ internal sealed class ScoutingEditorBridgeClient(
 
     // The plugin's own 500 for a list the game "didn't send 'X' in time". Not the client's own timeout ("didn't answer in
     // time", a minute per read: a hung game would be waited on wave after wave) nor "The game is busy": those propagate.
+    // The bridge's busy message keeps the plugin's reason ("(the game said: ...didn't send 'X' in time)"): a game the
+    // Continue state says is busy is not a list that was slow, so it propagates too.
     private static bool IsTimeout(GameUnavailableException exception)
     {
-        return exception.Message.Contains("didn't send '", StringComparison.Ordinal)
+        return !exception.Message.StartsWith("The game is busy (", StringComparison.Ordinal)
+               && exception.Message.Contains("didn't send '", StringComparison.Ordinal)
                && exception.Message.Contains("in time", StringComparison.Ordinal);
     }
 
