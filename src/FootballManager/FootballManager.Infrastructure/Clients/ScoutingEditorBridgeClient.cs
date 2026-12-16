@@ -197,6 +197,7 @@ internal sealed class ScoutingEditorBridgeClient(
         return FindPlayersAsync(playerIds, null, cancellationToken);
     }
 
+    // One id found nowhere while a list went unanswered fails the whole batch (retryable): he may be in that list.
     private async Task<Dictionary<int, ScoutedPlayer>> FindPlayersAsync(
         IReadOnlyCollection<int> playerIds, List<string>? warnings, CancellationToken cancellationToken)
     {
@@ -252,7 +253,8 @@ internal sealed class ScoutingEditorBridgeClient(
     {
         List<(string Path, int? SearchType)> lists = [($"{TeamConstants.OwnTeam}.{TeamConstants.Players}", null), (TeamConstants.OutOnLoan, null)];
 
-        return FindInAsync(playerIds, lists, warnings, unanswered, false, cancellationToken);
+        // Timeouts tolerated: out-on-loan not answering must not discard a squad hit (live 2026-12-15: the squad answered, out-on-loan failed).
+        return FindInAsync(playerIds, lists, warnings, unanswered, true, cancellationToken);
     }
 
     private async Task<Dictionary<int, ScoutedPlayer>> FindInScoutingListsAsync(
@@ -444,25 +446,23 @@ internal sealed class ScoutingEditorBridgeClient(
 
         for (var i = 0; i < lists.Count; i++)
         {
-            var (read, staleFocusId, notAnswered) = await reads[i];
+            var (read, staleFocusId, problem, blocks) = await reads[i];
 
             if (staleFocusId is not null && warnings is not null)
             {
                 AddOnce(warnings, $"Recruitment focus {staleFocusId} no longer exists in the game: left out of the places searched for the player.");
             }
 
-            if (notAnswered is not null)
+            if (problem is not null)
             {
-                var what = $"{lists[i].Path}: {notAnswered}";
-
-                if (unanswered is not null && !unanswered.Contains(what))
+                if (blocks && unanswered is not null && !unanswered.Contains($"{lists[i].Path}: {problem}"))
                 {
-                    unanswered.Add(what);
+                    unanswered.Add($"{lists[i].Path}: {problem}");
                 }
 
                 if (warnings is not null)
                 {
-                    AddOnce(warnings, $"The list {lists[i].Path} didn't answer in time ({notAnswered}): what it holds is unknown, not empty.");
+                    AddOnce(warnings, $"The list {lists[i].Path}: {problem}: what it holds is unknown, not empty.");
                 }
             }
 
@@ -508,22 +508,24 @@ internal sealed class ScoutingEditorBridgeClient(
     }
 
     // What one list read gave: its players; the id of a recruitment focus the game no longer holds (read as empty, said so
-    // in a warning); and, when the game didn't answer it (in time, or some row's id), what is unknown.
-    private sealed record ListRead(BridgeListDto<BridgeScoutedPlayerDto> Players, string? StaleFocusId, string? NotAnswered)
+    // in a warning); and what is unknown of it (Problem), which Blocks calling an absent id "not found" or not.
+    private sealed record ListRead(BridgeListDto<BridgeScoutedPlayerDto> Players, string? StaleFocusId, string? Problem, bool Blocks)
     {
-        public void Deconstruct(out BridgeListDto<BridgeScoutedPlayerDto> players, out string? staleFocusId, out string? notAnswered)
+        public void Deconstruct(out BridgeListDto<BridgeScoutedPlayerDto> players, out string? staleFocusId, out string? problem, out bool blocks)
         {
             players = Players;
             staleFocusId = StaleFocusId;
-            notAnswered = NotAnswered;
+            problem = Problem;
+            blocks = Blocks;
         }
     }
 
-    // The game's own words for a read it failed for being slow (a list it "didn't send in time"), or its client timing out.
+    // The plugin's own 500 for a list the game "didn't send 'X' in time". Not the client's own timeout ("didn't answer in
+    // time", a minute per read: a hung game would be waited on wave after wave) nor "The game is busy": those propagate.
     private static bool IsTimeout(GameUnavailableException exception)
     {
-        return exception.Message.Contains("in time", StringComparison.Ordinal)
-               || exception.Message.StartsWith("The game is busy", StringComparison.Ordinal);
+        return exception.Message.Contains("didn't send '", StringComparison.Ordinal)
+               && exception.Message.Contains("in time", StringComparison.Ordinal);
     }
 
     // One list's players. A recruitment focus's list the game no longer holds (the focus was removed, or the read of the
@@ -544,19 +546,25 @@ internal sealed class ScoutingEditorBridgeClient(
                 gapsExpected: true);
 
             // A row whose id the game left pending can't be matched to a player: the list isn't fully answered.
-            return players.Items.Any(row => row.Values.Id is null)
-                ? new ListRead(players, null, "some players' ids weren't answered")
-                : new ListRead(players, null, null);
+            // One the game rejected (an error) is a warning only: it isn't a read that may still come right.
+            if (players.Items.Any(row => row.Values.Id is null && row.Pending?.Contains(GameConstants.UniqueId) == true))
+            {
+                return new ListRead(players, null, "some players' ids were still pending", true);
+            }
+
+            return players.Items.Any(row => row.Values.Id is null && row.Errors?.ContainsKey(GameConstants.UniqueId) == true)
+                ? new ListRead(players, null, "the game rejected some players' ids", false)
+                : new ListRead(players, null, null, false);
         }
         catch (GameUnavailableException exception) when (IsUnlisted(exception)
             && exception.Message.Contains(ScoutingConstants.Focuses, StringComparison.Ordinal)
             && FocusIdOf(list.Path) is { })
         {
-            return new ListRead(new BridgeListDto<BridgeScoutedPlayerDto>(), FocusIdOf(list.Path), null);
+            return new ListRead(new BridgeListDto<BridgeScoutedPlayerDto>(), FocusIdOf(list.Path), null, false);
         }
         catch (GameUnavailableException exception) when (tolerateTimeouts && IsTimeout(exception))
         {
-            return new ListRead(new BridgeListDto<BridgeScoutedPlayerDto>(), null, "the game didn't send it in time");
+            return new ListRead(new BridgeListDto<BridgeScoutedPlayerDto>(), null, "the game didn't send it in time", true);
         }
     }
 

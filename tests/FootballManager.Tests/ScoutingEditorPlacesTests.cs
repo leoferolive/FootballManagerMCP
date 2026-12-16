@@ -261,6 +261,92 @@ public class ScoutingEditorPlacesTests
         Assert.InRange(game.MostAtOnce, 2, ScoutingEditorBridgeClient.MaxListReads);
     }
 
+    // Live 2026-12-15: the squad answered while the players out on loan failed.
+    private ScoutingEditorBridgeClient LoanTimeoutClient(params int[] focusIds)
+    {
+        return TimeoutClient(path => Reads(path, $"list={LoanedList}&"), focusIds).Client;
+    }
+
+    [Fact]
+    public async Task A_squad_hit_survives_the_players_out_on_loan_timing_out()
+    {
+        var client = LoanTimeoutClient();
+
+        Assert.Equal(Squad, (await client.FindPlayerAsync(Squad))!.Id);
+        Assert.Equal(Squad, (await client.FindPlayersAsync([Squad]))[Squad].Id);
+        Assert.Equal($"Club.MainTeam.Players[UniqueId={Squad}]", (await client.PlacesOfAsync([Squad]))[Squad].Path);
+    }
+
+    [Fact]
+    public async Task A_missing_id_while_the_players_out_on_loan_timed_out_is_retryable_not_not_found()
+    {
+        var client = LoanTimeoutClient();
+
+        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(() => client.FindPlayerAsync(5));
+        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(() => client.FindPlayersAsync([Squad, 5]));
+    }
+
+    [Fact]
+    public async Task The_clients_own_timeout_is_not_tolerated_as_a_list_that_did_not_send_in_time()
+    {
+        var client = ClientWithFailing(
+            path => Reads(path, "RecruitmentFocusesList[UniqueId=2]"), HttpStatusCode.InternalServerError,
+            "The game didn't answer in time (it may be busy processing).", 2);
+
+        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(
+            () => ((IPlayerPlaces)client).PlacesOfAsync([Scouted], []));
+    }
+
+    [Fact]
+    public async Task A_pending_id_blocks_not_found_and_warns_in_its_own_words_while_a_rejected_id_only_warns()
+    {
+        var pending = ClientOver(new RouteHandler(path => Reads(path, Elsewhere)
+            ? """{"count":1,"items":[{"values":{},"pending":["UniqueId"]}]}"""
+            : """{"count":0,"items":[]}"""), []);
+        var rejected = ClientOver(new RouteHandler(path => Reads(path, Elsewhere)
+            ? """{"count":1,"items":[{"values":{},"errors":{"UniqueId":"no"}}]}"""
+            : """{"count":0,"items":[]}"""), []);
+        var warnings = new List<string>();
+
+        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(
+            () => ((IPlayerPlaces)pending).PlacesOfAsync([5], warnings));
+        Assert.Contains("still pending", Assert.Single(warnings));
+
+        warnings.Clear();
+        Assert.Empty(await ((IPlayerPlaces)rejected).PlacesOfAsync([5], warnings));
+        Assert.Contains("rejected", Assert.Single(warnings));
+    }
+
+    [Fact]
+    public async Task The_same_list_twice_in_one_call_warns_once()
+    {
+        var (client, _) = TimeoutClient(path => Reads(path, "RecruitmentFocusesList[UniqueId=2].RecommendedPlayerPool"), 2, 2);
+        var warnings = new List<string>();
+
+        await ((IPlayerPlaces)client).PlacesOfAsync([Scouted], warnings);
+
+        Assert.Single(warnings);
+    }
+
+    [Fact]
+    public async Task Cancelling_while_lists_wait_for_a_read_slot_cancels_and_leaves_the_client_usable()
+    {
+        var client = ClientOver(new CountingHandler(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(40));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.FindPlayersAsync([5], cancel.Token));
+
+        Assert.Empty(await client.FindPlayersAsync([5]));
+    }
+
+    [Fact]
+    public async Task An_answer_that_is_not_json_is_a_game_unavailable_error()
+    {
+        var client = ClientOver(new RouteHandler(_ => "<html>busy</html>"), []);
+
+        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(() => client.FindPlayersAsync([5]));
+    }
+
     // Answers every list empty after a pause, counting the reads in flight together.
     private sealed class CountingHandler : HttpMessageHandler
     {
