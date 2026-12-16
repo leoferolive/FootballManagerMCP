@@ -72,7 +72,7 @@ public class ScoutingEditorPlacesTests
         var handler = new RouteHandler(
             path => failing(path) ? message : Reads(path, $"list={LoanedList}&")
                 ? """{"count":1,"items":[{"values":{"UniqueId":2000100683,"Name":"Edgar Pimenta"}}]}"""
-                : """{"count":0,"items":[]}""",
+                : Reads(path, Elsewhere) ? Row(Scouted) : """{"count":0,"items":[]}""",
             path => failing(path) ? failure : HttpStatusCode.OK);
 
         FootballManager.Infrastructure.Mappings.MapsterSetup.Ensure();
@@ -103,9 +103,9 @@ public class ScoutingEditorPlacesTests
     {
         var warnings = new List<string>();
 
-        var places = await ((IPlayerPlaces)ClientWithStaleFocus(12)).PlacesOfAsync([Loaned], warnings);
+        var places = await ((IPlayerPlaces)ClientWithStaleFocus(12)).PlacesOfAsync([Scouted], warnings);
 
-        Assert.Equal($"{LoanedList}[UniqueId={Loaned}]", places[Loaned].Path);
+        Assert.Equal($"ScoutingCentreActions.Players[UniqueId={Scouted}]", places[Scouted].Path);
         var warning = Assert.Single(warnings);
         Assert.Contains("focus 12 no longer exists in the game", warning);
     }
@@ -115,8 +115,8 @@ public class ScoutingEditorPlacesTests
     {
         var client = ClientWithStaleFocus(12);
 
-        Assert.Equal(Loaned, (await client.FindPlayerAsync(Loaned))!.Id);
-        Assert.Equal(Loaned, (await client.FindPlayersAsync([Loaned]))[Loaned].Id);
+        Assert.Equal(Scouted, (await client.FindPlayerAsync(Scouted))!.Id);
+        Assert.Equal(Scouted, (await client.FindPlayersAsync([Scouted]))[Scouted].Id);
         Assert.Null(await client.FindPlayerAsync(1));
     }
 
@@ -125,9 +125,9 @@ public class ScoutingEditorPlacesTests
     {
         var warnings = new List<string>();
 
-        var places = await ((IPlayerPlaces)ClientWithStaleFocus(12, 7)).PlacesOfAsync([Loaned], warnings);
+        var places = await ((IPlayerPlaces)ClientWithStaleFocus(12, 7)).PlacesOfAsync([Scouted], warnings);
 
-        Assert.True(places.ContainsKey(Loaned));
+        Assert.True(places.ContainsKey(Scouted));
         Assert.Equal(2, warnings.Count);
         Assert.Contains("focus 12 ", warnings[0]);
         Assert.Contains("focus 7 ", warnings[1]);
@@ -150,6 +150,139 @@ public class ScoutingEditorPlacesTests
             path => Reads(path, "RecruitmentFocusesList[UniqueId=12]"), HttpStatusCode.InternalServerError, "boom", 12);
 
         await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(
-            () => ((IPlayerPlaces)client).PlacesOfAsync([Loaned], []));
+            () => ((IPlayerPlaces)client).PlacesOfAsync([Scouted], []));
+    }
+
+    // Live 2026-12-15 (#242): with ten focuses the 30 focus-pool lists were read together and some didn't answer in time.
+    private const string TimeoutMessage = "The game didn't send 'RecommendedPlayerPool' in time (or it isn't a list)";
+    private const string SquadList = "list=Club.MainTeam.Players&";
+    private const string Elsewhere = "list=ScoutingCentreActions.Players&";
+    private const int Squad = 19340030;
+    private const int Scouted = 777;
+
+    private static string Row(int id)
+    {
+        return "{\"count\":1,\"items\":[{\"values\":{\"UniqueId\":" + id + ",\"Name\":\"p" + id + "\"}}]}";
+    }
+
+    // A game whose squad holds Squad and whose recommendations hold Scouted; paths 'failing' answer 500 with a timeout.
+    private (ScoutingEditorBridgeClient Client, RouteHandler Game) TimeoutClient(Func<string, bool> failing, params int[] focusIds)
+    {
+        var handler = new RouteHandler(
+            path => failing(path) ? TimeoutMessage
+                : Reads(path, SquadList) ? Row(Squad)
+                : Reads(path, Elsewhere) ? Row(Scouted)
+                : """{"count":0,"items":[]}""",
+            path => failing(path) ? HttpStatusCode.InternalServerError : HttpStatusCode.OK);
+
+        return (ClientOver(handler, focusIds), handler);
+    }
+
+    private static ScoutingEditorBridgeClient ClientOver(HttpMessageHandler handler, int[] focusIds)
+    {
+        FootballManager.Infrastructure.Mappings.MapsterSetup.Ensure();
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5121") });
+        var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance, new OwnTeamState());
+        var scouting = Substitute.For<IScoutingGameClient>();
+        scouting.GetFocusesAsync(Arg.Any<CancellationToken>())
+            .Returns(focusIds.Select(id => new RecruitmentFocus { Id = id, Name = $"f{id}" }).ToList());
+        var search = new DatabaseSearchBridgeClient(bridge, new SearchedRecords());
+        var teams = new TeamsBridgeClient(bridge, new GameVocabulary(bridge), search);
+        var ids = new GameIds(bridge, new ResolvedIdsCache(), NullLogger<GameIds>.Instance, TimeProvider.System);
+
+        return new ScoutingEditorBridgeClient(bridge, scouting, new RemovedFocusLog(), new SearchPositions(), search, teams, new CompetitionPlaces(), ids);
+    }
+
+    [Fact]
+    public async Task A_squad_player_is_found_without_reading_any_focus_list_even_when_they_time_out()
+    {
+        var (client, game) = TimeoutClient(path => Reads(path, "RecruitmentFocusesList"), 1, 2, 3);
+
+        Assert.Equal(Squad, (await client.FindPlayerAsync(Squad))!.Id);
+        Assert.Equal(Squad, (await client.FindPlayersAsync([Squad]))[Squad].Id);
+        Assert.Equal($"Club.MainTeam.Players[UniqueId={Squad}]", (await client.PlacesOfAsync([Squad]))[Squad].Path);
+        Assert.DoesNotContain(game.Paths, path => Reads(path, "RecruitmentFocusesList") || Reads(path, Elsewhere));
+    }
+
+    [Fact]
+    public async Task A_timed_out_focus_pool_is_a_warning_and_a_player_in_a_later_list_is_found()
+    {
+        var (client, _) = TimeoutClient(path => Reads(path, "RecruitmentFocusesList[UniqueId=2].RecommendedPlayerPool"), 1, 2);
+        var warnings = new List<string>();
+
+        var places = await ((IPlayerPlaces)client).PlacesOfAsync([Scouted], warnings);
+
+        Assert.Equal("ScoutingCentreActions.Players[UniqueId=777]", places[Scouted].Path);
+        var warning = Assert.Single(warnings);
+        Assert.Contains("RecruitmentFocusesList[UniqueId=2].RecommendedPlayerPool", warning);
+        Assert.Contains("unknown", warning);
+    }
+
+    [Fact]
+    public async Task An_id_in_no_list_while_a_list_timed_out_is_a_retryable_error_not_not_found()
+    {
+        var (client, _) = TimeoutClient(path => Reads(path, "RecruitmentFocusesList[UniqueId=2].NearMissPlayerPool"), 1, 2);
+
+        var many = await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(
+            () => client.FindPlayersAsync([Squad, 5]));
+        Assert.Contains("Try again", many.Message);
+
+        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(() => client.FindPlayerAsync(5));
+    }
+
+    [Fact]
+    public async Task An_id_in_no_list_when_every_list_answered_is_still_not_found()
+    {
+        var (client, _) = TimeoutClient(_ => false, 1, 2);
+
+        Assert.Empty(await client.FindPlayersAsync([5]));
+        Assert.Null(await client.FindPlayerAsync(5));
+    }
+
+    [Fact]
+    public async Task A_row_whose_id_the_game_left_pending_is_not_read_as_an_empty_squad()
+    {
+        var handler = new RouteHandler(path => Reads(path, SquadList)
+            ? """{"count":1,"items":[{"values":{},"pending":["UniqueId"]}]}"""
+            : """{"count":0,"items":[]}""");
+        var client = ClientOver(handler, []);
+
+        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(() => client.FindPlayersAsync([Squad]));
+    }
+
+    [Fact]
+    public async Task At_most_four_lists_are_read_at_once()
+    {
+        var game = new CountingHandler();
+        var client = ClientOver(game, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+
+        Assert.Empty(await client.FindPlayersAsync([5]));
+        Assert.InRange(game.MostAtOnce, 2, ScoutingEditorBridgeClient.MaxListReads);
+    }
+
+    // Answers every list empty after a pause, counting the reads in flight together.
+    private sealed class CountingHandler : HttpMessageHandler
+    {
+        private int _now;
+        public int MostAtOnce { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var now = Interlocked.Increment(ref _now);
+
+            lock (this)
+            {
+                MostAtOnce = Math.Max(MostAtOnce, now);
+            }
+
+            await Task.Delay(30, cancellationToken);
+            Interlocked.Decrement(ref _now);
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"count":0,"items":[]}""", Encoding.UTF8, "application/json")
+            };
+        }
     }
 }
