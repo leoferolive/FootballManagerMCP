@@ -172,16 +172,24 @@ internal sealed class ScoutingEditorBridgeClient(
 
     private async Task<ScoutedPlayer?> FindPlayerAsync(int playerId, List<string>? warnings, CancellationToken cancellationToken)
     {
-        // The scouting lists and the club's players on loan elsewhere (as FindPlayersAsync reads them).
-        List<(string Path, int? SearchType)> lists = [(TeamConstants.OutOnLoan, null), .. await ScoutingListsAsync(cancellationToken)];
+        var unanswered = new List<string>();
 
-        // The player search last, and on its own: it can hold a thousand players or more, read in half a minute.
-        return (await FindInAsync([playerId], lists, warnings, cancellationToken)).GetValueOrDefault(playerId)
+        // The club's own players first (#242): one of them never depends on the scouting lists, which the game may not answer.
+        if ((await FindInOwnAsync([playerId], warnings, unanswered, cancellationToken)).GetValueOrDefault(playerId) is { } own)
+        {
+            return own;
+        }
+
+        // Then the scouting lists (a list that doesn't answer in time is left unknown, not empty).
+        var player = (await FindInScoutingListsAsync([playerId], warnings, unanswered, cancellationToken)).GetValueOrDefault(playerId)
+               // The player search last, and on its own: it can hold a thousand players or more, read in half a minute.
                ?? await FindInSearchAsync(playerId, cancellationToken)
                ?? await FindInCompetitionsAsync(playerId, cancellationToken)
                ?? await FindInDatabaseSearchAsync(playerId, cancellationToken)
-               ?? (await FindInAsync([playerId], [(ScoutingConstants.PersonSearch, ScoutingConstants.PlayerSearch)], warnings, cancellationToken))
+               ?? (await FindInAsync([playerId], [(ScoutingConstants.PersonSearch, ScoutingConstants.PlayerSearch)], warnings, unanswered, false, cancellationToken))
                .GetValueOrDefault(playerId);
+
+        return player ?? (unanswered.Count > 0 ? throw Unanswered(unanswered) : null);
     }
 
     public Task<Dictionary<int, ScoutedPlayer>> FindPlayersAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)
@@ -189,15 +197,26 @@ internal sealed class ScoutingEditorBridgeClient(
         return FindPlayersAsync(playerIds, null, cancellationToken);
     }
 
+    // One id found nowhere while a list went unanswered fails the whole batch (retryable): he may be in that list.
     private async Task<Dictionary<int, ScoutedPlayer>> FindPlayersAsync(
         IReadOnlyCollection<int> playerIds, List<string>? warnings, CancellationToken cancellationToken)
     {
-        // The club's own squad (trialists are in it) and the scouting lists first: they reach a player by his id, where
-        // the player search reaches him by his place in its results, which moves as the game updates them.
-        List<(string Path, int? SearchType)> lists =
-            [($"{TeamConstants.OwnTeam}.{TeamConstants.Players}", null), (TeamConstants.OutOnLoan, null), .. await ScoutingListsAsync(cancellationToken)];
+        var unanswered = new List<string>();
 
-        var found = await FindInAsync(playerIds, lists, warnings, cancellationToken);
+        // The club's own squad (trialists are in it) and its players on loan first, on their own (#242): a player of the
+        // club never depends on the scouting lists. The scouting lists next, for the ids left: they reach a player by his
+        // id, where the player search reaches him by his place in its results, which moves as the game updates them.
+        var found = await FindInOwnAsync(playerIds, warnings, unanswered, cancellationToken);
+
+        if (Missing(playerIds, found).Count > 0)
+        {
+            var scouted = await FindInScoutingListsAsync(Missing(playerIds, found), warnings, unanswered, cancellationToken);
+
+            foreach (var (id, player) in scouted)
+            {
+                found[id] = player;
+            }
+        }
 
         // Then where the player search listed the rest, one read each.
         foreach (var id in Missing(playerIds, found))
@@ -225,7 +244,31 @@ internal sealed class ScoutingEditorBridgeClient(
         }
 
         // Not the whole player search, as FindPlayerAsync does for one: thousands of results take minutes to read.
-        return found;
+        // An id none holds is "not found" only when every source answered (#242): else the game is busy, and he may be there.
+        return Missing(playerIds, found).Count > 0 && unanswered.Count > 0 ? throw Unanswered(unanswered) : found;
+    }
+
+    private Task<Dictionary<int, ScoutedPlayer>> FindInOwnAsync(
+        IReadOnlyCollection<int> playerIds, List<string>? warnings, List<string> unanswered, CancellationToken cancellationToken)
+    {
+        List<(string Path, int? SearchType)> lists = [($"{TeamConstants.OwnTeam}.{TeamConstants.Players}", null), (TeamConstants.OutOnLoan, null)];
+
+        // Timeouts tolerated: out-on-loan not answering must not discard a squad hit (live 2026-12-15: the squad answered, out-on-loan failed).
+        return FindInAsync(playerIds, lists, warnings, unanswered, true, cancellationToken);
+    }
+
+    private async Task<Dictionary<int, ScoutedPlayer>> FindInScoutingListsAsync(
+        IReadOnlyCollection<int> playerIds, List<string>? warnings, List<string> unanswered, CancellationToken cancellationToken)
+    {
+        return await FindInAsync(playerIds, await ScoutingListsAsync(cancellationToken), warnings, unanswered, true, cancellationToken);
+    }
+
+    // The lookup failed because lists weren't answered, not because the player isn't there: ask again.
+    private static GameUnavailableException Unanswered(List<string> unanswered)
+    {
+        return new GameUnavailableException(
+            $"The game is busy: {unanswered.Count} list(s) didn't answer in time ({string.Join("; ", unanswered.Take(3))}" +
+            $"{(unanswered.Count > 3 ? "; ..." : "")}), so the player can't be said to be absent. Try again in a moment.");
     }
 
     public Task<Dictionary<int, PlayerPlace>> PlacesOfAsync(IReadOnlyCollection<int> playerIds, CancellationToken cancellationToken = default)
@@ -383,28 +426,54 @@ internal sealed class ScoutingEditorBridgeClient(
                && exception.Message.Contains("has UniqueId", StringComparison.Ordinal);
     }
 
-    // The players of these ids that the lists hold, each in the first list holding him.
-    private async Task<Dictionary<int, ScoutedPlayer>> FindInAsync(
-        IReadOnlyCollection<int> playerIds, List<(string Path, int? SearchType)> lists, List<string>? warnings, CancellationToken cancellationToken)
-    {
-        var reads = lists.Select(list => ReadListAsync(list, cancellationToken)).ToList();
+    // At most this many lists are read at once: a save with many recruitment focuses has dozens, and asking the game for
+    // all together held its main thread until some didn't answer in time (#242).
+    internal const int MaxListReads = 4;
 
-        await Task.WhenAll(reads);
+    // The players of these ids that the lists hold, each in the first list holding him. With tolerateTimeouts, a list the
+    // game didn't answer in time is unknown (a warning, and its description in unanswered), not a failure.
+    private async Task<Dictionary<int, ScoutedPlayer>> FindInAsync(
+        IReadOnlyCollection<int> playerIds, List<(string Path, int? SearchType)> lists, List<string>? warnings, List<string>? unanswered,
+        bool tolerateTimeouts, CancellationToken cancellationToken)
+    {
+        using var gate = new SemaphoreSlim(MaxListReads);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var failure = new FirstFailure();
+        var reads = lists.Select(list => ReadListGatedAsync(gate, list, tolerateTimeouts, stop, failure)).ToList();
+
+        try
+        {
+            await Task.WhenAll(reads);
+        }
+        catch (Exception) when (failure.Exception is not null)
+        {
+            // A read that failed (not tolerated) stopped the ones still waiting or in flight: its failure is the answer,
+            // not the cancellations it caused, and a silent game isn't waited on wave after wave.
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure.Exception).Throw();
+        }
 
         var wanted = playerIds.ToHashSet();
         var found = new Dictionary<int, ScoutedPlayer>();
 
         for (var i = 0; i < lists.Count; i++)
         {
-            var (read, staleFocusId) = await reads[i];
+            var (read, staleFocusId, problem, blocks) = await reads[i];
 
             if (staleFocusId is not null && warnings is not null)
             {
-                var warning = $"Recruitment focus {staleFocusId} no longer exists in the game: left out of the places searched for the player.";
+                AddOnce(warnings, $"Recruitment focus {staleFocusId} no longer exists in the game: left out of the places searched for the player.");
+            }
 
-                if (!warnings.Contains(warning))
+            if (problem is not null)
+            {
+                if (blocks && unanswered is not null && !unanswered.Contains($"{lists[i].Path}: {problem}"))
                 {
-                    warnings.Add(warning);
+                    unanswered.Add($"{lists[i].Path}: {problem}");
+                }
+
+                if (warnings is not null)
+                {
+                    AddOnce(warnings, $"The list {lists[i].Path}: {problem}: what it holds is unknown, not empty.");
                 }
             }
 
@@ -426,12 +495,75 @@ internal sealed class ScoutingEditorBridgeClient(
         return found;
     }
 
+    private static void AddOnce(List<string> warnings, string warning)
+    {
+        if (!warnings.Contains(warning))
+        {
+            warnings.Add(warning);
+        }
+    }
+
+    // A list read whose failure isn't tolerated cancels the other reads of the call (queued or in flight), so that one
+    // failure ends the lookup at once; the first such failure is kept for the caller.
+    private async Task<ListRead> ReadListGatedAsync(
+        SemaphoreSlim gate, (string Path, int? SearchType) list, bool tolerateTimeouts, CancellationTokenSource stop, FirstFailure failure)
+    {
+        try
+        {
+            await gate.WaitAsync(stop.Token);
+
+            try
+            {
+                return await ReadListAsync(list, tolerateTimeouts, stop.Token);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+        catch (Exception exception) when (!stop.IsCancellationRequested)
+        {
+            Interlocked.CompareExchange(ref failure.Exception, exception, null);
+            await stop.CancelAsync();
+            throw;
+        }
+    }
+
+    private sealed class FirstFailure
+    {
+        public Exception? Exception;
+    }
+
+    // What one list read gave: its players; the id of a recruitment focus the game no longer holds (read as empty, said so
+    // in a warning); and what is unknown of it (Problem), which Blocks calling an absent id "not found" or not.
+    private sealed record ListRead(BridgeListDto<BridgeScoutedPlayerDto> Players, string? StaleFocusId, string? Problem, bool Blocks)
+    {
+        public void Deconstruct(out BridgeListDto<BridgeScoutedPlayerDto> players, out string? staleFocusId, out string? problem, out bool blocks)
+        {
+            players = Players;
+            staleFocusId = StaleFocusId;
+            problem = Problem;
+            blocks = Blocks;
+        }
+    }
+
+    // The plugin's own 500 for a list the game "didn't send 'X' in time". Not the client's own timeout ("didn't answer in
+    // time", a minute per read: a hung game would be waited on wave after wave) nor "The game is busy": those propagate.
+    // The bridge's busy message keeps the plugin's reason ("(the game said: ...didn't send 'X' in time)"): a game the
+    // Continue state says is busy is not a list that was slow, so it propagates too.
+    private static bool IsTimeout(GameUnavailableException exception)
+    {
+        return !exception.Message.StartsWith("The game is busy (", StringComparison.Ordinal)
+               && exception.Message.Contains("didn't send '", StringComparison.Ordinal)
+               && exception.Message.Contains("in time", StringComparison.Ordinal);
+    }
+
     // One list's players. A recruitment focus's list the game no longer holds (the focus was removed, or the read of the
     // focuses is older than the game's list) is read as empty, and said so in a warning: what it holds is unknown. It's not a
-    // failure: the player is looked for in the other sources. The id of such a focus comes back for the caller to warn about,
-    // in order, as these reads run together and share nothing.
-    private async Task<(BridgeListDto<BridgeScoutedPlayerDto> Players, string? StaleFocusId)> ReadListAsync(
-        (string Path, int? SearchType) list, CancellationToken cancellationToken)
+    // failure: the player is looked for in the other sources. The same for a list the game didn't answer in time, when the
+    // caller tolerates it: unknown, never empty, so no player is called absent on its account. The reads run together and
+    // share nothing, so what the caller reports comes back in order.
+    private async Task<ListRead> ReadListAsync((string Path, int? SearchType) list, bool tolerateTimeouts, CancellationToken cancellationToken)
     {
         try
         {
@@ -443,13 +575,26 @@ internal sealed class ScoutingEditorBridgeClient(
                 cancellationToken,
                 gapsExpected: true);
 
-            return (players, null);
+            // A row whose id the game left pending can't be matched to a player: the list isn't fully answered.
+            // One the game rejected (an error) is a warning only: it isn't a read that may still come right.
+            if (players.Items.Any(row => row.Values.Id is null && row.Pending?.Contains(GameConstants.UniqueId) == true))
+            {
+                return new ListRead(players, null, "some players' ids were still pending", true);
+            }
+
+            return players.Items.Any(row => row.Values.Id is null && row.Errors?.ContainsKey(GameConstants.UniqueId) == true)
+                ? new ListRead(players, null, "the game rejected some players' ids", false)
+                : new ListRead(players, null, null, false);
         }
         catch (GameUnavailableException exception) when (IsUnlisted(exception)
             && exception.Message.Contains(ScoutingConstants.Focuses, StringComparison.Ordinal)
             && FocusIdOf(list.Path) is { })
         {
-            return (new BridgeListDto<BridgeScoutedPlayerDto>(), FocusIdOf(list.Path));
+            return new ListRead(new BridgeListDto<BridgeScoutedPlayerDto>(), FocusIdOf(list.Path), null, false);
+        }
+        catch (GameUnavailableException exception) when (tolerateTimeouts && IsTimeout(exception))
+        {
+            return new ListRead(new BridgeListDto<BridgeScoutedPlayerDto>(), null, "the game didn't send it in time", true);
         }
     }
 

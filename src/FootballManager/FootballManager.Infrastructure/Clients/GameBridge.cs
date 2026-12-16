@@ -357,8 +357,16 @@ internal sealed class GameBridge(
             throw new GameUnavailableException($"The game couldn't answer ({(int)response.StatusCode}): {reason}");
         }
 
-        return await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken)
-            ?? throw new GameUnavailableException("The game sent an empty answer.");
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken)
+                ?? throw new GameUnavailableException("The game sent an empty answer.");
+        }
+        catch (JsonException exception)
+        {
+            // A 200 whose body isn't the JSON asked for (a game that answers half-built).
+            throw new GameUnavailableException($"The game couldn't answer: its answer wasn't readable ({exception.Message})", exception);
+        }
     }
 
     private void LogUnanswered<TValues>(IReadOnlyCollection<BridgeRecordDto<TValues>> records) where TValues : new()
