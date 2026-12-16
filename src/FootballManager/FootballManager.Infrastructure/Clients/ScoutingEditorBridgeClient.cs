@@ -437,9 +437,20 @@ internal sealed class ScoutingEditorBridgeClient(
         bool tolerateTimeouts, CancellationToken cancellationToken)
     {
         using var gate = new SemaphoreSlim(MaxListReads);
-        var reads = lists.Select(list => ReadListGatedAsync(gate, list, tolerateTimeouts, cancellationToken)).ToList();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var failure = new FirstFailure();
+        var reads = lists.Select(list => ReadListGatedAsync(gate, list, tolerateTimeouts, stop, failure)).ToList();
 
-        await Task.WhenAll(reads);
+        try
+        {
+            await Task.WhenAll(reads);
+        }
+        catch (Exception) when (failure.Exception is not null)
+        {
+            // A read that failed (not tolerated) stopped the ones still waiting or in flight: its failure is the answer,
+            // not the cancellations it caused, and a silent game isn't waited on wave after wave.
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure.Exception).Throw();
+        }
 
         var wanted = playerIds.ToHashSet();
         var found = new Dictionary<int, ScoutedPlayer>();
@@ -492,19 +503,35 @@ internal sealed class ScoutingEditorBridgeClient(
         }
     }
 
+    // A list read whose failure isn't tolerated cancels the other reads of the call (queued or in flight), so that one
+    // failure ends the lookup at once; the first such failure is kept for the caller.
     private async Task<ListRead> ReadListGatedAsync(
-        SemaphoreSlim gate, (string Path, int? SearchType) list, bool tolerateTimeouts, CancellationToken cancellationToken)
+        SemaphoreSlim gate, (string Path, int? SearchType) list, bool tolerateTimeouts, CancellationTokenSource stop, FirstFailure failure)
     {
-        await gate.WaitAsync(cancellationToken);
-
         try
         {
-            return await ReadListAsync(list, tolerateTimeouts, cancellationToken);
+            await gate.WaitAsync(stop.Token);
+
+            try
+            {
+                return await ReadListAsync(list, tolerateTimeouts, stop.Token);
+            }
+            finally
+            {
+                gate.Release();
+            }
         }
-        finally
+        catch (Exception exception) when (!stop.IsCancellationRequested)
         {
-            gate.Release();
+            Interlocked.CompareExchange(ref failure.Exception, exception, null);
+            await stop.CancelAsync();
+            throw;
         }
+    }
+
+    private sealed class FirstFailure
+    {
+        public Exception? Exception;
     }
 
     // What one list read gave: its players; the id of a recruitment focus the game no longer holds (read as empty, said so

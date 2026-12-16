@@ -347,6 +347,64 @@ public class ScoutingEditorPlacesTests
         await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(() => client.FindPlayersAsync([5]));
     }
 
+    // Codex on #243: a read that fails (not a tolerated timeout) must stop the queued ones, not let them run wave after wave.
+    [Fact]
+    public async Task A_failed_list_read_stops_the_queued_reads_and_its_failure_is_the_answer()
+    {
+        var game = new FailingFirstHandler("RecruitmentFocusesList[UniqueId=1]");
+        var client = ClientOver(game, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+
+        var error = await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(
+            () => ((IPlayerPlaces)client).PlacesOfAsync([Scouted], []));
+
+        Assert.Contains("boom", error.Message);
+        Assert.InRange(game.ReadsAfterFailure, 0, ScoutingEditorBridgeClient.MaxListReads);
+    }
+
+    // Lists through the failing path answer 500 at once; the others answer empty after a pause that honours cancellation.
+    // Counts the reads started once the game has failed one.
+    private sealed class FailingFirstHandler(string failing) : HttpMessageHandler
+    {
+        private int _failed;
+        private int _readsAfterFailure;
+        public int ReadsAfterFailure => _readsAfterFailure;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
+
+            if (path.Contains("root=continue", StringComparison.Ordinal))
+            {
+                // The bridge asks the Continue state after a failed read: answered at once, with no state.
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"values":{}}""", Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (Volatile.Read(ref _failed) == 1)
+            {
+                Interlocked.Increment(ref _readsAfterFailure);
+            }
+
+            if (path.Contains(failing, StringComparison.Ordinal))
+            {
+                Interlocked.Exchange(ref _failed, 1);
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                {
+                    Content = new StringContent("boom", Encoding.UTF8, "application/json")
+                };
+            }
+
+            await Task.Delay(100, cancellationToken);
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"count":0,"items":[]}""", Encoding.UTF8, "application/json")
+            };
+        }
+    }
+
     // Answers every list empty after a pause, counting the reads in flight together.
     private sealed class CountingHandler : HttpMessageHandler
     {
