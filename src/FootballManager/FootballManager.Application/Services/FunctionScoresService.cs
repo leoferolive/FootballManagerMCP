@@ -731,7 +731,7 @@ internal sealed class FunctionScoresService(IPeerPoolReader peerPools, ISquadSer
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<Loaded>(new GameUnavailableError(exception.Message));
+            return Result.Fail<Loaded>(GameUnavailableError.From(exception));
         }
     }
 

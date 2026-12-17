@@ -58,7 +58,7 @@ public class PlayerService(IPlayerGameClient gameClient) : IPlayerService
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<PlayerProfile>(new GameUnavailableError(exception.Message));
+            return Result.Fail<PlayerProfile>(GameUnavailableError.From(exception));
         }
 
         if (profile is null)

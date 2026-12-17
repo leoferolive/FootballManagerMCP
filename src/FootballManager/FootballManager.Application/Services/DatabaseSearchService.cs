@@ -45,7 +45,7 @@ public class DatabaseSearchService(IDatabaseSearchGameClient gameClient) : IData
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<DatabaseSearch>(new GameUnavailableError(exception.Message));
+            return Result.Fail<DatabaseSearch>(GameUnavailableError.From(exception));
         }
         catch (GameRejectedException exception)
         {

@@ -63,7 +63,7 @@ public class MatchesService(IMatchesGameClient gameClient) : IMatchesService
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<SeasonMatches>(new GameUnavailableError(exception.Message));
+            return Result.Fail<SeasonMatches>(GameUnavailableError.From(exception));
         }
 
         var named = string.IsNullOrWhiteSpace(competition) ? null : ResolveCompetition(competition, fixtures.Fixtures);
@@ -165,7 +165,7 @@ public class MatchesService(IMatchesGameClient gameClient) : IMatchesService
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<MatchDetail>(new GameUnavailableError(exception.Message));
+            return Result.Fail<MatchDetail>(GameUnavailableError.From(exception));
         }
 
         return match is null

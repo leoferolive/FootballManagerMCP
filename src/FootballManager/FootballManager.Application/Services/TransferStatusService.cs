@@ -39,7 +39,7 @@ public class TransferStatusService(ITransfersGameClient gameClient) : ITransferS
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<TransferStatusReport>(new GameUnavailableError(exception.Message));
+            return Result.Fail<TransferStatusReport>(GameUnavailableError.From(exception));
         }
 
         var report = new TransferStatusReport

@@ -30,7 +30,7 @@ public class FinancesService(IFinancesGameClient gameClient) : IFinancesService
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<ClubFinances>(new GameUnavailableError(exception.Message));
+            return Result.Fail<ClubFinances>(GameUnavailableError.From(exception));
         }
 
         // Asked and answered false: the board hides the budgets, as the game's recruitment budget screen. Only the budgets

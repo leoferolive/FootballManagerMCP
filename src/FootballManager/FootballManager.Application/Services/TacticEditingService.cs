@@ -39,7 +39,7 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<TacticOptions>(new GameUnavailableError(exception.Message));
+            return Result.Fail<TacticOptions>(GameUnavailableError.From(exception));
         }
     }
 
@@ -102,7 +102,7 @@ public class TacticEditingService(ITacticEditorGameClient game, ILogger<TacticEd
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<TacticEdit>(new GameUnavailableError(exception.Message));
+            return Result.Fail<TacticEdit>(GameUnavailableError.From(exception));
         }
     }
 

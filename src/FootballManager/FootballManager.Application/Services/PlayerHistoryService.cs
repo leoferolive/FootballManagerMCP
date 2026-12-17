@@ -52,7 +52,7 @@ public class PlayerHistoryService(IPlayerHistoryGameClient gameClient) : IPlayer
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<PlayerHistoryReport>(new GameUnavailableError(exception.Message));
+            return Result.Fail<PlayerHistoryReport>(GameUnavailableError.From(exception));
         }
         catch (GameRejectedException exception)
         {

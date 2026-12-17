@@ -804,7 +804,9 @@ public class PercentilesServiceTests
     public async Task A_raw_400_from_the_game_for_one_player_is_not_an_invalid_competition()
     {
         _leagues.GetLeagueOfPlayerAsync(2000100275, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
-            throw new GameUnavailableException("The game couldn't answer (400): 'ScoutingCentreActions.Players' is empty: nothing has UniqueId '2000100275'."));
+            throw new GameItemNotFoundException(
+                "The game doesn't have what was asked for at ScoutingCentreActions.Players[UniqueId=2000100275]: 'ScoutingCentreActions.Players' is empty: nothing has UniqueId '2000100275'.",
+                "ScoutingCentreActions.Players[UniqueId=2000100275]"));
 
         var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000100275], Metrics: [Tackles]));
 
@@ -821,6 +823,38 @@ public class PercentilesServiceTests
             throw new GameUnavailableException("The game is busy (Processing): ask again when it is idle (the Continue button back to CanContinue)."));
 
         var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000100207], Metrics: [Tackles]));
+
+        Assert.True(result.IsFailed);
+        var error = Assert.IsType<GameUnavailableError>(Assert.Single(result.Errors));
+        Assert.Contains("busy (Processing)", error.Message);
+    }
+
+    // A query the game refused while looking for the only player stays that (422), not a game that didn't answer (503).
+    [Fact]
+    public async Task A_refused_query_while_looking_for_the_only_player_is_a_query_not_understood_not_game_unavailable()
+    {
+        _leagues.GetLeagueOfPlayerAsync(2000100207, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
+            throw new GameQueryNotUnderstoodException(
+                "The game didn't understand the query at Person.Club.MainTeam.Division.TeamList: unknown property 'TeamList'.",
+                "Person.Club.MainTeam.Division.TeamList"));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000100207], Metrics: [Tackles]));
+
+        Assert.True(result.IsFailed);
+        var error = Assert.IsType<GameQueryNotUnderstoodError>(Assert.Single(result.Errors));
+        Assert.Contains("unknown property 'TeamList'", error.Message);
+    }
+
+    // A game that didn't answer for one player outweighs a query it refused for another: asking again may help.
+    [Fact]
+    public async Task A_busy_game_and_a_refused_query_with_nobody_ranked_is_game_unavailable()
+    {
+        _leagues.GetLeagueOfPlayerAsync(2000100207, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
+            throw new GameQueryNotUnderstoodException("The game didn't understand the query.", "Person.Club.MainTeam.Division.TeamList"));
+        _leagues.GetLeagueOfPlayerAsync(2000100208, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
+            throw new GameUnavailableException("The game is busy (Processing): ask again when it is idle (the Continue button back to CanContinue)."));
+
+        var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000100207, 2000100208], Metrics: [Tackles]));
 
         Assert.True(result.IsFailed);
         var error = Assert.IsType<GameUnavailableError>(Assert.Single(result.Errors));

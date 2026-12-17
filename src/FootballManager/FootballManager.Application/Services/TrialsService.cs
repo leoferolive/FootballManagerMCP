@@ -158,7 +158,7 @@ public class TrialsService(IScoutingEditorGameClient editor, ILogger<TrialsServi
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<TrialChanges>(new GameUnavailableError(exception.Message));
+            return Result.Fail<TrialChanges>(GameUnavailableError.From(exception));
         }
         catch (GameRejectedException exception)
         {

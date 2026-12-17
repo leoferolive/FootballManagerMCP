@@ -96,7 +96,7 @@ public class SetPieceEditingService(
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<SetPieceEdit>(new GameUnavailableError(exception.Message));
+            return Result.Fail<SetPieceEdit>(GameUnavailableError.From(exception));
         }
         catch (GameRejectedException exception)
         {

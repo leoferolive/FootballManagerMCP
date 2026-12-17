@@ -139,7 +139,8 @@ public class ScoutingEditorPlacesTests
         var client = ClientWithFailing(
             path => Reads(path, $"list={LoanedList}&"), HttpStatusCode.BadRequest, "No item of 'Club.PlayersOutOnLoan' has UniqueId '5'.");
 
-        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameUnavailableException>(
+        // The game's 400 reaches the caller as "no such item", not as an unavailable game.
+        await Assert.ThrowsAsync<FootballManager.Application.Exceptions.GameItemNotFoundException>(
             () => ((IPlayerPlaces)client).PlacesOfAsync([Loaned], []));
     }
 

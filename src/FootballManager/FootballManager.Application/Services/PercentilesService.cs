@@ -204,13 +204,13 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
                 // are ranked against the user's league, read here when no looked-up player brought it.
                 var external = query.External?.Select(p => p.Id).ToHashSet() ?? [];
                 var lookups = external.Count == 0 ? query : query with { Players = query.Players.Where(id => !external.Contains(id)).ToList() };
-                var unanswered = lookups.Players.Count > 0 && await PoolsByLeagueAsync(lookups, own, date, runs, warnings, cancellationToken);
+                var unanswered = lookups.Players.Count > 0 ? await PoolsByLeagueAsync(lookups, own, date, runs, warnings, cancellationToken) : null;
 
                 // Nothing ranked because the game didn't answer (busy, gone, a league unreadable): that is the error, not a
                 // report of players not found.
-                if (runs.Count == 0 && (unanswered || warnings.Any(w => w.Contains("Its players are not ranked", StringComparison.Ordinal))))
+                if (runs.Count == 0 && (unanswered is not null || warnings.Any(w => w.Contains("Its players are not ranked", StringComparison.Ordinal))))
                 {
-                    throw new GameUnavailableException(string.Join(' ', warnings));
+                    throw Unranked(unanswered, warnings);
                 }
 
                 // The user's own league, where the players the game couldn't place are looked for, is too big to read: that is the
@@ -235,7 +235,7 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<PercentileReport>(new GameUnavailableError(exception.Message));
+            return Result.Fail<PercentileReport>(GameUnavailableError.From(exception));
         }
     }
 
@@ -270,7 +270,7 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<PeerMetrics>(new GameUnavailableError(exception.Message));
+            return Result.Fail<PeerMetrics>(GameUnavailableError.From(exception));
         }
     }
 
@@ -413,14 +413,26 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
     // the game's search box is reached by his place in its results, which the next search replaces (and can retype the
     // search_database query). A player whose league can't be found goes to the user's league, where he is found or not as ever.
     // A foreign league the game can't answer for is left out with a warning, and its players are not found.
-    private async Task<bool> PoolsByLeagueAsync(
+    // Returns why the game may have left everyone unranked: a game that didn't answer, or else a query it refused; null when
+    // it answered every read (a missing item is about that player alone).
+    private async Task<GameUnavailableException?> PoolsByLeagueAsync(
         PercentilesQuery query, CompetitionTeams user, DateOnly? date, List<PoolRun> runs, List<string> warnings,
         CancellationToken cancellationToken)
     {
         var unplaced = new List<int>();
         var failed = new List<CompetitionTeams>();
         var limited = new List<int>();
-        var unanswered = false;
+        GameUnavailableException? unanswered = null;
+
+        // A game that didn't answer outweighs a query it refused: asking again may help with the first, never with the second.
+        void Unanswered(GameUnavailableException exception)
+        {
+            if (exception is not GameItemNotFoundException
+                && (unanswered is null || (unanswered is GameQueryNotUnderstoodException && exception is not GameQueryNotUnderstoodException)))
+            {
+                unanswered = exception;
+            }
+        }
 
         // The user's league when every club of it is kept for the date: his own players are then found with no lookup.
         if (date is { } day && user.Teams.Count <= MaxTeams && user.Teams.All(club => cache.Get(day, club.Id) is not null))
@@ -456,8 +468,13 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
             catch (Exception exception) when (exception is GameUnavailableException or GameRejectedException or PlayerNotLocatedException)
             {
                 // One player the game can't place, or league it can't read, doesn't spoil the others: he is just not found. A game
-                // that didn't answer at all (busy, not running) is told as such if nobody is ranked; a 400 is about this player.
-                unanswered |= exception is GameUnavailableException && !exception.Message.Contains("(400)", StringComparison.Ordinal);
+                // that didn't answer at all (busy, not running), or a query it refused, is told as such if nobody is ranked; a
+                // missing item is about this player.
+                if (exception is GameUnavailableException unavailable)
+                {
+                    Unanswered(unavailable);
+                }
+
                 warnings.Add($"Player {id} isn't ranked: {exception.Message}");
                 continue;
             }
@@ -496,6 +513,7 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
             catch (GameUnavailableException exception) when (!ReferenceEquals(target, user))
             {
                 failed.Add(target);
+                Unanswered(exception);
                 warnings.Add($"{exception.Message} Its players are not ranked.");
             }
         }
@@ -522,6 +540,17 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
         }
 
         return unanswered;
+    }
+
+    // Nobody ranked because of the game: a query it refused stays that (a 422 the caller can't fix by asking again), anything
+    // else is a game that didn't answer.
+    private static GameUnavailableException Unranked(GameUnavailableException? cause, List<string> warnings)
+    {
+        var message = string.Join(' ', warnings);
+
+        return cause is GameQueryNotUnderstoodException refused
+            ? new GameQueryNotUnderstoodException(message, refused.Selector, refused)
+            : new GameUnavailableException(message);
     }
 
     private static Result<(PositionGroup? Group, int Minutes, List<MetricSpec>? Metrics)> Check(PercentilesQuery query, int maxPlayers)

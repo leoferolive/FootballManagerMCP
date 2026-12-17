@@ -47,7 +47,7 @@ public class CompetitionsService(ICompetitionsGameClient gameClient) : ICompetit
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<List<CompetitionInfo>>(new GameUnavailableError(exception.Message));
+            return Result.Fail<List<CompetitionInfo>>(GameUnavailableError.From(exception));
         }
     }
 
@@ -93,7 +93,7 @@ public class CompetitionsService(ICompetitionsGameClient gameClient) : ICompetit
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<CompetitionPlayerStats>(new GameUnavailableError(exception.Message));
+            return Result.Fail<CompetitionPlayerStats>(GameUnavailableError.From(exception));
         }
     }
 
@@ -135,7 +135,7 @@ public class CompetitionsService(ICompetitionsGameClient gameClient) : ICompetit
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<ExpiringContracts>(new GameUnavailableError(exception.Message));
+            return Result.Fail<ExpiringContracts>(GameUnavailableError.From(exception));
         }
     }
 

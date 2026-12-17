@@ -290,6 +290,7 @@ internal sealed class ScoutingEditorBridgeClient(
             return await FindInDatabaseSearchAsync(playerId, cancellationToken) is not null ? _players[playerId] : null;
         }
         catch (Exception exception) when (exception is GameRejectedException
+            || exception is GameItemNotFoundException or GameQueryNotUnderstoodException
             || exception is GameUnavailableException && exception.Message.StartsWith("The game couldn't answer (", StringComparison.Ordinal))
         {
             // Not found there, or an older plugin's write guard refused the retype, or a plain read error: the caller reports its
@@ -419,11 +420,11 @@ internal sealed class ScoutingEditorBridgeClient(
             cancellationToken);
     }
 
-    // The game's 400 for a selector by id that matches nobody (not a busy or silent game, which isn't asked again).
+    // The game's 400 for a selector by id that matches nobody (not a busy or silent game, which isn't asked again). The plugin's
+    // own fixed message names the id selector; the game's texts (names) are never read.
     private static bool IsUnlisted(GameUnavailableException exception)
     {
-        return exception.Message.Contains("(400)", StringComparison.Ordinal)
-               && exception.Message.Contains("has UniqueId", StringComparison.Ordinal);
+        return exception is GameItemNotFoundException && exception.Message.Contains("has UniqueId", StringComparison.Ordinal);
     }
 
     // At most this many lists are read at once: a save with many recruitment focuses has dozens, and asking the game for

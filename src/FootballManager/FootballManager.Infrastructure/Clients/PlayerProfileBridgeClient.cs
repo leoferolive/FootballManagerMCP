@@ -21,6 +21,10 @@ namespace FootballManager.Infrastructure.Clients;
 internal sealed class PlayerProfileBridgeClient(GameBridge bridge, GameVocabulary vocabulary, IPlayerPlaces places) : IPlayerGameClient
 {
     private const string PlainReadError = "The game couldn't answer (";
+
+    // The game's plain read errors: its 400 (nothing there to read, or a query it didn't understand) or a 5xx it didn't explain as busy.
+    private static bool IsPlainReadError(GameUnavailableException exception) =>
+        exception is GameItemNotFoundException or GameQueryNotUnderstoodException || exception.Message.StartsWith(PlainReadError, StringComparison.Ordinal);
     private static readonly string OwnSquad = $"{TeamConstants.OwnTeam}.{TeamConstants.Players}[";
 
     public async Task<PlayerProfile?> GetPlayerAsync(
@@ -56,7 +60,7 @@ internal sealed class PlayerProfileBridgeClient(GameBridge bridge, GameVocabular
         {
             return await ReadAsync(playerId, place, attributes, includeAbility, includeStats, includeReport, await keys, await statusKeys, cancellationToken);
         }
-        catch (GameUnavailableException first) when (first.Message.StartsWith(PlainReadError, StringComparison.Ordinal))
+        catch (GameUnavailableException first) when (IsPlainReadError(first))
         {
             // Only the game's plain read errors (a 400, or a 5xx not explained as busy) are tried elsewhere: a busy, closed or
             // slow game propagates as it is. The path through a place can have moved on since the player was listed there.

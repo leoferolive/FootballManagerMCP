@@ -343,6 +343,29 @@ internal sealed class GameBridge(
                 throw new GameRejectedException(reason);
             }
 
+            // A read the game answered with 400 is the plugin refusing the query (an ArgumentException). Only its own fixed English
+            // texts for a selector that matches nothing say "the game doesn't have it" (422); any other 400 is a query the game
+            // doesn't understand (an MCPFM bug or a game version it doesn't know), and "No root binding named" is ambiguous (a root
+            // that isn't open, or one a patch renamed), so it is told as not understood too. Writes never reach here (they throw
+            // GameRejectedException above), and the pre-write check keeps its answer as a failed read.
+            if (!write && response.StatusCode == HttpStatusCode.BadRequest
+                && !path.StartsWith(StatusConstants.WriteCheckEndpoint, StringComparison.Ordinal))
+            {
+                var selector = SelectorOf(path);
+
+                if (IsMissingItem(reason))
+                {
+                    var busyNote = explainBusy ? await BusyMessageAsync(cancellationToken) : null;
+
+                    // An empty list or an unlisted id may be transient while the game processes.
+                    throw new GameItemNotFoundException(
+                        $"The game doesn't have what was asked for at {selector}: {reason}{(busyNote is null ? "" : $" {busyNote}")}", selector);
+                }
+
+                throw new GameQueryNotUnderstoodException(
+                    $"MCPFM asked something the game doesn't understand at {selector} (an MCPFM bug, or a game version it doesn't know): {reason}", selector);
+            }
+
             // A read the game failed (e.g. a list it didn't send in time) while it processes: say so, not a bare server error.
             var busy = !write && explainBusy && (int)response.StatusCode >= 500 ? await BusyMessageAsync(cancellationToken) : null;
 
@@ -367,6 +390,35 @@ internal sealed class GameBridge(
             // A 200 whose body isn't the JSON asked for (a game that answers half-built).
             throw new GameUnavailableException($"The game couldn't answer: its answer wasn't readable ({exception.Message})", exception);
         }
+    }
+
+    // The plugin's own fixed texts for a selector that matches nothing: RecordPaths.cs ("No item of '...' has", "'...' is empty:
+    // nothing has ...", "'...' has N items; [i] must be 0 to N-1.") and DataQueries.cs ("'...' has N items; index must be 0 to N-1.").
+    // Never the game's own texts.
+    private static bool IsMissingItem(string reason) =>
+        reason.StartsWith("No item of '", StringComparison.Ordinal)
+        || reason.Contains("' is empty: nothing has ", StringComparison.Ordinal)
+        || (reason.Contains(" items; ", StringComparison.Ordinal) && reason.Contains(" must be 0 to ", StringComparison.Ordinal));
+
+    // What the request pointed at: its base selector (the record), else its list, else its root, else the endpoint.
+    private static string SelectorOf(string path)
+    {
+        var at = path.IndexOf('?', StringComparison.Ordinal);
+        var query = at < 0 ? "" : path[(at + 1)..];
+
+        var pairs = query.Split('&', StringSplitOptions.RemoveEmptyEntries);
+
+        foreach (var key in new[] { "base=", "list=", "root=" })
+        {
+            var pair = pairs.FirstOrDefault(p => p.StartsWith(key, StringComparison.Ordinal));
+
+            if (pair is not null)
+            {
+                return Uri.UnescapeDataString(pair[key.Length..]);
+            }
+        }
+
+        return at < 0 ? path : path[..at];
     }
 
     private void LogUnanswered<TValues>(IReadOnlyCollection<BridgeRecordDto<TValues>> records) where TValues : new()

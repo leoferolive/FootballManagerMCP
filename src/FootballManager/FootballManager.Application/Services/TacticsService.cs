@@ -41,7 +41,7 @@ public class TacticsService(ITacticsGameClient gameClient, ITacticEditorGameClie
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<TeamTactics>(new GameUnavailableError(exception.Message));
+            return Result.Fail<TeamTactics>(GameUnavailableError.From(exception));
         }
 
         if (slot is not null && tactics.Slots.Count == 0)
@@ -195,7 +195,7 @@ public class TacticsService(ITacticsGameClient gameClient, ITacticEditorGameClie
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<RoleFit>(new GameUnavailableError(exception.Message));
+            return Result.Fail<RoleFit>(GameUnavailableError.From(exception));
         }
 
         foreach (var role in fit.Roles)

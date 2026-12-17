@@ -122,7 +122,7 @@ public class ScoutingEditingService(
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<FocusCreation>(new GameUnavailableError(exception.Message));
+            return Result.Fail<FocusCreation>(GameUnavailableError.From(exception));
         }
         catch (GameRejectedException exception)
         {
@@ -153,7 +153,7 @@ public class ScoutingEditingService(
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<FocusRemoval>(new GameUnavailableError(exception.Message));
+            return Result.Fail<FocusRemoval>(GameUnavailableError.From(exception));
         }
         catch (GameRejectedException exception)
         {
@@ -279,7 +279,7 @@ public class ScoutingEditingService(
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<TeamScoutingChange>(new GameUnavailableError(exception.Message));
+            return Result.Fail<TeamScoutingChange>(GameUnavailableError.From(exception));
         }
         catch (GameRejectedException exception)
         {
@@ -416,7 +416,7 @@ public class ScoutingEditingService(
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<ShortlistCreation>(new GameUnavailableError(exception.Message));
+            return Result.Fail<ShortlistCreation>(GameUnavailableError.From(exception));
         }
         catch (GameRejectedException exception)
         {
@@ -435,7 +435,7 @@ public class ScoutingEditingService(
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<PlayerScoutingChange>(new GameUnavailableError(exception.Message));
+            return Result.Fail<PlayerScoutingChange>(GameUnavailableError.From(exception));
         }
 
         return await ChangeAsync(playerId, PlayerMenuAction.AddToShortlist, apply,
@@ -546,7 +546,7 @@ public class ScoutingEditingService(
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<ShortlistChanges>(new GameUnavailableError(exception.Message));
+            return Result.Fail<ShortlistChanges>(GameUnavailableError.From(exception));
         }
         catch (GameRejectedException exception)
         {
@@ -771,7 +771,7 @@ public class ScoutingEditingService(
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<PlayerScoutingChange>(new GameUnavailableError(exception.Message));
+            return Result.Fail<PlayerScoutingChange>(GameUnavailableError.From(exception));
         }
         catch (GameRejectedException exception)
         {
