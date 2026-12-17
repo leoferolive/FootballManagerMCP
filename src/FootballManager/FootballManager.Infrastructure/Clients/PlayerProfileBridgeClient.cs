@@ -24,7 +24,7 @@ internal sealed class PlayerProfileBridgeClient(GameBridge bridge, GameVocabular
 
     // The game's plain read errors: its 400 (nothing there to read) or a 5xx it didn't explain as busy.
     private static bool IsPlainReadError(GameUnavailableException exception) =>
-        exception is GameItemNotFoundException || exception.Message.StartsWith(PlainReadError, StringComparison.Ordinal);
+        exception is GameItemNotFoundException or GameQueryNotUnderstoodException || exception.Message.StartsWith(PlainReadError, StringComparison.Ordinal);
     private static readonly string OwnSquad = $"{TeamConstants.OwnTeam}.{TeamConstants.Players}[";
 
     public async Task<PlayerProfile?> GetPlayerAsync(

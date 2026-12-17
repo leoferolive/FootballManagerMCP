@@ -16,7 +16,7 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
 
     // The game's plain read errors: its 400 (nothing there to read) or a 5xx it didn't explain as busy.
     private static bool IsPlainReadError(GameUnavailableException exception) =>
-        exception is GameItemNotFoundException || exception.Message.StartsWith(PlainReadError, StringComparison.Ordinal);
+        exception is GameItemNotFoundException or GameQueryNotUnderstoodException || exception.Message.StartsWith(PlainReadError, StringComparison.Ordinal);
 
     public async Task<CompetitionTeams?> GetLeagueOfPlayerAsync(int playerId, CancellationToken cancellationToken = default)
     {

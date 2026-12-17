@@ -290,7 +290,7 @@ internal sealed class ScoutingEditorBridgeClient(
             return await FindInDatabaseSearchAsync(playerId, cancellationToken) is not null ? _players[playerId] : null;
         }
         catch (Exception exception) when (exception is GameRejectedException
-            || exception is GameItemNotFoundException
+            || exception is GameItemNotFoundException or GameQueryNotUnderstoodException
             || exception is GameUnavailableException && exception.Message.StartsWith("The game couldn't answer (", StringComparison.Ordinal))
         {
             // Not found there, or an older plugin's write guard refused the retype, or a plain read error: the caller reports its

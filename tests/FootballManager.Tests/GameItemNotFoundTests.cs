@@ -115,6 +115,80 @@ public class GameItemNotFoundTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.ServiceUnavailable, closed.StatusCode);
     }
 
+    [Theory]
+    [InlineData("A selector is an index or Property=value, got [x].")]
+    [InlineData("No properties requested (props=Name,Age,...).")]
+    [InlineData("Unknown record type 'Foo'. See /catalog?set=reference.")]
+    [InlineData("'TeamList[UniqueId=1' : a selector follows a list's path and ends with ']', e.g. TeamList[UniqueId=1556].")]
+    [InlineData("No root binding named 'Match'. See /bindings for the available ones.")]
+    public async Task Any_other_400_on_a_read_is_a_query_the_game_doesnt_understand_not_a_missing_item(string reason)
+    {
+        var bridge = Bridge(_ => Text(HttpStatusCode.BadRequest, reason));
+
+        var thrown = await Assert.ThrowsAsync<GameQueryNotUnderstoodException>(() => bridge.GetJsonAsync<JsonNode>("/record?base=X&props=Name", default));
+
+        Assert.Equal("X", thrown.Selector);
+        Assert.Contains("MCPFM asked something the game doesn't understand", thrown.Message, StringComparison.Ordinal);
+        Assert.IsAssignableFrom<GameUnavailableException>(thrown);
+    }
+
+    [Theory]
+    [InlineData("'Club.Players' is empty: nothing has UniqueId '5'.")]
+    [InlineData("'Club.Players' has 3 items; [7] must be 0 to 2.")]
+    [InlineData("'Club.Players' has 3 items; index must be 0 to 2.")]
+    public async Task The_plugins_other_missing_item_texts_are_a_missing_item(string reason)
+    {
+        var bridge = Bridge(_ => Text(HttpStatusCode.BadRequest, reason));
+
+        await Assert.ThrowsAsync<GameItemNotFoundException>(() => bridge.GetJsonAsync<JsonNode>("/record?base=X", default));
+    }
+
+    [Theory]
+    [InlineData("/list?list=Club.Players&props=Name", "Club.Players")]
+    [InlineData("/get?root=Game&props=Date", "Game")]
+    [InlineData("/enums", "/enums")]
+    [InlineData("/list?root=R&list=L&base=B", "B")]
+    public async Task The_selector_is_the_base_then_the_list_then_the_root_then_the_endpoint(string path, string expected)
+    {
+        var bridge = Bridge(_ => Text(HttpStatusCode.BadRequest, Reason));
+
+        var thrown = await Assert.ThrowsAsync<GameItemNotFoundException>(() => bridge.GetJsonAsync<JsonNode>(path, default));
+
+        Assert.Equal(expected, thrown.Selector);
+    }
+
+    [Fact]
+    public async Task A_missing_item_while_the_game_processes_says_to_ask_again()
+    {
+        var bridge = Bridge(request => request.RequestUri!.AbsolutePath == "/get"
+            ? Text(HttpStatusCode.OK, """{"values":{"ContinueState":"Processing"}}""".Replace("ContinueState", StatusConstantsState))
+            : Text(HttpStatusCode.BadRequest, Reason));
+
+        var thrown = await Assert.ThrowsAsync<GameItemNotFoundException>(() => bridge.GetJsonAsync<JsonNode>("/record?base=X", default));
+
+        Assert.Contains("ask again when it is idle", thrown.Message, StringComparison.Ordinal);
+    }
+
+    private static readonly string StatusConstantsState = FootballManager.Infrastructure.Constants.StatusConstants.ContinueState;
+
+    [Fact]
+    public async Task The_endpoint_answers_a_query_the_game_didnt_understand_with_422_and_its_own_title()
+    {
+        var service = Substitute.For<IFinancesService>();
+        service.GetFinancesAsync(default).ReturnsForAnyArgs(
+            Result.Fail<ClubFinances>(new GameQueryNotUnderstoodError("MCPFM asked something the game doesn't understand at X: bad.", "X")));
+
+        using var custom = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(service)));
+        using var client = custom.CreateClient();
+
+        using var response = await client.GetAsync("/api/v1/club/finances");
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonNode>();
+        Assert.Equal("The game didn't understand what MCPFM asked.", body!["title"]!.GetValue<string>());
+        Assert.DoesNotContain("doesn't have the item", body["detail"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_tool_error_for_a_422_carries_the_title_and_detail()
     {

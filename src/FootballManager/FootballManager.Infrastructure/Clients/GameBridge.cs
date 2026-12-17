@@ -343,15 +343,27 @@ internal sealed class GameBridge(
                 throw new GameRejectedException(reason);
             }
 
-            // A read the game answered with 400: it is there, but has no such item or path (a selector by id that matches nobody, a
-            // root that isn't open). Told apart from a game that isn't answering, so the user isn't sent to check it is running. Writes
-            // never reach here (they throw GameRejectedException above), and the pre-write check keeps its answer as a failed read.
+            // A read the game answered with 400 is the plugin refusing the query (an ArgumentException). Only its own fixed English
+            // texts for a selector that matches nothing say "the game doesn't have it" (422); any other 400 is a query the game
+            // doesn't understand (an MCPFM bug or a game version it doesn't know), and "No root binding named" is ambiguous (a root
+            // that isn't open, or one a patch renamed), so it is told as not understood too. Writes never reach here (they throw
+            // GameRejectedException above), and the pre-write check keeps its answer as a failed read.
             if (!write && response.StatusCode == HttpStatusCode.BadRequest
                 && !path.StartsWith(StatusConstants.WriteCheckEndpoint, StringComparison.Ordinal))
             {
                 var selector = SelectorOf(path);
 
-                throw new GameItemNotFoundException($"The game doesn't have what was asked for at {selector}: {reason}", selector);
+                if (IsMissingItem(reason))
+                {
+                    var busyNote = explainBusy ? await BusyMessageAsync(cancellationToken) : null;
+
+                    // An empty list or an unlisted id may be transient while the game processes.
+                    throw new GameItemNotFoundException(
+                        $"The game doesn't have what was asked for at {selector}: {reason}{(busyNote is null ? "" : $" {busyNote}")}", selector);
+                }
+
+                throw new GameQueryNotUnderstoodException(
+                    $"MCPFM asked something the game doesn't understand at {selector} (an MCPFM bug, or a game version it doesn't know): {reason}", selector);
             }
 
             // A read the game failed (e.g. a list it didn't send in time) while it processes: say so, not a bare server error.
@@ -380,17 +392,29 @@ internal sealed class GameBridge(
         }
     }
 
-    // The request's base selector (the record asked for), or its endpoint when it has none.
+    // The plugin's own fixed texts for a selector that matches nothing: RecordPaths.cs ("No item of '...' has", "'...' is empty:
+    // nothing has ...", "'...' has N items; [i] must be 0 to N-1.") and DataQueries.cs ("'...' has N items; index must be 0 to N-1.").
+    // Never the game's own texts.
+    private static bool IsMissingItem(string reason) =>
+        reason.StartsWith("No item of '", StringComparison.Ordinal)
+        || reason.Contains("' is empty: nothing has ", StringComparison.Ordinal)
+        || (reason.Contains(" items; ", StringComparison.Ordinal) && reason.Contains(" must be 0 to ", StringComparison.Ordinal));
+
+    // What the request pointed at: its base selector (the record), else its list, else its root, else the endpoint.
     private static string SelectorOf(string path)
     {
         var at = path.IndexOf('?', StringComparison.Ordinal);
         var query = at < 0 ? "" : path[(at + 1)..];
 
-        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        var pairs = query.Split('&', StringSplitOptions.RemoveEmptyEntries);
+
+        foreach (var key in new[] { "base=", "list=", "root=" })
         {
-            if (pair.StartsWith("base=", StringComparison.Ordinal))
+            var pair = pairs.FirstOrDefault(p => p.StartsWith(key, StringComparison.Ordinal));
+
+            if (pair is not null)
             {
-                return Uri.UnescapeDataString(pair["base=".Length..]);
+                return Uri.UnescapeDataString(pair[key.Length..]);
             }
         }
 
