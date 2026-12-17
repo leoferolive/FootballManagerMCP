@@ -118,7 +118,7 @@ public class TransferStatusEditingService(IScoutingEditorGameClient editor, ILog
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<TransferStatusChanges>(new GameUnavailableError(exception.Message));
+            return Result.Fail<TransferStatusChanges>(GameUnavailableError.From(exception));
         }
         catch (GameRejectedException exception)
         {

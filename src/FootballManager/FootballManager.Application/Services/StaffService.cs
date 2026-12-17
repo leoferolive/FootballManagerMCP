@@ -47,7 +47,7 @@ public class StaffService(IStaffGameClient gameClient) : IStaffService
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<ClubStaff>(new GameUnavailableError(exception.Message));
+            return Result.Fail<ClubStaff>(GameUnavailableError.From(exception));
         }
 
         if (filter is { } wanted)

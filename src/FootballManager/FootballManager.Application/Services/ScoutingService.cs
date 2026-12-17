@@ -64,7 +64,7 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<ScoutingOverview>(new GameUnavailableError(exception.Message));
+            return Result.Fail<ScoutingOverview>(GameUnavailableError.From(exception));
         }
     }
 
@@ -260,7 +260,7 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<ScoutedPlayerList>(new GameUnavailableError(exception.Message));
+            return Result.Fail<ScoutedPlayerList>(GameUnavailableError.From(exception));
         }
     }
 

@@ -14,6 +14,10 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
 {
     private const string PlainReadError = "The game couldn't answer (";
 
+    // The game's plain read errors: its 400 (nothing there to read) or a 5xx it didn't explain as busy.
+    private static bool IsPlainReadError(GameUnavailableException exception) =>
+        exception is GameItemNotFoundException || exception.Message.StartsWith(PlainReadError, StringComparison.Ordinal);
+
     public async Task<CompetitionTeams?> GetLeagueOfPlayerAsync(int playerId, CancellationToken cancellationToken = default)
     {
         var placeWarnings = new List<string>();
@@ -65,7 +69,7 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
         {
             return await ReadDivisionAtAsync(place, cancellationToken);
         }
-        catch (GameUnavailableException first) when (first.Message.StartsWith(PlainReadError, StringComparison.Ordinal))
+        catch (GameUnavailableException first) when (IsPlainReadError(first))
         {
             // Only the game's plain read errors (a 400, or a 5xx not explained as busy) are tried elsewhere: a busy, closed or
             // slow game propagates as it is, so the caller tells the user to ask again and nothing is typed into the search box.
@@ -77,7 +81,7 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
                 {
                     return await ReadDivisionAtAsync(other, cancellationToken);
                 }
-                catch (GameUnavailableException second) when (!second.Message.StartsWith(PlainReadError, StringComparison.Ordinal))
+                catch (GameUnavailableException second) when (!IsPlainReadError(second))
                 {
                     // A busy, closed or slow game is told as it is, not as a player the game couldn't place.
                     throw;
@@ -89,7 +93,7 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
             }
 
             throw new PlayerNotLocatedException(
-                first.Message.Contains("(400)", StringComparison.Ordinal)
+                first is GameItemNotFoundException
                     ? $"he is no longer {Where(place)}: the game's list changed since it listed him. Look him up again and retry ({first.Message})"
                     : $"the game couldn't read his club's division {Where(place)} ({FirstLine(first.Message)}), and the database search hasn't listed him: " +
                       "search_database him, then retry.",

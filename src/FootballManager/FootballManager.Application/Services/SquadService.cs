@@ -152,7 +152,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<Squad>(new GameUnavailableError(exception.Message));
+            return Result.Fail<Squad>(GameUnavailableError.From(exception));
         }
 
         // Hidden values are judged on the whole squad: a few players picked out must not look like a masked game.
@@ -205,7 +205,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<ClubTeams>(new GameUnavailableError(exception.Message));
+            return Result.Fail<ClubTeams>(GameUnavailableError.From(exception));
         }
     }
 

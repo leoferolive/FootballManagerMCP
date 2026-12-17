@@ -70,7 +70,7 @@ public class InboxService(IInboxGameClient gameClient, ILogger<InboxService>? lo
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<Inbox>(new GameUnavailableError(exception.Message));
+            return Result.Fail<Inbox>(GameUnavailableError.From(exception));
         }
     }
 
@@ -215,7 +215,7 @@ public class InboxService(IInboxGameClient gameClient, ILogger<InboxService>? lo
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<MessageReplyChange>(new GameUnavailableError(exception.Message));
+            return Result.Fail<MessageReplyChange>(GameUnavailableError.From(exception));
         }
         catch (GameRejectedException exception)
         {

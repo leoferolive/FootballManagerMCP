@@ -24,7 +24,7 @@ public class FitnessService(IFitnessGameClient gameClient) : IFitnessService
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<SquadFitness>(new GameUnavailableError(exception.Message));
+            return Result.Fail<SquadFitness>(GameUnavailableError.From(exception));
         }
 
         return Result.Ok(Ranked(fitness));

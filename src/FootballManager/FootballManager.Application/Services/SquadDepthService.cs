@@ -123,7 +123,7 @@ public class SquadDepthService(ITacticsGameClient gameClient, ISquadGameClient s
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<SquadDepth>(new GameUnavailableError(exception.Message));
+            return Result.Fail<SquadDepth>(GameUnavailableError.From(exception));
         }
     }
 

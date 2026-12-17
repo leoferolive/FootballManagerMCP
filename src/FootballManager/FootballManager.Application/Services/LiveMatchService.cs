@@ -30,7 +30,7 @@ public class LiveMatchService(ILiveMatchGameClient gameClient) : ILiveMatchServi
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<LiveMatch>(new GameUnavailableError(exception.Message));
+            return Result.Fail<LiveMatch>(GameUnavailableError.From(exception));
         }
     }
 }

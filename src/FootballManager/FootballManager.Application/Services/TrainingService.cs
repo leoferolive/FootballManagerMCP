@@ -68,7 +68,7 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<TrainingOverview>(new GameUnavailableError(exception.Message));
+            return Result.Fail<TrainingOverview>(GameUnavailableError.From(exception));
         }
     }
 
@@ -136,7 +136,7 @@ public class TrainingService(ITrainingGameClient gameClient, ILogger<TrainingSer
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<TrainingChanges>(new GameUnavailableError(exception.Message));
+            return Result.Fail<TrainingChanges>(GameUnavailableError.From(exception));
         }
     }
 

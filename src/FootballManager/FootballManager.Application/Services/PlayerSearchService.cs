@@ -89,7 +89,7 @@ public class PlayerSearchService(IPlayerSearchGameClient search, IScoutingGameCl
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<PlayerSearchChange>(new GameUnavailableError(exception.Message));
+            return Result.Fail<PlayerSearchChange>(GameUnavailableError.From(exception));
         }
         catch (GameRejectedException exception)
         {

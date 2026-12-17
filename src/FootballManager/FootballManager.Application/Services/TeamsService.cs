@@ -53,7 +53,7 @@ public class TeamsService(ITeamsGameClient gameClient) : ITeamsService
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<TeamReport>(new GameUnavailableError(exception.Message));
+            return Result.Fail<TeamReport>(GameUnavailableError.From(exception));
         }
     }
 

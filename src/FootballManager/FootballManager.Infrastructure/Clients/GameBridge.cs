@@ -343,6 +343,17 @@ internal sealed class GameBridge(
                 throw new GameRejectedException(reason);
             }
 
+            // A read the game answered with 400: it is there, but has no such item or path (a selector by id that matches nobody, a
+            // root that isn't open). Told apart from a game that isn't answering, so the user isn't sent to check it is running. Writes
+            // never reach here (they throw GameRejectedException above), and the pre-write check keeps its answer as a failed read.
+            if (!write && response.StatusCode == HttpStatusCode.BadRequest
+                && !path.StartsWith(StatusConstants.WriteCheckEndpoint, StringComparison.Ordinal))
+            {
+                var selector = SelectorOf(path);
+
+                throw new GameItemNotFoundException($"The game doesn't have what was asked for at {selector}: {reason}", selector);
+            }
+
             // A read the game failed (e.g. a list it didn't send in time) while it processes: say so, not a bare server error.
             var busy = !write && explainBusy && (int)response.StatusCode >= 500 ? await BusyMessageAsync(cancellationToken) : null;
 
@@ -367,6 +378,23 @@ internal sealed class GameBridge(
             // A 200 whose body isn't the JSON asked for (a game that answers half-built).
             throw new GameUnavailableException($"The game couldn't answer: its answer wasn't readable ({exception.Message})", exception);
         }
+    }
+
+    // The request's base selector (the record asked for), or its endpoint when it has none.
+    private static string SelectorOf(string path)
+    {
+        var at = path.IndexOf('?', StringComparison.Ordinal);
+        var query = at < 0 ? "" : path[(at + 1)..];
+
+        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (pair.StartsWith("base=", StringComparison.Ordinal))
+            {
+                return Uri.UnescapeDataString(pair["base=".Length..]);
+            }
+        }
+
+        return at < 0 ? path : path[..at];
     }
 
     private void LogUnanswered<TValues>(IReadOnlyCollection<BridgeRecordDto<TValues>> records) where TValues : new()

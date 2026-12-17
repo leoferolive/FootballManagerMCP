@@ -36,6 +36,16 @@ public static class ResultExtensions
             return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: missing.First().Message);
         }
 
+        // The game is up and answering, but has no such item: not a 503, asking again won't change it.
+        if (serviceResult.HasError<GameItemNotFoundError>(out var notFound))
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status422UnprocessableEntity,
+                title: ResponseMessages.Status422GameItemTitle,
+                detail: $"{notFound.First().Message} The game is running and answering, so this isn't a game-unavailable situation: " +
+                        "the request points at something the game doesn't have (an id that isn't listed any more, a screen that isn't open).");
+        }
+
         // The game being closed or busy is expected; say why so the caller can tell the user.
         if (serviceResult.HasError<GameUnavailableError>(out var unavailable))
         {

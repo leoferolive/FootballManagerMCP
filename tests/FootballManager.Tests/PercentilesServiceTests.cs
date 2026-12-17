@@ -804,7 +804,9 @@ public class PercentilesServiceTests
     public async Task A_raw_400_from_the_game_for_one_player_is_not_an_invalid_competition()
     {
         _leagues.GetLeagueOfPlayerAsync(2000100275, Arg.Any<CancellationToken>()).Returns<Task<CompetitionTeams?>>(_ =>
-            throw new GameUnavailableException("The game couldn't answer (400): 'ScoutingCentreActions.Players' is empty: nothing has UniqueId '2000100275'."));
+            throw new GameItemNotFoundException(
+                "The game doesn't have what was asked for at ScoutingCentreActions.Players[UniqueId=2000100275]: 'ScoutingCentreActions.Players' is empty: nothing has UniqueId '2000100275'.",
+                "ScoutingCentreActions.Players[UniqueId=2000100275]"));
 
         var result = await _service.GetPercentilesAsync(new PercentilesQuery([2000100275], Metrics: [Tackles]));
 

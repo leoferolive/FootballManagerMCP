@@ -24,7 +24,7 @@ public class PromisesService(IPromisesGameClient gameClient) : IPromisesService
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<PromiseReport>(new GameUnavailableError(exception.Message));
+            return Result.Fail<PromiseReport>(GameUnavailableError.From(exception));
         }
 
         return Result.Ok(report);

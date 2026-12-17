@@ -616,6 +616,11 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
   atualizada junto com as notas de teste deste README; você também pode marcar a sua versão como testada sem recompilar
   (veja `KnownGameVersions` em [Configuração](#configuração)). Se `plugin.reachable` vier `null`, o jogo estava ocupado com
   outra requisição e não foi consultado: a IA deve chamar de novo em instantes.
+- **Item que o jogo não tem é 422, não 503.** Se o jogo responde 400 a uma leitura (um seletor por id que não casa com
+  ninguém, uma raiz que não está aberta), o jogo está no ar: a API responde 422 "The game doesn't have the item asked
+  for." com o seletor e o motivo do plugin, e a ferramenta diz que não é um caso de jogo indisponível. O 503 fica para
+  jogo fechado, ocupado ou sem resposta. Escritas não mudam: um 400 numa escrita continua sendo a recusa do jogo
+  (nada foi gravado) e o `planToken` continua valendo só para o que foi aplicado.
 - **Leituras com o jogo processando falham de forma clara.** Se o jogo está em `Processing` (ou salvando), uma leitura
   que vem sem o nome dos jogadores (mesmo com o id) ou que não chega a tempo vira um erro 503 dizendo que o jogo está
   ocupado e que é para tentar de novo quando ele voltar a `CanContinue`, em vez de devolver jogadores em branco ou um

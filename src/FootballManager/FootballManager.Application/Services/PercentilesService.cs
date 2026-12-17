@@ -235,7 +235,7 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<PercentileReport>(new GameUnavailableError(exception.Message));
+            return Result.Fail<PercentileReport>(GameUnavailableError.From(exception));
         }
     }
 
@@ -270,7 +270,7 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<PeerMetrics>(new GameUnavailableError(exception.Message));
+            return Result.Fail<PeerMetrics>(GameUnavailableError.From(exception));
         }
     }
 
@@ -457,7 +457,7 @@ public partial class PercentilesService(ITeamsGameClient gameClient, IPlayerLeag
             {
                 // One player the game can't place, or league it can't read, doesn't spoil the others: he is just not found. A game
                 // that didn't answer at all (busy, not running) is told as such if nobody is ranked; a 400 is about this player.
-                unanswered |= exception is GameUnavailableException && !exception.Message.Contains("(400)", StringComparison.Ordinal);
+                unanswered |= exception is GameUnavailableException and not GameItemNotFoundException;
                 warnings.Add($"Player {id} isn't ranked: {exception.Message}");
                 continue;
             }

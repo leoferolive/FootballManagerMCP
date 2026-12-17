@@ -52,7 +52,7 @@ public partial class PercentilesService
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<PoolRead>(new GameUnavailableError(exception.Message));
+            return Result.Fail<PoolRead>(GameUnavailableError.From(exception));
         }
     }
 
@@ -119,7 +119,7 @@ public partial class PercentilesService
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<PoolRead>(new GameUnavailableError(exception.Message));
+            return Result.Fail<PoolRead>(GameUnavailableError.From(exception));
         }
     }
 

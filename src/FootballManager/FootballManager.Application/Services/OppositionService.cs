@@ -38,7 +38,7 @@ public class OppositionService(ITeamsGameClient teams, IOppositionGameClient gam
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<OppositionReport>(new GameUnavailableError(exception.Message));
+            return Result.Fail<OppositionReport>(GameUnavailableError.From(exception));
         }
     }
 
