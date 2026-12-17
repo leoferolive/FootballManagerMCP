@@ -13,7 +13,9 @@ public class SquadContractDetailsTests
 {
     static SquadContractDetailsTests()
     {
-        FootballManager.Infrastructure.Mappings.MapsterSetup.Ensure();
+        // Adapted to Api responses: the Api maps (with the Infrastructure ones) must be registered, or a run of this class alone
+        // adapts with Mapster's defaults and keeps empty lists as empty lists (#244).
+        FootballManager.Api.Mappings.MapsterSetup.Ensure();
     }
 
     // The shapes the game sends for a squad player's contract (bonuses and clauses as {List: [...]} like the renewal read; a part not set as "-" with sort value 0).

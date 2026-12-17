@@ -19,7 +19,9 @@ public class FinanceDetailsTests
 {
     static FinanceDetailsTests()
     {
-        FootballManager.Infrastructure.Mappings.MapsterSetup.Ensure();
+        // The answer is adapted to Api responses, so the Api maps (with the Infrastructure ones) must be registered: without
+        // them a run of this class alone adapts with Mapster's defaults and keeps empty lists as empty lists (#244).
+        FootballManager.Api.Mappings.MapsterSetup.Ensure();
     }
 
     private const string Pending = """{ "values": { "TransferExpenditureThisSeason": 1759 }, "pending": ["TotalIncomeThisSeason"] }""";
