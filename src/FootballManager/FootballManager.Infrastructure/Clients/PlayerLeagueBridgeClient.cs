@@ -14,7 +14,7 @@ internal sealed class PlayerLeagueBridgeClient(GameBridge bridge, IPlayerPlaces 
 {
     private const string PlainReadError = "The game couldn't answer (";
 
-    // The game's plain read errors: its 400 (nothing there to read) or a 5xx it didn't explain as busy.
+    // The game's plain read errors: its 400 (nothing there to read, or a query it didn't understand) or a 5xx it didn't explain as busy.
     private static bool IsPlainReadError(GameUnavailableException exception) =>
         exception is GameItemNotFoundException or GameQueryNotUnderstoodException || exception.Message.StartsWith(PlainReadError, StringComparison.Ordinal);
 
