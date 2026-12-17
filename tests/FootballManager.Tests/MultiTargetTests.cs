@@ -277,14 +277,16 @@ public class GameTargetsTests
     [Fact]
     public async Task Each_target_can_wait_longer_for_its_probe()
     {
+        // The pc never answers (so only its deadline ends the probe, with no race against a slow answer on a loaded runner);
+        // the deck answers after longer than the shared deadline but well inside its own.
         _pc.Opened(null);
-        _pc.Delay = TimeSpan.FromMilliseconds(600);
+        _pc.Hangs = true;
         _deck.Opened("Ituano");
         _deck.Delay = TimeSpan.FromMilliseconds(600);
         var targets = Create(configure: settings =>
         {
             settings.ProbeTimeoutMs = 200;
-            settings.Targets[1].ProbeTimeoutMs = 5000;
+            settings.Targets[1].ProbeTimeoutMs = 30000;
         });
 
         var overview = await targets.GetAsync();
