@@ -63,6 +63,11 @@ ocultos continuam ocultos, a menos que você peça por eles.
   `get_player_percentiles`, `get_live_match`, `get_tactics`) e alterações (`set_tactic` com escalação, banco e
   instruções de time e de jogador; `continue_game` em várias paradas). `compatibility.ids` veio `ok`. A efetividade
   tática precisa do contexto de período (#154). O `reply_to_message` foi validado na 27.1.1, não na 27.2.0.
+- **Testado também no FM27 27.2.1.2536568** (build 27314995, Steam de 15/12/2026), em 16/12/2026, com o MCPFM 0.18.2:
+  leituras (`get_game_status`, `get_squad` com estatísticas e contratos, `get_matches`, `get_training`, `get_scouting`,
+  `get_club_teams`, busca de jogador pelo id) e alterações (`set_training` com foco adicional de um jogador e
+  `set_transfer_status` de empréstimo, ambas lidas de volta e desfeitas). A trava de escrita recusou corretamente um
+  apply enquanto o jogo processava. O TaoStadiumMod 1.0.1 (mod de terceiros, não do MCPFM) quebra parcialmente nessa versão.
 - **`numericRatings`, uma adição só deste fork à API.** Opt-in (`numericRatings=true`): notas e atributos como número, faixa `{min, max}` ou `null`, com o padrão da API inalterado (texto, como no upstream). O MCP liga o flag sozinho. Ainda depende de discussão com o upstream, já que muda o contrato; ver "Notas e atributos numéricos" na seção Ferramentas.
 - **Notas de instalação e solução de problemas** que surgiram nesses testes: configuração do Claude Desktop (inclusive
   a versão da Microsoft Store), fonte do NuGet, conflito com plugins de tradução e acentos no terminal.
@@ -606,7 +611,7 @@ O servidor MCP liga `numericRatings=true` em todas as chamadas (`NumericRatingsH
 
 - **`get_game_status` diz se a IA deve mexer.** As instruções dela mandam chamá-lo no início da conversa e antes de
   qualquer alteração: `writes.allowed: false` (partida ao vivo, jogo processando, jogo fechado, sem save, ou outra
-  requisição em andamento no jogo) significa não propor alterações, e `compatibility.writesTested: false` (hoje, a 27.1.1.2511875; a 27.2.0.2531741 já tem as alterações testadas) significa avisar você antes. A lista de
+  requisição em andamento no jogo) significa não propor alterações, e `compatibility.writesTested: false` (hoje, a 27.1.1.2511875; a 27.2.0.2531741 e a 27.2.1.2536568 já têm as alterações testadas) significa avisar você antes. A lista de
   versões testadas embutida fica em `KnownGameVersions` (`src/FootballManager/FootballManager.Application/Status`) e deve ser
   atualizada junto com as notas de teste deste README; você também pode marcar a sua versão como testada sem recompilar
   (veja `KnownGameVersions` em [Configuração](#configuração)). Se `plugin.reachable` vier `null`, o jogo estava ocupado com
@@ -930,7 +935,7 @@ por alvo e não vaza de um jogo para o outro.
 - **Windows 10 ou 11**, com o **Football Manager 27 na Steam**. Desenvolvido e testado originalmente na versão
   27.0.0.2493426; na 27.0.1.2494769 o plugin carrega e as ferramentas leem o jogo, mas as alterações ainda não foram
   testadas. Neste fork, testado na **27.1.1.2511875** (Unity 6000.3.18f1): leituras funcionando, alterações ainda não
-  testadas; na **27.2.0.2531741**, leituras e alterações (`set_tactic`, `continue_game`) testadas.
+  testadas; na **27.2.0.2531741**, leituras e alterações (`set_tactic`, `continue_game`) testadas; na **27.2.1.2536568**, leituras e alterações (`set_training`, `set_transfer_status`) testadas.
 - **[BepInEx 6](https://builds.bepinex.dev/projects/bepinex_be), build IL2CPP.** Testado com a 6.0.0-be.791 (a
   instalação abaixo aponta para essa build) e, neste fork, com a 6.0.0-be.785. Se você já tem um BepInEx 6 IL2CPP
   funcionando no jogo, não precisa trocá-lo pela be.791.
