@@ -79,9 +79,9 @@ public partial class PercentilesService
             var warnings = new List<string>();
             var unanswered = await PoolsByLeagueAsync(new PercentilesQuery(players), own.Value, date, runs, warnings, cancellationToken);
 
-            if (runs.Count == 0 && (unanswered || warnings.Any(w => w.Contains("Its players are not ranked", StringComparison.Ordinal))))
+            if (runs.Count == 0 && (unanswered is not null || warnings.Any(w => w.Contains("Its players are not ranked", StringComparison.Ordinal))))
             {
-                throw new GameUnavailableException(string.Join(' ', warnings));
+                throw Unranked(unanswered, warnings);
             }
 
             foreach (var run in runs)
