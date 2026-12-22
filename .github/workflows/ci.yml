@@ -43,9 +43,11 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
+      # The SDK comes from global.json (10.0.x line). Without it the runner's pre-installed SDK (11) wins and
+      # `--self-contained` embeds the wrong .NET runtime in the win-x64 binaries.
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       - name: Restore
         run: dotnet restore tests/FootballManager.Tests
@@ -115,9 +117,11 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
+      # The SDK comes from global.json (10.0.x line). Without it the runner's pre-installed SDK (11) wins and
+      # `--self-contained` embeds the wrong .NET runtime in the win-x64 binaries.
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       - name: Version
         id: version
@@ -161,6 +165,20 @@ jobs:
           --configuration Release --runtime win-x64 --self-contained true
           -p:DebugType=none "-p:Version=$VERSION"
           --output publish/Api
+
+      # The self-contained API carries the .NET runtime it was published with. Fail rather than ship an older or newer
+      # line than the one global.json pins. Raise MIN_RUNTIME together with the SDK in global.json.
+      - name: Check the embedded .NET runtime
+        env:
+          MIN_RUNTIME: '10.0.16'
+        run: |
+          embedded=$(grep -oP 'Microsoft\.NETCore\.App\.Runtime\.win-x64/\K[0-9][0-9A-Za-z.+-]*' publish/Api/FootballManager.Api.deps.json | head -n1 || true)
+          echo "Embedded runtime: ${embedded:-not found} (minimum $MIN_RUNTIME)"
+          if [ -z "$embedded" ] || [ "${embedded%%.*}" != "${MIN_RUNTIME%%.*}" ] || [ "$(printf '%s\n' "$MIN_RUNTIME" "$embedded" | sort -V | head -n1)" != "$MIN_RUNTIME" ]; then
+            echo "::error::The API embeds .NET runtime '${embedded:-?}', expected ${MIN_RUNTIME%%.*}.x and at least $MIN_RUNTIME. Check global.json and the SDK installed by setup-dotnet."
+            exit 1
+          fi
+          echo "Embedded .NET runtime: \`$embedded\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Add the start script and readme
         env:
