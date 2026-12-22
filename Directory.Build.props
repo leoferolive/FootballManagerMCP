@@ -6,7 +6,7 @@
        The release workflow overrides all of it with -p:Version=<tag without v>. -->
   <PropertyGroup>
     <VersionPrefix>0.18.3</VersionPrefix>
-    <VersionSuffix>br.1</VersionSuffix>
+    <VersionSuffix>br.2</VersionSuffix>
     <!-- .NET 8+ appends +<commit> to the informational version; leave it out so the version shows clean. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
