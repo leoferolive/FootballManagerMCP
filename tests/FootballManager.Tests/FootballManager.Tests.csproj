@@ -30,10 +30,12 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
-  <!-- The plugin's pure write rules (no game references), compiled in here to be tested. -->
+  <!-- The plugin's code without game references (write rules, access rule, HTTP server), compiled in here to be tested. -->
   <ItemGroup>
     <Compile Include="..\..\src\Plugin\FootballManager.Plugin\Writes\WriteRules.cs" Link="Plugin\WriteRules.cs" />
     <Compile Include="..\..\src\Plugin\FootballManager.Plugin\BridgeAccess.cs" Link="Plugin\BridgeAccess.cs" />
+    <Compile Include="..\..\src\Plugin\FootballManager.Plugin\Reply.cs" Link="Plugin\Reply.cs" />
+    <Compile Include="..\..\src\Plugin\FootballManager.Plugin\Http\*.cs" LinkBase="Plugin\Http" />
   </ItemGroup>
 
   <ItemGroup>

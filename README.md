@@ -81,7 +81,8 @@ AI client  --stdio-->  MCP server  --HTTP :5120-->  API  --HTTP :5121, localhost
 
 1. **O plugin** (`src/Plugin`) é um plugin do [BepInEx](https://github.com/BepInEx/BepInEx) que roda dentro do jogo.
    Ele lê os dados do jogo da mesma forma que as telas do próprio jogo os vinculam, e envia os eventos do próprio jogo
-   para alterar as coisas. Ele só escuta em `localhost`.
+   para alterar as coisas. Ele só escuta em `localhost` (no Proton, com senha, também na rede: veja
+   [Senha na ponte](#senha-na-ponte)).
 2. **A API** (`src/FootballManager`) transforma esses dados brutos do jogo em termos de futebol: jogadores, avaliações,
    táticas, números das partidas, relatórios de observação. Ela confere cada alteração com o que o jogo permite antes
    de enviá-la.
@@ -793,7 +794,7 @@ Localmente, sem contêiner: `MCPFM_TRANSPORT=http MCPFM_HTTP_TOKEN=<token> dotne
 - Pendência (junto com o token da ponte, #183): a API aceita escritas de quem manda o cabeçalho fixo `X-MCPFM-Client: mcp`, que protege contra páginas web, não contra outro processo da rede. Trocar por um segredo compartilhado entre MCP e API (por exemplo `MCPFM_API_TOKEN`, no mesmo Secret) fecha isso também fora do Kubernetes.
 - Mantenha `MCPFM_READONLY=true` para acesso remoto, a menos que queira mesmo que o aparelho remoto altere o jogo.
 - O token vai no Secret (nunca no ConfigMap nem no git) e circula só dentro do HTTPS do Tailnet; troque-o se vazar (reinicie o MCP).
-- A ponte do plugin (porta 5121) também não tem autenticação (veja #183): não a exponha além do Tailnet.
+- A ponte do plugin (porta 5121) só é protegida pela [senha](#senha-na-ponte), e em HTTP sem criptografia: não a exponha além do Tailnet.
 
 ## Deploy contínuo (k3s)
 
@@ -1064,7 +1065,7 @@ A compilação copia o plugin para `BepInEx\plugins\MCPFM\FootballManager.Plugin
 
 **Verificação:** a página começa com `bridge: MCPFM Bridge 0.14.0`. Com `?format=json` na URL, ela responde um JSON
 com `bridge.version` e `product.version`. O `BepInEx\LogOutput.log` tem uma linha
-`Listening on http://localhost:5121/`.
+`Listening on http://localhost:5121/` para cada endereço em que ele escuta (`127.0.0.1` e `::1`).
 
 ### 6. Iniciar a API
 
@@ -1343,8 +1344,8 @@ No Claude Desktop, use o campo `env` da configuração do servidor (passo 7).
 
 A ponte (o plugin dentro do jogo) aceita uma senha opcional, o cabeçalho `X-MCPFM-Token`:
 
-- **Sem senha (padrão):** a ponte só responde a quem conecta de loopback (`127.0.0.1`/`::1`); qualquer outro endereço
-  recebe 403. Isso fecha a exposição em `0.0.0.0` que o Wine/Proton faz no Steam Deck.
+- **Sem senha (padrão):** a ponte só responde a quem conecta de loopback (`127.0.0.1`/`::1`); só escuta neles, e um
+  pedido de outro endereço receberia 403. No Steam Deck ela deixa de ficar aberta em `0.0.0.0` sem senha.
 - **Com senha:** TODA rota (leituras e escritas, inclusive `/status`, `/bindings` e `/enums`) exige o cabeçalho
   `X-MCPFM-Token` igual à senha, comparado em tempo constante; faltando ou errado, 401 sem eco da senha. O log registra
   só "Rejected request from <endereço>", no máximo uma vez a cada 30 s. A senha tem de ter **pelo menos 24 caracteres**;
@@ -1363,6 +1364,17 @@ No Deck o arquivo fica dentro do prefixo do jogo (a pasta do FM27 em `steamapps/
 Reabra o jogo. Do lado da API, ponha a mesma senha em `InfrastructureSettings__GameBridgeToken` (a API a envia no
 cabeçalho `X-MCPFM-Token` em todas as chamadas à ponte; no k3s, vinda de um Secret). Para testar à mão:
 `curl -H "X-MCPFM-Token: <senha>" http://localhost:5121/status`.
+
+**Onde a ponte escuta.** Ela tem um servidor HTTP próprio, sem o `http.sys` (o do Wine parava de aceitar conexões, #255):
+
+| Onde o jogo roda | Sem senha (ou com menos de 24 caracteres) | Com senha |
+|---|---|---|
+| Windows | `127.0.0.1` e `::1` | `127.0.0.1` e `::1`; para outra máquina, use um proxy local (`tailscale serve`) |
+| Wine/Proton (Steam Deck) | `127.0.0.1` e `::1` | todos os endereços IPv4 e `::1`, para a API central chegar direto |
+
+Em qualquer caso ela só responde a pedidos com `Host` `localhost`, `127.0.0.1` ou `[::1]` (com a porta da ponte); os
+outros recebem 400. É a proteção contra uma página que aponta o próprio domínio para esta máquina. Uma API remota precisa
+de `HostHeader=localhost:5121` (veja [Central único](#central-único-pc--deck)).
 
 **Atenção ao expor a ponte na rede.** Atrás de `tailscale serve --tcp 5121 tcp://localhost:5121` (no Windows), o proxy
 conecta ao plugin a partir de loopback: sem senha, a ponte aceitaria qualquer um da tailnet, inclusive as escritas.
