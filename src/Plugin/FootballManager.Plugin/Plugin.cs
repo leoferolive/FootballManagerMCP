@@ -15,7 +15,7 @@ public sealed class Plugin : BasePlugin
 
     public override void Load()
     {
-        var port = Config.Bind("Bridge", "Port", 5121, "Localhost port the MCPFM API talks to the game on.").Value;
+        var port = Config.Bind("Bridge", "Port", 5121, "Port the MCPFM API talks to the game on: localhost only, except under Wine/Proton with a Token, where it is open to the network.").Value;
         var token = Config.Bind("Bridge", "Token", "",
             $"Secret every request must send in the {BridgeAccess.TokenHeader} header (at least {BridgeAccess.MinTokenLength} characters). "
             + "Empty: no token, and only loopback peers are answered. Always set one when the bridge is exposed on a network "

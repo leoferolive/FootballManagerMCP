@@ -1,10 +1,9 @@
 using System.Collections.Specialized;
 using System.Globalization;
-using System.IO;
 using System.Net;
-using System.Text;
 using BepInEx.Logging;
 using FootballManager.Plugin.Data;
+using FootballManager.Plugin.Http;
 using FootballManager.Plugin.Inspection;
 using FootballManager.Plugin.Session;
 using FootballManager.Plugin.Writes;
@@ -18,8 +17,6 @@ internal sealed class BridgeServer(int port, string investigationSave, string to
     private static readonly TimeSpan DefaultAnswerTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan MaxAnswerTimeout = TimeSpan.FromSeconds(30);
 
-    private static readonly TimeSpan AcceptRetryDelay = TimeSpan.FromMilliseconds(200);
-
     // Endpoints that change the game, or what it runs; and those of them whose dryRun=true only describes the change
     // (/set has no dry run: it always writes).
     private static readonly HashSet<string> WritePaths = ["/set", "/event", "/native", "/move", "/pick", "/reply-message", "/load", "/quit", "/continue"];
@@ -28,70 +25,43 @@ internal sealed class BridgeServer(int port, string investigationSave, string to
 
     private static readonly TimeSpan RejectionLogInterval = TimeSpan.FromSeconds(30);
 
-    private readonly HttpListener _listener = new();
+    private BridgeHttpServer? _server;
     private long _lastRejectionLogTicks;
 
     public void Start()
     {
-        _listener.Prefixes.Add($"http://localhost:{port}/");
-        _listener.Start();
-        _ = Task.Run(AcceptLoopAsync);
+        var hasToken = BridgeAccess.IsUsableToken(token);
+        var access = hasToken ? "token required" : "loopback peers only";
 
-        log.LogInfo($"Listening on http://localhost:{port}/ ({(BridgeAccess.IsUsableToken(token) ? "token required" : "loopback peers only")})");
+        _server = new BridgeHttpServer(port, BridgeAddresses.ToListen(port, hasToken, BridgeAddresses.IsWine()), HandleAsync,
+            endpoint => log.LogInfo($"Listening on http://localhost:{port}/ ({access}; address {endpoint.Address})"), log.LogWarning);
+        _server.Start();
     }
 
     public void Dispose()
     {
-        _listener.Close();
+        _server?.Dispose();
     }
 
-    private async Task AcceptLoopAsync()
-    {
-        while (_listener.IsListening)
-        {
-            HttpListenerContext context;
-
-            try
-            {
-                context = await _listener.GetContextAsync();
-            }
-            catch (Exception) when (!_listener.IsListening)
-            {
-                return;
-            }
-            catch (Exception exception)
-            {
-                // One bad connection mustn't stop the bridge: keep listening.
-                log.LogWarning($"Accepting a request failed: {exception.Message}");
-                await Task.Delay(AcceptRetryDelay);
-                continue;
-            }
-
-            _ = HandleAsync(context);
-        }
-    }
-
-    private async Task HandleAsync(HttpListenerContext context)
+    private async Task<Reply> HandleAsync(BridgeRequest request)
     {
         Reply reply;
         using var expiry = new CancellationTokenSource();
 
         try
         {
-            var access = BridgeAccess.Decide(token, context.Request.Headers[BridgeAccess.TokenHeader], context.Request.RemoteEndPoint?.Address);
+            var access = BridgeAccess.Decide(token, request.Headers[BridgeAccess.TokenHeader], request.Remote?.Address);
 
             if (access != BridgeAccess.Decision.Allowed)
             {
-                LogRejection(context.Request.RemoteEndPoint);
-                reply = Reply.Text(access == BridgeAccess.Decision.Unauthorized ? 401 : 403,
+                LogRejection(request.Remote);
+                return Reply.Text(access == BridgeAccess.Decision.Unauthorized ? 401 : 403,
                     access == BridgeAccess.Decision.Unauthorized ? "Missing or wrong token." : "Only local requests are accepted.");
-                await SendAsync(context, reply);
-                return;
             }
 
-            var route = Route(context.Request.Url!.AbsolutePath, context.Request.QueryString);
+            var route = Route(request.Path, request.Query);
 
-            if (route is not null && WriteRefusal(context.Request) is { } refusal)
+            if (route is not null && WriteRefusal(request) is { } refusal)
             {
                 reply = Reply.Text(403, refusal);
             }
@@ -155,7 +125,7 @@ internal sealed class BridgeServer(int port, string investigationSave, string to
             log.LogError(exception);
         }
 
-        await SendAsync(context, reply);
+        return reply;
     }
 
     // At most one line per interval, so a scan of the port can't flood the log; never the token itself.
@@ -171,43 +141,19 @@ internal sealed class BridgeServer(int port, string investigationSave, string to
         }
     }
 
-    private static async Task SendAsync(HttpListenerContext context, Reply reply)
-    {
-        try
-        {
-            var bytes = Encoding.UTF8.GetBytes(reply.Body);
-            context.Response.StatusCode = reply.Status;
-            context.Response.ContentType = reply.ContentType;
-            context.Response.ContentLength64 = bytes.Length;
-            await context.Response.OutputStream.WriteAsync(bytes);
-            context.Response.Close();
-        }
-        catch (Exception exception) when (exception is HttpListenerException or IOException or ObjectDisposedException or InvalidOperationException)
-        {
-            // The client left before the answer: nothing to send it to.
-            try
-            {
-                context.Response.Abort();
-            }
-            catch (Exception)
-            {
-            }
-        }
-    }
-
     // A write comes as POST with the bridge's own header, which a web page can't send to localhost without a CORS
     // preflight this server never answers: a page open in a browser can't change the game. A dry run changes nothing
     // and may come any way.
-    private static string? WriteRefusal(HttpListenerRequest request)
+    private static string? WriteRefusal(BridgeRequest request)
     {
-        var path = request.Url!.AbsolutePath;
+        var path = request.Path;
 
-        if (!WritePaths.Contains(path) || (DryRunPaths.Contains(path) && request.QueryString["dryRun"] == "true"))
+        if (!WritePaths.Contains(path) || (DryRunPaths.Contains(path) && request.Query["dryRun"] == "true"))
         {
             return null;
         }
 
-        return request.HttpMethod == "POST" && request.Headers[WriteHeader] is not null
+        return request.Method == "POST" && request.Headers[WriteHeader] is not null
             ? null
             : $"This changes the game: send it as a POST with the header {WriteHeader}: true (a dry run, where the " +
               "endpoint has one, needs neither).";
