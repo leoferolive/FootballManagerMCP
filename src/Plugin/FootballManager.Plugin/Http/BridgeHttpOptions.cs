@@ -8,8 +8,10 @@ internal sealed record BridgeHttpOptions
     public int MaxBodyBytes { get; init; } = 64 * 1024;
 
     // Connections served at the same time. Over it the server stops accepting, so the rest wait in the system's queue
-    // instead of being refused; the timeouts below guarantee that slots come back.
-    public int MaxConnections { get; init; } = 128;
+    // instead of being refused; the timeouts below guarantee that slots come back. High on purpose: a request HttpClient
+    // gives up on can leave behind a connection that never asks anything, holding its slot for the whole ReadTimeout, and
+    // with 128 a burst of cancelled reads made the next request wait for it. A waiting connection costs next to nothing.
+    public int MaxConnections { get; init; } = 1024;
 
     // For the whole request to arrive, however slowly its bytes come.
     public TimeSpan ReadTimeout { get; init; } = TimeSpan.FromSeconds(10);

@@ -1065,7 +1065,7 @@ A compilação copia o plugin para `BepInEx\plugins\MCPFM\FootballManager.Plugin
 
 **Verificação:** a página começa com `bridge: MCPFM Bridge 0.14.0`. Com `?format=json` na URL, ela responde um JSON
 com `bridge.version` e `product.version`. O `BepInEx\LogOutput.log` tem uma linha
-`Listening on http://localhost:5121/` para cada endereço em que ele escuta (`127.0.0.1` e `::1`).
+`Listening on http://localhost:5121/` para cada endereço em que ele escuta: `127.0.0.1` e `::1`, ou `0.0.0.0` e `::1` no Proton com senha.
 
 ### 6. Iniciar a API
 
@@ -1274,7 +1274,7 @@ abertura:
 
 | Configuração | Padrão | O que é |
 |---|---|---|
-| `[Bridge] Port` | `5121` | A porta em localhost pela qual a API conversa com o jogo |
+| `[Bridge] Port` | `5121` | A porta pela qual a API conversa com o jogo: só em localhost, exceto no Wine/Proton com senha, onde fica aberta na rede (veja [Senha na ponte](#senha-na-ponte)) |
 | `[Bridge] Token` | _(vazio)_ | Senha que toda requisição deve mandar no cabeçalho `X-MCPFM-Token` (veja [Senha na ponte](#senha-na-ponte)) |
 | `[Session] InvestigationSave` | `MCPFM investigation` | O único save que o endpoint `/load` do plugin abre e o `/quit` fecha: uma cópia de uma carreira na sua pasta de jogos salvos, com o nome sem `.fm`, para uma IA fazer experimentos sozinha. Os seus outros saves nunca são abertos nem fechados |
 

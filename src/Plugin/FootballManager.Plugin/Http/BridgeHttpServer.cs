@@ -195,10 +195,11 @@ internal sealed class BridgeHttpServer(
     {
         BridgeRequest? request = null;
         Reply reply;
+        var reading = HttpRequestReader.ReadAsync(stream, remote, _options);
 
         try
         {
-            request = await Within(HttpRequestReader.ReadAsync(stream, remote, _options), _options.ReadTimeout);
+            request = await Within(reading, _options.ReadTimeout);
 
             if (request is null)
             {
@@ -216,6 +217,17 @@ internal sealed class BridgeHttpServer(
         catch (TimeoutException) when (request is null)
         {
             await SendAsync(stream, Reply.Text(408, "The request didn't arrive in time."), withBody: true);
+            stream.Socket.Shutdown(SocketShutdown.Send);
+
+            // The read is still going: it is what drains this connection. Closing under it would reset the client.
+            try
+            {
+                await Within(reading, _options.CloseTimeout);
+            }
+            catch (RequestRefusedException)
+            {
+            }
+
             return;
         }
 

@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Text;
 using FootballManager.Plugin;
 using FootballManager.Plugin.Http;
@@ -174,8 +176,11 @@ public sealed class BridgeHttpServerTests : IDisposable
 
         Assert.EndsWith("ok", await SendRawAsync(port, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"));
 
+        // To the end: a reset instead of a close would throw.
         using var answer = new StreamReader(silent.GetStream());
-        Assert.StartsWith("HTTP/1.1 408 ", await answer.ReadLineAsync());
+        var late = await answer.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.StartsWith("HTTP/1.1 408 ", late);
+        Assert.EndsWith("The request didn't arrive in time.", late);
     }
 
     [Fact]
@@ -234,6 +239,11 @@ public sealed class BridgeHttpServerTests : IDisposable
 
         await Task.WhenAll(answered.Concat(cancelled).Concat(broken)).WaitAsync(TimeSpan.FromSeconds(90));
 
+        // The connections the cancelled requests left open mustn't make the next one wait for their ReadTimeout (10 s).
+        var next = Stopwatch.StartNew();
+        await http.GetStringAsync($"http://127.0.0.1:{port}/get?id=0&delay=0");
+        Assert.True(next.Elapsed < TimeSpan.FromSeconds(5), $"The request after the burst took {next.Elapsed}.");
+
         for (var id = 0; id < 20; id++)
         {
             Assert.StartsWith($"{id}.", await http.GetStringAsync($"http://127.0.0.1:{port}/get?id={id}&delay=0"));
@@ -256,6 +266,28 @@ public sealed class BridgeHttpServerTests : IDisposable
 
         await listening.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.EndsWith("ok", await SendRawAsync(port, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"));
+    }
+
+    [Fact]
+    public async Task A_listening_socket_that_keeps_failing_is_replaced()
+    {
+        var port = FreePort();
+        var listening = new SemaphoreSlim(0);
+        var server = new BridgeHttpServer(port, [new IPEndPoint(IPAddress.Loopback, port)], _ => Task.FromResult(Reply.Text(200, "ok")),
+            _ => listening.Release(), _warnings.Enqueue,
+            new BridgeHttpOptions { RetryDelay = TimeSpan.FromMilliseconds(5), BindRetryDelay = TimeSpan.FromMilliseconds(5) });
+        _servers.Add(server);
+        server.Start();
+        Assert.True(await listening.WaitAsync(TimeSpan.FromSeconds(10)));
+
+        // Broken from inside, as nothing outside the server can do it: every accept fails from here on.
+        var sockets = (ConcurrentDictionary<Socket, byte>)typeof(BridgeHttpServer)
+            .GetField("_sockets", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(server)!;
+        Assert.Single(sockets).Key.Dispose();
+
+        Assert.True(await listening.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.EndsWith("ok", await SendRawAsync(port, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"));
+        Assert.Single(_warnings);
     }
 
     [Fact]
